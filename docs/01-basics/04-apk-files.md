@@ -42,7 +42,10 @@ On Android 11 and newer, Android hides most other installed packages unless gran
 - Text entries open read-only in the editor with syntax highlighting.
 - Compiled binary XML files (such as `AndroidManifest.xml`) are decoded automatically into readable XML using `resources.arsc` strings when present, and opened read-only in the editor.
 - Binary entries (such as `classes.dex`, `.so` libraries and `resources.arsc`) open in the read-only **Hex viewer**, which also works directly on any binary file from the row menu (`Hex viewer`) or when a binary file is rejected by the large-file viewer.
-- **Extract** unpacks the whole archive or any entry or folder inside it, blocking path-traversal (`..`) escapes and stopping if uncompressed size or entry count exceeds the limits in **Settings > File explorer > APK files**.
+- **Extract** unpacks the whole archive or any entry or folder inside it. While it works, a box shows the name of the file it is at and a progress bar with the amount unpacked. **Cancel** stops it and leaves no half-written file behind; **Hide** closes the box and lets it go on, and **Keep the screen from turning off** keeps the phone awake until it is done.
+- When a file is already in the folder, an **Overwrite file?** box shows the existing file and the one in the archive, each with its size and date. Choose **Replace**, **Rename** (keeps both), **Skip** or **Cancel**. Tick **Apply to all files** to use the same answer for every other file that is already there. Nothing is asked if no name clashes.
+- A path that would lead outside the folder (a `..` entry) is left out, never written, and the rest of the archive still extracts. The result message says how many were left out.
+- A zip bomb is caught by how much an archive unpacks compared with its size, and extraction does not start if the disk does not have room for it. A project with thousands of files, such as one with its `.git` folder, extracts normally. **Archive size limit** and **Archive entry limit** in **Settings > File explorer > APK files** can add a fixed ceiling; both are **No limit** by default.
 
 ## Latest build shortcut
 

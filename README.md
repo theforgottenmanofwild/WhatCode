@@ -2,7 +2,7 @@
 
 A lightweight dev tool app for Android, written in Kotlin.
 
-- **File explorer**: browse your phone's folders; bookmarks, recent files, Trash with Undo, ZIP compress/extract, file templates, per-folder sorting, and customizable settings.
+- **File explorer**: browse your phone's folders; bookmarks, recent files, instant Trash with Undo, progress boxes with Hide, ZIP compress/extract that asks only when a name clashes, file templates, per-folder sorting, and customizable settings.
 - **Code editor**: tabs, split view, syntax highlighting for more than 30 languages, code folding, multi-cursor, word completion, snippets, encoding switcher, crash recovery, diff view, live Markdown/HTML/SVG preview, and customizable key rows.
 - **APK & binary tools**: inspect APK signatures, permissions, ABIs and versions, install APKs, browse ZIP/APK contents with binary XML decoding, and view any file in the hex viewer.
 - **Large files**: progressive syntax highlighting, large-file mode thresholds, and a streaming large-file viewer with search, tailing, and piece-table editing.
@@ -80,6 +80,7 @@ app/src/main/kotlin/com/whatcode/
     NameDialog.kt        asks for a file or folder name
     FindFileDialog.kt    Find file
     ExplorerOptions.kt   how the explorer lists things (layout, what rows show, hidden files, order), saved for the next start
+    TrashRoots.kt        where the Trash folders are: one on each storage volume, and the app's own as the fallback
     ExplorerSettings.kt  where the explorer starts, how it moves between folders and what taps do
     PullToRefresh.kt     pull the list down to read the folder again
     FileIcons.kt         file type icons and colors
@@ -89,12 +90,14 @@ app/src/main/kotlin/com/whatcode/
       ExplorerFormat.kt    the dates, item counts and names shown in the explorer's rows
       ExplorerAccess.kt    which folders need the access to all files
       ExplorerFind.kt      Find file in the explorer: names below a folder
+      ExplorerTrash.kt     the Trash: moving in, listing, restoring and emptying, with a crash-safe index
   search/              search in files
     FileSearch.kt        Find file / search in folder
     SearchLogic.kt       which files and folders are searched, patterns and matching lines (plain logic, unit tested)
   files/               files, folders and what was open
     Workspace.kt         the open folder and its file list
     FileOps.kt           new file and folder, rename, delete, copy and move, and the rules for names (plain logic, unit tested)
+    JobProgress.kt       how far a copy, move, delete, Trash, compress or extract has got (plain logic, unit tested)
     TextFile.kt          reads and writes file text without changing any line ending (plain logic, unit tested)
     SharedFiles.kt       hands files, read only, to the app picked in Open with or Share
     DocumentIo.kt        reads and writes the opened documents by address
@@ -118,6 +121,7 @@ app/src/main/kotlin/com/whatcode/
     Markdown.kt          shows release notes
   ui/                  shared look
     AppTheme.kt          colors, light/dark mode and drawing helpers
+    BusyDialog.kt        the progress box for a job that runs in the background: file name, bar, Cancel and Hide
     ThemedPopup.kt       pop-up menus drawn in the current theme's colors
     Accents.kt, Contrast.kt   accent colors and the readability checks
     Icons.kt             the drawn icons

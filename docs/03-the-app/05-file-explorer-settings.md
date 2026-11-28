@@ -50,9 +50,9 @@ When a file goes to another app, that app is given the right to read that one fi
 
 ## Safety
 
-- **Move deleted items to Trash**: on by default, moves deleted items to Trash so **Undo** or **Trash** can bring them back. Off deletes permanently.
+- **Move deleted items to Trash**: on by default, moves deleted items to Trash so **Undo** or **Trash** can bring them back. Off deletes permanently. Each storage volume keeps its own hidden `.WhatCodeTrash` folder at its top, so deleting is instant; the app keeps a private one for anything that is on no volume.
 - **Ask before deleting**: on (as at first) asks before a file or folder is deleted or moved to Trash. Off acts at once.
-- **Empty Trash**: permanently clears everything currently in Trash.
+- **Empty Trash**: permanently clears everything currently in Trash, on every storage.
 - **When a name is taken**: what **Paste here** does when the folder already has the same name. **Ask each time** (as at first), **Keep both, adding a number to the new one**, **Replace the one that is there** or **Skip it**.
 
 ## Row menu
@@ -70,7 +70,7 @@ The same order is used for the **Actions** of a selection, which only has the ac
 - **Compute SHA-256 hash** and **Compute MD5 hash**: turn file checksum calculation on or off in **APK info**.
 - **Show app icon and name on APK rows** and **APK icon cache limit**: read each APK's icon and app name in the background, kept in a bounded cache (1 to 32 MB, 4 MB by default).
 - **Show Latest build shortcut in sidebar**: pins the newest APK under `app/build/outputs/apk/` or `build/outputs/apk/` at the top of the **Files** sidebar panel.
-- **Default extract folder**, **Archive size limit** (default 250 MB) and **Archive entry limit** (default 10,000): control where archives extract by default and when decompression stops to guard against zip bombs.
+- **Default extract folder**, **Archive size limit** and **Archive entry limit** (both **No limit** by default): control where archives extract by default and an optional fixed ceiling. A zip bomb is caught by how much an archive unpacks compared with its size, and extraction stops before it starts if the disk does not have room, so a big project with thousands of files extracts normally.
 
 ## In a backup
 
