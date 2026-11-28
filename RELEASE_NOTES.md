@@ -23,7 +23,7 @@
 ## 🚀 Improved
 
 - Moving to Trash is instant, even for big folders ([`33b0796`](https://github.com/theforgottenmanofwild/WhatCode/commit/33b0796b882f6357d48257e334e38f21278d055a), [`e340504`](https://github.com/theforgottenmanofwild/WhatCode/commit/e3405049db3d76da2bb6d71c2a072130892ddb37))
-- Extracting archives with tens of thousands of files is much faster ([`8bc8fe3`](https://github.com/theforgottenmanofwild/WhatCode/commit/8bc8fe34d8e16f1dd6cfb9706ff8861037bb5599))
+- Extracting archives with tens of thousands of files is much faster ([`8bc8fe3`](https://github.com/theforgottenmanofwild/WhatCode/commit/8bc8fe34d8e16f1dd6cfb9706ff8861037bb5599), [`9e74545`](https://github.com/theforgottenmanofwild/WhatCode/commit/9e74545c308558805f92bc22e6ec76b98029b637))
 
 ## ⚙️ Changed
 
