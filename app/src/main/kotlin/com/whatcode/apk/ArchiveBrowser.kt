@@ -1,11 +1,16 @@
 package com.whatcode.apk
 
 import com.whatcode.explorer.logic.ExplorerSort
+import com.whatcode.files.JobProgress
 import java.io.ByteArrayOutputStream
 import java.io.File
 import java.io.FileInputStream
 import java.io.FileOutputStream
+import java.io.IOException
 import java.nio.file.Files
+import java.nio.file.InvalidPathException
+import java.nio.file.Path
+import java.nio.file.StandardCopyOption
 import java.util.Locale
 import java.util.zip.ZipEntry
 import java.util.zip.ZipFile
@@ -17,14 +22,43 @@ import java.util.zip.ZipOutputStream
  */
 object ArchiveBrowser {
 
+    /**
+     * What makes an archive too dangerous to open. A real zip bomb squeezes a huge amount into a tiny file, so the
+     * main test is the ratio: once an archive (or one file in it) comes to more than [ratioFloorBytes], it must not
+     * be more than [maxRatio] times its packed size. The two caps are for people who want a fixed ceiling; 0 means no
+     * cap, which is the default, so a big project with thousands of files opens normally.
+     */
     data class BombLimits(
         val maxTotalBytes: Long = DEFAULT_MAX_BYTES,
         val maxEntries: Int = DEFAULT_MAX_ENTRIES,
+        val maxRatio: Long = DEFAULT_MAX_RATIO,
+        val ratioFloorBytes: Long = DEFAULT_RATIO_FLOOR_BYTES,
     )
 
-    class ExtractSummary(val filesExtracted: Int, val bytesExtracted: Long, val skipped: Int)
+    /**
+     * What an extraction did. [error] is set when it stopped half way (the files already done stay); [cancelled] when
+     * the person stopped it.
+     */
+    class ExtractSummary(
+        val filesExtracted: Int,
+        val bytesExtracted: Long,
+        val skipped: Int,
+        val error: String? = null,
+        val cancelled: Boolean = false,
+        /** Entries left out because their path would have led outside the folder (zip-slip). */
+        val blocked: Int = 0,
+    )
 
     enum class ClashMode { OVERWRITE, SKIP, KEEP_BOTH }
+
+    /** What to do with a file that is already there, as answered in the Overwrite box. */
+    enum class ClashAction { REPLACE, SKIP, RENAME, CANCEL }
+
+    /** The file in the archive ([newSize], [newTime]) against the one already in the folder ([oldSize], [oldTime]). */
+    class ClashQuery(val path: String, val newSize: Long, val newTime: Long, val oldSize: Long, val oldTime: Long)
+
+    /** The answer; [applyToAll] keeps it for every later file that is already there. */
+    class ClashAnswer(val action: ClashAction, val applyToAll: Boolean = false)
 
     fun isArchive(name: String): Boolean {
         val low = name.lowercase(Locale.ROOT)
@@ -115,9 +149,26 @@ object ArchiveBrowser {
         return out
     }
 
+    /** Like [safeTarget] but only by the text of the path, so it asks the disk nothing and is fast for every entry. */
+    private fun lexicalTarget(destPath: Path, entryPath: String): File? {
+        val out = try {
+            destPath.resolve(entryPath).normalize()
+        } catch (_: InvalidPathException) {
+            return null
+        }
+        if (!out.startsWith(destPath) || out == destPath) return null
+        return out.toFile()
+    }
+
     /**
      * Extracts either a single file/folder prefix ([onlySubPath]) or the whole archive into [destDir]. Enforces zip-slip
-     * safety, entry-count caps and byte-counted zip-bomb limits.
+     * safety and the [limits] (see [BombLimits]), and checks there is room on the disk before it starts. When a file is
+     * already there, [onClash] is asked (and may answer for all the rest), or without it [clashMode] decides. [progress]
+     * counts the bytes written and names the file it is at. An entry whose path would lead outside [destDir] is left
+     * out and counted in [ExtractSummary.blocked], and the rest is extracted. Each file is written under a temporary
+     * name and renamed when it is whole, so a stop or a failure never leaves half a file, nor damages one that was
+     * being replaced. A failure while writing stops it and is returned in the summary, with what was already
+     * extracted left in place.
      */
     fun extract(
         archiveFile: File,
@@ -126,22 +177,33 @@ object ArchiveBrowser {
         clashMode: ClashMode = ClashMode.KEEP_BOTH,
         limits: BombLimits = BombLimits(),
         cancelled: () -> Boolean = { false },
+        onClash: ((ClashQuery) -> ClashAnswer)? = null,
+        progress: JobProgress? = null,
     ): ExtractSummary {
         destDir.mkdirs()
+        val destPath = destDir.canonicalFile.toPath()
         val sub = onlySubPath?.let(::cleanEntryPath)
         var filesOut = 0
-        var entriesSeen = 0
         var totalBytes = 0L
         var skipped = 0
+        var blocked = 0
+        var error: String? = null
+        var stopped = false
 
         ZipFile(archiveFile).use { zip ->
             val all = zip.entries()
             val selected = ArrayList<Pair<ZipEntry, String>>()
             var declaredSum = 0L
+            var entriesSeen = 0
             while (all.hasMoreElements()) {
-                if (cancelled()) break
+                if (cancelled()) return ExtractSummary(0, 0, 0, cancelled = true)
                 val entry = all.nextElement()
-                val clean = cleanEntryPath(entry.name) ?: throw SecurityException("Blocked zip-slip entry: ${entry.name}")
+                if (entry.name.trim('/', '\\').isEmpty()) continue
+                val clean = cleanEntryPath(entry.name)
+                if (clean == null) {
+                    blocked++
+                    continue
+                }
                 val relPath = when {
                     sub == null -> clean
                     clean == sub.trimEnd('/') -> File(clean).name
@@ -149,59 +211,139 @@ object ArchiveBrowser {
                     else -> continue
                 }
                 if (relPath.isEmpty()) continue
-                // Validate target even before counting or creating anything.
-                safeTarget(destDir, relPath)
+                if (lexicalTarget(destPath, relPath) == null) {
+                    blocked++
+                    continue
+                }
                 entriesSeen++
-                if (entriesSeen > limits.maxEntries) {
-                    throw SecurityException("Archive has more than ${limits.maxEntries} entries (possible zip bomb)")
+                if (limits.maxEntries > 0 && entriesSeen > limits.maxEntries) {
+                    throw SecurityException("Archive has more than ${limits.maxEntries} entries (limit set in Settings)")
                 }
                 if (entry.size > 0) {
                     declaredSum += entry.size
-                    if (declaredSum > limits.maxTotalBytes) {
-                        throw SecurityException("Archive uncompressed size exceeds limit (possible zip bomb)")
+                    if (limits.maxTotalBytes > 0 && declaredSum > limits.maxTotalBytes) {
+                        throw SecurityException("Archive is bigger than the size limit set in Settings")
                     }
                 }
                 selected.add(entry to relPath)
             }
+            val packed = archiveFile.length()
+            if (declaredSum > limits.ratioFloorBytes && packed > 0 && declaredSum / packed > limits.maxRatio) {
+                throw SecurityException("Archive unpacks to ${declaredSum / packed} times its size (possible zip bomb)")
+            }
+            val free = destDir.usableSpace
+            if (declaredSum > 0 && free > 0 && declaredSum + SPACE_MARGIN > free) {
+                throw IOException(
+                    "Not enough free space: needs ${ExplorerSort.sizeLabel(declaredSum, decimal = false)}, " +
+                        "has ${ExplorerSort.sizeLabel(free, decimal = false)}",
+                )
+            }
+            progress?.setTotal(declaredSum)
 
-            val buf = ByteArray(32 * 1024)
+            val checkedDirs = HashSet<String>()
+            fun ensureDir(dir: File) {
+                if (!checkedDirs.add(dir.path)) return
+                if (!dir.isDirectory && !dir.mkdirs()) throw IOException("Couldn't create folder ${dir.name}")
+                // A link inside the folder must not lead out of it, so each new folder is looked at once for real.
+                if (!dir.canonicalFile.toPath().startsWith(destPath)) throw SecurityException("Blocked unsafe folder: ${dir.name}")
+            }
+
+            var sticky: ClashAction? = null
+            val buf = ByteArray(128 * 1024)
             for ((entry, relPath) in selected) {
-                if (cancelled()) break
-                val rawOut = safeTarget(destDir, relPath)
+                if (cancelled()) {
+                    stopped = true
+                    break
+                }
+                val rawOut = lexicalTarget(destPath, relPath)!!
                 if (entry.isDirectory) {
-                    rawOut.mkdirs()
+                    ensureDir(rawOut)
                     continue
                 }
-                rawOut.parentFile?.mkdirs()
-                val target = resolveClash(rawOut, clashMode)
+                ensureDir(rawOut.parentFile ?: destDir)
+                progress?.current = relPath
+                var target: File? = rawOut
+                if (rawOut.exists() || Files.isSymbolicLink(rawOut.toPath())) {
+                    val action = when {
+                        rawOut.isDirectory -> ClashAction.SKIP
+                        sticky != null -> sticky!!
+                        onClash != null -> {
+                            val answer = onClash(ClashQuery(relPath, entry.size, entry.time, rawOut.length(), rawOut.lastModified()))
+                            if (answer.applyToAll) sticky = answer.action
+                            answer.action
+                        }
+                        else -> when (clashMode) {
+                            ClashMode.OVERWRITE -> ClashAction.REPLACE
+                            ClashMode.SKIP -> ClashAction.SKIP
+                            ClashMode.KEEP_BOTH -> ClashAction.RENAME
+                        }
+                    }
+                    when (action) {
+                        ClashAction.CANCEL -> {
+                            stopped = true
+                            break
+                        }
+                        ClashAction.SKIP -> target = null
+                        ClashAction.RENAME -> target = uniqueName(rawOut)
+                        ClashAction.REPLACE -> if (Files.isSymbolicLink(rawOut.toPath())) rawOut.delete()
+                    }
+                }
                 if (target == null) {
                     skipped++
+                    progress?.add(maxOf(0L, entry.size))
                     continue
                 }
+                var entryBytes = 0L
+                // Written beside its final place under a short hidden name, then renamed once whole.
+                val partial = File(target.parentFile ?: destDir, ".wc${System.nanoTime()}.part")
                 try {
                     zip.getInputStream(entry).use { input ->
-                        FileOutputStream(target).use { output ->
+                        FileOutputStream(partial).use { output ->
                             while (true) {
-                                if (cancelled()) break
+                                if (cancelled()) {
+                                    stopped = true
+                                    break
+                                }
                                 val n = input.read(buf)
                                 if (n < 0) break
                                 totalBytes += n
-                                if (totalBytes > limits.maxTotalBytes) {
-                                    throw SecurityException("Extracted size exceeded limit (possible zip bomb)")
+                                entryBytes += n
+                                if (limits.maxTotalBytes > 0 && totalBytes > limits.maxTotalBytes) {
+                                    throw SecurityException("Extracted size passed the size limit set in Settings")
+                                }
+                                val packedEntry = entry.compressedSize
+                                if (packedEntry > 0 && entryBytes > limits.ratioFloorBytes && entryBytes / packedEntry > limits.maxRatio) {
+                                    throw SecurityException("A file unpacks to far more than it should (possible zip bomb)")
                                 }
                                 output.write(buf, 0, n)
+                                progress?.add(n.toLong())
                             }
                         }
                     }
-                } catch (e: Throwable) {
-                    target.delete()
+                    if (!stopped) {
+                        if (entry.time > 0) partial.setLastModified(entry.time)
+                        try {
+                            Files.move(partial.toPath(), target.toPath(), StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE)
+                        } catch (_: IOException) {
+                            Files.move(partial.toPath(), target.toPath(), StandardCopyOption.REPLACE_EXISTING)
+                        }
+                    }
+                } catch (e: SecurityException) {
+                    partial.delete()
                     throw e
+                } catch (e: Exception) {
+                    partial.delete()
+                    error = "${relPath.substringAfterLast('/')}: ${e.message ?: e.javaClass.simpleName}"
+                    break
                 }
-                if (entry.time > 0) target.setLastModified(entry.time)
+                if (stopped) {
+                    partial.delete()
+                    break
+                }
                 filesOut++
             }
         }
-        return ExtractSummary(filesOut, totalBytes, skipped)
+        return ExtractSummary(filesOut, totalBytes, skipped, error, stopped, blocked)
     }
 
     /**
@@ -213,6 +355,7 @@ object ArchiveBrowser {
         destZip: File,
         cancelled: () -> Boolean = { false },
         onProgress: (filesAdded: Int, bytesWritten: Long) -> Unit = { _, _ -> },
+        progress: JobProgress? = null,
     ): ExtractSummary {
         destZip.parentFile?.mkdirs()
         var filesAdded = 0
@@ -239,6 +382,7 @@ object ArchiveBrowser {
                     } else if (file.isFile) {
                         val entry = ZipEntry(clean.trimEnd('/')).apply { time = maxOf(0L, file.lastModified()) }
                         zos.putNextEntry(entry)
+                        progress?.current = file.name
                         FileInputStream(file).use { input ->
                             while (true) {
                                 if (cancelled()) break
@@ -246,6 +390,7 @@ object ArchiveBrowser {
                                 if (n < 0) break
                                 zos.write(buf, 0, n)
                                 bytesWritten += n
+                                progress?.add(n.toLong())
                             }
                         }
                         zos.closeEntry()
@@ -305,12 +450,11 @@ object ArchiveBrowser {
         return norm
     }
 
-    const val DEFAULT_MAX_MB = 250
-    const val MIN_MAX_MB = 10
-    const val MAX_MAX_MB = 2048
-    const val DEFAULT_MAX_BYTES = DEFAULT_MAX_MB * 1024L * 1024L
-    const val DEFAULT_MAX_ENTRIES = 10_000
-    const val MIN_MAX_ENTRIES = 100
-    const val MAX_MAX_ENTRIES = 200_000
+    /** 0 means no cap on the total size or on the number of files. */
+    const val DEFAULT_MAX_BYTES = 0L
+    const val DEFAULT_MAX_ENTRIES = 0
+    const val DEFAULT_MAX_RATIO = 1000L
+    const val DEFAULT_RATIO_FLOOR_BYTES = 1024L * 1024L * 1024L
+    private const val SPACE_MARGIN = 16L * 1024L * 1024L
     const val DEFAULT_MAX_ENTRY_READ_BYTES = 16L * 1024L * 1024L
 }

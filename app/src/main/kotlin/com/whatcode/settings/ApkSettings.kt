@@ -113,17 +113,18 @@ class ApkSettings(context: Context) {
         const val DEFAULT_MD5 = true
         const val DEFAULT_WARN_DOWNGRADE = true
         const val DEFAULT_WARN_SIGNATURE = true
-        const val DEFAULT_BOMB_MB = 250
-        const val MIN_BOMB_MB = 10
-        const val MAX_BOMB_MB = 2048
-        const val DEFAULT_BOMB_ENTRIES = 10_000
-        const val MIN_BOMB_ENTRIES = 100
-        const val MAX_BOMB_ENTRIES = 200_000
+        /** 0 means no limit: a zip bomb is caught by its ratio instead, so big projects open normally. */
+        const val DEFAULT_BOMB_MB = 0
+        const val MIN_BOMB_MB = 0
+        const val MAX_BOMB_MB = 1_000_000
+        const val DEFAULT_BOMB_ENTRIES = 0
+        const val MIN_BOMB_ENTRIES = 0
+        const val MAX_BOMB_ENTRIES = 5_000_000
         const val DEFAULT_LATEST_BUILD = true
 
         val CACHE_PRESETS = listOf(1, 2, 4, 8, 16)
-        val BOMB_MB_PRESETS = listOf(50, 100, 250, 500, 1024)
-        val BOMB_ENTRY_PRESETS = listOf(1000, 5000, 10_000, 50_000)
+        val BOMB_MB_PRESETS = listOf(0, 250, 1024, 4096, 16_384)
+        val BOMB_ENTRY_PRESETS = listOf(0, 10_000, 50_000, 200_000)
 
         val FLAGS: Set<String> = setOf(
             KEY_CONFIRM_INSTALL, KEY_ROW_META, KEY_SHA256, KEY_MD5,

@@ -75,13 +75,14 @@ class ExplorerApkActivity : SettingsPage("APK files") {
         numberRow(
             "Archive size limit", settings.zipBombMaxMb, ApkSettings.BOMB_MB_PRESETS,
             ApkSettings.MIN_BOMB_MB, ApkSettings.MAX_BOMB_MB,
-            show = { "$it MB" },
-            note = "Stops extracting if uncompressed bytes pass this limit.",
+            show = { if (it == 0) "No limit" else "$it MB" },
+            note = "Stops extracting if uncompressed bytes pass this limit. 0 is no limit; a zip bomb is still caught by its ratio and by free space.",
         ) { settings.zipBombMaxMb = it }
         numberRow(
             "Archive entry limit", settings.zipBombMaxEntries, ApkSettings.BOMB_ENTRY_PRESETS,
             ApkSettings.MIN_BOMB_ENTRIES, ApkSettings.MAX_BOMB_ENTRIES,
-            note = "Stops extracting if the archive has more files than this.",
+            show = { if (it == 0) "No limit" else it.toString() },
+            note = "Stops extracting if the archive has more files than this. 0 is no limit.",
         ) { settings.zipBombMaxEntries = it }
 
         defaultsSection(

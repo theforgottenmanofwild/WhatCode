@@ -1,6 +1,7 @@
 package com.whatcode.apk
 
 import android.app.Activity
+import android.app.AlertDialog
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
@@ -12,12 +13,12 @@ import android.view.ViewGroup
 import android.widget.EditText
 import android.widget.ImageView
 import android.widget.LinearLayout
-import android.widget.RadioButton
-import android.widget.RadioGroup
+import android.widget.CheckBox
 import android.widget.ScrollView
 import android.widget.TextView
 import android.widget.Toast
 import com.whatcode.explorer.logic.ExplorerSort
+import com.whatcode.files.JobProgress
 import com.whatcode.settings.ApkSettings
 import com.whatcode.ui.AppTheme
 import com.whatcode.ui.BusyDialog
@@ -26,6 +27,10 @@ import com.whatcode.update.InstallResultReceiver
 import com.whatcode.update.UpdateController
 import com.whatcode.update.Updater
 import java.io.File
+import java.text.DateFormat
+import java.util.Date
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicBoolean
 
 /**
@@ -150,20 +155,11 @@ object ApkDialogs {
         box.addView(folderInput, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
         box.addView(
             TextView(activity).apply {
-                text = "If a file already exists"
+                text = "If a file is already there, you will be asked what to do."
                 textSize = 12f
                 setPadding(0, dp(activity, 10), 0, dp(activity, 4))
             },
         )
-        val group = RadioGroup(activity)
-        val rbKeep = RadioButton(activity).apply { text = "Keep both (rename)"; id = 1 }
-        val rbOverwrite = RadioButton(activity).apply { text = "Overwrite"; id = 2 }
-        val rbSkip = RadioButton(activity).apply { text = "Skip existing"; id = 3 }
-        group.addView(rbKeep)
-        group.addView(rbOverwrite)
-        group.addView(rbSkip)
-        group.check(1)
-        box.addView(group)
 
         val what = onlySubPath?.trimEnd('/')?.substringAfterLast('/') ?: archive.name
         AppTheme.dialogBuilder(activity)
@@ -176,17 +172,14 @@ object ApkDialogs {
                     return@setPositiveButton
                 }
                 val destDir = File(targetPath)
-                val clash = when (group.checkedRadioButtonId) {
-                    2 -> ArchiveBrowser.ClashMode.OVERWRITE
-                    3 -> ArchiveBrowser.ClashMode.SKIP
-                    else -> ArchiveBrowser.ClashMode.KEEP_BOTH
-                }
                 val limits = ArchiveBrowser.BombLimits(
                     maxTotalBytes = settings.zipBombMaxMb.toLong() * 1024L * 1024L,
                     maxEntries = settings.zipBombMaxEntries,
                 )
                 val stop = AtomicBoolean(false)
-                val busy = BusyDialog(activity, ui, "Extracting $what…") { stop.set(true) }
+                val progress = JobProgress()
+                val busy = BusyDialog(activity, ui, "Extracting $what…") { stop.set(true) }.withHide()
+                busy.watch(progress)
                 busy.start()
                 Thread {
                     var summary: ArchiveBrowser.ExtractSummary? = null
@@ -196,9 +189,10 @@ object ApkDialogs {
                             archiveFile = archive,
                             destDir = destDir,
                             onlySubPath = onlySubPath,
-                            clashMode = clash,
                             limits = limits,
                             cancelled = { stop.get() },
+                            onClash = { query -> askOverwrite(activity, query, stop) },
+                            progress = progress,
                         )
                     } catch (e: SecurityException) {
                         error = e.message ?: "Blocked unsafe archive entry."
@@ -208,16 +202,26 @@ object ApkDialogs {
                     ui.post {
                         busy.end()
                         if (!alive(activity)) return@post
+                        val done = summary
                         when {
                             error != null -> toast(activity, error!!)
-                            stop.get() -> {
-                                toast(activity, "Extraction cancelled")
+                            done == null -> Unit
+                            done.error != null -> {
+                                toast(activity, "Stopped after ${done.filesExtracted} files. ${done.error}")
                                 onRefresh()
                             }
-                            summary != null -> {
-                                val sizeStr = ExplorerSort.sizeLabel(summary!!.bytesExtracted, decimal = false)
-                                val skipNote = if (summary!!.skipped > 0) " (${summary!!.skipped} skipped)" else ""
-                                toast(activity, "Extracted ${summary!!.filesExtracted} files ($sizeStr)$skipNote")
+                            done.cancelled -> {
+                                toast(activity, "Extraction cancelled after ${done.filesExtracted} files")
+                                onRefresh()
+                            }
+                            else -> {
+                                val sizeStr = ExplorerSort.sizeLabel(done.bytesExtracted, decimal = false)
+                                val notes = listOfNotNull(
+                                    done.skipped.takeIf { it > 0 }?.let { "$it skipped" },
+                                    done.blocked.takeIf { it > 0 }?.let { "$it unsafe left out" },
+                                )
+                                val note = if (notes.isEmpty()) "" else " (${notes.joinToString(", ")})"
+                                toast(activity, "Extracted ${done.filesExtracted} files ($sizeStr)$note")
                                 onRefresh()
                             }
                         }
@@ -226,6 +230,85 @@ object ApkDialogs {
             }
             .setNegativeButton("Cancel", null)
             .show().also { AppTheme.styleDialog(it, activity) }
+    }
+
+    /**
+     * The "Overwrite file?" box, asked from the extracting thread, which waits here for the answer: the file already in
+     * the folder against the one from the archive (size and date), "Apply to all files", and Cancel, Rename, Skip or
+     * Replace. If the screen goes away or the job is stopped while it waits, that counts as Cancel.
+     */
+    private fun askOverwrite(activity: Activity, query: ArchiveBrowser.ClashQuery, stop: AtomicBoolean): ArchiveBrowser.ClashAnswer {
+        val latch = CountDownLatch(1)
+        var answer = ArchiveBrowser.ClashAnswer(ArchiveBrowser.ClashAction.CANCEL)
+        var shown: AlertDialog? = null
+        ui.post {
+            if (!alive(activity)) {
+                latch.countDown()
+                return@post
+            }
+            val palette = AppTheme.palette(activity)
+            val pad = dp(activity, 20)
+            val box = LinearLayout(activity).apply {
+                orientation = LinearLayout.VERTICAL
+                setPadding(pad, dp(activity, 4), pad, 0)
+            }
+            fun line(text: String, muted: Boolean = false, topDp: Int = 0) = box.addView(
+                TextView(activity).apply {
+                    this.text = text
+                    textSize = 14f
+                    setTextColor(if (muted) palette.muted else palette.text)
+                },
+                LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { topMargin = dp(activity, topDp) },
+            )
+            fun facts(size: Long, time: Long) {
+                val sizeText = if (size >= 0) ExplorerSort.sizeLabel(size, decimal = false) else "Unknown"
+                val timeText = if (time > 0) DateFormat.getDateTimeInstance(DateFormat.MEDIUM, DateFormat.SHORT).format(Date(time)) else "Unknown"
+                line("   Size: $sizeText", muted = true)
+                line("   Last modification: $timeText", muted = true)
+            }
+            line("File ${query.path} already exists.")
+            line("Existing file", topDp = 8)
+            facts(query.oldSize, query.oldTime)
+            line("Replace with (from the archive)", topDp = 8)
+            facts(query.newSize, query.newTime)
+            val all = CheckBox(activity).apply {
+                text = "Apply to all files"
+                setTextColor(palette.text)
+                buttonTintList = android.content.res.ColorStateList.valueOf(palette.accent)
+                textSize = 14f
+            }
+            box.addView(all, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { topMargin = dp(activity, 8) })
+            val dialog = AppTheme.dialogBuilder(activity).setTitle("Overwrite file?").setView(box).setCancelable(false).create()
+            val row = LinearLayout(activity).apply { gravity = Gravity.END }
+            fun choice(label: String, action: ArchiveBrowser.ClashAction, color: Int) = row.addView(
+                TextView(activity).apply {
+                    text = label.uppercase()
+                    textSize = 13f
+                    setTextColor(color)
+                    setPadding(dp(activity, 10), dp(activity, 14), dp(activity, 10), dp(activity, 14))
+                    setOnClickListener {
+                        answer = ArchiveBrowser.ClashAnswer(action, all.isChecked)
+                        dialog.dismiss()
+                        latch.countDown()
+                    }
+                },
+            )
+            choice("Cancel", ArchiveBrowser.ClashAction.CANCEL, palette.muted)
+            choice("Rename", ArchiveBrowser.ClashAction.RENAME, palette.accent)
+            choice("Skip", ArchiveBrowser.ClashAction.SKIP, palette.accent)
+            choice("Replace", ArchiveBrowser.ClashAction.REPLACE, palette.accent)
+            box.addView(row, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
+            shown = dialog
+            dialog.show()
+            AppTheme.styleDialog(dialog, activity)
+        }
+        while (!latch.await(300, TimeUnit.MILLISECONDS)) {
+            if (!alive(activity) || stop.get()) {
+                ui.post { runCatching { shown?.dismiss() } }
+                return ArchiveBrowser.ClashAnswer(ArchiveBrowser.ClashAction.CANCEL)
+            }
+        }
+        return answer
     }
 
     /** C2 + C3: Reads the APK off the main thread and opens its detailed info, comparison and warnings. */

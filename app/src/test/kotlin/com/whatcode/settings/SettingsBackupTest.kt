@@ -288,8 +288,15 @@ class SettingsBackupTest {
         assertEquals(0, back.skipped)
         assertEquals(
             3,
-            parsed("""{ "explorer_apk": { "apk_tap": "RUN", "icon_cache_mb": 64, "zip_bomb_max_mb": 5 } }""").backup!!.skipped,
+            parsed("""{ "explorer_apk": { "apk_tap": "RUN", "icon_cache_mb": 64, "zip_bomb_max_mb": -5 } }""").backup!!.skipped,
         )
+        // 0 is "No limit", which is also the default, so it is a valid thing to save.
+        assertEquals(
+            0,
+            parsed("""{ "explorer_apk": { "zip_bomb_max_mb": 0, "zip_bomb_max_entries": 0 } }""").backup!!.skipped,
+        )
+        assertEquals(0, ApkSettings.DEFAULT_BOMB_MB)
+        assertEquals(0, ApkSettings.DEFAULT_BOMB_ENTRIES)
     }
 
     @Test
