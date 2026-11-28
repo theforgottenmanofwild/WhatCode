@@ -41,6 +41,7 @@ import com.whatcode.explorer.logic.RowMenu
 import com.whatcode.files.FileOpException
 import com.whatcode.files.FileNames
 import com.whatcode.files.FileOps
+import com.whatcode.files.JobProgress
 import com.whatcode.files.NotTextException
 import com.whatcode.files.SharedFiles
 import com.whatcode.files.TextFile
@@ -105,7 +106,6 @@ class FileExplorer(
 
     private var lastUndo: UndoBatch? = null
 
-    private fun trashRoot(): File = File(activity.filesDir, "trash")
 
     /** One row of the list: a file or folder, the way up, or a line of text. */
     private class Item(val entry: ExplorerSort.Entry? = null, val up: String? = null, val text: String? = null)
@@ -1129,15 +1129,19 @@ class FileExplorer(
             val zipName = if (rawName.lowercase(Locale.ROOT).endsWith(".zip")) rawName else "$rawName.zip"
             val destZip = File(path, FileNames.unique(zipName, folder = false) { File(path, it).exists() })
             val stop = AtomicBoolean(false)
-            val box = BusyDialog(activity, ui, "Compressing $zipName…") { stop.set(true) }
+            val progress = JobProgress()
+            val box = BusyDialog(activity, ui, "Compressing $zipName…") { stop.set(true) }.withHide()
+            box.watch(progress)
             box.start()
             Thread {
                 var summary: ArchiveBrowser.ExtractSummary? = null
                 var error: String? = null
                 try {
-                    summary = ArchiveBrowser.compress(files, destZip, cancelled = { stop.get() }) { n, bytes ->
-                        ui.post { box.update(bytes, 0L.coerceAtLeast(bytes)) }
-                    }
+                    progress.current = "Preparing…"
+                    var total = 0L
+                    for (f in files) total += FileOps.measure(f, cancelled = { stop.get() })?.bytes ?: 0L
+                    progress.setTotal(total)
+                    summary = ArchiveBrowser.compress(files, destZip, cancelled = { stop.get() }, progress = progress)
                 } catch (e: Exception) {
                     error = e.message ?: "Compression failed."
                 }
@@ -1182,21 +1186,24 @@ class FileExplorer(
         val run = {
             val stop = AtomicBoolean(false)
             val showBusy = targets.size > 1 || chosen.any { it.isDir }
+            val progress = JobProgress(JobProgress.Unit.ITEMS, if (useTrash) targets.size.toLong() else 0L)
             val box = if (showBusy) BusyDialog(activity, ui, if (useTrash) "Moving to Trash…" else "Deleting…") { stop.set(true) } else null
+            box?.watch(progress)
             box?.start()
             Thread {
                 val (done, error) = if (useTrash) {
-                    val root = trashRoot()
-                    eachOf(targets, cancelled = { stop.get() }, onItem = { idx, _ ->
-                        if (box != null) ui.post { box.update((idx + 1).toLong(), targets.size.toLong()) }
-                    }) { file ->
-                        ExplorerTrash.moveToTrash(file, root)
+                    val rootOf = TrashRoots.resolver(activity)
+                    eachOf(targets, cancelled = { stop.get() }, onItem = { _, f -> progress.current = f.name }) { file ->
+                        ExplorerTrash.moveToTrash(file, rootOf(file), cancelled = { stop.get() }).also { progress.add(1) }
                     }
                 } else {
-                    eachOf(targets, cancelled = { stop.get() }, onItem = { idx, _ ->
-                        if (box != null) ui.post { box.update((idx + 1).toLong(), targets.size.toLong()) }
-                    }) { file ->
-                        FileOps.delete(file, cancelled = { stop.get() })
+                    // The bar counts every file and folder deleted, so they are counted first.
+                    progress.current = "Preparing…"
+                    var total = 0L
+                    for (f in targets) total += FileOps.countForDelete(f, cancelled = { stop.get() }) ?: 0L
+                    progress.setTotal(total)
+                    eachOf(targets, cancelled = { stop.get() }) { file ->
+                        FileOps.delete(file, cancelled = { stop.get() }, progress = progress)
                     }
                 }
                 ui.post {
@@ -1283,16 +1290,42 @@ class FileExplorer(
     private fun pasteWith(held: Clip, folder: File, clash: FileOps.Clash) {
         val stop = AtomicBoolean(false)
         val showBusy = held.files.size > 1 || held.files.any { it.isDirectory }
-        val box = if (showBusy) BusyDialog(activity, ui, if (held.move) "Moving…" else "Copying…") { stop.set(true) } else null
+        val progress = JobProgress(JobProgress.Unit.ITEMS, held.files.size.toLong())
+        val box = if (showBusy) BusyDialog(activity, ui, if (held.move) "Moving…" else "Copying…") { stop.set(true) }.withHide() else null
+        box?.watch(progress)
         box?.start()
         Thread {
+            // A move on one volume is only a rename, so it counts items; anything that copies counts bytes.
+            val volumes = TrashRoots.volumes(activity)
+            val rename = held.move && held.files.all { TrashRoots.sameVolume(it, folder, volumes) }
+            val sizes = HashMap<File, Long>()
+            if (!rename) {
+                progress.current = "Preparing…"
+                progress.begin(JobProgress.Unit.BYTES, 0L)
+                var total = 0L
+                for (f in held.files) {
+                    val bytes = FileOps.measure(f, cancelled = { stop.get() })?.bytes ?: 0L
+                    sizes[f] = bytes
+                    total += bytes
+                }
+                progress.setTotal(total)
+            }
             val (done, error) = eachOf(
                 held.files,
                 cancelled = { stop.get() },
-                onItem = { idx, _ -> if (box != null) ui.post { box.update((idx + 1).toLong(), held.files.size.toLong()) } },
-            ) {
-                if (held.move) FileOps.move(it, folder, clash, cancelled = { stop.get() })
-                else FileOps.copy(it, folder, clash, cancelled = { stop.get() })
+                onItem = { _, f -> progress.current = f.name },
+            ) { f ->
+                val before = progress.done
+                val result = if (held.move) FileOps.move(f, folder, clash, cancelled = { stop.get() }, progress = if (rename) null else progress)
+                else FileOps.copy(f, folder, clash, cancelled = { stop.get() }, progress = progress)
+                if (rename) {
+                    progress.add(1)
+                } else {
+                    // Skipped files and renames add no bytes, so the bar is brought up to this file's size.
+                    val missing = (sizes[f] ?: 0L) - (progress.done - before)
+                    if (missing > 0) progress.add(missing)
+                }
+                result
             }
             ui.post {
                 box?.end()
@@ -1323,8 +1356,7 @@ class FileExplorer(
         lastUndo = null
         when (undo) {
             is UndoBatch.Trashed -> work({
-                val root = trashRoot()
-                for (item in undo.items) ExplorerTrash.restore(item, root)
+                for (item in undo.items) ExplorerTrash.restore(item, File(item.root))
             }) { toast("Restored from Trash") }
             is UndoBatch.Moved -> work({
                 for ((orig, current) in undo.moves) {
@@ -1339,8 +1371,8 @@ class FileExplorer(
 
     /** Opens the Trash viewer dialog with Restore and Empty Trash actions. */
     fun openTrash() {
-        val root = trashRoot()
-        val trashed = ExplorerTrash.list(root)
+        val roots = TrashRoots.all(activity)
+        val trashed = ExplorerTrash.listAll(roots)
         if (trashed.isEmpty()) {
             toast("Trash is empty.")
             return
@@ -1356,12 +1388,12 @@ class FileExplorer(
                     .setTitle(item.name)
                     .setMessage("Original folder: ${item.originalPath.substringBeforeLast('/')}")
                     .setPositiveButton("Restore") { _, _ ->
-                        work({ ExplorerTrash.restore(item, root) }) { restored ->
+                        work({ ExplorerTrash.restore(item, File(item.root)) }) { restored ->
                             toast("Restored ${restored.name}")
                         }
                     }
                     .setNeutralButton("Delete permanently") { _, _ ->
-                        work({ ExplorerTrash.deleteFromTrash(item, root) }) { toast("Deleted permanently") }
+                        work({ ExplorerTrash.deleteFromTrash(item, File(item.root)) }) { toast("Deleted permanently") }
                     }
                     .setNegativeButton("Cancel", null)
                     .show().also { AppTheme.styleDialog(it, activity) }
@@ -1371,7 +1403,7 @@ class FileExplorer(
                     .setTitle("Empty Trash?")
                     .setMessage("Permanently remove ${trashed.size} items from Trash?")
                     .setPositiveButton("Empty") { _, _ ->
-                        work({ ExplorerTrash.empty(root) }) { count -> toast("Removed $count items") }
+                        work({ ExplorerTrash.emptyAll(roots) }) { count -> toast("Removed $count items") }
                     }
                     .setNegativeButton("Cancel", null)
                     .show().also { AppTheme.styleDialog(it, activity) }
