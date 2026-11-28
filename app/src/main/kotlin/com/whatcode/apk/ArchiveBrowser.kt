@@ -165,8 +165,9 @@ object ArchiveBrowser {
      * safety and the [limits] (see [BombLimits]), and checks there is room on the disk before it starts. When a file is
      * already there, [onClash] is asked (and may answer for all the rest), or without it [clashMode] decides. [progress]
      * counts the bytes written and names the file it is at. An entry whose path would lead outside [destDir] is left
-     * out and counted in [ExtractSummary.blocked], and the rest is extracted. Each file is written under a temporary
-     * name and renamed when it is whole, so a stop or a failure never leaves half a file, nor damages one that was
+     * out and counted in [ExtractSummary.blocked], and the rest is extracted. A new file is written straight into place
+     * and deleted again if the job stops or fails; a file that replaces another is written under a temporary name and
+     * renamed when it is whole, so a stop or a failure never leaves half a file, nor damages one that was
      * being replaced. A failure while writing stops it and is returned in the summary, with what was already
      * extracted left in place.
      */
@@ -180,8 +181,10 @@ object ArchiveBrowser {
         onClash: ((ClashQuery) -> ClashAnswer)? = null,
         progress: JobProgress? = null,
     ): ExtractSummary {
+        val destExisted = destDir.isDirectory
         destDir.mkdirs()
         val destPath = destDir.canonicalFile.toPath()
+        val destStr = destPath.toString()
         val sub = onlySubPath?.let(::cleanEntryPath)
         var filesOut = 0
         var totalBytes = 0L
@@ -241,9 +244,18 @@ object ArchiveBrowser {
             progress?.setTotal(declaredSum)
 
             val checkedDirs = HashSet<String>()
+            // Folders this run made itself: nothing can be in them yet, so a file going in needs no look at the disk.
+            val freshDirs = HashSet<String>().also { if (!destExisted) it.add(destStr) }
+            // Names already written into those folders (lower case, as shared storage ignores case), to catch a twin.
+            val written = HashSet<String>()
             fun ensureDir(dir: File) {
                 if (!checkedDirs.add(dir.path)) return
-                if (!dir.isDirectory && !dir.mkdirs()) throw IOException("Couldn't create folder ${dir.name}")
+                if (!dir.isDirectory) {
+                    val parent = dir.parentFile
+                    if (parent != null && dir.path != destStr && parent.path.startsWith(destStr)) ensureDir(parent)
+                    if (!dir.mkdir() && !dir.isDirectory) throw IOException("Couldn't create folder ${dir.name}")
+                    freshDirs.add(dir.path)
+                }
                 // A link inside the folder must not lead out of it, so each new folder is looked at once for real.
                 if (!dir.canonicalFile.toPath().startsWith(destPath)) throw SecurityException("Blocked unsafe folder: ${dir.name}")
             }
@@ -260,10 +272,14 @@ object ArchiveBrowser {
                     ensureDir(rawOut)
                     continue
                 }
-                ensureDir(rawOut.parentFile ?: destDir)
+                val parent = rawOut.parentFile ?: destDir
+                ensureDir(parent)
                 progress?.current = relPath
                 var target: File? = rawOut
-                if (rawOut.exists() || Files.isSymbolicLink(rawOut.toPath())) {
+                var replacing = false
+                // In a folder made by this run nothing can be there yet, so the disk isn't asked (a repeated name is).
+                val untouched = parent.path in freshDirs && written.add(relPath.lowercase(Locale.ROOT))
+                if (!untouched && (rawOut.exists() || Files.isSymbolicLink(rawOut.toPath()))) {
                     val action = when {
                         rawOut.isDirectory -> ClashAction.SKIP
                         sticky != null -> sticky!!
@@ -285,7 +301,10 @@ object ArchiveBrowser {
                         }
                         ClashAction.SKIP -> target = null
                         ClashAction.RENAME -> target = uniqueName(rawOut)
-                        ClashAction.REPLACE -> if (Files.isSymbolicLink(rawOut.toPath())) rawOut.delete()
+                        ClashAction.REPLACE -> {
+                            replacing = true
+                            if (Files.isSymbolicLink(rawOut.toPath())) rawOut.delete()
+                        }
                     }
                 }
                 if (target == null) {
@@ -294,8 +313,10 @@ object ArchiveBrowser {
                     continue
                 }
                 var entryBytes = 0L
-                // Written beside its final place under a short hidden name, then renamed once whole.
-                val partial = File(target.parentFile ?: destDir, ".wc${System.nanoTime()}.part")
+                // A new file is written where it belongs and removed again if the job stops or fails. Only a file that
+                // replaces another goes under a short hidden name and is renamed once whole, so the old one is never
+                // damaged. (A rename per file is slow on shared storage, so it is not paid for new files.)
+                val partial = if (replacing) File(target.parentFile ?: destDir, ".wc${System.nanoTime()}.part") else target
                 try {
                     zip.getInputStream(entry).use { input ->
                         FileOutputStream(partial).use { output ->
@@ -322,10 +343,12 @@ object ArchiveBrowser {
                     }
                     if (!stopped) {
                         if (entry.time > 0) partial.setLastModified(entry.time)
-                        try {
-                            Files.move(partial.toPath(), target.toPath(), StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE)
-                        } catch (_: IOException) {
-                            Files.move(partial.toPath(), target.toPath(), StandardCopyOption.REPLACE_EXISTING)
+                        if (replacing) {
+                            try {
+                                Files.move(partial.toPath(), target.toPath(), StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE)
+                            } catch (_: IOException) {
+                                Files.move(partial.toPath(), target.toPath(), StandardCopyOption.REPLACE_EXISTING)
+                            }
                         }
                     }
                 } catch (e: SecurityException) {
