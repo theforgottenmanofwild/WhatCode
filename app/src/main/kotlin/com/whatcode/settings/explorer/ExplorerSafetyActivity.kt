@@ -4,6 +4,7 @@ import android.view.ViewGroup
 import android.widget.LinearLayout
 import android.widget.Toast
 import com.whatcode.explorer.ExplorerSettings
+import com.whatcode.explorer.TrashRoots
 import com.whatcode.explorer.logic.ExplorerSort
 import com.whatcode.explorer.logic.ExplorerTrash
 import com.whatcode.ui.AppTheme
@@ -15,7 +16,7 @@ class ExplorerSafetyActivity : SettingsPage("Safety") {
 
     private val settings by lazy { ExplorerSettings(this) }
 
-    private fun trashRoot(): File = File(filesDir, "trash")
+    private fun trashRoots(): List<File> = TrashRoots.all(this)
 
     override fun render() {
         content.removeAllViews()
@@ -29,7 +30,7 @@ class ExplorerSafetyActivity : SettingsPage("Safety") {
             "Ask before deleting", settings.confirmDelete,
             note = "Shows a confirmation before deleting or moving to Trash.",
         ) { settings.confirmDelete = it }
-        val trashed = ExplorerTrash.list(trashRoot())
+        val trashed = ExplorerTrash.listAll(trashRoots())
         val totalBytes = trashed.sumOf { it.size }
         val trashNote = if (trashed.isEmpty()) "Trash is empty." else "${trashed.size} items (${ExplorerSort.sizeLabel(totalBytes, decimal = false)})"
         content.addView(
@@ -39,7 +40,7 @@ class ExplorerSafetyActivity : SettingsPage("Safety") {
                     .setTitle("Empty Trash?")
                     .setMessage("Permanently remove ${trashed.size} items from Trash? This can't be undone.")
                     .setPositiveButton("Empty") { _, _ ->
-                        val removed = ExplorerTrash.empty(trashRoot())
+                        val removed = ExplorerTrash.emptyAll(trashRoots())
                         Toast.makeText(this, "Removed $removed items", Toast.LENGTH_SHORT).show()
                         render()
                     }

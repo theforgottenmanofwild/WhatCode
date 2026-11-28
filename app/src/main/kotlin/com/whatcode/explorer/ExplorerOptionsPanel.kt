@@ -166,7 +166,7 @@ internal class ExplorerOptionsPanel(
             )
         }
         val settings = ExplorerSettings(activity)
-        val trashCount = ExplorerTrash.list(File(activity.filesDir, "trash")).size
+        val trashCount = ExplorerTrash.listAll(TrashRoots.all(activity)).size
         row(ExplorerAction.OPEN, "Open")
         row(ExplorerAction.OPEN_FOLDER, "Open folder")
         row(ExplorerAction.FIND_FILE, "Find file")

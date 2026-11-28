@@ -7,8 +7,11 @@ import java.nio.file.Files
 import java.util.UUID
 
 /**
- * Pure JVM Trash store: moves deleted files and folders into [trashRoot] while recording their original path so they
- * can be browsed, restored, undone after delete, or emptied permanently. No Android here (unit tested).
+ * Pure JVM Trash store: moves deleted files and folders into a trash folder while recording their original path so
+ * they can be browsed, restored, undone after delete, or emptied permanently. There is one trash folder per storage
+ * volume ([TRASH_FOLDER] at its top, so a delete is a rename and never a copy) and an app-private one for what is
+ * on no volume or where the volume's folder can't be made; [rootFor] picks, [listAll] puts them together. No Android
+ * here (unit tested).
  */
 object ExplorerTrash {
 
@@ -19,9 +22,49 @@ object ExplorerTrash {
         val isDir: Boolean,
         val size: Long,
         val deletedAt: Long,
+        /** The trash folder that holds it (where [list] found it, or [moveToTrash] put it). */
+        val root: String = "",
     )
 
+    /** The hidden folder at the top of a storage volume that holds that volume's Trash. */
+    const val TRASH_FOLDER = ".WhatCodeTrash"
+
     private const val INDEX_FILE = "trash_index.tsv"
+
+    /**
+     * The trash folder for [source]: [TRASH_FOLDER] on the volume (one of [volumes]) that holds it, so moving there
+     * is only a rename, or [privateRoot] when it is on none of them, is inside a trash folder itself, or the folder
+     * can't be made or written to. A `.nomedia` file keeps gallery and music apps out of it.
+     */
+    fun rootFor(source: File, volumes: List<File>, privateRoot: File): File {
+        val path = ExplorerPaths.normalize(source.absolutePath)
+        val volume = volumes
+            .filter { ExplorerPaths.isInside(path, ExplorerPaths.normalize(it.path)) }
+            .maxByOrNull { ExplorerPaths.normalize(it.path).length }
+            ?: return privateRoot
+        val trash = File(volume, TRASH_FOLDER)
+        if (ExplorerPaths.isInside(path, ExplorerPaths.normalize(trash.path))) return privateRoot
+        return try {
+            if (!trash.isDirectory && !trash.mkdirs()) return privateRoot
+            if (!trash.canWrite()) return privateRoot
+            val marker = File(trash, ".nomedia")
+            if (!marker.exists()) marker.createNewFile()
+            trash
+        } catch (_: Exception) {
+            privateRoot
+        }
+    }
+
+    /** Every trash folder that exists: the ones on [volumes] and [privateRoot]. */
+    fun roots(volumes: List<File>, privateRoot: File): List<File> =
+        (volumes.map { File(it, TRASH_FOLDER) }.filter { it.isDirectory } + privateRoot).distinctBy { it.absolutePath }
+
+    /** What is in all of [roots], newest first. */
+    fun listAll(roots: List<File>): List<TrashItem> =
+        roots.flatMap { list(it) }.sortedByDescending { it.deletedAt }
+
+    /** Empties all of [roots]. Returns how many items were removed. */
+    fun emptyAll(roots: List<File>): Int = roots.sumOf { empty(it) }
 
     fun list(trashRoot: File): List<TrashItem> {
         val index = File(trashRoot, INDEX_FILE)
@@ -41,39 +84,53 @@ object ExplorerTrash {
                     isDir = parts[3] == "1",
                     size = parts[4].toLongOrNull() ?: 0L,
                     deletedAt = parts[5].toLongOrNull() ?: 0L,
+                    root = trashRoot.path,
                 )
             )
         }
         return items.sortedByDescending { it.deletedAt }
     }
 
-    /** Moves [source] into [trashRoot] and records metadata for restoring or undoing later. */
-    fun moveToTrash(source: File, trashRoot: File, now: Long = System.currentTimeMillis()): TrashItem {
+    /**
+     * Moves [source] into [trashRoot] and records metadata for restoring or undoing later. The record is written
+     * before the move, so a crash in between can't leave something in Trash that is not listed. On the same volume the
+     * move is a rename; otherwise it is copied (stopping at once when [cancelled]) and the original deleted.
+     */
+    fun moveToTrash(
+        source: File,
+        trashRoot: File,
+        now: Long = System.currentTimeMillis(),
+        cancelled: () -> Boolean = { false },
+    ): TrashItem {
         val isLink = Files.isSymbolicLink(source.toPath())
         if (!isLink && !source.exists()) throw FileOpException("${source.name} is no longer there")
         if (!trashRoot.exists() && !trashRoot.mkdirs()) throw FileOpException("Couldn't open Trash folder")
         val id = "${now}_${UUID.randomUUID().toString().take(8)}"
         val stored = File(trashRoot, id)
         val isDir = !isLink && source.isDirectory
-        val size = if (isDir) FileOps.measure(source)?.bytes ?: 0L else if (!isLink) source.length() else 0L
-
-        if (!source.renameTo(stored)) {
-            if (isLink) {
-                Files.copy(source.toPath(), stored.toPath(), java.nio.file.LinkOption.NOFOLLOW_LINKS)
-                source.delete()
-            } else {
-                val moved = FileOps.copy(source, trashRoot, FileOps.Clash.KEEP_BOTH)
-                    ?: throw FileOpException("Couldn't move ${source.name} to Trash")
-                if (!moved.renameTo(stored)) {
-                    FileOps.delete(moved)
-                    throw FileOpException("Couldn't move ${source.name} to Trash")
+        val size = if (isDir) FileOps.measure(source, cancelled)?.bytes ?: throw FileOpException("Cancelled") else if (!isLink) source.length() else 0L
+        val item = TrashItem(id, ExplorerPaths.normalize(source.path), source.name, isDir, size, now, trashRoot.path)
+        val before = list(trashRoot)
+        writeIndex(trashRoot, before + item)
+        try {
+            if (!source.renameTo(stored)) {
+                if (isLink) {
+                    Files.copy(source.toPath(), stored.toPath(), java.nio.file.LinkOption.NOFOLLOW_LINKS)
+                    source.delete()
+                } else {
+                    val moved = FileOps.copy(source, trashRoot, FileOps.Clash.KEEP_BOTH, cancelled)
+                        ?: throw FileOpException("Couldn't move ${source.name} to Trash")
+                    if (!moved.renameTo(stored)) {
+                        FileOps.delete(moved)
+                        throw FileOpException("Couldn't move ${source.name} to Trash")
+                    }
+                    FileOps.delete(source)
                 }
-                FileOps.delete(source)
             }
+        } catch (e: Exception) {
+            writeIndex(trashRoot, before)
+            throw e
         }
-        val item = TrashItem(id, ExplorerPaths.normalize(source.path), source.name, isDir, size, now)
-        val updated = list(trashRoot) + item
-        writeIndex(trashRoot, updated)
         return item
     }
 
@@ -158,7 +215,15 @@ object ExplorerTrash {
         val text = items.joinToString("\n") {
             "${it.id}\t${escape(it.originalPath)}\t${escape(it.name)}\t${if (it.isDir) "1" else "0"}\t${it.size}\t${it.deletedAt}"
         }
-        File(trashRoot, INDEX_FILE).writeText(text, Charsets.UTF_8)
+        val index = File(trashRoot, INDEX_FILE)
+        val temp = File(trashRoot, "$INDEX_FILE.tmp")
+        temp.writeText(text, Charsets.UTF_8)
+        try {
+            Files.move(temp.toPath(), index.toPath(), java.nio.file.StandardCopyOption.REPLACE_EXISTING, java.nio.file.StandardCopyOption.ATOMIC_MOVE)
+        } catch (_: Exception) {
+            index.writeText(text, Charsets.UTF_8)
+            temp.delete()
+        }
     }
 
     private fun escape(s: String): String =
