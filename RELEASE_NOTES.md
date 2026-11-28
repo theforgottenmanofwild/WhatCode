@@ -19,6 +19,7 @@
 - **Hide** button on extract, copy, move and compress boxes ([`1e8e887`](https://github.com/theforgottenmanofwild/WhatCode/commit/1e8e887ae5328a357010f302790fd99171fa2eaa), [`8bc8fe3`](https://github.com/theforgottenmanofwild/WhatCode/commit/8bc8fe34d8e16f1dd6cfb9706ff8861037bb5599), [`e340504`](https://github.com/theforgottenmanofwild/WhatCode/commit/e3405049db3d76da2bb6d71c2a072130892ddb37))
 - **Keep the screen from turning off** choice in those boxes ([`1e8e887`](https://github.com/theforgottenmanofwild/WhatCode/commit/1e8e887ae5328a357010f302790fd99171fa2eaa))
 - Progress boxes name the file being worked on ([`1e8e887`](https://github.com/theforgottenmanofwild/WhatCode/commit/1e8e887ae5328a357010f302790fd99171fa2eaa), [`8bc8fe3`](https://github.com/theforgottenmanofwild/WhatCode/commit/8bc8fe34d8e16f1dd6cfb9706ff8861037bb5599), [`e340504`](https://github.com/theforgottenmanofwild/WhatCode/commit/e3405049db3d76da2bb6d71c2a072130892ddb37))
+- **Move to Trash** action in the row menu, apart from **Delete** ([`6eef128`](https://github.com/theforgottenmanofwild/WhatCode/commit/6eef128cb6ecaa630c92ed5640587e5930efd181))
 
 ## 🚀 Improved
 
@@ -30,6 +31,7 @@
 - Trash is a hidden `.WhatCodeTrash` folder on each storage ([`33b0796`](https://github.com/theforgottenmanofwild/WhatCode/commit/33b0796b882f6357d48257e334e38f21278d055a), [`e340504`](https://github.com/theforgottenmanofwild/WhatCode/commit/e3405049db3d76da2bb6d71c2a072130892ddb37))
 - **Archive size limit** and **Archive entry limit** now default to **No limit** ([`8bc8fe3`](https://github.com/theforgottenmanofwild/WhatCode/commit/8bc8fe34d8e16f1dd6cfb9706ff8861037bb5599))
 - Zip bombs are caught by unpack ratio and free space ([`8bc8fe3`](https://github.com/theforgottenmanofwild/WhatCode/commit/8bc8fe34d8e16f1dd6cfb9706ff8861037bb5599))
+- **Delete** now always removes items permanently ([`6eef128`](https://github.com/theforgottenmanofwild/WhatCode/commit/6eef128cb6ecaa630c92ed5640587e5930efd181))
 
 ## 🧩 Bug fixes
 
@@ -46,6 +48,7 @@
 ## 🧹 Removed
 
 - The **If a file already exists** choice in the Extract box ([`8bc8fe3`](https://github.com/theforgottenmanofwild/WhatCode/commit/8bc8fe34d8e16f1dd6cfb9706ff8861037bb5599))
+- The **Move deleted items to Trash** setting, replaced by the two actions ([`6eef128`](https://github.com/theforgottenmanofwild/WhatCode/commit/6eef128cb6ecaa630c92ed5640587e5930efd181))
 
 ## 🔧 Under the hood
 
