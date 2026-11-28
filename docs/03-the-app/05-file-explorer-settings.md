@@ -50,14 +50,15 @@ When a file goes to another app, that app is given the right to read that one fi
 
 ## Safety
 
-- **Move deleted items to Trash**: on by default, moves deleted items to Trash so **Undo** or **Trash** can bring them back. Off deletes permanently. Each storage volume keeps its own hidden `.WhatCodeTrash` folder at its top, so deleting is instant; the app keeps a private one for anything that is on no volume.
 - **Ask before deleting**: on (as at first) asks before a file or folder is deleted or moved to Trash. Off acts at once.
 - **Empty Trash**: permanently clears everything currently in Trash, on every storage.
+
+**Move to Trash** and **Delete** are two separate actions in the row menu: **Move to Trash** keeps the item so **Undo** or **Trash** can bring it back, and **Delete** removes it permanently. Each storage volume keeps its own hidden `.WhatCodeTrash` folder at its top, so moving to Trash is instant; the app keeps a private one for anything that is on no volume.
 - **When a name is taken**: what **Paste here** does when the folder already has the same name. **Ask each time** (as at first), **Keep both, adding a number to the new one**, **Replace the one that is there** or **Skip it**.
 
 ## Row menu
 
-Each action of the menu of a row has a switch and two arrows: **Rename**, **Copy**, **Move**, **Delete**, **Share**, **Properties**, **Copy path**, **Open with**, **Open in large-file viewer**, **Hex viewer**, **Bookmark**, **Compress to ZIP**, **APK info**, **Install**, **Browse contents** and **Extract**. A switch that is off hides the action, and the arrows move it up or down. The last action that is on can't be turned off, so the menu is never empty. **Share**, **Open with**, **Open in large-file viewer** and **Hex viewer** are for files only, **APK info** and **Install** appear only on `.apk` files, and **Browse contents** and **Extract** appear on `.apk`, `.zip`, `.jar` and `.aar` archives.
+Each action of the menu of a row has a switch and two arrows: **Rename**, **Copy**, **Move**, **Delete**, **Move to Trash**, **Share**, **Properties**, **Copy path**, **Open with**, **Open in large-file viewer**, **Hex viewer**, **Bookmark**, **Compress to ZIP**, **APK info**, **Install**, **Browse contents** and **Extract**. A switch that is off hides the action, and the arrows move it up or down. The last action that is on can't be turned off, so the menu is never empty. **Share**, **Open with**, **Open in large-file viewer** and **Hex viewer** are for files only, **APK info** and **Install** appear only on `.apk` files, and **Browse contents** and **Extract** appear on `.apk`, `.zip`, `.jar` and `.aar` archives.
 
 The same order is used for the **Actions** of a selection, which only has the actions that work on many things.
 

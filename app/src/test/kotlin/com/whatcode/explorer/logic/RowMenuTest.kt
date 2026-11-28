@@ -50,8 +50,8 @@ class RowMenuTest {
     @Test
     fun aSelectionOfManyOnlyGetsWhatWorksOnMany() {
         val all = RowMenu.DEFAULT
-        assertEquals(listOf(Action.COPY, Action.MOVE, Action.DELETE, Action.SHARE, Action.COMPRESS), RowMenu.actionsFor(all, 3, 0))
-        assertEquals(listOf(Action.COPY, Action.MOVE, Action.DELETE, Action.COMPRESS), RowMenu.actionsFor(all, 3, 1))
+        assertEquals(listOf(Action.COPY, Action.MOVE, Action.DELETE, Action.TRASH, Action.SHARE, Action.COMPRESS), RowMenu.actionsFor(all, 3, 0))
+        assertEquals(listOf(Action.COPY, Action.MOVE, Action.DELETE, Action.TRASH, Action.COMPRESS), RowMenu.actionsFor(all, 3, 1))
         assertEquals(emptyList<Action>(), RowMenu.actionsFor(all, 0, 0))
     }
 
@@ -66,6 +66,21 @@ class RowMenuTest {
         assertEquals(Action.values().filter { !it.apkOnly && !it.archiveOnly }, RowMenu.actionsFor(RowMenu.DEFAULT, 1, 0))
         assertEquals(Action.values().filter { !it.apkOnly }, RowMenu.actionsFor(RowMenu.DEFAULT, 1, 0, isApk = false, isArchive = true))
         assertEquals(Action.values().toList(), RowMenu.actionsFor(RowMenu.DEFAULT, 1, 0, isApk = true))
+    }
+
+    @Test
+    fun deleteAndMoveToTrashAreSeparateActionsThatCanBeHiddenApart() {
+        assertEquals("Delete", Action.DELETE.label)
+        assertEquals("Move to Trash", Action.TRASH.label)
+        val noDelete = RowMenu.actionsFor(RowMenu.parse("-delete"), 1, 0)
+        assertFalse(Action.DELETE in noDelete)
+        assertTrue(Action.TRASH in noDelete)
+        val noTrash = RowMenu.actionsFor(RowMenu.parse("-trash"), 2, 0)
+        assertTrue(Action.DELETE in noTrash)
+        assertFalse(Action.TRASH in noTrash)
+        // Both work on a selection of many.
+        assertTrue(Action.DELETE in RowMenu.actionsFor(RowMenu.DEFAULT, 3, 1))
+        assertTrue(Action.TRASH in RowMenu.actionsFor(RowMenu.DEFAULT, 3, 1))
     }
 
     @Test

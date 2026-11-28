@@ -20,6 +20,7 @@ object RowMenu {
         COPY("copy", "Copy"),
         MOVE("move", "Move"),
         DELETE("delete", "Delete"),
+        TRASH("trash", "Move to Trash"),
         SHARE("share", "Share", forFolders = false),
         PROPERTIES("properties", "Properties"),
         COPY_PATH("copy_path", "Copy path"),
@@ -35,7 +36,7 @@ object RowMenu {
         ;
 
         /** True when the action can be done on a selection of more than one thing. */
-        val forMany: Boolean get() = this == COPY || this == MOVE || this == DELETE || this == SHARE || this == COMPRESS
+        val forMany: Boolean get() = this == COPY || this == MOVE || this == DELETE || this == TRASH || this == SHARE || this == COMPRESS
     }
 
     /** One line of the menu's setting: an action and whether it shows. */

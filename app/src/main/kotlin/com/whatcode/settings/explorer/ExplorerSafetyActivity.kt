@@ -22,10 +22,7 @@ class ExplorerSafetyActivity : SettingsPage("Safety") {
         content.removeAllViews()
 
         content.addView(sectionTitle("DELETING AND TRASH"))
-        switchRow(
-            "Move deleted items to Trash", settings.useTrash,
-            note = "Deleted files can be restored from Trash or brought back with Undo. Off deletes permanently.",
-        ) { settings.useTrash = it }
+        content.addView(muted("Move to Trash and Delete are separate actions in the row menu. Trash can be restored or undone; Delete is permanent."))
         switchRow(
             "Ask before deleting", settings.confirmDelete,
             note = "Shows a confirmation before deleting or moving to Trash.",
@@ -55,7 +52,7 @@ class ExplorerSafetyActivity : SettingsPage("Safety") {
         content.addView(muted("Used when a copy or a move is pasted into a folder that has the same name."))
 
         defaultsSection(
-            question = "Turn Trash on, ask before deleting, and ask what to do when a name is taken?",
+            question = "Ask before deleting, and ask what to do when a name is taken?",
             done = "Safety returned to default",
         ) { settings.resetSafety() }
     }

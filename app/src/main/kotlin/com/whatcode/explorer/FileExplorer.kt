@@ -1039,7 +1039,8 @@ class FileExplorer(
             RowMenu.Action.RENAME -> one?.let { rename(it) }
             RowMenu.Action.COPY -> hold(files, move = false)
             RowMenu.Action.MOVE -> hold(files, move = true)
-            RowMenu.Action.DELETE -> delete(chosen)
+            RowMenu.Action.DELETE -> delete(chosen, toTrash = false)
+            RowMenu.Action.TRASH -> delete(chosen, toTrash = true)
             RowMenu.Action.SHARE -> share(files)
             RowMenu.Action.PROPERTIES -> one?.let { PropertiesDialog.show(activity, File(it.path), options.decimalSizes) { p -> copyText(p) } }
             RowMenu.Action.COPY_PATH -> copyText(files.joinToString("\n") { it.absolutePath })
@@ -1180,8 +1181,9 @@ class FileExplorer(
         return done to null
     }
 
-    private fun delete(chosen: List<ExplorerSort.Entry>) {
-        val useTrash = settings.useTrash
+    /** Delete permanently, or move to Trash when [toTrash] (the row menu has a separate action for each). */
+    private fun delete(chosen: List<ExplorerSort.Entry>, toTrash: Boolean) {
+        val useTrash = toTrash
         val targets = chosen.map { File(it.path) }
         val run = {
             val stop = AtomicBoolean(false)

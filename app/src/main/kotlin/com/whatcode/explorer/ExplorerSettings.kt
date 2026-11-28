@@ -87,11 +87,6 @@ class ExplorerSettings(context: Context) {
         get() = read(KEY_OTHER_TAP, OtherTap.values(), OtherTap.MESSAGE)
         set(v) = prefs.edit().putString(KEY_OTHER_TAP, v.name).apply()
 
-    /** Move deleted items to Trash instead of deleting permanently. */
-    var useTrash: Boolean
-        get() = prefs.getBoolean(KEY_USE_TRASH, true)
-        set(v) = prefs.edit().putBoolean(KEY_USE_TRASH, v).apply()
-
     var showBookmarks: Boolean
         get() = prefs.getBoolean(KEY_SHOW_BOOKMARKS, true)
         set(v) = prefs.edit().putBoolean(KEY_SHOW_BOOKMARKS, v).apply()
@@ -121,7 +116,7 @@ class ExplorerSettings(context: Context) {
     fun resetTaps() = remove(listOf(KEY_MENU_BUTTON, KEY_LONG_PRESS, KEY_TEXT_TAP, KEY_OTHER_TAP))
 
     /** Puts the Safety page's choices back to their defaults. */
-    fun resetSafety() = remove(listOf(KEY_CONFIRM_DELETE, KEY_CLASH, KEY_USE_TRASH))
+    fun resetSafety() = remove(listOf(KEY_CONFIRM_DELETE, KEY_CLASH))
 
     /** Puts the Row menu page's choice back to its default: every action, in the usual order. */
     fun resetRowMenu() = remove(listOf(KEY_ROW_MENU))
@@ -161,7 +156,6 @@ class ExplorerSettings(context: Context) {
         const val KEY_CONFIRM_DELETE = "confirm_delete"
         const val KEY_CLASH = "paste_clash"
         const val KEY_ROW_MENU = "row_menu"
-        const val KEY_USE_TRASH = "use_trash"
         const val KEY_SHOW_BOOKMARKS = "show_bookmarks"
         const val KEY_SHOW_RECENT = "show_recent_files"
         const val KEY_SHOW_ROOTS = "show_storage_roots"
@@ -174,7 +168,7 @@ class ExplorerSettings(context: Context) {
         /** The on/off settings of this file, for the settings backup. */
         val FLAGS: Set<String> = setOf(
             KEY_PATH_BOX, KEY_PULL, KEY_BACK_UP, KEY_MENU_BUTTON, KEY_CONFIRM_DELETE,
-            KEY_USE_TRASH, KEY_SHOW_BOOKMARKS, KEY_SHOW_RECENT, KEY_SHOW_ROOTS,
+            KEY_SHOW_BOOKMARKS, KEY_SHOW_RECENT, KEY_SHOW_ROOTS,
         )
 
         /** The settings of this file that take one of a list of words, with the words, for the settings backup. */
