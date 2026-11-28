@@ -25,4 +25,11 @@ object IoPlan {
         val d = ExplorerSort.sizeLabel(done.coerceAtLeast(0), decimal = false)
         return if (total <= 0) d else "$d of ${ExplorerSort.sizeLabel(total, decimal = false)}"
     }
+
+    /** "3 of 12 items" (or "1 of 1 item"), or just the first part when the total is not known. */
+    fun describeItems(done: Long, total: Long): String {
+        val d = done.coerceAtLeast(0)
+        if (total <= 0) return if (d == 1L) "1 item" else "$d items"
+        return "${d.coerceAtMost(total)} of $total ${if (total == 1L) "item" else "items"}"
+    }
 }

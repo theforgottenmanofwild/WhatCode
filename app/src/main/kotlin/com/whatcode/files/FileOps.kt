@@ -110,12 +110,13 @@ object FileOps {
 
     /**
      * Deletes [file], and everything inside it if it is a folder. A link is removed, never what it points to, and
-     * that holds for a link inside a folder as much as for [file] itself.
+     * that holds for a link inside a folder as much as for [file] itself. [progress] counts each file and folder
+     * deleted (in items) and names the one it is at.
      */
-    fun delete(file: File, cancelled: () -> Boolean = { false }) {
+    fun delete(file: File, cancelled: () -> Boolean = { false }, progress: JobProgress? = null) {
         if (cancelled()) throw FileOpException("Cancelled")
         if (!Files.isSymbolicLink(file.toPath()) && !file.exists()) return
-        if (!deleteTree(file, cancelled)) {
+        if (!deleteTree(file, cancelled, progress)) {
             if (cancelled()) throw FileOpException("Cancelled")
             throw FileOpException(if (file.isDirectory) "Couldn't delete everything in ${file.name}" else "Couldn't delete ${file.name}")
         }
@@ -130,6 +131,7 @@ object FileOps {
         destDir: File,
         clash: Clash = Clash.KEEP_BOTH,
         cancelled: () -> Boolean = { false },
+        progress: JobProgress? = null,
     ): File? {
         if (cancelled()) throw FileOpException("Cancelled")
         checkInto(source, destDir, "copied", followLink = true)
@@ -137,11 +139,11 @@ object FileOps {
         if (exists(taken) && clash != Clash.KEEP_BOTH && !sameFile(taken, source)) {
             if (clash == Clash.SKIP) return null
             replaceGuard(source, destDir)
-            return replace(taken) { copy(source, destDir, Clash.KEEP_BOTH, cancelled)!! }
+            return replace(taken) { copy(source, destDir, Clash.KEEP_BOTH, cancelled, progress)!! }
         }
         val target = File(destDir, FileNames.unique(source.name, source.isDirectory) { File(destDir, it).exists() })
         try {
-            copyTree(source, target, top = true, cancelled = cancelled)
+            copyTree(source, target, top = true, cancelled = cancelled, progress = progress)
         } catch (e: FileOpException) {
             deleteTree(target)
             throw e
@@ -161,6 +163,7 @@ object FileOps {
         destDir: File,
         clash: Clash = Clash.KEEP_BOTH,
         cancelled: () -> Boolean = { false },
+        progress: JobProgress? = null,
     ): File? {
         if (cancelled()) throw FileOpException("Cancelled")
         if (source.parentFile?.absolutePath == destDir.absolutePath) return source
@@ -169,11 +172,14 @@ object FileOps {
         if (exists(taken) && clash != Clash.KEEP_BOTH && !sameFile(taken, source)) {
             if (clash == Clash.SKIP) return null
             replaceGuard(source, destDir)
-            return replace(taken) { move(source, destDir, Clash.KEEP_BOTH, cancelled)!! }
+            return replace(taken) { move(source, destDir, Clash.KEEP_BOTH, cancelled, progress)!! }
         }
         val target = File(destDir, FileNames.unique(source.name, source.isDirectory) { File(destDir, it).exists() })
-        if (source.renameTo(target)) return target
-        val copied = copy(source, destDir, Clash.KEEP_BOTH, cancelled)!!
+        if (source.renameTo(target)) {
+            progress?.current = source.name
+            return target
+        }
+        val copied = copy(source, destDir, Clash.KEEP_BOTH, cancelled, progress)!!
         if (!deleteTree(source)) {
             throw FileOpException("${source.name} was copied, but the original couldn't be deleted")
         }
@@ -241,6 +247,16 @@ object FileOps {
         return Size(bytes, files, folders)
     }
 
+    /**
+     * How many things [delete] counts in its progress for [file]: every file and folder inside it, and the folder
+     * itself. Null when [cancelled] says so while counting.
+     */
+    fun countForDelete(file: File, cancelled: () -> Boolean = { false }): Long? {
+        val size = measure(file, cancelled) ?: return null
+        val own = if (!Files.isSymbolicLink(file.toPath()) && file.isDirectory) 1 else 0
+        return size.files.toLong() + size.folders + own
+    }
+
     private fun target(dir: File, name: String): File {
         FileNames.problem(name)?.let { throw FileOpException(it) }
         if (!dir.isDirectory) throw FileOpException("${dir.name} is not a folder")
@@ -269,17 +285,20 @@ object FileOps {
         path.canonicalFile.toPath().startsWith(folder.canonicalFile.toPath())
 
     /** Deletes [file] and what is inside it, leaving what a link points to alone. False if something is left. */
-    private fun deleteTree(file: File, cancelled: () -> Boolean = { false }): Boolean {
+    private fun deleteTree(file: File, cancelled: () -> Boolean = { false }, progress: JobProgress? = null): Boolean {
         if (cancelled()) return false
         var all = true
         if (!Files.isSymbolicLink(file.toPath()) && file.isDirectory) {
             val kids = file.listFiles()
             if (kids == null) all = false else for (kid in kids) {
                 if (cancelled()) return false
-                if (!deleteTree(kid, cancelled)) all = false
+                if (!deleteTree(kid, cancelled, progress)) all = false
             }
         }
-        return (file.delete() || !file.exists()) && all
+        progress?.current = file.name
+        val gone = file.delete() || !file.exists()
+        progress?.add(1)
+        return gone && all
     }
 
     /**
@@ -287,7 +306,13 @@ object FileOps {
      * loop can't make the copy go on and what it points to is not copied by accident. The [top] source is read as
      * what it points to when it is a link. Files and folders keep their date.
      */
-    private fun copyTree(source: File, target: File, top: Boolean, cancelled: () -> Boolean = { false }) {
+    private fun copyTree(
+        source: File,
+        target: File,
+        top: Boolean,
+        cancelled: () -> Boolean = { false },
+        progress: JobProgress? = null,
+    ) {
         if (cancelled()) throw FileOpException("Cancelled")
         val path = source.toPath()
         if (!top && Files.isSymbolicLink(path)) {
@@ -297,9 +322,10 @@ object FileOps {
         if (source.isDirectory) {
             if (!target.mkdir()) throw FileOpException("Couldn't create ${target.name}")
             val kids = source.listFiles() ?: throw FileOpException("Couldn't read ${source.name}")
-            for (kid in kids) copyTree(kid, File(target, kid.name), top = false, cancelled = cancelled)
+            for (kid in kids) copyTree(kid, File(target, kid.name), top = false, cancelled = cancelled, progress = progress)
         } else {
-            val buf = ByteArray(32 * 1024)
+            val buf = ByteArray(64 * 1024)
+            progress?.current = source.name
             source.inputStream().use { input ->
                 target.outputStream().use { output ->
                     while (true) {
@@ -307,6 +333,7 @@ object FileOps {
                         val n = input.read(buf)
                         if (n < 0) break
                         output.write(buf, 0, n)
+                        progress?.add(n.toLong())
                     }
                 }
             }
