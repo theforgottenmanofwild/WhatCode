@@ -12,6 +12,8 @@ import java.io.IOException
 import java.net.HttpURLConnection
 import java.net.URL
 import java.security.MessageDigest
+import java.text.DateFormat
+import java.util.Date
 import java.util.Locale
 
 enum class Channel(val label: String) { STABLE("stable"), NIGHTLY("nightly") }
@@ -35,6 +37,52 @@ data class Pending(val channel: Channel, val versionName: String, val build: Int
 
 /** The published description of a release, for the "What's new" page. */
 data class ReleaseInfo(val title: String, val notes: String)
+
+/** GitHub's API says its request limit is used up. [resetAt] is when it resets (epoch milliseconds), or 0 if unknown. */
+class RateLimitedException(val resetAt: Long) : IOException(describe(resetAt)) {
+    private companion object {
+        fun describe(resetAt: Long): String {
+            if (resetAt <= 0L) return "GitHub's request limit is used up. Try again in a little while."
+            val time = DateFormat.getTimeInstance(DateFormat.SHORT).format(Date(resetAt))
+            return "GitHub's request limit is used up. It resets at $time."
+        }
+    }
+}
+
+private val NIGHTLY_NAME = Regex("""(\d+(?:\.\d+)*-nightly\.(\d+))""")
+
+/**
+ * Reads the newest build of [channel] from the public release feed (github.com/owner/name/releases.atom).
+ * The feed has no sizes or checksums-by-link, so the download links are built from the fixed file names the
+ * release workflows use. Release notes are left empty. Returns null if the feed has no matching release.
+ */
+internal fun releaseFromFeed(feed: String, repo: String, channel: Channel): Release? {
+    val nightly = channel == Channel.NIGHTLY
+    for (entry in Regex("(?s)<entry>(.*?)</entry>").findAll(feed)) {
+        val body = entry.groupValues[1]
+        val tag = Regex("""<link[^>]*href="[^"]*/releases/tag/([^"]+)"""").find(body)?.groupValues?.get(1) ?: continue
+        val title = Regex("(?s)<title>(.*?)</title>").find(body)?.groupValues?.get(1)?.trim().orEmpty()
+
+        val version: String
+        val build: Int
+        val apkName: String
+        if (nightly) {
+            if (tag != "nightly") continue
+            val m = NIGHTLY_NAME.find(title) ?: continue
+            version = m.groupValues[1]
+            build = m.groupValues[2].toInt()
+            apkName = "WhatCode-nightly.apk"
+        } else {
+            val m = Regex("""v(\d+(?:\.\d+)*)""").matchEntire(tag) ?: continue
+            version = m.groupValues[1]
+            build = -1
+            apkName = "WhatCode.apk"
+        }
+        val base = "https://github.com/$repo/releases/download/$tag"
+        return Release(channel, version, build, "$base/$apkName", "$base/$apkName.sha256", -1L)
+    }
+    return null
+}
 
 /**
  * Update logic without any UI: finds the newest build on the app's own channel,
@@ -124,9 +172,26 @@ class Updater(context: Context) {
 
     // -------------------------------------------------------------- finding updates
 
-    /** Newest release on this app's channel, or null if none is published. Blocks; call off the main thread. */
+    /**
+     * Newest release on this app's channel, or null if none is published. Blocks; call off the main thread.
+     * When GitHub's API refuses because its request limit is used up, the public release feed on github.com
+     * is used instead (it has no such limit, but carries no release notes).
+     */
     fun fetchLatest(): Release? {
         val repo = repo ?: throw IOException("Updates are not set up in this build")
+        return try {
+            fetchFromApi(repo)
+        } catch (limited: RateLimitedException) {
+            val fromFeed = try {
+                getText("https://github.com/$repo/releases.atom", api = false)?.let { releaseFromFeed(it, repo, channel) }
+            } catch (_: Exception) {
+                null
+            }
+            fromFeed ?: throw limited
+        }
+    }
+
+    private fun fetchFromApi(repo: String): Release? {
         val nightly = channel == Channel.NIGHTLY
         val url = if (nightly) {
             "https://api.github.com/repos/$repo/releases/tags/nightly"
@@ -152,7 +217,7 @@ class Updater(context: Context) {
         val version: String
         val build: Int
         if (nightly) {
-            val m = Regex("""(\d+(?:\.\d+)*-nightly\.(\d+))""").find(rel.optString("name"))
+            val m = NIGHTLY_NAME.find(rel.optString("name"))
                 ?: throw IOException("Unrecognised nightly release")
             version = m.groupValues[1]
             build = m.groupValues[2].toInt()
@@ -225,9 +290,18 @@ class Updater(context: Context) {
         try {
             val code = c.responseCode
             if (code == 404) return null
-            if (code != 200) {
-                throw IOException("GitHub answered HTTP $code" + if (code == 403) " (too many requests, try later)" else "")
+            if (api && (code == 403 || code == 429)) {
+                val resetSeconds = c.getHeaderField("X-RateLimit-Reset")?.toLongOrNull()
+                val retryAfter = c.getHeaderField("Retry-After")?.toLongOrNull()
+                throw RateLimitedException(
+                    when {
+                        resetSeconds != null -> resetSeconds * 1000
+                        retryAfter != null -> System.currentTimeMillis() + retryAfter * 1000
+                        else -> 0L
+                    }
+                )
             }
+            if (code != 200) throw IOException("GitHub answered HTTP $code")
             return c.inputStream.bufferedReader().use { it.readText() }
         } finally {
             c.disconnect()

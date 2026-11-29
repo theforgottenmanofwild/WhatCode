@@ -33,4 +33,4 @@ Once the new version is installed, the app deletes the downloaded file by itself
 
 ## Privacy
 
-The updater only talks to GitHub: `api.github.com` to find the newest release, and GitHub's download servers to fetch the APK. It sends no personal data and no identifier beyond what any web request includes, such as your IP address. The downloaded APK lives in the app's private storage, which other apps cannot read.
+The updater only talks to GitHub: `api.github.com` to find the newest release (or, if GitHub's request limit is used up, the public release feed on `github.com`, which has no release notes), and GitHub's download servers to fetch the APK. It sends no personal data and no identifier beyond what any web request includes, such as your IP address. The downloaded APK lives in the app's private storage, which other apps cannot read.
