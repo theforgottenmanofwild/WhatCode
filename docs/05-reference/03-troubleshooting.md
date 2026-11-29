@@ -64,21 +64,13 @@ Programs that open a desktop window of their own (Tkinter, Qt, GTK) are not show
 
 ## Problems with Git
 
-### The Git panel asks me to connect, or to update the server
+### Git does not show changes for a folder
 
-Git runs in Termux through the terminal's server. **Connect to Termux** in the panel turns the terminal on and starts the server. **Update the server** appears when the server running in Termux is older than the one the app ships; it starts it again, which stops programs running in terminal tabs. See [Git](../01-basics/07-git.md#setting-it-up).
-
-### Git is not installed, or the install fails
-
-**Install git** runs the package manager in Termux and shows what it prints. If it fails, open Termux once so it can finish its own setup, tap **Check again**, or run `pkg install git` in the [terminal](../01-basics/05-terminal.md).
-
-### The panel says Termux cannot open the folder
-
-Git needs a folder that Termux can read, so a folder on the phone's shared storage needs Termux's storage access. Run `termux-setup-storage` in Termux, allow it, then tap **Refresh** in the panel.
+Git works on folders on your phone's storage once **All files access** is granted. If the panel still says **Open a folder**, open a project folder in the explorer first. See [Git](../01-basics/07-git.md#getting-started).
 
 ### Push or pull asks for a password and fails
 
-Most hosts no longer accept an account password; use a personal access token as the password. Turn on **Remember logins** in the Git screen's **Settings** so git keeps it. Remotes that start with `git@` or `ssh://` need OpenSSH and a key in Termux. See [Git](../01-basics/07-git.md).
+Most hosts no longer accept an account password; use a personal access token as the password. Turn on **Remember logins** in the Git screen's **Settings** so git keeps it. For HTTPS remotes, Eclipse JGit handles authentication directly inside WhatCode. See [Git](../01-basics/07-git.md).
 
 ## Problems with updates
 
