@@ -28,6 +28,15 @@
 - Extra-keys row, text selection, paste and pinch to resize the text ([`185b7d4`](https://github.com/theforgottenmanofwild/WhatCode/commit/185b7d43215ea5a5fff44342c01143b06c7aade2))
 - Colors, mouse and full-screen programs in the terminal ([`185b7d4`](https://github.com/theforgottenmanofwild/WhatCode/commit/185b7d43215ea5a5fff44342c01143b06c7aade2))
 - **Settings > Terminal** for Termux status, the server, sessions, look and keys ([`185b7d4`](https://github.com/theforgottenmanofwild/WhatCode/commit/185b7d43215ea5a5fff44342c01143b06c7aade2))
+- **Run** button beside the editor's menu ([`f0ee8d5`](https://github.com/theforgottenmanofwild/WhatCode/commit/f0ee8d56a830a8ba1e070a82db32d47cc7cd2137))
+- HTML and SVG files open in a new in-app web view, with their styles, scripts and images ([`f0ee8d5`](https://github.com/theforgottenmanofwild/WhatCode/commit/f0ee8d56a830a8ba1e070a82db32d47cc7cd2137))
+- Other files and projects run in the terminal with a suggested command, asked once per project ([`f0ee8d5`](https://github.com/theforgottenmanofwild/WhatCode/commit/f0ee8d56a830a8ba1e070a82db32d47cc7cd2137))
+- Long-press **Run** to change the command ([`f0ee8d5`](https://github.com/theforgottenmanofwild/WhatCode/commit/f0ee8d56a830a8ba1e070a82db32d47cc7cd2137))
+- **Open in web view** bar when a program in the terminal serves a page ([`f0ee8d5`](https://github.com/theforgottenmanofwild/WhatCode/commit/f0ee8d56a830a8ba1e070a82db32d47cc7cd2137))
+- Console with error count in the web view ([`f0ee8d5`](https://github.com/theforgottenmanofwild/WhatCode/commit/f0ee8d56a830a8ba1e070a82db32d47cc7cd2137))
+- **Run and terminal** in the sidebar, with the project's tools (install, build, test...) ([`f0ee8d5`](https://github.com/theforgottenmanofwild/WhatCode/commit/f0ee8d56a830a8ba1e070a82db32d47cc7cd2137))
+- **Run** key for the key rows ([`f0ee8d5`](https://github.com/theforgottenmanofwild/WhatCode/commit/f0ee8d56a830a8ba1e070a82db32d47cc7cd2137))
+- **Settings > Terminal > Run** to forget remembered commands ([`f0ee8d5`](https://github.com/theforgottenmanofwild/WhatCode/commit/f0ee8d56a830a8ba1e070a82db32d47cc7cd2137))
 
 ## 🚀 Improved
 
@@ -57,6 +66,7 @@
 - An unsafe `..` entry is skipped instead of stopping extraction ([`8bc8fe3`](https://github.com/theforgottenmanofwild/WhatCode/commit/8bc8fe34d8e16f1dd6cfb9706ff8861037bb5599))
 - A cancelled or failed extract leaves no half-written file ([`8bc8fe3`](https://github.com/theforgottenmanofwild/WhatCode/commit/8bc8fe34d8e16f1dd6cfb9706ff8861037bb5599))
 - Cancelling a **Replace** no longer damages the original file ([`8bc8fe3`](https://github.com/theforgottenmanofwild/WhatCode/commit/8bc8fe34d8e16f1dd6cfb9706ff8861037bb5599))
+- The preview, large-file viewer and hex viewer no longer sit under the status bar ([`f0ee8d5`](https://github.com/theforgottenmanofwild/WhatCode/commit/f0ee8d56a830a8ba1e070a82db32d47cc7cd2137))
 
 ## 🧹 Removed
 
