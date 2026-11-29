@@ -1,7 +1,12 @@
 # Contributing to WhatCode
 
-Thanks for helping! Come say hello on the [Discord server](https://discord.gg/bJxwDj492x) if you want to ask
-something first or talk an idea through before you start.
+WhatCode is not accepting outside contributions. Pull requests are closed automatically, and only the owner can push
+to this repository.
+
+You are welcome to ask a question or talk an idea through on the
+[Discord server](https://discord.gg/bJxwDj492x).
+
+The rest of this page is a map of the project, for the maintainer.
 
 ## Where things are
 
@@ -37,9 +42,3 @@ Needs JDK 17 or newer and the Android SDK (platform 35).
 
 Rules that can be tested without a device (typing, highlighting) belong in plain Kotlin classes with a test next to
 them, as `TypingLogic` and `Highlighter` do.
-
-## Pull requests
-
-- Keep a change focused on one thing.
-- Add a bullet under the right heading in `RELEASE_NOTES.md` for anything a user would notice.
-- Describe what you changed and how you checked it.

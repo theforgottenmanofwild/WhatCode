@@ -12,7 +12,7 @@ release published by hand, and a **nightly** build from every commit to `main`.
 
 ## Community
 Questions, ideas and help: join the [Discord server](https://discord.gg/bJxwDj492x).
-Want to contribute? Read [CONTRIBUTING.md](CONTRIBUTING.md).
+WhatCode doesn't accept outside contributions. See [CONTRIBUTING.md](CONTRIBUTING.md).
 
 ## Structure
 ```
