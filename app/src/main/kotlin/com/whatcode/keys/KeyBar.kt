@@ -183,7 +183,7 @@ class KeyBar(
             "shift" -> modKey(SHIFT, "SHFT")
             "ctrl" -> modKey(CTRL, "CTRL")
             "alt" -> modKey(ALT, "ALT")
-            "tab" -> key(Icon.TAB, "Tab") { editor.tab(outdent = mods[SHIFT] != 0) }
+            "tab" -> key("TAB", "Tab (with SHFT: outdent)") { editor.tab(outdent = mods[SHIFT] != 0) }
             "find" -> key(Icon.FIND, "Find and replace") { actions.openFind() }
             "undo" -> key(Icon.UNDO, "Undo") { editor.undo() }.also { undoKeys.add(it) }
             "redo" -> key(Icon.REDO, "Redo") { editor.redo() }.also { redoKeys.add(it) }
