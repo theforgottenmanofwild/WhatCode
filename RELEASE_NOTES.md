@@ -14,7 +14,12 @@
 
 ## ✨ Newly added
 
-
+- A **Git** panel in the editor's sidebar: changes, stage, commit, amend, push, pull and fetch ([`2e39127`](https://github.com/theforgottenmanofwild/WhatCode/commit/2e39127f60d8aeec881745539f3360df99bdd593))
+- Git screens for the history graph, branches, stashes, tags, remotes and the reflog ([`2e39127`](https://github.com/theforgottenmanofwild/WhatCode/commit/2e39127f60d8aeec881745539f3360df99bdd593))
+- Diffs you can stage or discard by hunk, under each other or side by side ([`2e39127`](https://github.com/theforgottenmanofwild/WhatCode/commit/2e39127f60d8aeec881745539f3360df99bdd593))
+- A conflict resolver that settles each block with ours, theirs or both ([`2e39127`](https://github.com/theforgottenmanofwild/WhatCode/commit/2e39127f60d8aeec881745539f3360df99bdd593))
+- Change bars beside the line numbers, and **Compare with HEAD** in the **⋮** menu ([`2e39127`](https://github.com/theforgottenmanofwild/WhatCode/commit/2e39127f60d8aeec881745539f3360df99bdd593))
+- Git choices are part of **Import and export** ([`2e39127`](https://github.com/theforgottenmanofwild/WhatCode/commit/2e39127f60d8aeec881745539f3360df99bdd593))
 
 ## 🚀 Improved
 
@@ -34,4 +39,4 @@
 
 ## 🔧 Under the hood
 
-
+- The terminal server is version 3 and serves git as well as the shells and the file view ([`2e39127`](https://github.com/theforgottenmanofwild/WhatCode/commit/2e39127f60d8aeec881745539f3360df99bdd593))
