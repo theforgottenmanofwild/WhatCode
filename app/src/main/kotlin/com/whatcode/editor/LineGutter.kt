@@ -64,6 +64,9 @@ internal class LineGutter(private val view: TextView) {
         return viewX >= baseLeft && viewX <= baseLeft + w
     }
 
+    /** Where the line numbers end (in view coordinates): the fold markers, if shown, begin after this. */
+    fun numbersRight(baseLeft: Int): Float = baseLeft + numbersPx + MARKER_INNER_GAP_DP * view.resources.displayMetrics.density
+
     /**
      * The room the gutter takes for line [numbers] and/or fold [markers]. Returns 0 when neither is shown.
      */

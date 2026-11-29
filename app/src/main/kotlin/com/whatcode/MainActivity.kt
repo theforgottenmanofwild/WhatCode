@@ -43,6 +43,10 @@ import com.whatcode.editor.EditorColouring
 import com.whatcode.editor.FindBar
 import com.whatcode.editor.Highlighter
 import com.whatcode.editor.LineDiff
+import com.whatcode.editor.TextEdit
+import com.whatcode.git.GitEditorMarks
+import com.whatcode.git.GitHub
+import com.whatcode.git.GitMark
 import com.whatcode.editor.PreviewActivity
 import com.whatcode.editor.PreviewLogic
 import com.whatcode.editor.SyntaxScheme
@@ -367,6 +371,7 @@ class MainActivity : Activity() {
             }
         }
         updates.autoCheck()
+        GitHub.openFile = gitOpener
     }
 
     override fun onResume() {
@@ -384,6 +389,8 @@ class MainActivity : Activity() {
         // Typing, keys and tabs may have been changed in Settings > Tools > Code editor.
         if (::keyBar.isInitialized) applySettings()
         if (::terminalPane.isInitialized) resumeTerminal()
+        // A commit or a checkout may have happened on a git screen or in the terminal.
+        if (::editor.isInitialized) gitMarks.refresh()
         // Files may have changed while the app was away, and the access to all files may have been given.
         if (explorerShowing) explorer.onResume() else if (!terminalShowing && !termuxShowing) checkDiskChanged()
     }
@@ -545,7 +552,12 @@ class MainActivity : Activity() {
         }
     }
 
+    /** How the git screens open a file here. */
+    private val gitOpener: (String, Int) -> Boolean = { path, line -> !isFinishing && !isDestroyed && openGitPath(path, line) }
+
     override fun onDestroy() {
+        if (GitHub.openFile === gitOpener) GitHub.openFile = null
+        gitMarks.stop()
         // Nothing queued (highlighting, autosave) may run against a screen that is gone.
         handler.removeCallbacksAndMessages(null)
         jobCancelled?.set(true)
@@ -848,6 +860,10 @@ class MainActivity : Activity() {
             wordWrap = editorSettings.wordWrap
             filters = arrayOf<InputFilter>(AutoIndentFilter)
             onCursorMoved = { refreshStatus() }
+            onChangeTap = { offset ->
+                val line = text.subSequence(0, offset.coerceIn(0, text.length)).count { it == '\n' }
+                gitMarks.peek(line)
+            }
             addTextChangedListener(object : TextWatcher {
                 override fun beforeTextChanged(s: CharSequence?, a: Int, b: Int, c: Int) {
                     status.beforeEdit(s, a, b)
@@ -875,6 +891,7 @@ class MainActivity : Activity() {
                     handler.postDelayed(highlightTask, largeFiles.highlightDelayMs.toLong())
                     applyLargePlan()
                     status.afterEdit(loading)
+                    gitMarks.textChanged()
                 }
             })
         }
@@ -1016,6 +1033,106 @@ class MainActivity : Activity() {
         }
 
         override fun newTerminalTab() = this@MainActivity.newTerminalTabShown()
+
+        override fun gitFolder(): String? = runCatching { workspace.rootId?.let { TerminalFolders.fromDocumentId(it) } }.getOrNull()
+
+        override fun gitConnect(restart: Boolean, done: () -> Unit) {
+            TerminalHub.settings.enabled = true
+            val connected = {
+                gitMarks.refresh()
+                done()
+            }
+            if (restart && TerminalHub.bridge.installed() && TerminalHub.bridge.permissionGranted()) {
+                TerminalHub.ensureServer(restart = true) { failed ->
+                    if (!isFinishing && !isDestroyed) {
+                        if (failed == null) connected() else terminalSetup.showHelp(failed)
+                    }
+                }
+            } else {
+                terminalSetup.run(connected)
+            }
+        }
+
+        override fun openPath(path: String, line: Int): Boolean = openGitPath(path, line)
+
+        override fun gitChanged() {
+            if (explorerShowing) explorer.onResume() else if (!terminalShowing && !termuxShowing) checkDiskChanged()
+            gitMarks.refresh()
+        }
+
+        override fun appendToGitignore(pattern: String, done: (Boolean) -> Unit) {
+            val rootId = workspace.rootId ?: return done(false)
+            Thread {
+                val ok = runCatching {
+                    val cr = contentResolver
+                    val existing = workspace.listChildren(rootId).firstOrNull { !it.isDir && it.name == ".gitignore" }
+                    if (existing != null) {
+                        val uri = workspace.uriFor(existing.id) ?: error("no address")
+                        val old = cr.openInputStream(uri)?.use { it.readBytes().toString(Charsets.UTF_8) }.orEmpty()
+                        val text = old + (if (old.isNotEmpty() && !old.endsWith("\n")) "\n" else "") + pattern + "\n"
+                        (cr.openOutputStream(uri, "wt") ?: error("no stream")).use { it.write(text.toByteArray()) }
+                    } else {
+                        val tree = workspace.uriFor(rootId) ?: error("no address")
+                        val doc = DocumentsContract.createDocument(cr, tree, "application/octet-stream", ".gitignore") ?: error("no document")
+                        (cr.openOutputStream(doc, "wt") ?: error("no stream")).use { it.write((pattern + "\n").toByteArray()) }
+                    }
+                    true
+                }.getOrDefault(false)
+                runOnUiThread { done(ok) }
+            }.start()
+        }
+    }
+
+    /** Opens a file of the opened folder by its path in Termux, at [line] (from 1; 0 leaves the cursor). */
+    private fun openGitPath(path: String, line: Int): Boolean {
+        val id = workspace.rootId ?: return false
+        val root = runCatching { TerminalFolders.fromDocumentId(id) }.getOrNull()?.trimEnd('/') ?: return false
+        if (!path.startsWith("$root/")) return false
+        val uri = workspace.uriFor(id.trimEnd('/') + path.removePrefix(root)) ?: return false
+        val then = {
+            showEditorScreen()
+            if (line > 0) editor.post { editor.jumpTo(lineOffset(editor.text, line)) }
+            Unit
+        }
+        // A file that is open already comes to the front as it is, with whatever was typed in it.
+        val open = tabs.indices.firstOrNull { uriOf(tabs[it])?.let { u -> pathOf(u) } == path }
+        if (open != null) {
+            switchTo(open)
+            then()
+        } else {
+            openUri(uri, then)
+        }
+        return true
+    }
+
+    /** Where line [line] (from 1) of [text] begins, or the end of the text when it has fewer lines. */
+    private fun lineOffset(text: CharSequence, line: Int): Int {
+        var at = 0
+        repeat(line - 1) {
+            val next = text.indexOf('\n', at)
+            if (next < 0) return text.length
+            at = next + 1
+        }
+        return at
+    }
+
+    /** The change bars of the editor, and what stands behind them. */
+    private val gitMarks by lazy {
+        GitEditorMarks(this, object : GitEditorMarks.Host {
+            override fun path(): String? = pathOf(fileUri)
+            override fun text(): CharSequence = editor.text
+            override fun comparable(): Boolean =
+                !largePlan.active && activeEncoding.shortLabel.startsWith("UTF-8")
+            override fun editable(): Boolean = !readOnly
+            override fun show(marks: List<GitMark>) {
+                editor.changeMarks = marks
+            }
+            override fun apply(edit: TextEdit) = editor.applyStep(edit)
+            override fun openText(name: String, content: String) {
+                showEditorScreen()
+                openReadOnlyTab(name, content)
+            }
+        })
     }
 
     /** The file path the terminal can reach for [u]: a file, or a document on the phone's own storage. */
@@ -1432,6 +1549,8 @@ class MainActivity : Activity() {
         popup.menu.add(0, 18, 9, "Change the run command")
         if (PreviewLogic.isPreviewable(fileName)) popup.menu.add(0, 13, 9, "Preview")
         if (fileUri != null) popup.menu.add(0, 14, 10, "Compare with saved")
+        if (TerminalHub.settings.enabled && pathOf(fileUri) != null) popup.menu.add(0, 19, 10, "Compare with HEAD")
+        if (editor.changeMarks.isNotEmpty()) popup.menu.add(0, 20, 10, "Show the change at the cursor")
         popup.menu.add(0, 15, 11, if (readOnly) "Turn off Read-only" else "Read-only")
         if (editorSettings.splitView && tabs.size > 1 && resources.configuration.screenWidthDp >= 600) {
             popup.menu.add(0, 16, 12, if (splitTabIndex >= 0) "Close split view" else "Split view")
@@ -1454,6 +1573,11 @@ class MainActivity : Activity() {
                 17 -> runner.run()
                 18 -> runner.run(change = true)
                 14 -> compareWithSaved()
+                19 -> gitMarks.compareWithHead()
+                20 -> {
+                    val at = editor.selectionStart.coerceIn(0, editor.text.length)
+                    if (!gitMarks.peek(editor.text.subSequence(0, at).count { it == '\n' })) toast("This line has not changed since the last commit")
+                }
                 15 -> toggleReadOnly()
                 16 -> if (splitTabIndex >= 0) closeSplitView() else openSplitView(if (activeTab == 0) 1 else 0)
                 11 -> openActiveInViewer()
@@ -1477,6 +1601,8 @@ class MainActivity : Activity() {
         refreshStatus()
         handler.removeCallbacks(highlightTask)
         handler.postDelayed(highlightTask, 50)
+        // The file on screen, or what is saved of it, is different: read what git has of it again.
+        if (::editor.isInitialized) gitMarks.refresh()
     }
 
     private fun toast(msg: String) = Toast.makeText(this, msg, Toast.LENGTH_SHORT).show()
@@ -2354,18 +2480,29 @@ class MainActivity : Activity() {
             val f = File(u.path!!)
             if (f.isFile) return f.lastModified() to f.length()
         }
-        return -1L to documents.size(u)
+        return documentModified(u) to documents.size(u)
+    }
+
+    /**
+     * When a document on the phone's own storage last changed, or -1 for any other kind: other providers may change
+     * the time on their own, which would ask about a change nobody made.
+     */
+    private fun documentModified(u: Uri): Long {
+        if (u.authority != "com.android.externalstorage.documents") return -1L
+        return try {
+            contentResolver.query(u, arrayOf(DocumentsContract.Document.COLUMN_LAST_MODIFIED), null, null, null)?.use {
+                if (it.moveToFirst() && !it.isNull(0)) it.getLong(0) else -1L
+            } ?: -1L
+        } catch (_: Exception) {
+            -1L
+        }
     }
 
     private fun checkDiskChanged() {
         if (!editorSettings.watchExternalChanges || diskPromptShowing) return
         val u = fileUri ?: return
-        if (u.scheme != "file" || u.path == null) return
-        val f = File(u.path!!)
-        if (!f.isFile) return
-        val nowMtime = f.lastModified()
-        val nowSize = f.length()
-        if (diskModified < 0L || (nowMtime == diskModified && nowSize == diskSize)) return
+        val (nowMtime, nowSize) = stampFor(u)
+        if (diskModified < 0L || nowMtime < 0L || (nowMtime == diskModified && nowSize == diskSize)) return
         diskModified = nowMtime
         diskSize = nowSize
         diskPromptShowing = true

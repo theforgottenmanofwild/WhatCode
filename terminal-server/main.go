@@ -17,6 +17,11 @@ import (
 var version = "1"
 
 func main() {
+	// Git runs this same program to ask for a user name or a password (see askpass in git.go).
+	if os.Getenv("WCGIT_ASKPASS") == "1" {
+		askpass(os.Stdout, os.Args[1:])
+		return
+	}
 	port := flag.Int("port", 0, "port on 127.0.0.1 (0 picks a free one)")
 	token := flag.String("token", os.Getenv("WCTERM_TOKEN"), "secret every request must carry")
 	keep := flag.Int("keep", 0, "seconds to keep a session nobody is connected to (0: for ever)")

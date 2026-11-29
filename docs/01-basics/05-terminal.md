@@ -28,6 +28,10 @@ The terminal is a screen and a quick panel.
 
 **Run** (▶) in the editor's top bar runs the open file or its project in the terminal, with a command you confirm once per project, in a tab of its own under the editor. When a program prints the address of a page it serves, such as `http://localhost:5173/`, a bar above the terminal offers **Open in web view**. See [Run](../03-running-code/01-run.md) and [The web view](../03-running-code/02-web-view.md).
 
+## Git
+
+The editor's **Git** panel and its screens use the same server and the same Termux, so there is nothing more to set up than **Connect to Termux** in the panel. See [Git](./07-git.md).
+
 ## Staying connected
 
 Switching between the terminal screen, the quick panel and the editor never closes a session or loses what it printed, and turning the phone is safe too. Shells keep running in Termux while WhatCode is in the background. If the connection drops, a slim **Disconnected** bar appears with **Reconnect**, and WhatCode reconnects by itself, waiting a little longer after each try.

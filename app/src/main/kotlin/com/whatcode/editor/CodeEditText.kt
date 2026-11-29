@@ -28,6 +28,9 @@ import com.whatcode.editor.multi.MultiCursor
 import com.whatcode.editor.snippets.SnippetRunner
 import com.whatcode.editor.snippets.SnippetSession
 import com.whatcode.editor.snippets.SnippetSource
+import com.whatcode.git.GitMark
+import com.whatcode.git.GitUi
+import com.whatcode.git.MarkKind
 import com.whatcode.settings.EditorSettings
 
 /**
@@ -301,6 +304,7 @@ class CodeEditText(context: Context) : EditText(context) {
             )
         }
         if (l != null && codeFolding && !longLines && navigation.folds.count > 0) drawFoldPills(canvas, l) else foldPills.clear()
+        if (l != null) drawChanges(canvas, l)
         if (l != null) drawBookmarks(canvas, l)
         if (l != null && !longLines && (colorSwatches || clickableLinks)) drawInlineDecorations(canvas, l)
         if (l != null) multiField?.draw(canvas, l)
@@ -922,6 +926,7 @@ class CodeEditText(context: Context) : EditText(context) {
             scaleDetector.onTouchEvent(event)
             if (scaleDetector.isInProgress) return true
         }
+        if (changeTouch(event)) return true
         if (clickableLinks && event.actionMasked == MotionEvent.ACTION_UP && onOpenUrl != null) {
             val tapPos = getOffsetForPosition(event.x, event.y)
             val tappedUrl = EditorDecorations.urlAt(text, tapPos)
@@ -1065,6 +1070,108 @@ class CodeEditText(context: Context) : EditText(context) {
         setSelection(at)
         bringPointIntoView(at)
         return true
+    }
+
+    // ------------------------------------------------------------------ git's change bars
+
+    /** The places that differ from the last commit; a bar beside each one says whether it was added, changed or removed. */
+    var changeMarks: List<GitMark> = emptyList()
+        set(v) {
+            if (field.isNotEmpty() || v.isNotEmpty()) {
+                field = v
+                invalidate()
+            }
+        }
+
+    /** Called when the gutter is tapped beside a change, with where its first line begins. True if it showed something. */
+    var onChangeTap: ((Int) -> Boolean)? = null
+
+    private var pendingChange: GitMark? = null
+    private var changeDownX = 0f
+    private var changeDownY = 0f
+
+    private val changePaint = Paint(Paint.ANTI_ALIAS_FLAG)
+    private val changeClip = android.graphics.Rect()
+    private val changePath = android.graphics.Path()
+
+    /** Where the logical line that holds [offset] ends. */
+    private fun endOfLine(offset: Int): Int {
+        var end = offset
+        while (end < text.length && text[end] != '\n') end++
+        return end
+    }
+
+    private fun drawChanges(canvas: android.graphics.Canvas, l: android.text.Layout) {
+        if (changeMarks.isEmpty()) return
+        canvas.getClipBounds(changeClip)
+        val density = resources.displayMetrics.density
+        val bar = 3f * density
+        // Just before the text, clear of the bookmarks at the very edge.
+        val x = scrollX + maxOf(bar, compoundPaddingLeft - 5f * density)
+        for (m in changeMarks) {
+            if (m.from > text.length) continue
+            val first = l.getLineForOffset(m.from)
+            val top = l.getLineTop(first) + totalPaddingTop
+            if (top > changeClip.bottom) break
+            val last = l.getLineForOffset(endOfLine(m.to.coerceIn(m.from, text.length)))
+            val bottom = l.getLineBottom(last) + totalPaddingTop
+            if (bottom < changeClip.top) continue
+            changePaint.color = when (m.kind) {
+                MarkKind.ADDED -> GitUi.ADDED
+                MarkKind.MODIFIED -> GitUi.MODIFIED
+                MarkKind.DELETED -> GitUi.DELETED
+            }
+            if (m.kind == MarkKind.DELETED) {
+                // A small arrowhead between the lines, where something was taken out.
+                val h = 4f * density
+                changePath.rewind()
+                changePath.moveTo(x, top - h)
+                changePath.lineTo(x + h * 1.4f, top.toFloat())
+                changePath.lineTo(x, top + h)
+                changePath.close()
+                canvas.drawPath(changePath, changePaint)
+            } else if (bottom > top) {
+                canvas.drawRect(x, top.toFloat(), x + bar, bottom.toFloat(), changePaint)
+            }
+        }
+    }
+
+    /** The change beside the row at ([x], [y]), when the touch is on the gutter. */
+    private fun changeAt(x: Float, y: Float): GitMark? {
+        val l = layout ?: return null
+        val zone = if (codeFolding && foldMarkers) gutter.numbersRight(super.getCompoundPaddingLeft()) else compoundPaddingLeft.toFloat()
+        if (x >= zone) return null
+        val row = l.getLineForVertical((y + scrollY - totalPaddingTop).toInt())
+        val start = l.getLineStart(row)
+        return changeMarks.firstOrNull { m -> m.from <= text.length && start >= m.from && start <= endOfLine(m.to.coerceIn(m.from, text.length)) }
+    }
+
+    /** True when this touch was a tap on a change bar, which is then dealt with. */
+    private fun changeTouch(event: MotionEvent): Boolean {
+        val tap = onChangeTap ?: return false
+        when (event.actionMasked) {
+            MotionEvent.ACTION_DOWN -> {
+                pendingChange = if (changeMarks.isEmpty()) null else changeAt(event.x, event.y)
+                changeDownX = event.x
+                changeDownY = event.y
+            }
+            MotionEvent.ACTION_MOVE -> {
+                val slop = android.view.ViewConfiguration.get(context).scaledTouchSlop.toFloat()
+                if (Math.abs(event.x - changeDownX) > slop || Math.abs(event.y - changeDownY) > slop) pendingChange = null
+            }
+            MotionEvent.ACTION_UP -> {
+                val mark = pendingChange ?: return false
+                pendingChange = null
+                if (event.eventTime - event.downTime >= android.view.ViewConfiguration.getLongPressTimeout()) return false
+                val cancel = MotionEvent.obtain(event).apply { action = MotionEvent.ACTION_CANCEL }
+                super.onTouchEvent(cancel)
+                cancel.recycle()
+                tap(mark.from)
+                return true
+            }
+            MotionEvent.ACTION_CANCEL -> pendingChange = null
+        }
+        return false
     }
 
     private val bookmarkPaint = android.graphics.Paint()

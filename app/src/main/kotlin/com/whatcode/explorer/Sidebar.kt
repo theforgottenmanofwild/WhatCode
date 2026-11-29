@@ -87,6 +87,27 @@ interface SidebarHost {
 
     /** Opens a new terminal tab in the open file's folder. */
     fun newTerminalTab()
+
+    /** The opened folder as a path Termux can use, or null when it is not on the phone's own storage. */
+    fun gitFolder(): String?
+
+    /**
+     * Turns the terminal on and runs what is left of connecting to Termux (install, permission, server), then [done].
+     * [restart] starts the server again, to replace one that an older version of the app started.
+     */
+    fun gitConnect(restart: Boolean, done: () -> Unit)
+
+    /**
+     * Opens the file at [path] (as Termux sees it) at [line] (from 1, 0 for where it was left) when it is inside the
+     * opened folder; false when it is not.
+     */
+    fun openPath(path: String, line: Int): Boolean
+
+    /** Git changed, or may have changed, files of the opened folder. */
+    fun gitChanged()
+
+    /** Adds a line to the .gitignore in the opened folder, creating it when needed. [done] gets whether it worked. */
+    fun appendToGitignore(pattern: String, done: (Boolean) -> Unit)
 }
 
 /** The rows of the options the sidebar shows in the file explorer. New file and New folder are on its + button. */
@@ -109,7 +130,7 @@ class Sidebar(
     private val host: SidebarHost,
     private val palette: AppTheme.Palette,
 ) {
-    enum class Panel { FILES, SEARCH, RUN, EXPLORER, TERMINAL, TERMUX }
+    enum class Panel { FILES, SEARCH, RUN, GIT, EXPLORER, TERMINAL, TERMUX }
 
     /** The screens the strip switches between. */
     private enum class Screen { EXPLORER, EDITOR, TERMINAL, TERMUX }
@@ -149,6 +170,7 @@ class Sidebar(
     private val searchPanel = SearchPanel(activity, workspace, host, palette, prefs, close = { close() }, hideKeyboard = { hideKeyboard() })
     private val explorerPanel = ExplorerOptionsPanel(activity, palette, host) { close() }
     private val runPanel = RunPanel(activity, palette, host) { close() }
+    private val gitPanel = GitPanel(activity, palette, host) { close() }
 
     /** The panel beside the strip on a screen with nothing of its own to offer but Settings: a title and Settings. */
     private fun simplePanel(heading: String) = LinearLayout(activity).apply {
@@ -200,6 +222,7 @@ class Sidebar(
         panels.addView(files.view, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
         panels.addView(searchPanel.view, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
         panels.addView(runPanel.view, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
+        panels.addView(gitPanel.view, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
         panels.addView(explorerPanel.view, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
         panels.addView(terminalPanel, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
         panels.addView(termuxPanel, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
@@ -248,6 +271,7 @@ class Sidebar(
         scrim.animate().alpha(1f).setDuration(180).start()
         if (current == Panel.FILES) files.render()
         if (current == Panel.RUN) runPanel.render()
+        if (current == Panel.GIT) gitPanel.render()
     }
 
     fun close() {
@@ -299,6 +323,7 @@ class Sidebar(
         item(Panel.FILES, Icon.FILES, "Files")
         item(Panel.SEARCH, Icon.FIND, "Search in files")
         item(Panel.RUN, Icon.TERMINAL, "Run and terminal")
+        item(Panel.GIT, Icon.GIT, "Git")
 
         fun option(screen: Screen, icon: Icon, description: String, caption: String) {
             val img = ImageView(activity).apply {
@@ -402,10 +427,11 @@ class Sidebar(
 
     private fun showPanel(panel: Panel) {
         current = panel
-        if (panel == Panel.FILES || panel == Panel.SEARCH || panel == Panel.RUN) editorPanel = panel
+        if (panel == Panel.FILES || panel == Panel.SEARCH || panel == Panel.RUN || panel == Panel.GIT) editorPanel = panel
         files.view.visibility = if (panel == Panel.FILES) View.VISIBLE else View.GONE
         searchPanel.view.visibility = if (panel == Panel.SEARCH) View.VISIBLE else View.GONE
         runPanel.view.visibility = if (panel == Panel.RUN) View.VISIBLE else View.GONE
+        gitPanel.view.visibility = if (panel == Panel.GIT) View.VISIBLE else View.GONE
         explorerPanel.view.visibility = if (panel == Panel.EXPLORER) View.VISIBLE else View.GONE
         terminalPanel.visibility = if (panel == Panel.TERMINAL) View.VISIBLE else View.GONE
         termuxPanel.visibility = if (panel == Panel.TERMUX) View.VISIBLE else View.GONE
@@ -423,6 +449,8 @@ class Sidebar(
         } else if (panel == Panel.RUN) {
             hideKeyboard()
             runPanel.render()
+        } else if (panel == Panel.GIT) {
+            if (isOpen) gitPanel.render()
         } else if (panel == Panel.FILES) {
             hideKeyboard()
             if (isOpen) files.render()

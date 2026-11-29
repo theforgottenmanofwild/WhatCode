@@ -1,5 +1,6 @@
 package com.whatcode.settings
 
+import com.whatcode.git.GitPrefs
 import com.whatcode.bigfile.LargeFileConfig
 import com.whatcode.editor.IndentDefault
 import com.whatcode.explorer.ExplorerOptions
@@ -290,6 +291,15 @@ object SettingsBackup {
             }
         },
         Section("updates", "Update check") { key -> if (key == "auto_check") Kind.Flag else null },
+        Section(GitPrefs.FILE, "Git") { key ->
+            when (key) {
+                GitPrefs.PULL_MODE -> Kind.Choice(GitPrefs.PULL_MODES)
+                GitPrefs.CONTEXT -> Kind.Whole(0, 100)
+                GitPrefs.LAYOUT -> Kind.Whole(0, 2)
+                GitPrefs.IGNORE_SPACE, GitPrefs.CHANGE_BARS -> Kind.Flag
+                else -> null
+            }
+        },
     )
 
     /** The section for the saved file [file], or null if a backup does not hold it. */

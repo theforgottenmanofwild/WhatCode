@@ -182,7 +182,7 @@ function DocBody({ slug, doc }) {
 
 // ---------- the index of all topics ----------
 
-const SHOWN_PER_SECTION = 6
+const SHOWN_PER_SECTION = 8
 
 function Topic({ section }) {
   const [all, setAll] = useState(false)

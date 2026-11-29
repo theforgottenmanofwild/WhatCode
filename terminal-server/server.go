@@ -69,6 +69,7 @@ func (s *Server) handler() http.Handler {
 	}
 	mux.HandleFunc("/ws", guard(s.handleWS))
 	mux.HandleFunc("/fs", guard(s.handleFS))
+	mux.HandleFunc("/git", guard(s.handleGit))
 	mux.HandleFunc("/status", guard(s.handleStatus))
 	mux.HandleFunc("/close-all", guard(s.handleCloseAll))
 	mux.HandleFunc("/shutdown", guard(s.handleShutdown))

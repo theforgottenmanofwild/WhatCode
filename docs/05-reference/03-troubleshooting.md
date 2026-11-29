@@ -62,6 +62,24 @@ Shells are kept for the time set in **Settings > Tools > Terminal > Sessions** (
 
 Programs that open a desktop window of their own (Tkinter, Qt, GTK) are not shown. Programs that show a web page are: see [The web view](../03-running-code/02-web-view.md#programs-that-serve-a-page).
 
+## Problems with Git
+
+### The Git panel asks me to connect, or to update the server
+
+Git runs in Termux through the terminal's server. **Connect to Termux** in the panel turns the terminal on and starts the server. **Update the server** appears when the server running in Termux is older than the one the app ships; it starts it again, which stops programs running in terminal tabs. See [Git](../01-basics/07-git.md#setting-it-up).
+
+### Git is not installed, or the install fails
+
+**Install git** runs the package manager in Termux and shows what it prints. If it fails, open Termux once so it can finish its own setup, tap **Check again**, or run `pkg install git` in the [terminal](../01-basics/05-terminal.md).
+
+### The panel says Termux cannot open the folder
+
+Git needs a folder that Termux can read, so a folder on the phone's shared storage needs Termux's storage access. Run `termux-setup-storage` in Termux, allow it, then tap **Refresh** in the panel.
+
+### Push or pull asks for a password and fails
+
+Most hosts no longer accept an account password; use a personal access token as the password. Turn on **Remember logins** in the Git screen's **Settings** so git keeps it. Remotes that start with `git@` or `ssh://` need OpenSSH and a key in Termux. See [Git](../01-basics/07-git.md).
+
 ## Problems with updates
 
 ### The update does not install

@@ -259,7 +259,7 @@ class SettingsBackupTest {
     @Test
     fun everySectionNamesTheFileItIsSavedIn() {
         assertEquals(
-            listOf("appearance", "editor", "autosave", "large_files", "keys", "explorer_view", "explorer", "explorer_apk", "snippets", "terminal", "updates"),
+            listOf("appearance", "editor", "autosave", "large_files", "keys", "explorer_view", "explorer", "explorer_apk", "snippets", "terminal", "updates", "git"),
             SettingsBackup.SECTIONS.map { it.file },
         )
         assertNotNull(SettingsBackup.section("keys"))
@@ -554,5 +554,14 @@ class SettingsBackupTest {
         assertEquals(false, ed["crash_recovery"])
         assertEquals(0, back.skipped)
         assertEquals(1, parsed("""{ "editor": { "zoom_min_sp": 99 } }""").backup!!.skipped)
+    }
+
+    @Test
+    fun theGitChoicesAreBackedUp() {
+        val back = parsed("""{ "git": { "pull_mode": "rebase", "diff_context": 10, "diff_layout": 2, "change_bars": false } }""")
+        assertEquals(0, back.backup!!.skipped)
+        assertEquals("rebase", back.backup!!.sections["git"]!!["pull_mode"])
+        val bad = parsed("""{ "git": { "pull_mode": "sideways", "diff_layout": 7, "change_bars": true } }""")
+        assertEquals(2, bad.backup!!.skipped)
     }
 }

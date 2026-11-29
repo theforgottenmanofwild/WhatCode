@@ -27,7 +27,7 @@ enum class Icon {
     UP, DOWN, TAB, FIND, UNDO, REDO, SAVE, MOVE_UP, MOVE_DOWN, COPY_DOWN, DELETE_LINE, MATCH, EXPAND, WRAP_TAG,
 
     // sidebar
-    MENU, FILES, FOLDER, FILE, CODE, TERMINAL, RUN,
+    MENU, FILES, FOLDER, FILE, CODE, TERMINAL, RUN, GIT,
 
     // file explorer: the add button, the layouts, hidden files and the orders
     PLUS, VIEW_DETAILED, VIEW_COMPACT, VIEW_GRID, HIDDEN, SORT_NAME, SORT_SIZE, SORT_DATE, SORT_DESC,
@@ -73,6 +73,7 @@ class VectorIcon(private val icon: Icon, private val sizePx: Int) : Drawable() {
             Icon.PREVIOUS -> arrow(canvas, 180f)
             Icon.TERMINAL -> terminal(canvas)
             Icon.RUN -> run(canvas)
+            Icon.GIT -> gitBranch(canvas)
             Icon.NEXT -> arrow(canvas, 0f)
             Icon.UP -> arrow(canvas, 270f)
             Icon.DOWN -> arrow(canvas, 90f)
@@ -141,6 +142,20 @@ class VectorIcon(private val icon: Icon, private val sizePx: Int) : Drawable() {
         }
         c.drawPath(p, solid)
         c.drawPath(p, line)
+    }
+
+    /** A branch: a line with a side line that leaves it and comes back, and a dot on each end. */
+    private fun gitBranch(c: Canvas) {
+        val p = Path().apply {
+            moveTo(7f, 6.5f)
+            lineTo(7f, 17.5f)
+            moveTo(17f, 8.5f)
+            cubicTo(17f, 13f, 7f, 11f, 7f, 15f)
+        }
+        c.drawPath(p, line)
+        c.drawCircle(7f, 5.5f, 2.2f, line)
+        c.drawCircle(7f, 18.5f, 2.2f, line)
+        c.drawCircle(17f, 7f, 2.2f, line)
     }
 
     /** A window with a prompt: a frame, a chevron and a line for the cursor. */

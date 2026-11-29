@@ -5,6 +5,7 @@ A lightweight dev tool app for Android with a file explorer, a code editor and a
 - **File explorer**: browse your phone's folders; bookmarks, recent files, instant Trash with Undo, progress boxes with Hide, ZIP compress/extract that asks only when a name clashes, file templates, per-folder sorting, and customizable settings.
 - **Code editor**: tabs, split view, syntax highlighting for more than 30 languages, code folding, multi-cursor, word completion, snippets, encoding switcher, crash recovery, diff view, live Markdown/HTML/SVG preview, and customizable key rows.
 - **Terminal**: a real shell that runs in Termux, as a screen and as a quick panel under the editor, with tabs, a native emulator (colors, mouse, full-screen programs) and a guided, optional setup.
+- **Git**: a sidebar panel and screens for the opened folder, through the same Termux connection: stage, commit, amend, push, pull and fetch, a commit graph, branches, stashes, tags, remotes, the reflog, blame, diffs you can stage by hunk (lines under each other or side by side), a conflict resolver, and change bars in the editor.
 - **Termux files**: a read-only look at the files and folders inside Termux, as a screen of its own, opened over the same local connection as the terminal.
 - **APK & binary tools**: inspect APK signatures, permissions, ABIs and versions, install APKs, browse ZIP/APK contents with binary XML decoding, and view any file in the hex viewer.
 - **Large files**: progressive syntax highlighting, large-file mode thresholds, and a streaming large-file viewer with search, tailing, and piece-table editing.
@@ -77,6 +78,7 @@ app/src/main/kotlin/com/whatcode/
     FilesPanel.kt        the sidebar's file list
     SearchPanel.kt       the sidebar's search
     ExplorerRows.kt      the rows of the explorer's list
+    GitPanel.kt          the sidebar's Git panel: connecting, installing git, the changes and committing
     ExplorerAddButton.kt the + button
     ExplorerOptionsPanel.kt the View and Sort options
     NameDialog.kt        asks for a file or folder name
@@ -106,6 +108,7 @@ app/src/main/kotlin/com/whatcode/
     StorageAccess.kt     the access to all files: whether it is given, and the settings page for it
     SessionStore.kt      remembers the open files for the next start
   terminal/            the terminal: the emulator (plain logic, unit tested), its view, tabs and quick panel, the Termux setup, the server connection and the messages of its file view (plain logic, unit tested)
+  git/                 Git: the client for the server's /git route, the parsers, diffs, hunk patches, conflicts and the commit graph (plain logic, unit tested), the diff, conflict and Git screens, and the editor's change bars
   termuxfiles/         the Termux files screen and the rules behind it (paths, what a file's bytes are; plain logic, unit tested)
   apk/                 APK metadata/signature inspector, archive browser, binary XML decoder, build output locator, hex viewer
   bigfile/             streaming large-file viewer, sparse line index, search, piece-table overlay editing, atomic save
@@ -131,7 +134,7 @@ app/src/main/kotlin/com/whatcode/
     Accents.kt, Contrast.kt   accent colors and the readability checks
     Icons.kt             the drawn icons
 app/src/test/            unit tests, in the same folders as the code they test
-terminal-server/       the small Go server that runs inside Termux and serves the shells (built by scripts/build-terminal-server.sh into the app's assets)
+terminal-server/       the small Go server that runs inside Termux and serves the shells, the file view and git (built by scripts/build-terminal-server.sh into the app's assets)
 docs/                  user documentation, shown on the website and readable here
 site/                  React website (Vite): downloads, docs, Forums and Source
 .github/               workflows: nightly.yml (every push to main), release.yml (stable, manual),
