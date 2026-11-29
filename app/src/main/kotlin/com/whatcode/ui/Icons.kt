@@ -27,7 +27,7 @@ enum class Icon {
     UP, DOWN, TAB, FIND, UNDO, REDO, SAVE, MOVE_UP, MOVE_DOWN, COPY_DOWN, DELETE_LINE, MATCH, EXPAND, WRAP_TAG,
 
     // sidebar
-    MENU, FILES, FOLDER, FILE, CODE, TERMINAL, RUN,
+    MENU, FILES, FOLDER, FILE, CODE, TERMINAL, RUN, TERMUX_FILES,
 
     // file explorer: the add button, the layouts, hidden files and the orders
     PLUS, VIEW_DETAILED, VIEW_COMPACT, VIEW_GRID, HIDDEN, SORT_NAME, SORT_SIZE, SORT_DATE, SORT_DESC,
@@ -95,6 +95,7 @@ class VectorIcon(private val icon: Icon, private val sizePx: Int) : Drawable() {
             Icon.MENU -> menu(canvas)
             Icon.FILES -> files(canvas)
             Icon.FOLDER -> folder(canvas)
+            Icon.TERMUX_FILES -> termuxFiles(canvas)
             Icon.FILE -> page(canvas, 0f, 0f)
             Icon.CODE -> code(canvas)
             Icon.PLUS -> plus(canvas)
@@ -249,6 +250,14 @@ class VectorIcon(private val icon: Icon, private val sizePx: Int) : Drawable() {
             close()
         }
         c.drawPath(p, line)
+    }
+
+    /** A folder with a prompt in it (a chevron and an underscore): the files of Termux. */
+    private fun termuxFiles(c: Canvas) {
+        folder(c)
+        c.drawLine(7f, 11.5f, 10f, 14f, line)
+        c.drawLine(10f, 14f, 7f, 16.5f, line)
+        c.drawLine(12.5f, 16.5f, 17f, 16.5f, line)
     }
 
     /** Two angle brackets with a slash between them. */

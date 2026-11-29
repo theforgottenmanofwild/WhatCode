@@ -81,6 +81,9 @@ object TerminalHub {
 
     fun shippedVersion(): String = app.assets.open("${ServerFiles.DIR}/VERSION").use { it.readBytes().toString(Charsets.UTF_8).trim() }
 
+    /** Where the server listens and the secret it wants, or null while none is known. Any thread. */
+    fun currentEndpoint(): Endpoint? = endpoint
+
     // ------------------------------------------------------------------ tabs
 
     private val listener = object : TerminalSession.Listener {

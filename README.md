@@ -5,6 +5,7 @@ A lightweight dev tool app for Android, written in Kotlin.
 - **File explorer**: browse your phone's folders; bookmarks, recent files, instant Trash with Undo, progress boxes with Hide, ZIP compress/extract that asks only when a name clashes, file templates, per-folder sorting, and customizable settings.
 - **Code editor**: tabs, split view, syntax highlighting for more than 30 languages, code folding, multi-cursor, word completion, snippets, encoding switcher, crash recovery, diff view, live Markdown/HTML/SVG preview, and customizable key rows.
 - **Terminal**: a real shell that runs in Termux, as a screen and as a quick panel under the editor, with tabs, a native emulator (colors, mouse, full-screen programs) and a guided, optional setup.
+- **Termux files**: a read-only look at the files and folders inside Termux, as a screen of its own, opened over the same local connection as the terminal.
 - **APK & binary tools**: inspect APK signatures, permissions, ABIs and versions, install APKs, browse ZIP/APK contents with binary XML decoding, and view any file in the hex viewer.
 - **Large files**: progressive syntax highlighting, large-file mode thresholds, and a streaming large-file viewer with search, tailing, and piece-table editing.
 
@@ -104,7 +105,8 @@ app/src/main/kotlin/com/whatcode/
     DocumentIo.kt        reads and writes the opened documents by address
     StorageAccess.kt     the access to all files: whether it is given, and the settings page for it
     SessionStore.kt      remembers the open files for the next start
-  terminal/            the terminal: the emulator (plain logic, unit tested), its view, tabs and quick panel, the Termux setup and the server connection
+  terminal/            the terminal: the emulator (plain logic, unit tested), its view, tabs and quick panel, the Termux setup, the server connection and the messages of its file view (plain logic, unit tested)
+  termuxfiles/         the Termux files screen and the rules behind it (paths, what a file's bytes are; plain logic, unit tested)
   apk/                 APK metadata/signature inspector, archive browser, binary XML decoder, build output locator, hex viewer
   bigfile/             streaming large-file viewer, sparse line index, search, piece-table overlay editing, atomic save
   settings/            the Settings screens and the saved choices

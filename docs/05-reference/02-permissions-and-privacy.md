@@ -18,7 +18,7 @@ WhatCode also lets Android show whether Termux is installed, so the terminal's s
 - **Your files** are read and written only on the phone. The app has no account, sign-in or sync.
 - **Your settings, snippets, key layouts and the list of open files** are kept in the app's own storage. **Settings > Import and export** writes them to a file only when you ask. See [Import and export](../04-the-app/04-import-and-export.md).
 - **Run commands** you confirm are remembered on the phone, per project or file, until you forget them in **Settings > Terminal > Run**.
-- **Terminal sessions** run in Termux on the phone. WhatCode talks to its small server, `wcterm`, over a connection that never leaves the phone (`127.0.0.1`), and the address includes a secret that other apps do not know.
+- **Terminal sessions** run in Termux on the phone. WhatCode talks to its small server, `wcterm`, over a connection that never leaves the phone (`127.0.0.1`), and the address includes a secret that other apps do not know. [Termux files](../01-basics/06-termux-files.md) uses the same connection to list and read files in Termux, read only, and ends it when you leave the screen.
 
 ## What goes over the network
 

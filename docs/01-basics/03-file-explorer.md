@@ -25,7 +25,7 @@ The names use the font from **Settings > Appearance**, and the colors are those 
 
 ## The menu
 
-Tap the three-bar button at the top left to open the menu. The strip of icons on its left edge has three options, **File explorer**, **Code editor** and **Terminal** (see [Terminal](./05-terminal.md)); see [Going to the editor and back](#going-to-the-editor-and-back). Next to it are the explorer's options:
+Tap the three-bar button at the top left to open the menu. The strip of icons on its left edge has four options, **File explorer**, **Code editor**, **Terminal** and **Termux files** (see [Terminal](./05-terminal.md) and [Termux files](./06-termux-files.md)); see [Going to the editor and back](#going-to-the-editor-and-back). Next to it are the explorer's options:
 
 - **View** sets how the list looks: **Detailed** (the name with its size and date), **Compact** (the name alone, in thinner rows) or **Grid** (tiles). **Hidden** shows or hides the files and folders whose names start with a dot; it is on until you turn it off.
 - **Sort** sets the order: **Name**, **Size**, **Date** or **Type** (the ending of the name, such as `.kt`). **Desc** turns the order round, so Z comes first, and the newest and biggest do. Folders stay before files. The choices are kept for the next time you open the app, and are the same as on the explorer's settings pages.
@@ -79,7 +79,7 @@ Open tabs keep working when you change their files here. Rename or move a file, 
 
 In the menu, **Code editor** shows the editor. The menu stays open and its strip now has the editor's own icons, **Files** and **Search in files**, where the options were. Tap outside it to close it.
 
-Tap the **<** at the top of that strip to bring the options back. **File explorer** then shows the explorer. In the explorer, **File explorer** does nothing, as you are already there; **Code editor** shows the editor again, and tapped in the editor it brings the editor's own icons back. **Terminal** shows the [terminal](./05-terminal.md), and Back from there returns to the screen you came from. **Terminal** is not in the strip while the terminal is turned off in **Settings > Terminal**.
+Tap the **<** at the top of that strip to bring the options back. **File explorer** then shows the explorer. In the explorer, **File explorer** does nothing, as you are already there; **Code editor** shows the editor again, and tapped in the editor it brings the editor's own icons back. **Terminal** shows the [terminal](./05-terminal.md), and Back from there returns to the screen you came from. **Termux files** shows the [files inside Termux](./06-termux-files.md), and Back from there returns to the screen you came from too. **Terminal** and **Termux files** are not in the strip while the terminal is turned off in **Settings > Terminal**.
 
 ## Access to all files
 

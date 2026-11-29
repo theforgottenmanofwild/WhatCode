@@ -42,8 +42,19 @@ object LocalHttp {
     }
 }
 
-/** A small WebSocket client: masked frames out, whole messages in. [send] may be called from any one thread at a time. */
-class WebSocket(input: InputStream, private val out: OutputStream, private val socket: Socket? = null) {
+/** The server answered the upgrade with something other than 101: [status] is the HTTP status it gave. */
+class WebSocketRefused(val status: Int, line: String) : IOException("The server refused the connection: $line")
+
+/**
+ * A small WebSocket client: masked frames out, whole messages in. [send] may be called from any one thread at a time.
+ * A message of more than [maxMessage] bytes ends the connection.
+ */
+class WebSocket(
+    input: InputStream,
+    private val out: OutputStream,
+    private val socket: Socket? = null,
+    private val maxMessage: Long = MAX_MESSAGE,
+) {
     class Message(val binary: Boolean, val data: ByteArray)
 
     private val input = DataInputStream(input)
@@ -89,7 +100,7 @@ class WebSocket(input: InputStream, private val out: OutputStream, private val s
             var length = (second and 0x7F).toLong()
             if (length == 126L) length = input.readUnsignedShort().toLong()
             else if (length == 127L) length = input.readLong()
-            if (length < 0 || length + whole.size() > MAX_MESSAGE) throw IOException("Message too big")
+            if (length < 0 || length + whole.size() > maxMessage) throw IOException("Message too big")
             val mask = if (second and 0x80 != 0) ByteArray(4).also { input.readFully(it) } else null
             val data = ByteArray(length.toInt())
             input.readFully(data)
@@ -108,6 +119,11 @@ class WebSocket(input: InputStream, private val out: OutputStream, private val s
         }
     }
 
+    /** Makes a [read] that gets nothing for [ms] milliseconds fail with a timeout (0: wait for ever, the default). */
+    fun setReadTimeout(ms: Int) {
+        runCatching { socket?.soTimeout = ms }
+    }
+
     fun close() {
         runCatching { send(CLOSE, ByteArray(0)) }
         runCatching { socket?.close() }
@@ -122,7 +138,7 @@ class WebSocket(input: InputStream, private val out: OutputStream, private val s
         private const val PONG = 10
         private const val MAX_MESSAGE = 4L * 1024 * 1024
 
-        fun connect(port: Int, path: String, timeoutMs: Int = 3000): WebSocket {
+        fun connect(port: Int, path: String, timeoutMs: Int = 3000, maxMessage: Long = MAX_MESSAGE): WebSocket {
             val socket = Socket()
             try {
                 socket.connect(InetSocketAddress("127.0.0.1", port), timeoutMs)
@@ -137,10 +153,11 @@ class WebSocket(input: InputStream, private val out: OutputStream, private val s
                 out.flush()
                 val input = BufferedInputStream(socket.getInputStream())
                 val status = readHeaderLine(input)
-                if (status.split(' ').getOrNull(1) != "101") throw IOException("The server refused the connection: $status")
+                val code = status.split(' ').getOrNull(1)
+                if (code != "101") throw WebSocketRefused(code?.toIntOrNull() ?: 0, status)
                 while (readHeaderLine(input).isNotEmpty()) Unit
                 socket.soTimeout = 0
-                return WebSocket(input, out, socket)
+                return WebSocket(input, out, socket, maxMessage)
             } catch (e: IOException) {
                 runCatching { socket.close() }
                 throw e

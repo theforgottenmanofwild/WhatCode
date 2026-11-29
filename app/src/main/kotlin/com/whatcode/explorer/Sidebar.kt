@@ -52,6 +52,12 @@ interface SidebarHost {
     /** Shows the terminal, setting it up first when that is still to do. */
     fun showTerminal()
 
+    /** True while the Termux files screen is showing. */
+    fun termuxFilesShowing(): Boolean
+
+    /** Shows the Termux files screen, setting up Termux and its server first when that is still to do. */
+    fun showTermuxFiles()
+
     /** Does what a row of the explorer's options asks for. */
     fun explorerAction(action: ExplorerAction)
 
@@ -92,8 +98,8 @@ enum class ExplorerAction { OPEN, OPEN_FOLDER, FIND_FILE, BOOKMARK_CURRENT, TRAS
  * every file of the opened folder) and Run and terminal (run the open file, the terminal, the project's tools).
  * Tapping outside it, or Back, closes it.
  *
- * The strip can also show two options, File explorer and Code editor, which switch the screen: in the editor the
- * "<" at the top of the strip brings them in place of Files and Search. On the file explorer's screen the strip
+ * The strip can also show options that switch the screen (File explorer, Code editor, Terminal and Termux files): in
+ * the editor the "<" at the top of the strip brings them in place of Files and Search. On the file explorer's screen the strip
  * shows them from the start, and the panel beside it holds the explorer's options: how the list looks (details,
  * compact or tiles, hidden files), the order it is in, and Open, Open folder, Find file and Settings.
  */
@@ -103,10 +109,10 @@ class Sidebar(
     private val host: SidebarHost,
     private val palette: AppTheme.Palette,
 ) {
-    enum class Panel { FILES, SEARCH, RUN, EXPLORER, TERMINAL }
+    enum class Panel { FILES, SEARCH, RUN, EXPLORER, TERMINAL, TERMUX }
 
     /** The screens the strip switches between. */
-    private enum class Screen { EXPLORER, EDITOR, TERMINAL }
+    private enum class Screen { EXPLORER, EDITOR, TERMINAL, TERMUX }
 
     private val colorBg get() = palette.background
     private val colorRail get() = palette.rail
@@ -144,8 +150,8 @@ class Sidebar(
     private val explorerPanel = ExplorerOptionsPanel(activity, palette, host) { close() }
     private val runPanel = RunPanel(activity, palette, host) { close() }
 
-    /** The panel beside the strip on the terminal's screen. */
-    private val terminalPanel = LinearLayout(activity).apply {
+    /** The panel beside the strip on a screen with nothing of its own to offer but Settings: a title and Settings. */
+    private fun simplePanel(heading: String) = LinearLayout(activity).apply {
         orientation = LinearLayout.VERTICAL
         fun row(label: String, tap: () -> Unit) = TextView(activity).apply {
             text = label
@@ -160,7 +166,7 @@ class Sidebar(
             }
         }
         val title = TextView(activity).apply {
-            text = "Terminal"
+            text = heading
             setTextColor(palette.text)
             textSize = 16f
             gravity = Gravity.CENTER_VERTICAL
@@ -170,6 +176,12 @@ class Sidebar(
         addView(title, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(52)))
         addView(row("Settings") { host.explorerAction(ExplorerAction.SETTINGS) }, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(48)))
     }
+
+    /** The panel beside the strip on the terminal's screen. */
+    private val terminalPanel = simplePanel("Terminal")
+
+    /** The panel beside the strip on the Termux files screen. */
+    private val termuxPanel = simplePanel("Termux files")
 
     init {
         view.visibility = View.GONE
@@ -190,6 +202,7 @@ class Sidebar(
         panels.addView(runPanel.view, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
         panels.addView(explorerPanel.view, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
         panels.addView(terminalPanel, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
+        panels.addView(termuxPanel, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
         drawer.addView(panels, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.MATCH_PARENT, 1f))
 
         showPanel(Panel.FILES)
@@ -221,7 +234,7 @@ class Sidebar(
 
     fun open(panel: Panel? = null) {
         syncScreen()
-        if (panel != null && !host.explorerShowing() && !host.terminalShowing()) showPanel(panel)
+        if (panel != null && !host.explorerShowing() && !host.terminalShowing() && !host.termuxFilesShowing()) showPanel(panel)
         // The size is worked out each time, in case the screen was turned.
         val screen = activity.resources.displayMetrics.widthPixels
         drawerWidth = minOf((screen * 0.8f).toInt(), dp(380)).coerceAtLeast(minOf(screen, dp(280)))
@@ -270,7 +283,7 @@ class Sidebar(
 
         // The "<" brings the two options that switch the screen.
         railEditor.addView(
-            Icons.button(activity, Icon.PREVIOUS, "File explorer, Code editor and Terminal", colorMuted) { setSwitching(true) },
+            Icons.button(activity, Icon.PREVIOUS, "File explorer, Code editor, Terminal and Termux files", colorMuted) { setSwitching(true) },
             LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(52))
         )
         fun item(panel: Panel, icon: Icon, description: String) {
@@ -318,6 +331,7 @@ class Sidebar(
         option(Screen.EXPLORER, Icon.FOLDER, "File explorer", "File\nexplorer")
         option(Screen.EDITOR, Icon.CODE, "Code editor", "Code\neditor")
         option(Screen.TERMINAL, Icon.TERMINAL, "Terminal", "Terminal")
+        option(Screen.TERMUX, Icon.TERMUX_FILES, "Termux files", "Termux\nfiles")
 
         rail.addView(railEditor, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
         rail.addView(railSwitch, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
@@ -326,6 +340,7 @@ class Sidebar(
     }
 
     private fun showing(): Screen = when {
+        host.termuxFilesShowing() -> Screen.TERMUX
         host.terminalShowing() -> Screen.TERMINAL
         host.explorerShowing() -> Screen.EXPLORER
         else -> Screen.EDITOR
@@ -336,7 +351,9 @@ class Sidebar(
         railEditor.visibility = if (on) View.GONE else View.VISIBLE
         railSwitch.visibility = if (on) View.VISIBLE else View.GONE
         val now = showing()
+        // Both need Termux and its server, so both follow the Terminal switch in Settings.
         switchItems[Screen.TERMINAL]?.first?.visibility = if (host.terminalEnabled()) View.VISIBLE else View.GONE
+        switchItems[Screen.TERMUX]?.first?.visibility = if (host.terminalEnabled()) View.VISIBLE else View.GONE
         for ((screen, item) in switchItems) {
             val here = screen == now
             item.first.setBackgroundColor(if (here) colorRailOn else colorRail)
@@ -357,6 +374,7 @@ class Sidebar(
                 Screen.EXPLORER -> host.showExplorer()
                 Screen.EDITOR -> host.showEditor()
                 Screen.TERMINAL -> host.showTerminal()
+                Screen.TERMUX -> host.showTermuxFiles()
             }
         }
         syncScreen()
@@ -373,9 +391,13 @@ class Sidebar(
                 setSwitching(true)
                 showPanel(Panel.TERMINAL)
             }
+            Screen.TERMUX -> {
+                setSwitching(true)
+                showPanel(Panel.TERMUX)
+            }
             Screen.EDITOR -> {
                 setSwitching(false)
-                if (current == Panel.EXPLORER || current == Panel.TERMINAL) showPanel(editorPanel)
+                if (current == Panel.EXPLORER || current == Panel.TERMINAL || current == Panel.TERMUX) showPanel(editorPanel)
             }
         }
     }
@@ -388,6 +410,7 @@ class Sidebar(
         runPanel.view.visibility = if (panel == Panel.RUN) View.VISIBLE else View.GONE
         explorerPanel.view.visibility = if (panel == Panel.EXPLORER) View.VISIBLE else View.GONE
         terminalPanel.visibility = if (panel == Panel.TERMINAL) View.VISIBLE else View.GONE
+        termuxPanel.visibility = if (panel == Panel.TERMUX) View.VISIBLE else View.GONE
         for ((p, item) in railItems) {
             val on = p == panel
             item.first.setBackgroundColor(if (on) colorRailOn else colorRail)
@@ -397,7 +420,7 @@ class Sidebar(
         if (panel == Panel.EXPLORER) {
             hideKeyboard()
             explorerPanel.render()
-        } else if (panel == Panel.TERMINAL) {
+        } else if (panel == Panel.TERMINAL || panel == Panel.TERMUX) {
             hideKeyboard()
         } else if (panel == Panel.RUN) {
             hideKeyboard()

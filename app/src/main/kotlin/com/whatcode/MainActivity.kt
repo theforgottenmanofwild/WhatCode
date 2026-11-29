@@ -8,6 +8,7 @@ import com.whatcode.terminal.TerminalFolders
 import com.whatcode.terminal.TerminalHub
 import com.whatcode.terminal.TerminalPane
 import com.whatcode.terminal.TerminalSetup
+import com.whatcode.termuxfiles.TermuxFilesScreen
 import android.app.Activity
 import android.content.Context
 import android.content.Intent
@@ -104,6 +105,9 @@ class MainActivity : Activity() {
 
         /** Whether the terminal screen, and before it the explorer, were showing when the screen is built again. */
         private var pendingTerminal: Pair<Boolean, Boolean>? = null
+
+        /** The same for the Termux files screen. */
+        private var pendingTermux: Pair<Boolean, Boolean>? = null
     }
 
     private val palette by lazy { AppTheme.palette(this) }
@@ -155,6 +159,13 @@ class MainActivity : Activity() {
     private lateinit var terminalSetup: TerminalSetup
     private lateinit var terminalScreen: LinearLayout
     private lateinit var terminalHolder: FrameLayout
+
+    /** The Termux files screen: a read-only look at Termux's files. It shares this one screen like the terminal does. */
+    private var termuxShowing = false
+
+    /** The screen Back returns to from the Termux files: the explorer, else the editor. */
+    private var termuxFromExplorer = false
+    private lateinit var termuxFiles: TermuxFilesScreen
     private lateinit var quickPanel: QuickPanel
     private lateinit var panelButton: View
     private lateinit var runButton: View
@@ -261,6 +272,8 @@ class MainActivity : Activity() {
         pendingExplorerShowing = null
         val terminalSnapshot = pendingTerminal
         pendingTerminal = null
+        val termuxSnapshot = pendingTermux
+        pendingTermux = null
         TerminalHub.init(this)
         terminalSetup = TerminalSetup(this)
         if (snapshot == null) {
@@ -345,6 +358,9 @@ class MainActivity : Activity() {
             if (terminalSnapshot?.first == true) {
                 terminalFromExplorer = terminalSnapshot.second
                 setScreen(explorerOn = false, terminalOn = true)
+            } else if (termuxSnapshot?.first == true) {
+                termuxFromExplorer = termuxSnapshot.second
+                setScreen(explorerOn = false, termuxOn = true)
             } else {
                 setScreen(explorerOn = screenSnapshot ?: false)
                 editor.post { restoreQuickPanel() }
@@ -369,7 +385,7 @@ class MainActivity : Activity() {
         if (::keyBar.isInitialized) applySettings()
         if (::terminalPane.isInitialized) resumeTerminal()
         // Files may have changed while the app was away, and the access to all files may have been given.
-        if (explorerShowing) explorer.onResume() else if (!terminalShowing) checkDiskChanged()
+        if (explorerShowing) explorer.onResume() else if (!terminalShowing && !termuxShowing) checkDiskChanged()
     }
 
     private fun preserveTabsForThemeRecreation() {
@@ -377,6 +393,7 @@ class MainActivity : Activity() {
         storeActive()
         pendingExplorerShowing = explorerShowing
         pendingTerminal = terminalShowing to terminalFromExplorer
+        pendingTermux = termuxShowing to termuxFromExplorer
         val snapshot = tabs.map { source ->
             Tab(source.uri, source.name).apply {
                 text = if (source === tabs.getOrNull(activeTab)) editor.text.toString() else source.text
@@ -543,6 +560,8 @@ class MainActivity : Activity() {
         when {
             sidebar.isOpen -> sidebar.close()
             terminalShowing -> if (terminalFromExplorer) showExplorerScreen() else showEditorScreen()
+            // Back goes up a folder in Termux, and leaves the screen from the top.
+            termuxShowing -> if (!termuxFiles.back()) { if (termuxFromExplorer) showExplorerScreen() else showEditorScreen() }
             // Back goes from the editor to the explorer. In the explorer it goes up a folder (when that is on in
             // Settings > File explorer), and leaves the app from the top.
             explorerShowing -> if (!explorer.back()) confirmExit()
@@ -926,14 +945,17 @@ class MainActivity : Activity() {
         fitInsets(explorer.view)
         sidebar = Sidebar(this, workspace, sidebarHost, palette)
         fitInsets(terminalScreen)
+        termuxFiles = TermuxFilesScreen(this, palette, appearance.font.typeface(), termuxHost)
+        fitInsets(termuxFiles.view)
         workspace.onFolderChanged = { sidebar.onFolderChanged() }
         val frame = FrameLayout(this)
         frame.addView(root, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
         frame.addView(explorer.view, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
         frame.addView(terminalScreen, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
+        frame.addView(termuxFiles.view, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
         frame.addView(sidebar.view, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
         setContentView(frame)
-        setScreen(explorerShowing, terminalShowing)
+        setScreen(explorerShowing, terminalShowing, termuxShowing)
     }
 
     /** What the sidebar asks of this screen: open a file, open it at a match, say which file is open. */
@@ -959,6 +981,10 @@ class MainActivity : Activity() {
         override fun terminalEnabled(): Boolean = TerminalHub.settings.enabled
 
         override fun showTerminal() = openTerminalScreen()
+
+        override fun termuxFilesShowing(): Boolean = this@MainActivity.termuxShowing
+
+        override fun showTermuxFiles() = openTermuxFilesScreen()
 
         override fun explorerAction(action: ExplorerAction) {
             when (action) {
@@ -1032,7 +1058,7 @@ class MainActivity : Activity() {
 
         override fun runInTerminal(dir: String, command: String) {
             openTerminal {
-                if (!terminalShowing && !explorerShowing && quickPanel.view.visibility != View.VISIBLE) showQuickPanel()
+                if (!terminalShowing && !explorerShowing && !termuxShowing && quickPanel.view.visibility != View.VISIBLE) showQuickPanel()
                 TerminalHub.runIn(dir, command)
                 terminalPane.tabsChanged()
             }
@@ -1115,16 +1141,23 @@ class MainActivity : Activity() {
     }
 
     /** Shows the explorer, the editor or the terminal. Nothing is closed or saved: the tabs stay as they are. */
-    private fun setScreen(explorerOn: Boolean, terminalOn: Boolean = false) {
+    private fun setScreen(explorerOn: Boolean, terminalOn: Boolean = false, termuxOn: Boolean = false) {
+        val wasTermux = termuxShowing
         explorerShowing = explorerOn
         terminalShowing = terminalOn
+        termuxShowing = termuxOn
         if (::explorer.isInitialized) explorer.view.visibility = if (explorerOn) View.VISIBLE else View.GONE
-        if (::editorScreen.isInitialized) editorScreen.visibility = if (explorerOn || terminalOn) View.GONE else View.VISIBLE
+        if (::editorScreen.isInitialized) editorScreen.visibility = if (explorerOn || terminalOn || termuxOn) View.GONE else View.VISIBLE
         if (::terminalScreen.isInitialized) {
             terminalScreen.visibility = if (terminalOn) View.VISIBLE else View.GONE
             placeTerminal()
         }
-        if ((explorerOn || terminalOn) && ::editor.isInitialized) {
+        if (::termuxFiles.isInitialized) {
+            termuxFiles.view.visibility = if (termuxOn) View.VISIBLE else View.GONE
+            // The connection to the server is only held while the screen shows.
+            if (termuxOn && !wasTermux) termuxFiles.show() else if (!termuxOn && wasTermux) termuxFiles.hide()
+        }
+        if ((explorerOn || terminalOn || termuxOn) && ::editor.isInitialized) {
             (getSystemService(Context.INPUT_METHOD_SERVICE) as InputMethodManager).hideSoftInputFromWindow(editor.windowToken, 0)
         }
         if (::sidebar.isInitialized) sidebar.syncScreen()
@@ -1137,7 +1170,7 @@ class MainActivity : Activity() {
     }
 
     private fun showEditorScreen() {
-        if (!explorerShowing && !terminalShowing) return
+        if (!explorerShowing && !terminalShowing && !termuxShowing) return
         setScreen(false)
     }
 
@@ -1251,14 +1284,51 @@ class MainActivity : Activity() {
     private fun openTerminalScreen() {
         if (terminalShowing) return
         openTerminal {
-            if (!terminalShowing) terminalFromExplorer = explorerShowing
+            if (!terminalShowing) terminalFromExplorer = explorerShowing || (termuxShowing && termuxFromExplorer)
             setScreen(explorerOn = false, terminalOn = true)
             terminalPane.terminal.requestFocus()
         }
     }
 
+    /** Shows the Termux files, after the Termux setup and the server are in order, as for the terminal. */
+    private fun openTermuxFilesScreen() {
+        if (termuxShowing || !TerminalHub.settings.enabled) return
+        terminalSetup.run {
+            if (!termuxShowing) termuxFromExplorer = explorerShowing || (terminalShowing && terminalFromExplorer)
+            setScreen(explorerOn = false, terminalOn = false, termuxOn = true)
+        }
+    }
+
+    /** What the Termux files screen asks of this screen. */
+    private val termuxHost = object : TermuxFilesScreen.Host {
+        override fun openMenu() = sidebar.toggle()
+
+        override fun openText(name: String, content: String) {
+            openReadOnlyTab(name, content)
+            showEditorScreen()
+        }
+
+        override fun terminalOn(): Boolean = TerminalHub.settings.enabled
+
+        override fun openTerminalHere(path: String) {
+            terminalSetup.run {
+                TerminalHub.newTab(path)
+                openTerminalScreen()
+            }
+        }
+
+        override fun reconnectServer(then: () -> Unit) = terminalSetup.run(then)
+
+        override fun updateServer(then: () -> Unit) {
+            TerminalHub.ensureServer(restart = true) { failed ->
+                if (isFinishing || isDestroyed) return@ensureServer
+                if (failed != null) terminalSetup.showHelp(failed) else then()
+            }
+        }
+    }
+
     private fun toggleQuickPanel() {
-        if (!TerminalHub.settings.enabled || explorerShowing || terminalShowing) return
+        if (!TerminalHub.settings.enabled || explorerShowing || terminalShowing || termuxShowing) return
         if (quickPanel.view.visibility == View.VISIBLE) {
             hideQuickPanel()
             TerminalHub.settings.panelLastOpen = false
@@ -1300,6 +1370,7 @@ class MainActivity : Activity() {
         if (!on) {
             hideQuickPanel()
             if (terminalShowing) setScreen(explorerOn = terminalFromExplorer)
+            if (termuxShowing) setScreen(explorerOn = termuxFromExplorer)
         } else if (quickPanel.view.visibility == View.VISIBLE) {
             quickPanel.setPercent(TerminalHub.settings.openingPanelHeight)
         }
@@ -1317,7 +1388,7 @@ class MainActivity : Activity() {
 
     override fun dispatchKeyEvent(event: KeyEvent): Boolean {
         // Ctrl+` shows or hides the terminal under the editor.
-        if (event.keyCode == KeyEvent.KEYCODE_GRAVE && event.isCtrlPressed && !explorerShowing && !terminalShowing &&
+        if (event.keyCode == KeyEvent.KEYCODE_GRAVE && event.isCtrlPressed && !explorerShowing && !terminalShowing && !termuxShowing &&
             !sidebar.isOpen && TerminalHub.settings.enabled
         ) {
             if (event.action == KeyEvent.ACTION_DOWN && event.repeatCount == 0) toggleQuickPanel()
@@ -1504,7 +1575,7 @@ class MainActivity : Activity() {
         }
         // Remember the new set of files now, not only when the app is left, so a crash can't lose it.
         guard("session") { saveSession() }
-        if (!explorerShowing && !terminalShowing) checkDiskChanged()
+        if (!explorerShowing && !terminalShowing && !termuxShowing) checkDiskChanged()
     }
 
     private fun switchTo(i: Int) {

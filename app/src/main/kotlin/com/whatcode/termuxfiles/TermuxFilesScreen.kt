@@ -1,0 +1,627 @@
+package com.whatcode.termuxfiles
+
+import android.app.Activity
+import android.content.ClipData
+import android.content.ClipboardManager
+import android.content.Context
+import android.graphics.Typeface
+import android.os.Handler
+import android.os.Looper
+import android.text.TextUtils
+import android.view.Gravity
+import android.view.View
+import android.view.ViewGroup
+import android.widget.BaseAdapter
+import android.widget.FrameLayout
+import android.widget.HorizontalScrollView
+import android.widget.ImageView
+import android.widget.LinearLayout
+import android.widget.ListView
+import android.widget.TextView
+import android.widget.Toast
+import com.whatcode.explorer.FileIcons
+import com.whatcode.explorer.logic.ExplorerFormat
+import com.whatcode.explorer.logic.ExplorerSort
+import com.whatcode.terminal.FsClient
+import com.whatcode.terminal.FsEntry
+import com.whatcode.terminal.FsFailure
+import com.whatcode.terminal.FsInfo
+import com.whatcode.terminal.FsListing
+import com.whatcode.terminal.FsResult
+import com.whatcode.terminal.TerminalHub
+import com.whatcode.ui.AppTheme
+import com.whatcode.ui.BusyDialog
+import com.whatcode.ui.Icon
+import com.whatcode.ui.Icons
+import com.whatcode.ui.VectorIcon
+import java.util.concurrent.atomic.AtomicBoolean
+
+/**
+ * The Termux files screen: a read-only look at the files and folders of Termux, which the terminal server there lists
+ * over a WebSocket (see [FsClient]). It shows the places Termux starts from, the path as steps to tap, and the folder
+ * as a list; a tap opens a folder, or shows a file as text in a read-only tab of the editor. Nothing here changes
+ * anything in Termux.
+ */
+internal class TermuxFilesScreen(
+    private val activity: Activity,
+    private val palette: AppTheme.Palette,
+    private val font: Typeface,
+    private val host: Host,
+) {
+    /** What the screen asks of the screen it sits in. */
+    interface Host {
+        /** Opens the sidebar. */
+        fun openMenu()
+
+        /** Shows [content] as a read-only tab named [name] in the editor. */
+        fun openText(name: String, content: String)
+
+        /** Whether the terminal is on, so that "Open terminal here" is offered. */
+        fun terminalOn(): Boolean
+
+        /** Opens a terminal tab in the folder [path]. */
+        fun openTerminalHere(path: String)
+
+        /** Runs what is left of the Termux setup and starts the server, then calls [then]. */
+        fun reconnectServer(then: () -> Unit)
+
+        /** Replaces the server in Termux with the one this app ships (after asking, as it ends open terminal sessions). */
+        fun updateServer(then: () -> Unit)
+    }
+
+    private val ui = Handler(Looper.getMainLooper())
+    private val prefs = activity.getSharedPreferences("termux_files", Context.MODE_PRIVATE)
+    private val client = FsClient({ TerminalHub.currentEndpoint() })
+
+    private var visible = false
+    private var info: FsInfo? = null
+
+    /** Counts the lists asked for, so that the answer to an old one never replaces a newer one. */
+    private var generation = 0
+    private var path = ""
+    private val rows = ArrayList<Row>()
+    private val byPath = HashMap<String, FsEntry>()
+    private val scrollAt = HashMap<String, Int>()
+    private var truncated = false
+
+    private class Row(val name: String, val path: String, val isDir: Boolean, val up: Boolean)
+
+    private var showHidden: Boolean
+        get() = prefs.getBoolean("hidden", true)
+        set(v) = prefs.edit().putBoolean("hidden", v).apply()
+    private var sortKey: ExplorerSort.Key
+        get() = runCatching { ExplorerSort.Key.valueOf(prefs.getString("sort", "NAME").orEmpty()) }.getOrDefault(ExplorerSort.Key.NAME)
+        set(v) = prefs.edit().putString("sort", v.name).apply()
+    private var descending: Boolean
+        get() = prefs.getBoolean("descending", false)
+        set(v) = prefs.edit().putBoolean("descending", v).apply()
+    private var lastPath: String
+        get() = prefs.getString("last", "").orEmpty()
+        set(v) = prefs.edit().putString("last", v).apply()
+
+    private fun dp(v: Int): Int = (v * activity.resources.displayMetrics.density).toInt()
+
+    // ------------------------------------------------------------------ the views
+
+    val view = LinearLayout(activity).apply {
+        orientation = LinearLayout.VERTICAL
+        setBackgroundColor(palette.background)
+    }
+    private val places = LinearLayout(activity).apply { orientation = LinearLayout.HORIZONTAL }
+    private val crumbs = LinearLayout(activity).apply { orientation = LinearLayout.HORIZONTAL }
+    private val crumbScroll = HorizontalScrollView(activity).apply {
+        isHorizontalScrollBarEnabled = false
+        overScrollMode = View.OVER_SCROLL_NEVER
+        addView(crumbs)
+    }
+    private val list = ListView(activity).apply {
+        divider = null
+        setBackgroundColor(palette.background)
+        selector = android.graphics.drawable.ColorDrawable(android.graphics.Color.TRANSPARENT)
+    }
+    private val message = LinearLayout(activity).apply {
+        orientation = LinearLayout.VERTICAL
+        gravity = Gravity.CENTER
+        setPadding(dp(24), dp(24), dp(24), dp(24))
+        setBackgroundColor(palette.background)
+        visibility = View.GONE
+    }
+    private val status = TextView(activity).apply {
+        setTextColor(palette.muted)
+        textSize = 12f
+        gravity = Gravity.CENTER_VERTICAL
+        maxLines = 1
+        setPadding(dp(14), 0, dp(14), 0)
+        setBackgroundColor(palette.surface)
+    }
+    private lateinit var title: TextView
+
+    private val adapter = object : BaseAdapter() {
+        override fun getCount() = rows.size
+        override fun getItem(position: Int): Any = rows[position]
+        override fun getItemId(position: Int) = position.toLong()
+        override fun getView(position: Int, convertView: View?, parent: ViewGroup?): View {
+            val line = convertView ?: newRow()
+            bind(line, rows[position])
+            return line
+        }
+    }
+
+    init {
+        val bar = LinearLayout(activity).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            setBackgroundColor(palette.surface)
+            setPadding(dp(8), dp(6), dp(8), dp(6))
+        }
+        bar.addView(
+            Icons.button(activity, Icon.MENU, "Sidebar", palette.text) { host.openMenu() },
+            LinearLayout.LayoutParams(dp(44), dp(40)),
+        )
+        title = TextView(activity).apply {
+            text = "Termux files"
+            setTextColor(palette.accent)
+            textSize = 16f
+            typeface = Typeface.DEFAULT_BOLD
+            setPadding(dp(6), 0, 0, 0)
+        }
+        bar.addView(title, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
+        val more = TextView(activity).apply {
+            text = "\u22EE"
+            textSize = 22f
+            setTextColor(palette.text)
+            gravity = Gravity.CENTER
+            contentDescription = "Termux files menu"
+        }
+        more.setOnClickListener { showMenu(more) }
+        bar.addView(more, LinearLayout.LayoutParams(dp(44), dp(40)))
+        view.addView(bar, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
+
+        val placeScroll = HorizontalScrollView(activity).apply {
+            isHorizontalScrollBarEnabled = false
+            overScrollMode = View.OVER_SCROLL_NEVER
+            setBackgroundColor(palette.surface)
+            addView(places)
+        }
+        view.addView(placeScroll, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(36)))
+        crumbScroll.setBackgroundColor(palette.background)
+        view.addView(crumbScroll, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(36)))
+
+        val middle = FrameLayout(activity)
+        middle.addView(list, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
+        middle.addView(message, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
+        view.addView(middle, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f))
+        view.addView(status, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(28)))
+
+        list.adapter = adapter
+        list.setOnItemClickListener { _, _, position, _ -> rows.getOrNull(position)?.let { tapped(it) } }
+        list.setOnItemLongClickListener { _, v, position, _ ->
+            val row = rows.getOrNull(position)
+            if (row != null && !row.up) rowMenu(row, v)
+            row != null && !row.up
+        }
+        renderPlaces()
+        renderCrumbs()
+        status.text = ""
+    }
+
+    private fun chip(text: String, onClick: () -> Unit): TextView = TextView(activity).apply {
+        this.text = text
+        setTextColor(palette.text)
+        textSize = 13f
+        typeface = Typeface.MONOSPACE
+        maxLines = 1
+        gravity = Gravity.CENTER
+        setPadding(dp(12), 0, dp(12), 0)
+        background = AppTheme.pressable(activity, android.graphics.Color.TRANSPARENT, palette.ripple, 0f)
+        setOnClickListener { onClick() }
+    }
+
+    private fun renderPlaces() {
+        places.removeAllViews()
+        val i = info ?: return
+        val items = listOf("Home" to i.home, "Programs" to i.prefix, "Temp" to i.tmp, "Root" to "/").filter { it.second.isNotEmpty() }
+        for ((label, target) in items) {
+            places.addView(chip(label) { open(target) }, LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.MATCH_PARENT))
+        }
+    }
+
+    private fun renderCrumbs() {
+        crumbs.removeAllViews()
+        if (path.isEmpty()) return
+        val steps = TermuxPaths.crumbs(path)
+        steps.forEachIndexed { index, step ->
+            val last = index == steps.lastIndex
+            val c = chip(step.label) { if (!last) open(step.path) }
+            c.setTextColor(if (last) palette.accent else palette.muted)
+            if (index > 0) {
+                crumbs.addView(
+                    TextView(activity).apply {
+                        text = "\u203A"
+                        setTextColor(palette.muted)
+                        gravity = Gravity.CENTER
+                    },
+                    LinearLayout.LayoutParams(dp(8), ViewGroup.LayoutParams.MATCH_PARENT),
+                )
+            }
+            crumbs.addView(c, LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.MATCH_PARENT))
+        }
+        crumbScroll.post { crumbScroll.fullScroll(View.FOCUS_RIGHT) }
+    }
+
+    private class Holder(val icon: ImageView, val name: TextView, val detail: TextView)
+
+    private fun newRow(): View {
+        val line = LinearLayout(activity).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            minimumHeight = dp(54)
+            setPadding(dp(14), 0, dp(14), 0)
+            background = AppTheme.pressable(activity, android.graphics.Color.TRANSPARENT, palette.ripple, 0f)
+        }
+        val icon = ImageView(activity)
+        line.addView(icon, LinearLayout.LayoutParams(dp(24), dp(24)).apply { marginEnd = dp(14) })
+        val column = LinearLayout(activity).apply { orientation = LinearLayout.VERTICAL }
+        val name = TextView(activity).apply {
+            typeface = font
+            setTextColor(palette.text)
+            textSize = 14f
+            maxLines = 1
+            ellipsize = TextUtils.TruncateAt.MIDDLE
+        }
+        val detail = TextView(activity).apply {
+            setTextColor(palette.muted)
+            textSize = 11f
+            maxLines = 1
+            ellipsize = TextUtils.TruncateAt.END
+        }
+        column.addView(name)
+        column.addView(detail)
+        line.addView(column, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
+        line.tag = Holder(icon, name, detail)
+        return line
+    }
+
+    private fun bind(line: View, row: Row) {
+        val h = line.tag as Holder
+        val entry = byPath[row.path]
+        val size = dp(24)
+        when {
+            row.up || row.isDir -> {
+                h.icon.setImageDrawable(VectorIcon(Icon.FOLDER, size))
+                h.icon.setColorFilter(palette.accent)
+            }
+            else -> {
+                h.icon.clearColorFilter()
+                h.icon.setImageDrawable(FileIcons.drawable(row.name, size, palette.muted))
+            }
+        }
+        h.name.text = if (row.up) ".." else row.name
+        h.detail.text = if (row.up || entry == null) "" else detail(entry)
+        h.detail.visibility = if (h.detail.text.isEmpty()) View.GONE else View.VISIBLE
+    }
+
+    private fun detail(e: FsEntry): String {
+        val parts = ArrayList<String>()
+        if (e.isLink) parts.add("\u2192 " + (e.target ?: "?"))
+        if (e.isFile) parts.add(ExplorerSort.sizeLabel(e.size))
+        val date = ExplorerFormat.date(
+            e.modified, System.currentTimeMillis(), ExplorerFormat.DateStyle.RELATIVE,
+            android.text.format.DateFormat.is24HourFormat(activity),
+        )
+        if (date.isNotEmpty()) parts.add(date)
+        if (e.mode.isNotEmpty()) parts.add(e.mode)
+        return parts.joinToString("  \u00B7  ")
+    }
+
+    // ------------------------------------------------------------------ showing and hiding
+
+    /** The screen came into view: connects, and shows the folder it was left in (the home folder the first time). */
+    fun show() {
+        visible = true
+        if (info == null) start() else open(path.ifEmpty { lastPath.ifEmpty { info?.home.orEmpty() } })
+    }
+
+    /** The screen went out of view: the connection ends, so that the server is not kept busy for nothing. */
+    fun hide() {
+        visible = false
+        generation++
+        client.close()
+    }
+
+    /** Goes up a folder. False at the top, or when no folder is showing, so that Back leaves the screen. */
+    fun back(): Boolean {
+        val up = if (path.isEmpty()) null else TermuxPaths.parent(path)
+        if (up == null || list.visibility != View.VISIBLE) return false
+        open(up)
+        return true
+    }
+
+    private fun start() {
+        val gen = ++generation
+        showLoading("Connecting to Termux\u2026")
+        client.info { result ->
+            ui.post {
+                if (gen != generation || !visible) return@post
+                when (result) {
+                    is FsResult.Failed -> failed(result.failure, "")
+                    is FsResult.Ok -> {
+                        info = result.value
+                        renderPlaces()
+                        open(lastPath.ifEmpty { result.value.home })
+                    }
+                }
+            }
+        }
+    }
+
+    private fun reload() {
+        if (info == null) start() else open(path.ifEmpty { info?.home.orEmpty() })
+    }
+
+    // ------------------------------------------------------------------ folders
+
+    private fun open(target: String) {
+        if (path.isNotEmpty()) scrollAt[path] = list.firstVisiblePosition
+        val gen = ++generation
+        val firstLook = rows.isEmpty() && path.isEmpty()
+        if (firstLook) showLoading("Opening\u2026")
+        client.list(target) { result ->
+            ui.post {
+                if (gen != generation || !visible) return@post
+                when (result) {
+                    is FsResult.Ok -> shown(result.value)
+                    is FsResult.Failed -> {
+                        val f = result.failure
+                        // A folder that cannot be opened leaves the one that shows; only a lost server replaces it.
+                        if (path.isNotEmpty() && f.code != "offline" && f.code != "old") {
+                            toast("$target: ${f.words()}")
+                            showList()
+                        } else {
+                            failed(f, target)
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    private fun shown(l: FsListing) {
+        path = l.path
+        lastPath = l.path
+        truncated = l.truncated
+        rows.clear()
+        byPath.clear()
+        val entries = l.entries.map { e ->
+            val full = TermuxPaths.child(l.path, e.name)
+            byPath[full] = e
+            ExplorerSort.Entry(e.name, full, e.isDir, e.size, e.modified)
+        }
+        val up = TermuxPaths.parent(l.path)
+        if (up != null) rows.add(Row("..", up, isDir = true, up = true))
+        for (e in ExplorerSort.arrange(entries, sortKey, descending, showHidden)) rows.add(Row(e.name, e.path, e.isDir, up = false))
+        adapter.notifyDataSetChanged()
+        renderCrumbs()
+        val shownCount = rows.count { !it.up }
+        val hiddenCount = l.entries.size - shownCount
+        status.text = buildString {
+            append(ExplorerFormat.count(shownCount).ifEmpty { "0 items" })
+            if (hiddenCount > 0) append("  \u00B7  $hiddenCount hidden")
+            if (truncated) append("  \u00B7  only the first part is listed")
+        }
+        showList()
+        list.setSelection(scrollAt[path] ?: 0)
+    }
+
+    private fun showList() {
+        message.visibility = View.GONE
+        list.visibility = View.VISIBLE
+    }
+
+    private fun showLoading(text: String) = showMessage(text)
+
+    private fun showMessage(text: String, vararg actions: Pair<String, () -> Unit>) {
+        message.removeAllViews()
+        message.addView(
+            TextView(activity).apply {
+                this.text = text
+                setTextColor(palette.text)
+                textSize = 14f
+                gravity = Gravity.CENTER
+            },
+            LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT),
+        )
+        for ((label, run) in actions) {
+            message.addView(
+                TextView(activity).apply {
+                    this.text = label
+                    setTextColor(palette.accent)
+                    textSize = 14f
+                    typeface = Typeface.DEFAULT_BOLD
+                    gravity = Gravity.CENTER
+                    background = AppTheme.pressable(activity, android.graphics.Color.TRANSPARENT, palette.ripple, 8f)
+                    setOnClickListener { run() }
+                },
+                LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, dp(44)).apply {
+                    topMargin = dp(10)
+                    gravity = Gravity.CENTER_HORIZONTAL
+                },
+            )
+        }
+        list.visibility = View.GONE
+        message.visibility = View.VISIBLE
+    }
+
+    /** The server cannot show this: says why, and offers what may fix it. */
+    private fun failed(f: FsFailure, target: String) {
+        val where = if (target.isNotEmpty() && f.code != "offline" && f.code != "old") "$target\n\n" else ""
+        when (f.code) {
+            "old" -> showMessage(
+                f.words() + "\n\nUpdating replaces it with this app's version and ends the terminal sessions that are open.",
+                "Update the server" to { host.updateServer { info = null; start() } },
+            )
+            "offline" -> showMessage(
+                f.words() + "\n\nTermux has to be installed and set up for the terminal.",
+                "Try again" to { host.reconnectServer { info = null; start() } },
+            )
+            else -> showMessage(where + f.words(), "Try again" to { reload() })
+        }
+    }
+
+    // ------------------------------------------------------------------ taps and menus
+
+    private fun tapped(row: Row) {
+        if (row.isDir) {
+            open(row.path)
+            return
+        }
+        val entry = byPath[row.path] ?: return
+        when {
+            entry.isLink && entry.targetKind == "missing" -> toast("This link points to nothing")
+            !entry.isFile -> toast("This is not a regular file, so it cannot be shown")
+            entry.size > TermuxPaths.TEXT_LIMIT -> askPart(row, entry)
+            else -> read(row)
+        }
+    }
+
+    private fun askPart(row: Row, entry: FsEntry) {
+        val limit = ExplorerSort.sizeLabel(TermuxPaths.TEXT_LIMIT)
+        AppTheme.dialogBuilder(activity)
+            .setTitle(row.name)
+            .setMessage("This file is ${ExplorerSort.sizeLabel(entry.size)}. Show the first $limit of it?")
+            .setPositiveButton("Show") { _, _ -> read(row) }
+            .setNegativeButton("Cancel", null)
+            .show().also { AppTheme.styleDialog(it, activity) }
+    }
+
+    private fun read(row: Row) {
+        val cancelled = AtomicBoolean(false)
+        val busy = BusyDialog(activity, ui, "Opening ${row.name}", onCancel = { cancelled.set(true) })
+        busy.start()
+        client.read(row.path, TermuxPaths.TEXT_LIMIT, cancelled) { result ->
+            ui.post {
+                busy.end()
+                if (cancelled.get() || activity.isFinishing || activity.isDestroyed) return@post
+                when (result) {
+                    is FsResult.Failed -> {
+                        val f = result.failure
+                        if (f.code == "offline" || f.code == "old") failed(f, row.path) else notice(row.name, f.words())
+                    }
+                    is FsResult.Ok -> {
+                        val file = result.value
+                        if (TermuxPaths.looksBinary(file.data)) {
+                            notice(row.name, "This looks like a binary file (${ExplorerSort.sizeLabel(file.size)}), not text, so it is not shown.")
+                        } else {
+                            host.openText(row.name, TermuxPaths.text(file.data, file.complete))
+                            if (!file.complete) toast("Showing the first ${ExplorerSort.sizeLabel(file.data.size.toLong())} of ${ExplorerSort.sizeLabel(file.size)}")
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    private fun notice(title: String, text: String) {
+        if (activity.isFinishing || activity.isDestroyed) return
+        AppTheme.dialogBuilder(activity)
+            .setTitle(title)
+            .setMessage(text)
+            .setPositiveButton("OK", null)
+            .show().also { AppTheme.styleDialog(it, activity) }
+    }
+
+    private fun rowMenu(row: Row, anchor: View) {
+        val popup = AppTheme.popup(activity, anchor, Gravity.END)
+        popup.menu.add(0, 1, 0, "Properties")
+        popup.menu.add(0, 2, 1, "Copy path")
+        if (row.isDir && host.terminalOn()) popup.menu.add(0, 3, 2, "Open terminal here")
+        popup.setOnMenuItemClickListener { item ->
+            when (item.itemId) {
+                1 -> properties(row)
+                2 -> copy(row.path)
+                else -> host.openTerminalHere(row.path)
+            }
+            true
+        }
+        popup.show()
+    }
+
+    private fun properties(row: Row) {
+        val e = byPath[row.path] ?: return
+        val kind = when {
+            e.isLink && e.targetKind == "dir" -> "Link to a folder"
+            e.isLink && e.targetKind == "file" -> "Link to a file"
+            e.isLink && e.targetKind == "missing" -> "Link to nothing"
+            e.isLink -> "Link"
+            e.kind == "dir" -> "Folder"
+            e.kind == "file" -> "File"
+            else -> "Special file"
+        }
+        val date = ExplorerFormat.date(
+            e.modified, System.currentTimeMillis(), ExplorerFormat.DateStyle.ABSOLUTE,
+            android.text.format.DateFormat.is24HourFormat(activity),
+        )
+        val text = buildString {
+            append("Path\n").append(row.path).append("\n\n")
+            append("Kind: ").append(kind).append('\n')
+            if (e.target != null) append("Points to: ").append(e.target).append('\n')
+            if (e.isFile) append("Size: ").append(ExplorerSort.sizeLabel(e.size)).append(" (").append(e.size).append(" bytes)\n")
+            if (date.isNotEmpty()) append("Changed: ").append(date).append('\n')
+            if (e.mode.isNotEmpty()) append("Permissions: ").append(e.mode).append('\n')
+            append("Owner id: ").append(e.uid)
+        }
+        notice(row.name, text)
+    }
+
+    private fun showMenu(anchor: View) {
+        val popup = AppTheme.popup(activity, anchor, Gravity.END)
+        popup.menu.add(0, 1, 0, "Refresh")
+        popup.menu.add(0, 2, 1, "Show hidden files").apply {
+            isCheckable = true
+            isChecked = showHidden
+        }
+        popup.menu.add(1, 10, 2, "Sort by name").apply { isCheckable = true; isChecked = sortKey == ExplorerSort.Key.NAME }
+        popup.menu.add(1, 11, 3, "Sort by size").apply { isCheckable = true; isChecked = sortKey == ExplorerSort.Key.SIZE }
+        popup.menu.add(1, 12, 4, "Sort by date").apply { isCheckable = true; isChecked = sortKey == ExplorerSort.Key.DATE }
+        popup.menu.add(0, 13, 5, "Reverse order").apply {
+            isCheckable = true
+            isChecked = descending
+        }
+        popup.menu.add(0, 3, 6, "Copy path")
+        if (path.isNotEmpty() && host.terminalOn()) popup.menu.add(0, 4, 7, "Open terminal here")
+        popup.setOnMenuItemClickListener { item ->
+            when (item.itemId) {
+                1 -> reload()
+                2 -> {
+                    showHidden = !showHidden
+                    reload()
+                }
+                10 -> sortBy(ExplorerSort.Key.NAME)
+                11 -> sortBy(ExplorerSort.Key.SIZE)
+                12 -> sortBy(ExplorerSort.Key.DATE)
+                13 -> {
+                    descending = !descending
+                    reload()
+                }
+                3 -> copy(path)
+                4 -> host.openTerminalHere(path)
+            }
+            true
+        }
+        popup.show()
+    }
+
+    private fun sortBy(key: ExplorerSort.Key) {
+        sortKey = key
+        reload()
+    }
+
+    private fun copy(text: String) {
+        if (text.isEmpty()) return
+        val clipboard = activity.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
+        clipboard.setPrimaryClip(ClipData.newPlainText("path", text))
+        toast("Path copied")
+    }
+
+    private fun toast(text: String) = Toast.makeText(activity, text, Toast.LENGTH_SHORT).show()
+}
