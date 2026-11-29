@@ -109,7 +109,7 @@ class MultiCursor(private val view: CodeEditText) {
      * nothing selected it selects the word at the cursor first. Returns a message when nothing was done, or null.
      */
     fun addNext(): String? {
-        if (!enabled) return "Multiple cursors are off. Turn them on in Settings > Multiple cursors."
+        if (!enabled) return "Multiple cursors are off. Turn them on in Settings > Tools > Code editor > Multiple cursors."
         val t = view.text
         val p = primarySel()
         if (p.empty) {
@@ -123,7 +123,7 @@ class MultiCursor(private val view: CodeEditText) {
             return null
         }
         if (p.end - p.start > MultiSelect.MAX_NEEDLE) return "That is too much text to look for."
-        if (count >= max) return "That is the most cursors there can be ($max). Change it in Settings > Multiple cursors."
+        if (count >= max) return "That is the most cursors there can be ($max). Change it in Settings > Tools > Code editor > Multiple cursors."
         val (all, _) = all()
         val text = t.subSequence(p.start, p.end).toString()
         val next = MultiSelect.nextOccurrence(t, text, p.end, all, matchCase, wholeWord)
@@ -143,13 +143,13 @@ class MultiCursor(private val view: CodeEditText) {
 
     /** Puts a cursor at every place that holds the selected text, or the word at the cursor. Returns a message when nothing was done. */
     fun addAll(): String? {
-        if (!enabled) return "Multiple cursors are off. Turn them on in Settings > Multiple cursors."
+        if (!enabled) return "Multiple cursors are off. Turn them on in Settings > Tools > Code editor > Multiple cursors."
         val n = needle() ?: return "Put the cursor in a word, or select some text, first."
         val t = view.text
         if (n.end - n.start > MultiSelect.MAX_NEEDLE) return "That is too much text to look for."
         val text = t.subSequence(n.start, n.end).toString()
         val found = MultiSelect.allOccurrences(t, text, matchCase, wholeWord, max + 1)
-        if (found.size > max) return "More than $max places hold that text. Change the most cursors in Settings > Multiple cursors."
+        if (found.size > max) return "More than $max places hold that text. Change the most cursors in Settings > Tools > Code editor > Multiple cursors."
         if (found.size < 2) {
             applying = true
             try {

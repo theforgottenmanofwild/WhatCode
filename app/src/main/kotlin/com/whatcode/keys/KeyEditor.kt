@@ -182,7 +182,7 @@ object KeyLayout {
 
 /**
  * The quick dialogs behind the editor menu's "Edit keys". They change the same saved layout as the fuller
- * Settings > Code Editor > Key Editor page ([KeyEditorActivity]). With a [lang] they edit the keys of that
+ * Settings > Tools > Code editor > Key Editor page ([KeyEditorActivity]). With a [lang] they edit the keys of that
  * language only; without one they edit the layout used for every language. [onChanged] runs after every change
  * is saved, which the editor screen uses to redraw its rows with [KeyBar.reload].
  */

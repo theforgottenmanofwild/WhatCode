@@ -4,7 +4,7 @@ Inspect `.apk` files, compare them with what is already installed, and install o
 
 ## Tapping an APK
 
-Tapping a `.apk` file in the file explorer opens a sheet with **APK info**, **Install**, **Browse contents**, **Extract** and **Share** (or goes straight to info, install or browsing archive contents, depending on **Settings > File explorer > APK files**).
+Tapping a `.apk` file in the file explorer opens a sheet with **APK info**, **Install**, **Browse contents**, **Extract** and **Share** (or goes straight to info, install or browsing archive contents, depending on **Settings > Tools > File explorer > APK files**).
 
 ## APK info
 
@@ -45,7 +45,7 @@ On Android 11 and newer, Android hides most other installed packages unless gran
 - **Extract** unpacks the whole archive or any entry or folder inside it. While it works, a box shows the name of the file it is at and a progress bar with the amount unpacked. **Cancel** stops it and leaves no half-written file behind; **Hide** closes the box and lets it go on, and **Keep the screen from turning off** keeps the phone awake until it is done.
 - When a file is already in the folder, an **Overwrite file?** box shows the existing file and the one in the archive, each with its size and date. Choose **Replace**, **Rename** (keeps both), **Skip** or **Cancel**. Tick **Apply to all files** to use the same answer for every other file that is already there. Nothing is asked if no name clashes.
 - A path that would lead outside the folder (a `..` entry) is left out, never written, and the rest of the archive still extracts. The result message says how many were left out.
-- A zip bomb is caught by how much an archive unpacks compared with its size, and extraction does not start if the disk does not have room for it. A project with thousands of files, such as one with its `.git` folder, extracts normally. **Archive size limit** and **Archive entry limit** in **Settings > File explorer > APK files** can add a fixed ceiling; both are **No limit** by default.
+- A zip bomb is caught by how much an archive unpacks compared with its size, and extraction does not start if the disk does not have room for it. A project with thousands of files, such as one with its `.git` folder, extracts normally. **Archive size limit** and **Archive entry limit** in **Settings > Tools > File explorer > APK files** can add a fixed ceiling; both are **No limit** by default.
 
 ## Latest build shortcut
 

@@ -11,7 +11,7 @@ import com.whatcode.settings.ApkSettings
 import com.whatcode.ui.AppTheme
 import com.whatcode.ui.SettingsPage
 
-/** Settings > File explorer > APK files: tap action, install prompts, hashes, warnings, archives and row cache. */
+/** Settings > Tools > File explorer > APK files: tap action, install prompts, hashes, warnings, archives and row cache. */
 class ExplorerApkActivity : SettingsPage("APK files") {
 
     private val settings by lazy { ApkSettings(this) }

@@ -71,7 +71,7 @@ interface KeyActions {
 
 /**
  * Two rows of extra keys above the keyboard. Each row scrolls sideways on its own, and what is in them
- * (and in which order) can be changed from the menu (Edit keys) or from Settings > Code Editor > Key Editor.
+ * (and in which order) can be changed from the menu (Edit keys) or from Settings > Tools > Code editor > Key Editor.
  *
  * SHFT, CTRL and ALT are sticky: tap once for the next key only, tap again to lock, a third time to release.
  * Keys act when tapped, so a row can be scrolled by dragging. Arrow and line-move keys repeat while held.
@@ -483,7 +483,7 @@ class KeyBar(
     /** The list of the text tools (Ctrl+P). */
     private fun snippetsMenu() {
         if (!settings.snippets) {
-            toast("Snippets are turned off in Settings > Snippets")
+            toast("Snippets are turned off in Settings > Tools > Code editor > Snippets")
             return
         }
         SnippetRunner.menu(activity, editor)
@@ -502,14 +502,14 @@ class KeyBar(
 
     private fun textToolsOff(): Boolean {
         if (settings.textTools) return false
-        toast("Text tools are off in Settings > Text tools")
+        toast("Text tools are off in Settings > Tools > Code editor > Text tools")
         return true
     }
 
     /** Marks the cursor's line, or takes its mark away (Ctrl+B). */
     private fun toggleBookmark() {
         when (editor.toggleBookmark()) {
-            null -> toast("Bookmarks are off in Settings > Navigation")
+            null -> toast("Bookmarks are off in Settings > Tools > Code editor > Navigation")
             true -> toast("Bookmark added")
             false -> toast("Bookmark removed")
         }
@@ -518,7 +518,7 @@ class KeyBar(
     /** Goes to the next or previous bookmarked line (Ctrl+N and Ctrl+Shift+N). */
     private fun gotoBookmark(next: Boolean) {
         if (!editor.gotoBookmark(next)) {
-            toast(if (editor.bookmarksOn) "There are no bookmarks in this file" else "Bookmarks are off in Settings > Navigation")
+            toast(if (editor.bookmarksOn) "There are no bookmarks in this file" else "Bookmarks are off in Settings > Tools > Code editor > Navigation")
         }
     }
 
@@ -526,14 +526,14 @@ class KeyBar(
     private fun jumpBack(forward: Boolean) {
         if (!editor.jumpBack(forward)) {
             toast(
-                if (!editor.jumpHistoryOn) "Back and forward are off in Settings > Navigation"
+                if (!editor.jumpHistoryOn) "Back and forward are off in Settings > Tools > Code editor > Navigation"
                 else if (forward) "There is nowhere to go forward to" else "There is nowhere to go back to",
             )
         }
     }
 
     private fun foldUnavailableMessage(): String? = when {
-        !editor.codeFolding -> "Code folding is off in Settings > Navigation"
+        !editor.codeFolding -> "Code folding is off in Settings > Tools > Code editor > Navigation"
         editor.longLines -> "Code folding is off for files with very long lines"
         else -> null
     }
@@ -674,7 +674,7 @@ class KeyBar(
 
     /**
      * Menu > Edit keys: the quick dialogs, for the open file's language when "keys by language" is on. The
-     * fuller page is Settings > Code Editor > Key Editor.
+     * fuller page is Settings > Tools > Code editor > Key Editor.
      */
     fun showEditor() {
         KeyEditor(activity, language.takeIf { settings.keysByLanguage }) { reload() }.show()

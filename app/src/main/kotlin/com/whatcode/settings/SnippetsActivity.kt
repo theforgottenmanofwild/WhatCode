@@ -13,7 +13,7 @@ import com.whatcode.ui.AppTheme
 import com.whatcode.ui.SettingsPage
 
 /**
- * The "Snippets" page, opened from Settings > Code Editor: whether snippets can be put in, whether Tab does it after
+ * The "Snippets" page, opened from Settings > Tools > Code editor: whether snippets can be put in, whether Tab does it after
  * the prefix of one, whether the snippets that come with the editor are on offer, and the person's own snippets, which
  * can be added, changed, deleted, and written to or read from a file. Each choice is saved at once.
  */

@@ -23,7 +23,7 @@ import com.whatcode.ui.Icons
 
 /**
  * Live Markdown / HTML preview using Android's [WebView]. JavaScript is disabled by default and controlled strictly
- * by Settings > Code Editor > Tabs (`preview_javascript`); Markdown is converted safely to HTML with inline scripts
+ * by Settings > Tools > Code editor > Tabs (`preview_javascript`); Markdown is converted safely to HTML with inline scripts
  * stripped/escaped via [PreviewLogic].
  */
 class PreviewActivity : Activity() {

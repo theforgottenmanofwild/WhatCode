@@ -4,7 +4,7 @@ The file explorer has its own settings: how the list looks, its order, where it 
 
 ## Opening them
 
-Open **Settings** (from the explorer's menu, or **⋮ > Settings** in the editor) and tap **File explorer** under **File explorer**. It has seven pages. Every choice is saved as soon as you make it, and the explorer shows it when you go back to it; nothing needs a restart. Each page has a **Return to default** button at the bottom that puts that page's choices back as they were when the app was installed, after asking.
+Open **Settings** (from the explorer's menu, or **⋮ > Settings** in the editor) and tap **File explorer** under **Tools**. It has seven pages. Every choice is saved as soon as you make it, and the explorer shows it when you go back to it; nothing needs a restart. Each page has a **Return to default** button at the bottom that puts that page's choices back as they were when the app was installed, after asking.
 
 The **View** and **Sort** choices in [the explorer's menu](../01-basics/03-file-explorer.md#the-menu) and on these pages are the same settings: change one in either place and the other shows it.
 

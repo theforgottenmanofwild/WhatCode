@@ -41,7 +41,7 @@ class EditorColouring(private val editor: CodeEditText) {
     private var snapshot: String? = null
     private var snapshotCount = -1
 
-    /** Lines longer than this are not coloured; see [LongLines] and Settings > Large files. */
+    /** Lines longer than this are not coloured; see [LongLines] and Settings > Tools > Code editor > Large files. */
     var longLine = LongLines.DEFAULT_LIMIT
         private set
 

@@ -14,7 +14,7 @@ Opening, saving and closing files in the editor, and working with a whole folder
 
 **Close file** closes the current tab. If it was the only one, an empty, untitled editor is left.
 
-If you close a tab with unsaved changes, or press Back to leave the app while any open file has unsaved changes, the editor asks first. With **Settings > Tabs > Open files in tabs** turned off, **New** and **Open** replace the file in the editor instead of adding a tab, and ask about unsaved changes the same way.
+If you close a tab with unsaved changes, or press Back to leave the app while any open file has unsaved changes, the editor asks first. With **Settings > Tools > Code editor > Tabs > Open files in tabs** turned off, **New** and **Open** replace the file in the editor instead of adding a tab, and ask about unsaved changes the same way.
 
 The files that are open when you leave the app are opened again the next time you start it, unless you turn off **Reopen last files**. See [Tabs](./06-tabs.md#settings).
 

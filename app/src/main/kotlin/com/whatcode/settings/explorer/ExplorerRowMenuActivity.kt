@@ -7,7 +7,7 @@ import com.whatcode.explorer.ExplorerSettings
 import com.whatcode.explorer.logic.RowMenu
 import com.whatcode.ui.SettingsPage
 
-/** Settings > File explorer > Row menu: which actions the menu of a row shows, and in what order. */
+/** Settings > Tools > File explorer > Row menu: which actions the menu of a row shows, and in what order. */
 class ExplorerRowMenuActivity : SettingsPage("Row menu") {
 
     private val settings by lazy { ExplorerSettings(this) }

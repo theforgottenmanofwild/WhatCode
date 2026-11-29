@@ -112,7 +112,7 @@ class LargeFileModeTest {
         assertTrue(very.contains("where very large files start"))
         assertTrue(very.contains("Whitespace marks are not drawn"))
         assertTrue(very.contains("Undo keeps the last 200 steps"))
-        assertTrue(very.contains("Settings > Large files"))
+        assertTrue(very.contains("Settings > Tools > Code editor > Large files"))
         assertEquals("This file is not large, so nothing is turned off.", LargeFileText.explain(Plan.NONE, 10, config))
     }
 

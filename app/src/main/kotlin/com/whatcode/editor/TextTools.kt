@@ -31,7 +31,7 @@ object TextTools {
     /** A text of this many characters or more is worked on off the main thread. */
     const val BACKGROUND_FROM = 200_000
 
-    /** The choices of Settings > Text tools. */
+    /** The choices of Settings > Tools > Code editor > Text tools. */
     class Options(
         val sortIgnoreCase: Boolean = true,
         val sortNatural: Boolean = true,

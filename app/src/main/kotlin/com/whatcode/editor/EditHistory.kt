@@ -109,7 +109,7 @@ class EditHistory(private var maxEdits: Int = MAX_EDITS, private val maxChars: I
         return true
     }
 
-    /** Keeps at most [n] steps from now on, dropping the oldest ones now if there are more (see Settings > Large files). */
+    /** Keeps at most [n] steps from now on, dropping the oldest ones now if there are more (see Settings > Tools > Code editor > Large files). */
     fun limitEdits(n: Int) {
         maxEdits = n.coerceAtLeast(1)
         trim()

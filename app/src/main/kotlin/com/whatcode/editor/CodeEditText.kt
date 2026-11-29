@@ -224,7 +224,7 @@ class CodeEditText(context: Context) : EditText(context) {
         }
 
     /**
-     * True while the text holds a line longer than the limit of Settings > Large files (see [LongLines]). The text is
+     * True while the text holds a line longer than the limit of Settings > Tools > Code editor > Large files (see [LongLines]). The text is
      * not wrapped then, whatever [wordWrap] says, because laying out one huge line to wrap it would freeze the editor.
      */
     var longLines = false

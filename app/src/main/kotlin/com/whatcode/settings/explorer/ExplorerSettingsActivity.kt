@@ -5,7 +5,7 @@ import com.whatcode.settings.SettingsGlyph
 import com.whatcode.settings.SettingsHubPage
 
 /**
- * Settings > File explorer: the list of the explorer's own pages. Each page saves its choices at once, and the
+ * Settings > Tools > File explorer: the list of the explorer's own pages. Each page saves its choices at once, and the
  * explorer picks them up when it is shown again, without a restart.
  */
 class ExplorerSettingsActivity : SettingsHubPage("File explorer") {

@@ -35,7 +35,7 @@ When WhatCode cannot work out a command, the same box opens with an empty field.
 
 - **Long-press Run**, or choose **Change the run command** in the **⋮** menu, to see the box again with the remembered command in it.
 - **Forget** in the box clears the command of that project, so the next **Run** asks again.
-- **Settings > Terminal > Run** says how many projects and files have a remembered command, and **Forget the remembered commands** clears them all.
+- **Settings > Tools > Terminal > Run** says how many projects and files have a remembered command, and **Forget the remembered commands** clears them all.
 
 ## Where it runs
 

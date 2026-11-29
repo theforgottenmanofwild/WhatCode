@@ -3,7 +3,7 @@ package com.whatcode.settings
 import com.whatcode.ui.SettingsPage
 
 /**
- * The "Completion" page, opened from Settings > Code Editor: whether words from the open files are suggested while
+ * The "Completion" page, opened from Settings > Tools > Code editor: whether words from the open files are suggested while
  * you type, how many letters it waits for, how long it waits after the last one, whether the other open tabs are
  * read, and whether Enter takes a suggestion. Each choice is saved at once; the editor screen reads it when it is
  * shown again.

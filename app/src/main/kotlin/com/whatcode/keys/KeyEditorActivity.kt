@@ -18,7 +18,7 @@ import com.whatcode.ui.AppTheme
 import com.whatcode.ui.SettingsPage
 
 /**
- * The "Key Editor" page, opened from Settings > Code Editor. It lists the keys of both rows above the
+ * The "Key Editor" page, opened from Settings > Tools > Code editor. It lists the keys of both rows above the
  * keyboard in order. Each key has buttons to move it up or down (long-press to jump to the start or end)
  * and to remove it; "Add key" opens a panel under the row with every built-in key and a field for a key that
  * types any text. Every change is saved at once, and the editor screen picks it up when you go back to it.

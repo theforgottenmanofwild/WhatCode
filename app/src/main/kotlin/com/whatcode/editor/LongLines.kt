@@ -9,7 +9,7 @@ package com.whatcode.editor
  */
 object LongLines {
 
-    /** The limit when nothing else was chosen; see Settings > Large files. */
+    /** The limit when nothing else was chosen; see Settings > Tools > Code editor > Large files. */
     const val DEFAULT_LIMIT = 20_000
 
     /** True if any line of [text] from [from] to [to] (both inside it) is longer than [limit]. */

@@ -8,7 +8,7 @@ import com.whatcode.bigfile.ViewerSearch
 import com.whatcode.ui.SettingsPage
 
 /**
- * The "Large files" page, opened from Settings > Code Editor. It sets when a text counts as large and what the editor
+ * The "Large files" page, opened from Settings > Tools > Code editor. It sets when a text counts as large and what the editor
  * then turns off, how long a line may be before the editor leaves it uncolored and unwrapped, and how the colors of a
  * long text follow typing and scrolling. Each choice is saved at once; the editor screen reads them when it next
  * colors the text or the text changes size.

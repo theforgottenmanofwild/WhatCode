@@ -3,7 +3,7 @@ package com.whatcode.settings
 import com.whatcode.ui.SettingsPage
 
 /**
- * The "Multiple cursors" page, opened from Settings > Code Editor: whether several cursors can be used, how many at
+ * The "Multiple cursors" page, opened from Settings > Tools > Code editor: whether several cursors can be used, how many at
  * most, how the next place with the same text is found, and whether a paste with one line for each cursor is split.
  * Each choice is saved at once; the editor screen reads it when it is shown again.
  */

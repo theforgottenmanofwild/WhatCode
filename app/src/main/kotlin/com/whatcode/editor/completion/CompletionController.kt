@@ -67,7 +67,7 @@ internal class CompletionController(private val editor: CodeEditText) {
     /** Asks for suggestions now, whatever [minLetters] says (the Complete key and Ctrl+Space). */
     fun trigger() {
         if (!enabled) {
-            Toast.makeText(editor.context, "Word completion is turned off in Settings > Completion", Toast.LENGTH_SHORT).show()
+            Toast.makeText(editor.context, "Word completion is turned off in Settings > Tools > Code editor > Completion", Toast.LENGTH_SHORT).show()
             return
         }
         generation++

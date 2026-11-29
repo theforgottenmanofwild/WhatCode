@@ -4,7 +4,7 @@ The editor keeps working in a big file by doing less of the work: it turns off a
 
 ## Opening the settings
 
-Open **Settings** and tap **Large files** under **Code Editor**. Every choice is saved as soon as you make it, and the editor uses it at the next change to the text. **Return to default** at the bottom puts every choice on the page back, after asking.
+Open **Settings** and tap **Code editor** under **Tools**, then **Large files**. Every choice is saved as soon as you make it, and the editor uses it at the next change to the text. **Return to default** at the bottom puts every choice on the page back, after asking.
 
 ## Large file mode
 
@@ -64,7 +64,7 @@ Files bigger than **Open in viewer above** (8,000,000 bytes by default) open in 
 - **Long lines, wrap & zoom**: pinch to zoom font size, toggle **Wrap**, or tap **+ more** on a long line to expand it. Drag or long-press text and tap **Copy** to copy up to 1,000,000 characters.
 - **Piece-table editing & atomic save**: tap **Edit** to enter edit mode, tap any line to modify or delete it with **Undo**/**Redo** without loading the whole file into memory, and tap **Save** to stream changes to a temporary file and atomically replace the file on disk.
 
-Under **Settings > Large files**, choose **When opening a file this large** (**Ask**, **Always open in the large-file viewer**, or **Always open in the editor**), **Turn off word wrap in the viewer**, **Follow the end of the file (tail)**, **Line index checkpoint interval** (32 to 4,096 lines) and **Search match cap** (100 to 50,000).
+Under **Settings > Tools > Code editor > Large files**, choose **When opening a file this large** (**Ask**, **Always open in the large-file viewer**, or **Always open in the editor**), **Turn off word wrap in the viewer**, **Follow the end of the file (tail)**, **Line index checkpoint interval** (32 to 4,096 lines) and **Search match cap** (100 to 50,000).
 
 ## Saving the settings
 

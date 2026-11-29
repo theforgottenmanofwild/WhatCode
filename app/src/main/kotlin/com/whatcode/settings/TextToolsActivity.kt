@@ -4,7 +4,7 @@ import com.whatcode.editor.TextTools
 import com.whatcode.ui.SettingsPage
 
 /**
- * The "Text tools" page, opened from Settings > Code Editor: whether the text tools can be used, how lines are sorted
+ * The "Text tools" page, opened from Settings > Tools > Code editor: whether the text tools can be used, how lines are sorted
  * and compared, and how wide a tab is when the indentation is converted. Each choice is saved at once.
  */
 class TextToolsActivity : SettingsPage("Text tools") {

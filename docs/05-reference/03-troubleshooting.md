@@ -16,7 +16,7 @@ The explorer needs **All files access** to show the folders on the phone's stora
 
 ### Files I changed outside the app do not show
 
-Tap **Rescan** in **Find file**, or **Refresh** in the sidebar's **Files** panel. With **Settings > Tabs > Check for external file changes** on, a tab offers to reload when you come back to a file that changed on disk. See [Tabs](../02-editing/06-tabs.md#settings).
+Tap **Rescan** in **Find file**, or **Refresh** in the sidebar's **Files** panel. With **Settings > Tools > Code editor > Tabs > Check for external file changes** on, a tab offers to reload when you come back to a file that changed on disk. See [Tabs](../02-editing/06-tabs.md#settings).
 
 ### I deleted something by mistake
 
@@ -30,11 +30,11 @@ Extracting checks the free space first, and stops an archive that unpacks to far
 
 ### Tab does not insert a tab, or expands a word
 
-After a snippet word or an HTML or CSS abbreviation, **TAB** puts the code in instead of indenting. To turn that off, switch off **Expand with Tab** in **Settings > Snippets**. See [Snippets](../01-basics/02-using-the-editor.md#snippets).
+After a snippet word or an HTML or CSS abbreviation, **TAB** puts the code in instead of indenting. To turn that off, switch off **Expand with Tab** in **Settings > Tools > Code editor > Snippets**. See [Snippets](../01-basics/02-using-the-editor.md#snippets).
 
 ### The extra keys are gone
 
-With a hardware keyboard connected, the two key rows are hidden because the keyboard has those keys. They come back when it is removed. To keep them showing, turn off **Settings > Typing > Hide the extra keys**. See [Using the editor](../01-basics/02-using-the-editor.md).
+With a hardware keyboard connected, the two key rows are hidden because the keyboard has those keys. They come back when it is removed. To keep them showing, turn off **Settings > Tools > Code editor > Typing > Hide the extra keys**. See [Using the editor](../01-basics/02-using-the-editor.md).
 
 ### The symbol keys changed
 
@@ -48,15 +48,15 @@ Import the backup you saved: **Settings > Import and export**. See [Import and e
 
 ### The setup stops at a step
 
-The setup stops at the first step that needs you. The box says which: install Termux (from GitHub, not the Play Store, whose build is outdated), allow **Run commands in Termux environment**, or paste the one command into Termux so it accepts commands from other apps and tap **Check again**. **Settings > Terminal > Termux status** shows each check, with its fix beside it. See [Terminal](../01-basics/05-terminal.md#setting-it-up).
+The setup stops at the first step that needs you. The box says which: install Termux (from GitHub, not the Play Store, whose build is outdated), allow **Run commands in Termux environment**, or paste the one command into Termux so it accepts commands from other apps and tap **Check again**. **Settings > Tools > Terminal > Termux status** shows each check, with its fix beside it. See [Terminal](../01-basics/05-terminal.md#setting-it-up).
 
 ### The terminal says Disconnected
 
-A slim **Disconnected** bar appears when the connection to the server drops, and WhatCode reconnects by itself. Tap **Reconnect** to try at once. If the server will not start, **Settings > Terminal > Server** shows the last error and has **Restart** and **Reinstall**. See [Terminal](../01-basics/05-terminal.md#staying-connected).
+A slim **Disconnected** bar appears when the connection to the server drops, and WhatCode reconnects by itself. Tap **Reconnect** to try at once. If the server will not start, **Settings > Tools > Terminal > Server** shows the last error and has **Restart** and **Reinstall**. See [Terminal](../01-basics/05-terminal.md#staying-connected).
 
 ### My shell ended when I left the app
 
-Shells are kept for the time set in **Settings > Terminal > Sessions** (5 minutes, 30 minutes, 2 hours, never ending them, or a number of seconds you type). Choose the option that never ends them to keep shells until you close them yourself.
+Shells are kept for the time set in **Settings > Tools > Terminal > Sessions** (5 minutes, 30 minutes, 2 hours, never ending them, or a number of seconds you type). Choose the option that never ends them to keep shells until you close them yourself.
 
 ### A program opens a window that I cannot see
 

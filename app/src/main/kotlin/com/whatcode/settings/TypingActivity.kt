@@ -6,7 +6,7 @@ import com.whatcode.editor.IndentDefault
 import com.whatcode.ui.SettingsPage
 
 /**
- * The "Typing" page, opened from Settings > Code Editor. It has the switches for closing brackets and quotes as
+ * The "Typing" page, opened from Settings > Tools > Code editor. It has the switches for closing brackets and quotes as
  * you type and for smart indentation, the choice of indentation for files that show no pattern of their own, the
  * switches for tags in HTML, XML and SVG (closing, splitting on Enter, renaming a pair, quoting attribute values), for highlighting matching
  * brackets and tags, and for the clipboard, the switch for wrapping long lines, the switch for trimming whitespace on save, the switches for the hardware
@@ -77,7 +77,7 @@ class TypingActivity : SettingsPage("Typing") {
         content.addView(
             muted(
                 "Marks the bracket next to the cursor and its partner, or the tag the cursor is in and its partner. " +
-                    "Add the Jump to matching key to the key rows (Settings > Key Editor), or press Ctrl+M, to move " +
+                    "Add the Jump to matching key to the key rows (Settings > Tools > Code editor > Key Editor), or press Ctrl+M, to move " +
                     "the cursor to the partner. That works whether or not the highlight is on."
             )
         )
@@ -131,7 +131,7 @@ class TypingActivity : SettingsPage("Typing") {
 
         content.addView(sectionTitle("EDITOR SCREEN"))
         content.addView(toggle("Show the extra keys", settings.showKeyRows) { settings.showKeyRows = it })
-        content.addView(muted("The two rows of keys above the keyboard. Off, they are hidden whatever keyboard is used; choose which keys they hold in Settings > Key Editor."))
+        content.addView(muted("The two rows of keys above the keyboard. Off, they are hidden whatever keyboard is used; choose which keys they hold in Settings > Tools > Code editor > Key Editor."))
         content.addView(toggle("Show the status bar", settings.showStatusBar) { settings.showStatusBar = it })
         content.addView(muted("The bar at the bottom with the line and column, the number of characters, the language and the line ending."))
 

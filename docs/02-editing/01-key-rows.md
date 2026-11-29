@@ -18,7 +18,7 @@ These are the keys for all languages. The tools are the same in every file, but 
 | Key | What it does |
 | --- | --- |
 | **SHFT**, **CTRL**, **ALT** | Modifiers. Tap once to use it for the next key only (the key lights up), tap again to lock it on, and tap a third time to turn it off. |
-| **TAB** | Tab: inserts one level of indentation, or indents every selected line. A level is what the file already uses: a tab, or two to four spaces (if the file shows no pattern, the choice in **Settings > Typing > Indentation**, which is four spaces, or a tab in Go and Makefiles, unless you change it). With **SHFT** it removes one level of indent. After the word of a snippet, or an HTML or CSS abbreviation, it puts the code in, and inside a snippet it goes to the next place to fill in (with **SHFT**, the one before); see [Snippets](../01-basics/02-using-the-editor.md#snippets). |
+| **TAB** | Tab: inserts one level of indentation, or indents every selected line. A level is what the file already uses: a tab, or two to four spaces (if the file shows no pattern, the choice in **Settings > Tools > Code editor > Typing > Indentation**, which is four spaces, or a tab in Go and Makefiles, unless you change it). With **SHFT** it removes one level of indent. After the word of a snippet, or an HTML or CSS abbreviation, it puts the code in, and inside a snippet it goes to the next place to fill in (with **SHFT**, the one before); see [Snippets](../01-basics/02-using-the-editor.md#snippets). |
 | **Find** (a magnifying glass) | Opens find and replace. See [Find and replace](./02-find-and-replace.md). |
 | **Undo** and **Redo** (curved arrows) | Undo and redo. They are dimmed when there is nothing to undo or redo. Typing, deleting, and a keyboard correcting the word you are typing, in a quick run, count as one step. |
 | **Up**, **Down**, **Left**, **Right** (arrows) | Move the cursor. With **SHFT** they select. With **CTRL**, left and right jump by word, and up and down jump to the start and end of the file. With **ALT**, left and right jump to the start and end of the line; on an indented line the start key stops at the first character before the true start of the line. |
@@ -96,7 +96,7 @@ With only **SHFT** lit, the next letter is typed as a capital. The same Ctrl sho
 
 ## Changing the keys
 
-Open **⋮ > Settings** and tap **Key Editor** under **Code Editor**. The page lists the keys of both rows in order.
+Open **⋮ > Settings** and tap **Code editor** under **Tools**, then **Key Editor**. The page lists the keys of both rows in order.
 
 - **↑** and **↓** move a key one place. Long-press either to send the key to the start or the end of the row.
 - **×** removes a key.

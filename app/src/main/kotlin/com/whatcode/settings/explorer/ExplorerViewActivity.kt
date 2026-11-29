@@ -5,7 +5,7 @@ import com.whatcode.explorer.logic.ExplorerFormat
 import com.whatcode.explorer.logic.ExplorerSort
 import com.whatcode.ui.SettingsPage
 
-/** Settings > File explorer > View: the layout of the list and what each row shows. */
+/** Settings > Tools > File explorer > View: the layout of the list and what each row shows. */
 class ExplorerViewActivity : SettingsPage("View") {
 
     private val options by lazy { ExplorerOptions(this) }

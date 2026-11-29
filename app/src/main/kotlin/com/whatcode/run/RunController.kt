@@ -83,7 +83,7 @@ class RunController(private val activity: Activity, private val host: Host) {
         /** Runs [command] in [dir] in the terminal, opening it under the editor. */
         fun runInTerminal(dir: String, command: String)
 
-        /** Opens Settings > Terminal. */
+        /** Opens Settings > Tools > Terminal. */
         fun openTerminalSettings()
     }
 
@@ -159,7 +159,7 @@ class RunController(private val activity: Activity, private val host: Host) {
         if (!host.terminalOn()) {
             AppTheme.dialogBuilder(activity)
                 .setTitle("The terminal is off")
-                .setMessage("Run starts programs in the terminal, which is turned off in Settings > Terminal.")
+                .setMessage("Run starts programs in the terminal, which is turned off in Settings > Tools > Terminal.")
                 .setPositiveButton("Open settings") { _, _ -> host.openTerminalSettings() }
                 .setNegativeButton("Cancel", null)
                 .show().also { AppTheme.styleDialog(it, activity) }

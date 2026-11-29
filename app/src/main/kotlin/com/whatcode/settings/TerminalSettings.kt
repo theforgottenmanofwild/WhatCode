@@ -8,7 +8,7 @@ interface ValueStore {
     fun put(key: String, value: Any?)
 }
 
-/** Every choice of the Settings > Terminal page, with its default and limits. No Android here (unit tested). */
+/** Every choice of the Settings > Tools > Terminal page, with its default and limits. No Android here (unit tested). */
 class TerminalSettings(private val store: ValueStore) {
 
     enum class Ask(val key: String) { UNASKED("unasked"), YES("yes"), LATER("later"), NEVER("never") }

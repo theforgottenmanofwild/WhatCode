@@ -3,7 +3,7 @@ package com.whatcode.settings.explorer
 import com.whatcode.explorer.ExplorerSettings
 import com.whatcode.ui.SettingsPage
 
-/** Settings > File explorer > Taps: the ⋮ button, pressing and holding, and what tapping a file does. */
+/** Settings > Tools > File explorer > Taps: the ⋮ button, pressing and holding, and what tapping a file does. */
 class ExplorerTapsActivity : SettingsPage("Taps") {
 
     private val settings by lazy { ExplorerSettings(this) }

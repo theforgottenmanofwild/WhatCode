@@ -3,14 +3,13 @@ package com.whatcode.settings
 import android.content.Intent
 import android.os.Bundle
 import android.widget.TextView
-import com.whatcode.keys.KeyEditorActivity
 import com.whatcode.ui.AppTheme
 import com.whatcode.ui.ThemeMode
 import com.whatcode.update.ReleaseActivity
 import com.whatcode.update.UpdateAppActivity
 import com.whatcode.update.UpdateController
 
-/** The app's settings hub: appearance, editor behaviour, updates and project information. */
+/** The app's settings hub: appearance, the pages of the tools (code editor, file explorer, terminal), backup, updates and project information. */
 class SettingsActivity : SettingsHubPage("Settings") {
 
     private lateinit var updateTitle: TextView
@@ -45,49 +44,14 @@ class SettingsActivity : SettingsHubPage("Settings") {
             },
         ))
 
-        content.addView(groupTitle("CODE EDITOR"))
+        content.addView(groupTitle("TOOLS"))
         content.addView(group(
-            settingRow(SettingsGlyph.KEYS, "Key Editor", "Choose the extra keys above the keyboard") {
-                startActivity(Intent(this, KeyEditorActivity::class.java))
+            settingRow(SettingsGlyph.CODE_EDITOR, "Code editor", "Keys, typing, tabs, navigation, snippets, autosave and large files") {
+                startActivity(Intent(this, CodeEditorSettingsActivity::class.java))
             },
-            settingRow(SettingsGlyph.TYPING, "Typing", "Brackets, tags, indentation, clipboard and keyboard") {
-                startActivity(Intent(this, TypingActivity::class.java))
-            },
-            settingRow(SettingsGlyph.TABS, "Tabs", "Open files, and reopening them on start") {
-                startActivity(Intent(this, TabsActivity::class.java))
-            },
-            settingRow(SettingsGlyph.NAVIGATION, "Navigation", "Code folding, scope, bookmarks and going back") {
-                startActivity(Intent(this, NavigationActivity::class.java))
-            },
-            settingRow(SettingsGlyph.TEXT_TOOLS, "Text tools", "Lines, case, indentation and line endings") {
-                startActivity(Intent(this, TextToolsActivity::class.java))
-            },
-            settingRow(SettingsGlyph.SNIPPETS, "Snippets", "Short words that Tab turns into code") {
-                startActivity(Intent(this, SnippetsActivity::class.java))
-            },
-            settingRow(SettingsGlyph.COMPLETION, "Completion", "Suggested words while you type") {
-                startActivity(Intent(this, CompletionActivity::class.java))
-            },
-            settingRow(SettingsGlyph.MULTI_CURSOR, "Multiple cursors", "Type in several places at once") {
-                startActivity(Intent(this, MultiCursorActivity::class.java))
-            },
-            settingRow(SettingsGlyph.AUTOSAVE, "Autosave", "Choose when changes are saved") {
-                startActivity(Intent(this, AutosaveActivity::class.java))
-            },
-            settingRow(SettingsGlyph.LARGE_FILES, "Large files", "What a big file turns off, very long lines and colors") {
-                startActivity(Intent(this, LargeFileActivity::class.java))
-            },
-        ))
-
-        content.addView(groupTitle("FILE EXPLORER"))
-        content.addView(group(
             settingRow(SettingsGlyph.EXPLORER, "File explorer", "View, sorting, start folder and what taps do") {
                 startActivity(Intent(this, com.whatcode.settings.explorer.ExplorerSettingsActivity::class.java))
             },
-        ))
-
-        content.addView(groupTitle("TERMINAL"))
-        content.addView(group(
             settingRow(SettingsGlyph.TERMINAL, "Terminal", "Termux, the server, sessions, look and keys") {
                 startActivity(Intent(this, TerminalActivity::class.java))
             },

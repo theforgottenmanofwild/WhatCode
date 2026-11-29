@@ -40,4 +40,4 @@ The page's `console.log`, `console.warn` and `console.error` messages, and the e
 
 ## Compared with the preview
 
-The [preview](../01-basics/02-using-the-editor.md#running-and-previewing) shows the text in the editor, saved or not, and is made for reading: Markdown is drawn as a document, and JavaScript in HTML is off unless **Settings > Code Editor > Tabs > JavaScript in HTML preview** is on. The web view shows saved files from their folder, with everything a page needs, as a browser would.
+The [preview](../01-basics/02-using-the-editor.md#running-and-previewing) shows the text in the editor, saved or not, and is made for reading: Markdown is drawn as a document, and JavaScript in HTML is off unless **Settings > Tools > Code editor > Tabs > JavaScript in HTML preview** is on. The web view shows saved files from their folder, with everything a page needs, as a browser would.

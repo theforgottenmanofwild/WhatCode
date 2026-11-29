@@ -17,7 +17,7 @@ import com.whatcode.terminal.TerminalSetup
 import com.whatcode.ui.AppTheme
 import com.whatcode.ui.SettingsPage
 
-/** Settings > Terminal: what the setup found and decided, and every choice about the terminal. */
+/** Settings > Tools > Terminal: what the setup found and decided, and every choice about the terminal. */
 class TerminalActivity : SettingsPage("Terminal") {
 
     private lateinit var settings: TerminalSettings

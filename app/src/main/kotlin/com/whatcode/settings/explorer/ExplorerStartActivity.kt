@@ -11,7 +11,7 @@ import com.whatcode.explorer.logic.ExplorerPaths
 import com.whatcode.ui.SettingsPage
 import java.io.File
 
-/** Settings > File explorer > Start and navigation: the start folder, typing a path, pull to refresh and Back. */
+/** Settings > Tools > File explorer > Start and navigation: the start folder, typing a path, pull to refresh and Back. */
 class ExplorerStartActivity : SettingsPage("Start and navigation") {
 
     private val settings by lazy { ExplorerSettings(this) }

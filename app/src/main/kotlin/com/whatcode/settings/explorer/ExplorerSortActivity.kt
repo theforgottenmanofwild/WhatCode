@@ -4,7 +4,7 @@ import com.whatcode.explorer.ExplorerOptions
 import com.whatcode.explorer.logic.ExplorerSort
 import com.whatcode.ui.SettingsPage
 
-/** Settings > File explorer > Sorting: the order of the list, how names are compared, and hidden files. */
+/** Settings > Tools > File explorer > Sorting: the order of the list, how names are compared, and hidden files. */
 class ExplorerSortActivity : SettingsPage("Sorting") {
 
     private val options by lazy { ExplorerOptions(this) }

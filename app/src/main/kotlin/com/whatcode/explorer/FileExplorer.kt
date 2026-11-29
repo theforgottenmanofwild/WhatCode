@@ -120,7 +120,7 @@ class FileExplorer(
     /** The layout, the hidden files and the order of the list. The sidebar's options and the settings change them. */
     val options = ExplorerOptions(activity)
 
-    /** Where the explorer starts, how it moves and what taps do: Settings > File explorer. */
+    /** Where the explorer starts, how it moves and what taps do: Settings > Tools > File explorer. */
     private val settings = ExplorerSettings(activity)
     private val apkSettings = ApkSettings(activity)
     val isShown: Boolean get() = view.visibility == View.VISIBLE
@@ -411,7 +411,7 @@ class FileExplorer(
     }
 
     /**
-     * Does what Settings > File explorer > Taps says for a tapped file. When a text file goes to the editor and a file
+     * Does what Settings > Tools > File explorer > Taps says for a tapped file. When a text file goes to the editor and a file
      * that isn't text only gets the editor's message, there is nothing to find out first. Otherwise the start of the
      * file is read off the main thread to tell which kind it is, and the answer is dropped if the folder changed.
      */
@@ -742,7 +742,7 @@ class FileExplorer(
 
     // ------------------------------------------------------------------ typing a path, pulling to refresh, Back
 
-    /** The folder to start in, as Settings > File explorer > Start and navigation says; Phone storage if it is gone. */
+    /** The folder to start in, as Settings > Tools > File explorer > Start and navigation says; Phone storage if it is gone. */
     private fun startFolder(): String {
         val wanted = when (settings.start) {
             ExplorerSettings.Start.PHONE -> null
@@ -822,7 +822,7 @@ class FileExplorer(
     }
 
     /**
-     * Back in the explorer: closes the path box if it is open, or goes up a folder when Settings > File explorer says
+     * Back in the explorer: closes the path box if it is open, or goes up a folder when Settings > Tools > File explorer says
      * Back does. Returns false when Back should leave the app instead.
      */
     fun back(): Boolean {
@@ -996,7 +996,7 @@ class FileExplorer(
 
     // ------------------------------------------------------------------ the row menu and what it does
 
-    /** The menu of one row, with the actions that Settings > File explorer > Row menu shows, in its order. */
+    /** The menu of one row, with the actions that Settings > Tools > File explorer > Row menu shows, in its order. */
     private fun rowMenu(entry: ExplorerSort.Entry, anchor: View) {
         val arch = archiveFile
         if (arch != null) {
@@ -1019,7 +1019,7 @@ class FileExplorer(
         val isArchive = !entry.isDir && ArchiveBrowser.isArchive(entry.name)
         val actions = RowMenu.actionsFor(settings.rowMenu, 1, if (entry.isDir) 1 else 0, isApk, isArchive)
         if (actions.isEmpty()) {
-            toast("Nothing in the row menu fits this one. Change it in Settings > File explorer > Row menu.")
+            toast("Nothing in the row menu fits this one. Change it in Settings > Tools > File explorer > Row menu.")
             return
         }
         val popup = AppTheme.popup(activity, anchor, Gravity.END)
@@ -1257,7 +1257,7 @@ class FileExplorer(
     }
 
     /**
-     * Pastes what is held into the folder showing. When a name is taken there, Settings > File explorer > Safety says
+     * Pastes what is held into the folder showing. When a name is taken there, Settings > Tools > File explorer > Safety says
      * what to do; if it says to ask, one question is asked for the whole paste. The names are looked at off the main
      * thread, and the answer is dropped if the folder changed meanwhile.
      */

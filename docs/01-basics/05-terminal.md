@@ -4,7 +4,7 @@ The terminal is a real shell inside WhatCode. It runs in the Termux app, so prog
 
 ## Setting it up
 
-A box asks **Do you want a terminal in WhatCode?** once, after the first start, when the file explorer is already showing. Tap **Yes** to set it up now, **Not now** to be asked again at the next start, or **Never ask again**. The answer is kept in **Settings > Terminal**, and **Terminal** in the menu always works later and starts the same setup.
+A box asks **Do you want a terminal in WhatCode?** once, after the first start, when the file explorer is already showing. Tap **Yes** to set it up now, **Not now** to be asked again at the next start, or **Never ask again**. The answer is kept in **Settings > Tools > Terminal**, and **Terminal** in the menu always works later and starts the same setup.
 
 The setup goes through these steps, and stops at the first one that needs you:
 
@@ -20,7 +20,7 @@ The terminal is a screen and a quick panel.
 - **The screen.** Open the menu, tap the **<** at the top of the strip on its left edge, then **Terminal**. Back returns to the screen you came from.
 - **The sidebar.** In the editor, the **Run and terminal** panel of the sidebar opens the panel, the screen or a new tab, and runs the project's tools. See [Project tools](../03-running-code/03-project-tools.md).
 - **The quick panel.** In the editor, the terminal button in the top bar (or **Ctrl+\`** on a hardware keyboard) shows a terminal under the text. Drag its top edge to change its height. The panel shows the same tab as the screen.
-- **Tabs.** The bar above the terminal has a **+** to open a tab and a **×** on each tab to close it. A tab is named by what the shell says its title is. A new tab opens in the explorer's current folder, or in the folder of the open file when you start it from the editor; **Settings > Terminal** can open it in the project root or Termux's home instead.
+- **Tabs.** The bar above the terminal has a **+** to open a tab and a **×** on each tab to close it. A tab is named by what the shell says its title is. A new tab opens in the explorer's current folder, or in the folder of the open file when you start it from the editor; **Settings > Tools > Terminal** can open it in the project root or Termux's home instead.
 - **Keys.** A row under the terminal holds **Esc**, **Tab**, **Ctrl**, **Alt**, the arrows and a few more keys, and scrolls sideways. **Ctrl** and **Alt** apply to the next key; tap twice to keep them on, a third time to release. Hardware keyboards work, with the usual Ctrl, Alt, function and arrow keys.
 - **Text.** Touch and hold to select, then copy. Paste from the key row or the selection menu. Pinch to change the font size. Programs that ask for the mouse get taps and scrolls.
 
@@ -34,7 +34,7 @@ Switching between the terminal screen, the quick panel and the editor never clos
 
 ## Settings
 
-**Settings > Terminal** holds every choice. Changes to the font size, scrollback, colors and mouse reach open tabs at once; the shell and the folder of new tabs apply to new tabs only.
+**Settings > Tools > Terminal** holds every choice. Changes to the font size, scrollback, colors and mouse reach open tabs at once; the shell and the folder of new tabs apply to new tabs only.
 
 - **Terminal** turns the whole feature on or off. Off hides **Terminal** in the menu and the editor's button, and stops the server. **Ask me again** appears after **Never ask again** and brings the question back.
 - **Termux status** shows whether Termux is installed and which version, whether the permission is given, whether other apps may send it commands, and whether the server runs. Each row that fails has its fix beside it: **Download Termux**, **Grant permission**, **Show setup help**, **Open Termux**. **Check again** runs the checks again.

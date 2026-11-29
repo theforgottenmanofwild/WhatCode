@@ -3,7 +3,7 @@ package com.whatcode.settings
 import android.content.Context
 
 /**
- * How autosave behaves, saved on the device. Changed on the Settings > Code Editor > Autosave page
+ * How autosave behaves, saved on the device. Changed on the Settings > Tools > Code editor > Autosave page
  * ([AutosaveActivity]) and read by the editor screen ([MainActivity]) whenever it needs to decide.
  */
 class AutosaveSettings(context: Context) {

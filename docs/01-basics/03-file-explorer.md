@@ -8,7 +8,7 @@ The app always starts on the file explorer, in **Phone storage** unless you pick
 
 The explorer and the editor are two views of the same screen, so going from one to the other closes nothing: your tabs, the cursor in each and any unsaved changes stay as they are.
 
-Press Back in the editor to go to the explorer. In the explorer, Back goes up one folder, and leaves the app from the top of **Phone storage** (or of `/`), after the usual question if an open file has unsaved changes. To leave from any folder instead, turn off **Back goes up a folder** in **Settings > File explorer > Start and navigation**.
+Press Back in the editor to go to the explorer. In the explorer, Back goes up one folder, and leaves the app from the top of **Phone storage** (or of `/`), after the usual question if an open file has unsaved changes. To leave from any folder instead, turn off **Back goes up a folder** in **Settings > Tools > File explorer > Start and navigation**.
 
 ## The list
 
@@ -34,7 +34,7 @@ Tap the three-bar button at the top left to open the menu. The strip of icons on
 - **Find file** looks for files and folders by name, extension, minimum size or modified date; see [Finding a file](#finding-a-file).
 - **Bookmark this folder** and **Trash** let you jump to pinned folders, recent files, mounted SD cards or USB drives, and deleted items waiting to be restored.
 - **Settings** opens the settings. It reads **Settings ●** when an update is waiting for you.
-- **Storage** lists the phone's storage, such as **Phone storage** and any SD card or USB drive, and **Termux files**, which shows the [files inside Termux](./06-termux-files.md). **Termux files** is there while the terminal is turned on in **Settings > Terminal**, and does not depend on **Show storage volumes**.
+- **Storage** lists the phone's storage, such as **Phone storage** and any SD card or USB drive, and **Termux files**, which shows the [files inside Termux](./06-termux-files.md). **Termux files** is there while the terminal is turned on in **Settings > Tools > Terminal**, and does not depend on **Show storage volumes**.
 
 Tap outside the menu, or press Back, to close it.
 
@@ -44,11 +44,11 @@ Tap the round **+** at the bottom right. It opens two smaller buttons above it, 
 
 ## Working with files and folders
 
-Tap the **⋮** at the end of a row for its menu (the **⋮** can be hidden in **Settings > File explorer > Taps**). The menu has these actions, and **Settings > File explorer > Row menu** chooses which of them show and in what order:
+Tap the **⋮** at the end of a row for its menu (the **⋮** can be hidden in **Settings > Tools > File explorer > Taps**). The menu has these actions, and **Settings > Tools > File explorer > Row menu** chooses which of them show and in what order:
 
 - **Rename** asks for a new name. The same name again changes nothing. A name that is empty or has a `/` in it is explained under the field, and a name that is already taken is reported in a message.
 - **Copy** and **Move** put the file or folder on hold. A line under the path says what is waiting, with **Paste here** and **Cancel**. Multi-file and folder pastes show a progress dialog with **Cancel**. Go to the folder you want, as far as you like, and tap **Paste here**. A folder is copied with everything in it. A copy keeps the date of the original. Moving items shows an **Undo** banner afterwards.
-- **Move to Trash** keeps the item in **Trash**, and **Delete** removes it permanently; both ask first (unless **Ask before deleting** is off in **Settings > File explorer > Safety**). Moving to Trash shows an **Undo** banner, and items can be restored or emptied later from **Trash** in the menu or in **Safety**. Trash is a hidden `.WhatCodeTrash` folder at the top of the storage the item was on, so moving to it is instant, however big the folder; other apps that can see that storage can see it too (a `.nomedia` file keeps gallery apps out). Delete, Trash, copy, move and compress show a box with the name of the file being worked on and a progress bar that counts what was really done (items for Trash, files and folders for Delete, bytes for copy, move and compress); copy, move and compress also have **Hide** and **Keep the screen from turning off**. Extracting an archive is described in [APK files](04-apk-files.md#browsing-and-extracting-archives). A link inside a folder is removed, never what it points to.
+- **Move to Trash** keeps the item in **Trash**, and **Delete** removes it permanently; both ask first (unless **Ask before deleting** is off in **Settings > Tools > File explorer > Safety**). Moving to Trash shows an **Undo** banner, and items can be restored or emptied later from **Trash** in the menu or in **Safety**. Trash is a hidden `.WhatCodeTrash` folder at the top of the storage the item was on, so moving to it is instant, however big the folder; other apps that can see that storage can see it too (a `.nomedia` file keeps gallery apps out). Delete, Trash, copy, move and compress show a box with the name of the file being worked on and a progress bar that counts what was really done (items for Trash, files and folders for Delete, bytes for copy, move and compress); copy, move and compress also have **Hide** and **Keep the screen from turning off**. Extracting an archive is described in [APK files](04-apk-files.md#browsing-and-extracting-archives). A link inside a folder is removed, never what it points to.
 - **Share** sends a file to another app. The app can read that one file and nothing else. A folder can't be shared.
 - **Properties** shows the path, the type, the size, the dates and the permissions. For a folder it adds up the size of everything in it while the box is open, and stops when you close the box. For a link it shows where the link points.
 - **Copy path** puts the full path on the clipboard.
@@ -62,11 +62,11 @@ Tap the **⋮** at the end of a row for its menu (the **⋮** can be hidden in *
 
 ### Names that are already taken
 
-When what you paste has the same name as something in the folder, the explorer asks once: **Keep both** gives the new one a number, as in `notes (2).txt` or, for a folder, `photos (2)`; **Replace** puts it in the place of the one that is there; **Skip** leaves it out. A copy that fails halfway leaves the one that was there as it was. **Settings > File explorer > Safety** can choose one of the three for every paste instead of asking.
+When what you paste has the same name as something in the folder, the explorer asks once: **Keep both** gives the new one a number, as in `notes (2).txt` or, for a folder, `photos (2)`; **Replace** puts it in the place of the one that is there; **Skip** leaves it out. A copy that fails halfway leaves the one that was there as it was. **Settings > Tools > File explorer > Safety** can choose one of the three for every paste instead of asking.
 
 ### Selecting several
 
-Press and hold a row to start a selection (or, if **Settings > File explorer > Taps** says so, to open the row's menu instead). Tap more rows to add them or take them out. A line under the path says how many are selected, with **Cancel** and **Actions**. **Actions** offers **Select all** and the actions that work on many things: **Copy**, **Move**, **Delete**, **Move to Trash**, **Compress to ZIP** and **Share** (the last when no folder is picked). Copy and Move put everything on hold together, and **Paste here** brings it all. If one of them fails, the ones before it are done and the rest keep waiting. Back, or **Cancel**, ends the selection, and so does going to another folder.
+Press and hold a row to start a selection (or, if **Settings > Tools > File explorer > Taps** says so, to open the row's menu instead). Tap more rows to add them or take them out. A line under the path says how many are selected, with **Cancel** and **Actions**. **Actions** offers **Select all** and the actions that work on many things: **Copy**, **Move**, **Delete**, **Move to Trash**, **Compress to ZIP** and **Share** (the last when no folder is picked). Copy and Move put everything on hold together, and **Paste here** brings it all. If one of them fails, the ones before it are done and the rest keep waiting. Back, or **Cancel**, ends the selection, and so does going to another folder.
 
 If something goes wrong, for example a folder that can only be changed with access to all files, a message says what could not be done and the list is read again.
 
@@ -80,7 +80,7 @@ Open tabs keep working when you change their files here. Rename or move a file, 
 
 In the menu, **Code editor** shows the editor. The menu stays open and its strip now has the editor's own icons, **Files** and **Search in files**, where the options were. Tap outside it to close it.
 
-Tap the **<** at the top of that strip to bring the options back. **File explorer** then shows the explorer. In the explorer, **File explorer** does nothing, as you are already there; **Code editor** shows the editor again, and tapped in the editor it brings the editor's own icons back. **Terminal** shows the [terminal](./05-terminal.md), and Back from there returns to the screen you came from. **Terminal** is not in the strip while the terminal is turned off in **Settings > Terminal**.
+Tap the **<** at the top of that strip to bring the options back. **File explorer** then shows the explorer. In the explorer, **File explorer** does nothing, as you are already there; **Code editor** shows the editor again, and tapped in the editor it brings the editor's own icons back. **Terminal** shows the [terminal](./05-terminal.md), and Back from there returns to the screen you came from. **Terminal** is not in the strip while the terminal is turned off in **Settings > Tools > Terminal**.
 
 ## Access to all files
 

@@ -10,7 +10,7 @@ import com.whatcode.editor.EditorColouring
 import com.whatcode.editor.LongLines
 
 /**
- * How the editor treats big texts, saved on the device. Changed on the Settings > Code Editor > Large files page
+ * How the editor treats big texts, saved on the device. Changed on the Settings > Tools > Code editor > Large files page
  * ([LargeFileActivity]) and read by the editor screen ([MainActivity]) when it colours the text.
  */
 class LargeFileSettings(context: Context) {

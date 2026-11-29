@@ -38,7 +38,7 @@ internal class EditorStatus(
     /** Remembers where the line count reached, so the status bar does not count a big file from its start each time. */
     private val lineCounter = LineCounter()
 
-    /** True while the text holds a line longer than the limit of Settings > Large files; the bar says what that means. */
+    /** True while the text holds a line longer than the limit of Settings > Tools > Code editor > Large files; the bar says what that means. */
     var longLines = false
 
     /** True while the tab is read-only (e.g. an archive entry or locked tab). */
@@ -47,10 +47,10 @@ internal class EditorStatus(
     /** Short name of the tab's active character encoding (tappable). */
     var encodingLabel = "UTF-8"
 
-    /** True while the text is big enough for large file mode to have turned something off (see Settings > Large files). */
+    /** True while the text is big enough for large file mode to have turned something off (see Settings > Tools > Code editor > Large files). */
     var largeMode = false
 
-    /** True when Settings > Navigation asks for the current scope in the bar. */
+    /** True when Settings > Tools > Code editor > Navigation asks for the current scope in the bar. */
     var showScope = true
         set(v) {
             if (field == v) return

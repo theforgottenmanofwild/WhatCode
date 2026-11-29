@@ -4,7 +4,7 @@ import com.whatcode.editor.FoldBy
 import com.whatcode.ui.SettingsPage
 
 /**
- * The "Navigation" page, opened from Settings > Code Editor. It holds the choices for finding your way in a file:
+ * The "Navigation" page, opened from Settings > Tools > Code editor. It holds the choices for finding your way in a file:
  * the switch that shows the current scope in the status bar, the switches for bookmarks and Back and Forward, and the
  * code folding switches and options. Each choice is saved at once; the editor screen reads it when it is shown again.
  */

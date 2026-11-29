@@ -7,7 +7,7 @@ import com.whatcode.files.FileOps
 
 /**
  * How the file explorer behaves: where it starts, how it moves between folders, and what a tap does. Changed on the
- * pages of Settings > File explorer and read by the explorer each time it needs one, so a change shows at once.
+ * pages of Settings > Tools > File explorer and read by the explorer each time it needs one, so a change shows at once.
  * How the list looks and its order are in [ExplorerOptions].
  */
 class ExplorerSettings(context: Context) {

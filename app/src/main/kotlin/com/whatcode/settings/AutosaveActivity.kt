@@ -5,7 +5,7 @@ import android.widget.LinearLayout
 import com.whatcode.ui.SettingsPage
 
 /**
- * The "Autosave" page, opened from Settings > Code Editor. It has the switch for autosave, how long to wait
+ * The "Autosave" page, opened from Settings > Tools > Code editor. It has the switch for autosave, how long to wait
  * after typing stops, whether to also save when the app is left, and a button that puts all three back to
  * their defaults. Each choice is saved at once; the editor screen reads them when it needs them.
  */

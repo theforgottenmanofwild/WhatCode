@@ -2,7 +2,7 @@ package com.whatcode.bigfile
 
 /**
  * What a big text turns off in the editor, so that the rest of it stays quick. Each one has a [bit] in the saved
- * choices of Settings > Large files, so the order and the bits of the existing ones must never change.
+ * choices of Settings > Tools > Code editor > Large files, so the order and the bits of the existing ones must never change.
  */
 enum class Saving(val bit: Int, val label: String) {
     WRAP(1, "Turn off word wrap"),
@@ -34,7 +34,7 @@ data class Plan(val tier: Tier, val off: Int, val undoSteps: Int) {
 }
 
 /**
- * The choices of Settings > Large files that decide the [Plan] for a text of a given length. The sizes are numbers of
+ * The choices of Settings > Tools > Code editor > Large files that decide the [Plan] for a text of a given length. The sizes are numbers of
  * characters, which is what the editor holds (a file of plain English is about one byte for each).
  *
  * [tier1Off] and [tier2Off] are sets of [Saving] bits: what a large text turns off, and what a very large one turns off
@@ -117,7 +117,7 @@ object LargeFileText {
         if (plan.isOff(Saving.MATCHING)) sb.append("\n\u2022 A bracket or tag is matched only when both ends are on the screen.")
         if (plan.isOff(Saving.WHITESPACE)) sb.append("\n\u2022 Whitespace marks are not drawn.")
         if (plan.isOff(Saving.UNDO)) sb.append("\n\u2022 Undo keeps the last ${plan.undoSteps} steps.")
-        sb.append("\n\nChoose what is turned off in Settings > Large files.")
+        sb.append("\n\nChoose what is turned off in Settings > Tools > Code editor > Large files.")
         return sb.toString()
     }
 }

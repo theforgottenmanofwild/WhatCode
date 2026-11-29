@@ -11,7 +11,7 @@ import com.whatcode.ui.AppTheme
 import com.whatcode.ui.SettingsPage
 import java.io.File
 
-/** Settings > File explorer > Safety: Trash, deleting prompts, and paste clash choices. */
+/** Settings > Tools > File explorer > Safety: Trash, deleting prompts, and paste clash choices. */
 class ExplorerSafetyActivity : SettingsPage("Safety") {
 
     private val settings by lazy { ExplorerSettings(this) }

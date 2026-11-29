@@ -381,7 +381,7 @@ class MainActivity : Activity() {
         discardingOnExit = false
         updates.refresh()
         updates.autoCheckIfAway()
-        // Typing, keys and tabs may have been changed in Settings > Code Editor.
+        // Typing, keys and tabs may have been changed in Settings > Tools > Code editor.
         if (::keyBar.isInitialized) applySettings()
         if (::terminalPane.isInitialized) resumeTerminal()
         // Files may have changed while the app was away, and the access to all files may have been given.
@@ -563,7 +563,7 @@ class MainActivity : Activity() {
             // Back goes up a folder in Termux, and leaves the screen from the top.
             termuxShowing -> if (!termuxFiles.back()) { if (termuxFromExplorer) showExplorerScreen() else showEditorScreen() }
             // Back goes from the editor to the explorer. In the explorer it goes up a folder (when that is on in
-            // Settings > File explorer), and leaves the app from the top.
+            // Settings > Tools > File explorer), and leaves the app from the top.
             explorerShowing -> if (!explorer.back()) confirmExit()
             findBar.isShown -> findBar.hide()
             else -> showExplorerScreen()
@@ -632,7 +632,7 @@ class MainActivity : Activity() {
     private var largePlan = Plan.NONE
 
     /**
-     * Works out what the size of the text turns off (Settings > Large files) and tells the editor and the status bar
+     * Works out what the size of the text turns off (Settings > Tools > Code editor > Large files) and tells the editor and the status bar
      * when that changes. It costs a comparison of numbers, so it runs after every edit.
      */
     private fun applyLargePlan() {
@@ -663,7 +663,7 @@ class MainActivity : Activity() {
             .show().also { AppTheme.styleDialog(it, this) }
     }
 
-    /** Hands the colouring the limit for a long line and the margin of lines it colours (Settings > Large files). */
+    /** Hands the colouring the limit for a long line and the margin of lines it colours (Settings > Tools > Code editor > Large files). */
     private fun applyLargeFileSettings() {
         largeConfig = largeFiles.config()
         applyLargePlan()

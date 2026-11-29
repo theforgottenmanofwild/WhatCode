@@ -39,4 +39,4 @@ Long-press **Run** and type the right command; it is remembered for the project.
 
 ## The program keeps running after I leave
 
-That is on purpose: programs run in Termux and keep going while WhatCode is closed, as long as the terminal's sessions are kept (**Settings > Terminal > Sessions**). Tap **Run** again to stop it and start it fresh, press **Ctrl+C** in the Run tab, or close the tab with its **×**.
+That is on purpose: programs run in Termux and keep going while WhatCode is closed, as long as the terminal's sessions are kept (**Settings > Tools > Terminal > Sessions**). Tap **Run** again to stop it and start it fresh, press **Ctrl+C** in the Run tab, or close the tab with its **×**.

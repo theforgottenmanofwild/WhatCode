@@ -8,7 +8,7 @@ import com.whatcode.explorer.logic.FolderSortRules
 /**
  * How the file explorer shows its list: the layout and what each row shows, whether hidden files show, and the
  * order. The layout, hidden files and order are chosen in the explorer's menu (the sidebar) and on the pages of
- * Settings > File explorer; both change the same saved values, and every value is read from them when it is asked
+ * Settings > Tools > File explorer; both change the same saved values, and every value is read from them when it is asked
  * for, so a change made on either shows the next time the list is drawn. [onChange] is called after a change made
  * here, so the explorer can lay its list out again without reading the folder.
  */

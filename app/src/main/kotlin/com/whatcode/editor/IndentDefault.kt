@@ -2,7 +2,7 @@ package com.whatcode.editor
 
 /**
  * What one level of indentation is in a file that shows no clear pattern (see [TypingLogic.indentUnit]), chosen in
- * Settings > Typing. A file that is already indented with tabs or with two to four spaces keeps its own style
+ * Settings > Tools > Code editor > Typing. A file that is already indented with tabs or with two to four spaces keeps its own style
  * whatever is chosen here. [AUTOMATIC] is how the editor always behaved: four spaces, or a tab in Go and Makefiles.
  */
 enum class IndentDefault(val key: String, val label: String, val unit: String?) {

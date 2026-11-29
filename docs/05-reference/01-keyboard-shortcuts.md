@@ -73,7 +73,7 @@ The **Run** key is not in the default rows; add it in the Key Editor to run from
 
 ## Make your own
 
-Keys you use often can be put where you want them. **Settings > Key Editor** reorders, removes and adds keys, and each language can have its own symbols. See [Changing the keys](../02-editing/01-key-rows.md#changing-the-keys).
+Keys you use often can be put where you want them. **Settings > Tools > Code editor > Key Editor** reorders, removes and adds keys, and each language can have its own symbols. See [Changing the keys](../02-editing/01-key-rows.md#changing-the-keys).
 
 ## Terminal
 

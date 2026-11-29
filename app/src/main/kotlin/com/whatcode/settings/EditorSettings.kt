@@ -7,8 +7,8 @@ import com.whatcode.editor.TextConvert
 import com.whatcode.editor.TextTools
 
 /**
- * How typing, the on-screen keys and open files behave, saved on the device. Changed on the Settings > Code
- * Editor pages Typing ([TypingActivity]), Tabs ([TabsActivity]) and Key Editor ([KeyEditorActivity]), and read by
+ * How typing, the on-screen keys and open files behave, saved on the device. Changed on the Settings > Tools > Code
+ * editor pages Typing ([TypingActivity]), Tabs ([TabsActivity]) and Key Editor ([KeyEditorActivity]), and read by
  * the editor ([CodeEditText]), the key rows ([KeyBar]) and the editor screen ([MainActivity]).
  */
 class EditorSettings(context: Context) {
