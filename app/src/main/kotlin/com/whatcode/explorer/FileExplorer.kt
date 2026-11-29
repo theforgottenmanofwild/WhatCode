@@ -42,6 +42,7 @@ import com.whatcode.files.FileOpException
 import com.whatcode.files.FileNames
 import com.whatcode.files.FileOps
 import com.whatcode.files.JobProgress
+import com.whatcode.files.JobSpeed
 import com.whatcode.files.NotTextException
 import com.whatcode.files.SharedFiles
 import com.whatcode.files.TextFile
@@ -1152,7 +1153,7 @@ class FileExplorer(
                     when {
                         error != null -> toast(error!!)
                         stop.get() -> toast("Compression cancelled")
-                        summary != null -> toast("Created ${destZip.name} (${summary!!.filesExtracted} files)")
+                        summary != null -> toast("Created ${destZip.name} (${summary!!.filesExtracted} files)${JobSpeed.suffix(summary!!.filesExtracted, summary!!.elapsedMs)}")
                     }
                     load()
                 }

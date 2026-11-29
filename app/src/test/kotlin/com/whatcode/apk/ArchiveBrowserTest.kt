@@ -169,6 +169,31 @@ class ArchiveBrowserTest {
     }
 
     @Test
+    fun theTimeLeavesOutHowLongThePersonTookToAnswerTheOverwriteBox() {
+        val dest = temp.folder("wait-out")
+        val z = writeZip("wait.zip", listOf("a.txt" to "A2".toByteArray()))
+        temp.file("wait-out/a.txt", "A1")
+        val sum = ArchiveBrowser.extract(z, dest, onClash = {
+            Thread.sleep(400)
+            ArchiveBrowser.ClashAnswer(ArchiveBrowser.ClashAction.REPLACE)
+        })
+        assertEquals(1, sum.filesExtracted)
+        assertTrue("took ${sum.elapsedMs} ms", sum.elapsedMs in 0..300)
+    }
+
+    @Test
+    fun aFinishedCompressAndExtractReportHowLongTheyTook() {
+        val srcDir = temp.folder("timed")
+        temp.file("timed/a.txt", "one")
+        temp.file("timed/b.txt", "two")
+        val destZip = File(temp.root, "timed.zip")
+        val packed = ArchiveBrowser.compress(listOf(srcDir), destZip)
+        assertTrue(packed.elapsedMs >= 0)
+        val unpacked = ArchiveBrowser.extract(destZip, temp.folder("timed-out"))
+        assertTrue(unpacked.elapsedMs >= 0)
+    }
+
+    @Test
     fun renameKeepsBothAndCancelStopsTheWholeExtraction() {
         val dest = temp.folder("rename-out")
         val z = writeZip("two.zip", listOf("a.txt" to "new".toByteArray(), "b.txt" to "later".toByteArray()))

@@ -19,6 +19,7 @@ import android.widget.TextView
 import android.widget.Toast
 import com.whatcode.explorer.logic.ExplorerSort
 import com.whatcode.files.JobProgress
+import com.whatcode.files.JobSpeed
 import com.whatcode.settings.ApkSettings
 import com.whatcode.ui.AppTheme
 import com.whatcode.ui.BusyDialog
@@ -221,7 +222,7 @@ object ApkDialogs {
                                     done.blocked.takeIf { it > 0 }?.let { "$it unsafe left out" },
                                 )
                                 val note = if (notes.isEmpty()) "" else " (${notes.joinToString(", ")})"
-                                toast(activity, "Extracted ${done.filesExtracted} files ($sizeStr)$note")
+                                toast(activity, "Extracted ${done.filesExtracted} files ($sizeStr)$note${JobSpeed.suffix(done.filesExtracted, done.elapsedMs)}")
                                 onRefresh()
                             }
                         }

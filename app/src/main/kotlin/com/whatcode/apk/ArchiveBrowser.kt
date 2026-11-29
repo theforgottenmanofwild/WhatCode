@@ -50,6 +50,8 @@ object ArchiveBrowser {
         val cancelled: Boolean = false,
         /** Entries left out because their path would have led outside the folder (zip-slip). */
         val blocked: Int = 0,
+        /** How long the work took, in milliseconds, not counting time spent waiting for an answer in the Overwrite box. 0 if not measured. */
+        val elapsedMs: Long = 0,
     )
 
     enum class ClashMode { OVERWRITE, SKIP, KEEP_BOTH }
@@ -184,6 +186,8 @@ object ArchiveBrowser {
         onClash: ((ClashQuery) -> ClashAnswer)? = null,
         progress: JobProgress? = null,
     ): ExtractSummary {
+        val startedAt = System.nanoTime()
+        var waitedNs = 0L
         val destExisted = destDir.isDirectory
         destDir.mkdirs()
         val destPath = destDir.canonicalFile.toPath()
@@ -287,7 +291,9 @@ object ArchiveBrowser {
                         rawOut.isDirectory -> ClashAction.SKIP
                         sticky != null -> sticky!!
                         onClash != null -> {
+                            val asked = System.nanoTime()
                             val answer = onClash(ClashQuery(relPath, entry.size, entry.time, rawOut.length(), rawOut.lastModified()))
+                            waitedNs += System.nanoTime() - asked
                             if (answer.applyToAll) sticky = answer.action
                             answer.action
                         }
@@ -369,7 +375,7 @@ object ArchiveBrowser {
                 filesOut++
             }
         }
-        return ExtractSummary(filesOut, totalBytes, skipped, error, stopped, blocked)
+        return ExtractSummary(filesOut, totalBytes, skipped, error, stopped, blocked, (System.nanoTime() - startedAt - waitedNs) / 1_000_000)
     }
 
     /**
@@ -383,6 +389,7 @@ object ArchiveBrowser {
         onProgress: (filesAdded: Int, bytesWritten: Long) -> Unit = { _, _ -> },
         progress: JobProgress? = null,
     ): ExtractSummary {
+        val startedAt = System.nanoTime()
         destZip.parentFile?.mkdirs()
         var filesAdded = 0
         var bytesWritten = 0L
@@ -449,7 +456,7 @@ object ArchiveBrowser {
         } finally {
             if (!completed) destZip.delete()
         }
-        return ExtractSummary(filesAdded, bytesWritten, 0)
+        return ExtractSummary(filesAdded, bytesWritten, 0, elapsedMs = (System.nanoTime() - startedAt) / 1_000_000)
     }
 
     private fun resolveClash(target: File, mode: ClashMode): File? {
