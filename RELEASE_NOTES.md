@@ -20,12 +20,21 @@
 - **Keep the screen from turning off** choice in those boxes ([`1e8e887`](https://github.com/theforgottenmanofwild/WhatCode/commit/1e8e887ae5328a357010f302790fd99171fa2eaa))
 - Progress boxes name the file being worked on ([`1e8e887`](https://github.com/theforgottenmanofwild/WhatCode/commit/1e8e887ae5328a357010f302790fd99171fa2eaa), [`8bc8fe3`](https://github.com/theforgottenmanofwild/WhatCode/commit/8bc8fe34d8e16f1dd6cfb9706ff8861037bb5599), [`e340504`](https://github.com/theforgottenmanofwild/WhatCode/commit/e3405049db3d76da2bb6d71c2a072130892ddb37))
 - **Move to Trash** action in the row menu, apart from **Delete** ([`6eef128`](https://github.com/theforgottenmanofwild/WhatCode/commit/6eef128cb6ecaa630c92ed5640587e5930efd181))
+- **Terminal** screen in the menu, a real shell that runs in Termux ([`185b7d4`](https://github.com/theforgottenmanofwild/WhatCode/commit/185b7d43215ea5a5fff44342c01143b06c7aade2), [`40499ce`](https://github.com/theforgottenmanofwild/WhatCode/commit/40499cec5cfb9765bd401e19b55f11d473b3f0a1))
+- nano, vim, htop, git and `[Y/n]` prompts work as in Termux ([`185b7d4`](https://github.com/theforgottenmanofwild/WhatCode/commit/185b7d43215ea5a5fff44342c01143b06c7aade2), [`40499ce`](https://github.com/theforgottenmanofwild/WhatCode/commit/40499cec5cfb9765bd401e19b55f11d473b3f0a1))
+- Terminal quick panel under the editor, with a button and a shortcut ([`185b7d4`](https://github.com/theforgottenmanofwild/WhatCode/commit/185b7d43215ea5a5fff44342c01143b06c7aade2))
+- Several terminal tabs that keep running when you switch screens ([`185b7d4`](https://github.com/theforgottenmanofwild/WhatCode/commit/185b7d43215ea5a5fff44342c01143b06c7aade2), [`40499ce`](https://github.com/theforgottenmanofwild/WhatCode/commit/40499cec5cfb9765bd401e19b55f11d473b3f0a1))
+- Optional guided setup that can download Termux from GitHub ([`185b7d4`](https://github.com/theforgottenmanofwild/WhatCode/commit/185b7d43215ea5a5fff44342c01143b06c7aade2))
+- Extra-keys row, text selection, paste and pinch to resize the text ([`185b7d4`](https://github.com/theforgottenmanofwild/WhatCode/commit/185b7d43215ea5a5fff44342c01143b06c7aade2))
+- Colors, mouse and full-screen programs in the terminal ([`185b7d4`](https://github.com/theforgottenmanofwild/WhatCode/commit/185b7d43215ea5a5fff44342c01143b06c7aade2))
+- **Settings > Terminal** for Termux status, the server, sessions, look and keys ([`185b7d4`](https://github.com/theforgottenmanofwild/WhatCode/commit/185b7d43215ea5a5fff44342c01143b06c7aade2))
 
 ## 🚀 Improved
 
 - Moving to Trash is fast, even for big folders ([`33b0796`](https://github.com/theforgottenmanofwild/WhatCode/commit/33b0796b882f6357d48257e334e38f21278d055a), [`e340504`](https://github.com/theforgottenmanofwild/WhatCode/commit/e3405049db3d76da2bb6d71c2a072130892ddb37))
 - Extracting archives with tens of thousands of files is much faster ([`8bc8fe3`](https://github.com/theforgottenmanofwild/WhatCode/commit/8bc8fe34d8e16f1dd6cfb9706ff8861037bb5599), [`9e74545`](https://github.com/theforgottenmanofwild/WhatCode/commit/9e74545c308558805f92bc22e6ec76b98029b637))
 - Compressing folders with many files to ZIP is faster ([`52430f0`](https://github.com/theforgottenmanofwild/WhatCode/commit/52430f0166362c9395a24e75b5c83e0e015df14f))
+- Finished Extract and Compress messages show the time and files per second ([`f818380`](https://github.com/theforgottenmanofwild/WhatCode/commit/f8183807311191d5643ca9b673cd5c682614c589))
 
 ## ⚙️ Changed
 
@@ -33,6 +42,9 @@
 - **Archive size limit** and **Archive entry limit** now default to **No limit** ([`8bc8fe3`](https://github.com/theforgottenmanofwild/WhatCode/commit/8bc8fe34d8e16f1dd6cfb9706ff8861037bb5599))
 - Zip bombs are caught by unpack ratio and free space ([`8bc8fe3`](https://github.com/theforgottenmanofwild/WhatCode/commit/8bc8fe34d8e16f1dd6cfb9706ff8861037bb5599))
 - **Delete** now always removes items permanently ([`6eef128`](https://github.com/theforgottenmanofwild/WhatCode/commit/6eef128cb6ecaa630c92ed5640587e5930efd181))
+- The menu strip now holds **File explorer**, **Code editor** and **Terminal** ([`185b7d4`](https://github.com/theforgottenmanofwild/WhatCode/commit/185b7d43215ea5a5fff44342c01143b06c7aade2))
+- Asks for **Run commands in Termux environment** when the terminal is first used ([`185b7d4`](https://github.com/theforgottenmanofwild/WhatCode/commit/185b7d43215ea5a5fff44342c01143b06c7aade2))
+- The terminal settings are part of **Import and export** ([`185b7d4`](https://github.com/theforgottenmanofwild/WhatCode/commit/185b7d43215ea5a5fff44342c01143b06c7aade2))
 
 ## 🧩 Bug fixes
 
@@ -54,3 +66,5 @@
 ## 🔧 Under the hood
 
 - Jobs count items or bytes in one shared `JobProgress` ([`1e8e887`](https://github.com/theforgottenmanofwild/WhatCode/commit/1e8e887ae5328a357010f302790fd99171fa2eaa))
+- The terminal emulator is written in the app, with no library ([`185b7d4`](https://github.com/theforgottenmanofwild/WhatCode/commit/185b7d43215ea5a5fff44342c01143b06c7aade2))
+- A small Go server, `wcterm`, runs in Termux and ships in the app ([`40499ce`](https://github.com/theforgottenmanofwild/WhatCode/commit/40499cec5cfb9765bd401e19b55f11d473b3f0a1))
