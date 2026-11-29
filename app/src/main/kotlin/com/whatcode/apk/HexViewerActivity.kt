@@ -186,6 +186,7 @@ class HexViewerActivity : Activity() {
         }
         root.addView(statusView, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
 
+        AppTheme.fitSystemBars(root)
         setContentView(root)
     }
 

@@ -1,5 +1,8 @@
 package com.whatcode
 
+import com.whatcode.run.RunController
+import com.whatcode.run.Task
+import com.whatcode.run.WebViewActivity
 import com.whatcode.terminal.QuickPanel
 import com.whatcode.terminal.TerminalFolders
 import com.whatcode.terminal.TerminalHub
@@ -154,6 +157,10 @@ class MainActivity : Activity() {
     private lateinit var terminalHolder: FrameLayout
     private lateinit var quickPanel: QuickPanel
     private lateinit var panelButton: View
+    private lateinit var runButton: View
+
+    /** The Run button: preview, web view or a command in the terminal. */
+    private val runner by lazy { RunController(this, runHost) }
 
     private var fileUri: Uri? = null
     private var fileName = "untitled.txt"
@@ -784,6 +791,13 @@ class MainActivity : Activity() {
         bar.addView(titleView, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
         panelButton = Icons.button(this, Icon.TERMINAL, "Show or hide the terminal", colorText) { toggleQuickPanel() }
         bar.addView(panelButton, LinearLayout.LayoutParams(dp(44), dp(40)))
+        runButton = Icons.button(this, Icon.RUN, "Run (long-press to change the command)", colorAccent) { runner.run() }.apply {
+            setOnLongClickListener {
+                runner.run(change = true)
+                true
+            }
+        }
+        bar.addView(runButton, LinearLayout.LayoutParams(dp(44), dp(40)))
         menuButton = button("\u22EE") { showMenu() }.apply {
             textSize = 22f
             contentDescription = "Menu"
@@ -892,6 +906,7 @@ class MainActivity : Activity() {
             override fun closeTab() = closeTabs(listOf(tabs[activeTab]))
             override fun switchTab(step: Int) = this@MainActivity.switchTab(step)
             override fun previewFile() = this@MainActivity.previewFile()
+            override fun runFile() = runner.run()
             override fun toggleReadOnly() = this@MainActivity.toggleReadOnly()
             override fun compareWithSaved() = this@MainActivity.compareWithSaved()
         })
@@ -963,6 +978,65 @@ class MainActivity : Activity() {
         override fun openExplorerPath(path: String) = explorer.openPathFromSidebar(path)
 
         override fun currentExplorerPath(): String = explorer.path
+
+        override fun runFile(change: Boolean) = runner.run(change)
+
+        override fun runTools(done: (RunController.Tools) -> Unit) = runner.tools(done)
+
+        override fun runTask(dir: String, task: Task) = runner.runTask(dir, task)
+
+        override fun openTerminalPanel() {
+            if (quickPanel.view.visibility != View.VISIBLE) toggleQuickPanel()
+        }
+
+        override fun newTerminalTab() = this@MainActivity.newTerminalTabShown()
+    }
+
+    /** The file path the terminal can reach for [u]: a file, or a document on the phone's own storage. */
+    private fun pathOf(u: Uri?): String? = when {
+        u == null -> null
+        u.scheme == "file" -> u.path
+        u.authority == "com.android.externalstorage.documents" ->
+            runCatching { TerminalFolders.fromDocumentId(DocumentsContract.getDocumentId(u)) }.getOrNull()
+        else -> null
+    }
+
+    /** What Run needs from this screen. */
+    private val runHost = object : RunController.Host {
+        override fun fileName(): String = this@MainActivity.fileName
+        override fun hasFile(): Boolean = fileUri != null
+        override fun filePath(): String? = pathOf(fileUri)
+        override fun workspacePath(): String? = runCatching { workspace.rootId?.let { TerminalFolders.fromDocumentId(it) } }.getOrNull()
+        override fun text(): String = editor.text.toString()
+        override fun previewJavascript(): Boolean = editorSettings.previewJavascript
+        override fun terminalOn(): Boolean = TerminalHub.settings.enabled
+        override fun openTerminalSettings() {
+            startActivity(Intent(this@MainActivity, com.whatcode.settings.TerminalActivity::class.java))
+        }
+
+        override fun saveThen(then: () -> Unit) {
+            if (!modified || fileUri == null || readOnly) return then()
+            save()
+            var waits = 0
+            handler.post(object : Runnable {
+                override fun run() {
+                    if (isFinishing || isDestroyed) return
+                    when {
+                        !modified && !writing && busy == null -> then()
+                        (writing || busy != null) && waits++ < 600 -> handler.postDelayed(this, 100)
+                        // The save failed or is waiting for an answer: Run is tapped again after that.
+                    }
+                }
+            })
+        }
+
+        override fun runInTerminal(dir: String, command: String) {
+            openTerminal {
+                if (!terminalShowing && !explorerShowing && quickPanel.view.visibility != View.VISIBLE) showQuickPanel()
+                TerminalHub.runIn(dir, command)
+                terminalPane.tabsChanged()
+            }
+        }
     }
 
     /** What the file explorer asks of this screen: open a file in the editor, open the sidebar. */
@@ -1070,7 +1144,10 @@ class MainActivity : Activity() {
     // ---------------------------------------------------------------- terminal
 
     private fun buildTerminal(editorRoot: LinearLayout) {
-        terminalPane = TerminalPane(this, palette, onNewTab = { newTerminalTab() }, onOpenLink = { confirmOpenUrl(it) })
+        terminalPane = TerminalPane(
+            this, palette, onNewTab = { newTerminalTab() }, onOpenLink = { confirmOpenUrl(it) },
+            onOpenLocal = { WebViewActivity.openUrl(this, it) },
+        )
         TerminalHub.ui = terminalPane
 
         terminalScreen = LinearLayout(this).apply {
@@ -1139,6 +1216,20 @@ class MainActivity : Activity() {
         val folder = terminalFolder()
         terminalSetup.run {
             TerminalHub.newTab(folder)
+            terminalPane.terminal.showKeyboard()
+        }
+    }
+
+    /** A new tab in the current folder, shown under the editor (or on the terminal's screen when that shows). */
+    private fun newTerminalTabShown() {
+        if (!TerminalHub.settings.enabled) return
+        val folder = terminalFolder()
+        // With no tab yet, opening the terminal makes the first one in this folder.
+        val hadTabs = TerminalHub.sessions.isNotEmpty()
+        openTerminal {
+            if (!terminalShowing && quickPanel.view.visibility != View.VISIBLE) showQuickPanel()
+            if (hadTabs) TerminalHub.newTab(folder)
+            terminalPane.tabsChanged()
             terminalPane.terminal.showKeyboard()
         }
     }
@@ -1266,6 +1357,8 @@ class MainActivity : Activity() {
         popup.menu.add(0, 6, 6, "Save")
         popup.menu.add(0, 7, 7, "Save as")
         popup.menu.add(0, 8, 8, "Close file")
+        popup.menu.add(0, 17, 9, "Run")
+        popup.menu.add(0, 18, 9, "Change the run command")
         if (PreviewLogic.isPreviewable(fileName)) popup.menu.add(0, 13, 9, "Preview")
         if (fileUri != null) popup.menu.add(0, 14, 10, "Compare with saved")
         popup.menu.add(0, 15, 11, if (readOnly) "Turn off Read-only" else "Read-only")
@@ -1287,6 +1380,8 @@ class MainActivity : Activity() {
                 7 -> saveAs()
                 8 -> closeTabs(listOf(tabs[activeTab]))
                 13 -> previewFile()
+                17 -> runner.run()
+                18 -> runner.run(change = true)
                 14 -> compareWithSaved()
                 15 -> toggleReadOnly()
                 16 -> if (splitTabIndex >= 0) closeSplitView() else openSplitView(if (activeTab == 0) 1 else 0)

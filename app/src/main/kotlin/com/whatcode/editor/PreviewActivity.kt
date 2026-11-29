@@ -103,6 +103,7 @@ class PreviewActivity : Activity() {
             }
         }
         root.addView(webView, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f))
+        AppTheme.fitSystemBars(root)
         setContentView(root)
 
         val html = if (isMarkdown) {

@@ -27,6 +27,7 @@
         android:allowBackup="true"
         android:largeHeap="true"
         android:label="WhatCode"
+        android:networkSecurityConfig="@xml/network_security_config"
         android:theme="@style/WhatCodeTheme">
 
         <!-- "owner/name" of the GitHub repository the updater reads releases from; set in app/build.gradle.kts -->
@@ -52,6 +53,12 @@
 
         <activity
             android:name=".settings.TerminalActivity"
+            android:exported="false"
+            android:configChanges="orientation|screenSize|keyboardHidden|screenLayout|smallestScreenSize" />
+
+        <!-- Run: pages of the open folder and dev servers started in the terminal. -->
+        <activity
+            android:name=".run.WebViewActivity"
             android:exported="false"
             android:configChanges="orientation|screenSize|keyboardHidden|screenLayout|smallestScreenSize" />
 

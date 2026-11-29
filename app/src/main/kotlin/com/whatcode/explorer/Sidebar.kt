@@ -16,6 +16,8 @@ import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.TextView
 import com.whatcode.files.Workspace
+import com.whatcode.run.RunController
+import com.whatcode.run.Task
 import com.whatcode.ui.AppTheme
 import com.whatcode.ui.Icon
 import com.whatcode.ui.Icons
@@ -64,6 +66,21 @@ interface SidebarHost {
 
     /** Returns the current folder path shown in the file explorer. */
     fun currentExplorerPath(): String
+
+    /** Runs the open file; with [change] its command is asked for again. */
+    fun runFile(change: Boolean)
+
+    /** What Run does for the open file, and its project's tools; worked out in the background. */
+    fun runTools(done: (RunController.Tools) -> Unit)
+
+    /** Runs one of the project's tools once in the terminal. */
+    fun runTask(dir: String, task: Task)
+
+    /** Opens the terminal panel under the editor. */
+    fun openTerminalPanel()
+
+    /** Opens a new terminal tab in the open file's folder. */
+    fun newTerminalTab()
 }
 
 /** The rows of the options the sidebar shows in the file explorer. New file and New folder are on its + button. */
@@ -71,8 +88,9 @@ enum class ExplorerAction { OPEN, OPEN_FOLDER, FIND_FILE, BOOKMARK_CURRENT, TRAS
 
 /**
  * The sidebar, opened with the button at the top left. It slides over the editor with a narrow strip of
- * icons on its left edge and one panel beside it: Files (the opened folder as a tree) and Search (text in
- * every file of the opened folder). Tapping outside it, or Back, closes it.
+ * icons on its left edge and one panel beside it: Files (the opened folder as a tree), Search (text in
+ * every file of the opened folder) and Run and terminal (run the open file, the terminal, the project's tools).
+ * Tapping outside it, or Back, closes it.
  *
  * The strip can also show two options, File explorer and Code editor, which switch the screen: in the editor the
  * "<" at the top of the strip brings them in place of Files and Search. On the file explorer's screen the strip
@@ -85,7 +103,7 @@ class Sidebar(
     private val host: SidebarHost,
     private val palette: AppTheme.Palette,
 ) {
-    enum class Panel { FILES, SEARCH, EXPLORER, TERMINAL }
+    enum class Panel { FILES, SEARCH, RUN, EXPLORER, TERMINAL }
 
     /** The screens the strip switches between. */
     private enum class Screen { EXPLORER, EDITOR, TERMINAL }
@@ -124,6 +142,7 @@ class Sidebar(
     private val files = FilesPanel(activity, workspace, host, palette, close = { close() }, isShowing = { current == Panel.FILES })
     private val searchPanel = SearchPanel(activity, workspace, host, palette, prefs, close = { close() }, hideKeyboard = { hideKeyboard() })
     private val explorerPanel = ExplorerOptionsPanel(activity, palette, host) { close() }
+    private val runPanel = RunPanel(activity, palette, host) { close() }
 
     /** The panel beside the strip on the terminal's screen. */
     private val terminalPanel = LinearLayout(activity).apply {
@@ -168,6 +187,7 @@ class Sidebar(
         val panels = FrameLayout(activity)
         panels.addView(files.view, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
         panels.addView(searchPanel.view, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
+        panels.addView(runPanel.view, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
         panels.addView(explorerPanel.view, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
         panels.addView(terminalPanel, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
         drawer.addView(panels, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.MATCH_PARENT, 1f))
@@ -214,6 +234,7 @@ class Sidebar(
         drawer.animate().translationX(0f).setDuration(180).start()
         scrim.animate().alpha(1f).setDuration(180).start()
         if (current == Panel.FILES) files.render()
+        if (current == Panel.RUN) runPanel.render()
     }
 
     fun close() {
@@ -264,6 +285,7 @@ class Sidebar(
         }
         item(Panel.FILES, Icon.FILES, "Files")
         item(Panel.SEARCH, Icon.FIND, "Search in files")
+        item(Panel.RUN, Icon.TERMINAL, "Run and terminal")
 
         fun option(screen: Screen, icon: Icon, description: String, caption: String) {
             val img = ImageView(activity).apply {
@@ -360,9 +382,10 @@ class Sidebar(
 
     private fun showPanel(panel: Panel) {
         current = panel
-        if (panel == Panel.FILES || panel == Panel.SEARCH) editorPanel = panel
+        if (panel == Panel.FILES || panel == Panel.SEARCH || panel == Panel.RUN) editorPanel = panel
         files.view.visibility = if (panel == Panel.FILES) View.VISIBLE else View.GONE
         searchPanel.view.visibility = if (panel == Panel.SEARCH) View.VISIBLE else View.GONE
+        runPanel.view.visibility = if (panel == Panel.RUN) View.VISIBLE else View.GONE
         explorerPanel.view.visibility = if (panel == Panel.EXPLORER) View.VISIBLE else View.GONE
         terminalPanel.visibility = if (panel == Panel.TERMINAL) View.VISIBLE else View.GONE
         for ((p, item) in railItems) {
@@ -376,6 +399,9 @@ class Sidebar(
             explorerPanel.render()
         } else if (panel == Panel.TERMINAL) {
             hideKeyboard()
+        } else if (panel == Panel.RUN) {
+            hideKeyboard()
+            runPanel.render()
         } else if (panel == Panel.FILES) {
             hideKeyboard()
             if (isOpen) files.render()

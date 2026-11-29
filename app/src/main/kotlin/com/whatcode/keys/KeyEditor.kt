@@ -64,6 +64,7 @@ object KeyLayout {
         "mnext" to "Add a cursor at the next place with the same text",
         "mall" to "Put a cursor at every place with the same text",
         "preview" to "Preview Markdown or HTML",
+        "run" to "Run the file or project",
         "readonly" to "Toggle read-only",
         "diff" to "Compare tab with saved file",
     ) + TextTool.values().map { it.key to it.label }

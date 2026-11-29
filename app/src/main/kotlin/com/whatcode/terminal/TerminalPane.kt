@@ -8,6 +8,7 @@ import android.widget.FrameLayout
 import android.widget.LinearLayout
 import android.widget.TextView
 import com.whatcode.TabStrip
+import com.whatcode.run.LocalUrls
 import com.whatcode.ui.AppTheme
 import com.whatcode.ui.Icon
 import com.whatcode.ui.Icons
@@ -21,6 +22,8 @@ class TerminalPane(
     private val palette: AppTheme.Palette,
     private val onNewTab: () -> Unit,
     private val onOpenLink: (String) -> Unit,
+    /** A program in the shown tab serves on this phone: the person may open it in the web view. */
+    private val onOpenLocal: (String) -> Unit = {},
 ) : TerminalHub.Ui {
 
     val terminal = TerminalView(activity)
@@ -46,6 +49,23 @@ class TerminalPane(
         textSize = 13f
         maxLines = 2
     }
+    private val serving = LinearLayout(activity).apply {
+        orientation = LinearLayout.HORIZONTAL
+        gravity = Gravity.CENTER_VERTICAL
+        setBackgroundColor(palette.accentSoft)
+        setPadding(dp(12), 0, dp(4), 0)
+        visibility = View.GONE
+    }
+    private val servingText = TextView(activity).apply {
+        setTextColor(palette.text)
+        textSize = 13f
+        maxLines = 1
+        ellipsize = android.text.TextUtils.TruncateAt.MIDDLE
+    }
+    private var servingUrl: String? = null
+    private var dismissedUrl: String? = null
+    private var lastLook = 0L
+    private val look = Runnable { lookForAddress() }
     private val empty = TextView(activity).apply {
         text = "No terminal is open.\nTap here to open one."
         gravity = Gravity.CENTER
@@ -92,6 +112,27 @@ class TerminalPane(
         )
         view.addView(bar, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
 
+        serving.addView(servingText, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
+        serving.addView(
+            TextView(activity).apply {
+                text = "Open in web view"
+                setTextColor(palette.accent)
+                textSize = 13f
+                gravity = Gravity.CENTER
+                setPadding(dp(12), 0, dp(12), 0)
+                setOnClickListener { servingUrl?.let(onOpenLocal) }
+            },
+            LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, dp(34)),
+        )
+        serving.addView(
+            Icons.button(activity, Icon.CLOSE, "Hide", palette.muted) {
+                dismissedUrl = servingUrl
+                serving.visibility = View.GONE
+            },
+            LinearLayout.LayoutParams(dp(34), dp(34)),
+        )
+        view.addView(serving, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
+
         val middle = FrameLayout(activity)
         middle.addView(terminal, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
         middle.addView(empty, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
@@ -127,10 +168,33 @@ class TerminalPane(
         val lost = current?.state == SessionState.DISCONNECTED
         bar.visibility = if (lost) View.VISIBLE else View.GONE
         if (lost) barText.text = "Disconnected"
+        lookForAddress()
     }
 
     override fun screenChanged(session: TerminalSession) {
         terminal.requestFrame(session)
+        if (session === TerminalHub.current) {
+            // Looking at the screen's text once in a while is enough: a server prints its address once.
+            val now = android.os.SystemClock.uptimeMillis()
+            if (now - lastLook > 700) {
+                lastLook = now
+                view.post(look)
+            }
+        }
+    }
+
+    /** Shows the bar for the address of a program that serves on this phone, when one is on the shown tab's screen. */
+    private fun lookForAddress() {
+        val current = TerminalHub.current
+        val found = current?.emulator?.screenText()?.let { LocalUrls.find(it) }
+        if (found == null || found == dismissedUrl) {
+            servingUrl = found
+            serving.visibility = View.GONE
+            return
+        }
+        servingUrl = found
+        servingText.text = found
+        serving.visibility = View.VISIBLE
     }
 
     override fun bell(session: TerminalSession) {

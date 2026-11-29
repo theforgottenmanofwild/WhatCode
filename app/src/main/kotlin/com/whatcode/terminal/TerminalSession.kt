@@ -142,6 +142,7 @@ class TerminalSession(
         backoff.reset()
         setState(SessionState.CONNECTED)
         resize(cols, rows, force = true)
+        flushPending()
         listener.screenChanged(this)
     }
 
@@ -170,6 +171,27 @@ class TerminalSession(
     fun send(bytes: ByteArray) {
         if (bytes.isEmpty() || state != SessionState.CONNECTED) return
         write { it.sendBinary(bytes) }
+    }
+
+    private val pending = ArrayList<ByteArray>()
+
+    /** Types [bytes] as soon as the shell is connected: at once when it is, else when it becomes so. */
+    fun sendWhenConnected(bytes: ByteArray) {
+        val now = synchronized(pending) {
+            if (state == SessionState.CONNECTED) true else {
+                pending.add(bytes)
+                false
+            }
+        }
+        if (now) send(bytes)
+    }
+
+    /** How many typed inputs wait for the connection. */
+    internal fun queued(): Int = synchronized(pending) { pending.size }
+
+    private fun flushPending() {
+        val items = synchronized(pending) { ArrayList(pending).also { pending.clear() } }
+        items.forEach { send(it) }
     }
 
     fun resize(newCols: Int, newRows: Int, force: Boolean = false) {

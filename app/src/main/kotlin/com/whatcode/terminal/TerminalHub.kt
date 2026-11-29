@@ -3,6 +3,7 @@ package com.whatcode.terminal
 import android.content.Context
 import android.os.Handler
 import android.os.Looper
+import com.whatcode.run.ShellQuote
 import com.whatcode.settings.TerminalSettings
 import com.whatcode.settings.ValueStore
 import java.io.IOException
@@ -121,6 +122,28 @@ object TerminalHub {
         s.start()
         tabsChanged()
         return s
+    }
+
+    /** The tab Run used last, so that the next Run goes to the same place. */
+    private var runSession: TerminalSession? = null
+
+    /**
+     * Runs [command] in [dir] in the Run tab: the one Run used last while it is still open (a program running in it is
+     * stopped first), else a new tab. The tab is shown by the screen that calls this.
+     */
+    fun runIn(dir: String, command: String): TerminalSession {
+        val typed = "clear; cd ${ShellQuote.word(dir)} && ${ShellQuote.oneLine(command)}\r".toByteArray()
+        val old = runSession?.takeIf { it in sessions && it.state != SessionState.EXITED && it.state != SessionState.CLOSED }
+        if (old != null) {
+            select(sessions.indexOf(old))
+            old.send(byteArrayOf(3)) // Ctrl+C for what is running
+            main.postDelayed({ old.sendWhenConnected(typed) }, 400)
+            return old
+        }
+        val tab = newTab(dir)
+        runSession = tab
+        tab.sendWhenConnected(typed)
+        return tab
     }
 
     fun select(i: Int) {

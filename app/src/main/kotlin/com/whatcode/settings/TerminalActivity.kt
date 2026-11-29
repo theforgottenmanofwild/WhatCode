@@ -8,6 +8,7 @@ import android.widget.EditText
 import android.widget.FrameLayout
 import android.widget.LinearLayout
 import android.widget.Toast
+import com.whatcode.run.runStore
 import com.whatcode.terminal.CheckOutcome
 import com.whatcode.terminal.TermuxChecks
 import com.whatcode.terminal.TermuxProblem
@@ -164,6 +165,31 @@ class TerminalActivity : SettingsPage("Terminal") {
         ) { settings.setPanelDefault(it) }
         switchRow("Reopen where it was", settings.panelReopen, note = "Opens the panel as you left it, and at the height you dragged it to.") {
             settings.panelReopen = it
+        }
+
+        content.addView(sectionTitle("RUN"))
+        val runs = runStore(this)
+        val remembered = runs.count()
+        content.addView(
+            muted(
+                if (remembered == 0) "Run asks for a project's command once, then remembers it. Nothing is remembered yet."
+                else "Run remembers the command for $remembered ${if (remembered == 1) "project or file" else "projects or files"}. " +
+                    "Long-press Run to change one.",
+            ),
+        )
+        if (remembered > 0) {
+            add("Forget the remembered commands") {
+                AppTheme.dialogBuilder(this)
+                    .setTitle("Forget the remembered commands?")
+                    .setMessage("Run asks again the next time each project or file is run.")
+                    .setPositiveButton("Forget") { _, _ ->
+                        runs.forgetAll()
+                        toast("Run will ask again")
+                        render()
+                    }
+                    .setNegativeButton("Cancel", null)
+                    .show().also { AppTheme.styleDialog(it, this) }
+            }
         }
 
         defaultsSection(

@@ -59,6 +59,9 @@ interface KeyActions {
     /** Opens Markdown/HTML preview for the active tab. */
     fun previewFile()
 
+    /** Runs the open file: preview, web view or a command in the terminal. */
+    fun runFile()
+
     /** Toggles read-only lock on the active tab. */
     fun toggleReadOnly()
 
@@ -216,6 +219,7 @@ class KeyBar(
             "mnext" -> key("+Nx", "Add a cursor at the next place with the same text") { multiMessage(editor.multi.addNext()) }
             "mall" -> key("+All", "Put a cursor at every place with the same text") { multiMessage(editor.multi.addAll()) }
             "preview" -> key("Prv", "Preview Markdown or HTML") { actions.previewFile() }
+            "run" -> key("Run", "Run the file or project") { actions.runFile() }
             "readonly" -> key("R/O", "Toggle read-only") { actions.toggleReadOnly() }
             "diff" -> key("Diff", "Compare with saved file") { actions.compareWithSaved() }
             else -> TextTool.fromKey(id)?.let { tool -> key(tool.keyLabel, tool.label) { textTool(tool) } }
