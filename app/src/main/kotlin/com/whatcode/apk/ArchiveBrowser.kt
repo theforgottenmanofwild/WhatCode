@@ -2,6 +2,7 @@ package com.whatcode.apk
 
 import com.whatcode.explorer.logic.ExplorerSort
 import com.whatcode.files.JobProgress
+import java.io.BufferedOutputStream
 import java.io.ByteArrayOutputStream
 import java.io.File
 import java.io.FileInputStream
@@ -9,8 +10,10 @@ import java.io.FileOutputStream
 import java.io.IOException
 import java.nio.file.Files
 import java.nio.file.InvalidPathException
+import java.nio.file.LinkOption
 import java.nio.file.Path
 import java.nio.file.StandardCopyOption
+import java.nio.file.attribute.BasicFileAttributes
 import java.util.Locale
 import java.util.zip.ZipEntry
 import java.util.zip.ZipFile
@@ -383,28 +386,43 @@ object ArchiveBrowser {
         destZip.parentFile?.mkdirs()
         var filesAdded = 0
         var bytesWritten = 0L
-        val buf = ByteArray(32 * 1024)
+        val buf = ByteArray(128 * 1024)
         var completed = false
+        // The archive must never be packed into itself. Its real path is worked out once, not for every file.
+        val outReal = destZip.canonicalFile
+        val followLinks = emptyArray<LinkOption>()
+        val keepLinks = arrayOf(LinkOption.NOFOLLOW_LINKS)
         try {
-            ZipOutputStream(FileOutputStream(destZip)).use { zos ->
-                fun writeEntry(file: File, entryPath: String, top: Boolean) {
+            // Buffered: the zip stream writes headers and compressed pieces a few hundred bytes at a time, and each of
+            // those would otherwise be its own write to the disk.
+            ZipOutputStream(BufferedOutputStream(FileOutputStream(destZip), 256 * 1024)).use { zos ->
+                /**
+                 * [real] is the file's real path. Below a top item it is just the folder's real path plus the name,
+                 * since links are skipped there, so no per-file lookup is needed. One look at the file's attributes
+                 * tells link, folder, plain file and date at once.
+                 */
+                fun writeEntry(file: File, real: File, entryPath: String, top: Boolean) {
                     if (cancelled()) return
-                    if (!top && Files.isSymbolicLink(file.toPath())) return
-                    if (file.canonicalFile == destZip.canonicalFile) return
+                    val attrs = try {
+                        Files.readAttributes(file.toPath(), BasicFileAttributes::class.java, *(if (top) followLinks else keepLinks))
+                    } catch (_: IOException) {
+                        return
+                    }
+                    if (!top && attrs.isSymbolicLink) return
+                    if (real == outReal) return
                     val clean = cleanEntryPath(entryPath) ?: return
-                    if (file.isDirectory) {
+                    val time = maxOf(0L, attrs.lastModifiedTime().toMillis())
+                    if (attrs.isDirectory) {
                         val dirPath = if (clean.endsWith("/")) clean else "$clean/"
-                        val entry = ZipEntry(dirPath).apply { time = maxOf(0L, file.lastModified()) }
-                        zos.putNextEntry(entry)
+                        zos.putNextEntry(ZipEntry(dirPath).apply { this.time = time })
                         zos.closeEntry()
                         val kids = file.listFiles() ?: return
                         for (kid in kids) {
                             if (cancelled()) break
-                            writeEntry(kid, dirPath + kid.name, top = false)
+                            writeEntry(kid, File(real, kid.name), dirPath + kid.name, top = false)
                         }
-                    } else if (file.isFile) {
-                        val entry = ZipEntry(clean.trimEnd('/')).apply { time = maxOf(0L, file.lastModified()) }
-                        zos.putNextEntry(entry)
+                    } else if (attrs.isRegularFile) {
+                        zos.putNextEntry(ZipEntry(clean.trimEnd('/')).apply { this.time = time })
                         progress?.current = file.name
                         FileInputStream(file).use { input ->
                             while (true) {
@@ -424,7 +442,7 @@ object ArchiveBrowser {
                 for (src in sources) {
                     if (cancelled()) break
                     if (!src.exists() && !Files.isSymbolicLink(src.toPath())) continue
-                    writeEntry(src, src.name, top = true)
+                    writeEntry(src, src.canonicalFile, src.name, top = true)
                 }
             }
             completed = !cancelled()
