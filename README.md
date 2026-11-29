@@ -4,6 +4,7 @@ A lightweight dev tool app for Android, written in Kotlin.
 
 - **File explorer**: browse your phone's folders; bookmarks, recent files, instant Trash with Undo, progress boxes with Hide, ZIP compress/extract that asks only when a name clashes, file templates, per-folder sorting, and customizable settings.
 - **Code editor**: tabs, split view, syntax highlighting for more than 30 languages, code folding, multi-cursor, word completion, snippets, encoding switcher, crash recovery, diff view, live Markdown/HTML/SVG preview, and customizable key rows.
+- **Terminal**: a real shell that runs in Termux, as a screen and as a quick panel under the editor, with tabs, a native emulator (colors, mouse, full-screen programs) and a guided, optional setup.
 - **APK & binary tools**: inspect APK signatures, permissions, ABIs and versions, install APKs, browse ZIP/APK contents with binary XML decoding, and view any file in the hex viewer.
 - **Large files**: progressive syntax highlighting, large-file mode thresholds, and a streaming large-file viewer with search, tailing, and piece-table editing.
 
@@ -103,6 +104,7 @@ app/src/main/kotlin/com/whatcode/
     DocumentIo.kt        reads and writes the opened documents by address
     StorageAccess.kt     the access to all files: whether it is given, and the settings page for it
     SessionStore.kt      remembers the open files for the next start
+  terminal/            the terminal: the emulator (plain logic, unit tested), its view, tabs and quick panel, the Termux setup and the server connection
   apk/                 APK metadata/signature inspector, archive browser, binary XML decoder, build output locator, hex viewer
   bigfile/             streaming large-file viewer, sparse line index, search, piece-table overlay editing, atomic save
   settings/            the Settings screens and the saved choices
@@ -110,6 +112,7 @@ app/src/main/kotlin/com/whatcode/
     SettingsHubPage.kt   a settings page that lists other pages (the hub, File explorer)
     explorer/            Settings > File explorer and its pages (View, Sorting, Start and navigation, Taps, Safety, Row menu, APK)
     AppearanceActivity.kt, SyntaxColorsActivity.kt, TypingActivity.kt, NavigationActivity.kt, TabsActivity.kt, TextToolsActivity.kt, CompletionActivity.kt, MultiCursorActivity.kt, SnippetsActivity.kt (and SnippetEditDialog.kt), AutosaveActivity.kt, LargeFilesActivity.kt
+    TerminalActivity.kt  Settings > Terminal, with TerminalSettings.kt (the saved choices, plain logic, unit tested)
     BackupActivity.kt    the Import and export page
     SettingsBackup.kt    what a settings backup holds and how it is read and checked (plain logic, unit tested)
     SettingsBackupStore.kt   reads and writes the saved settings for a backup
@@ -126,6 +129,7 @@ app/src/main/kotlin/com/whatcode/
     Accents.kt, Contrast.kt   accent colors and the readability checks
     Icons.kt             the drawn icons
 app/src/test/            unit tests, in the same folders as the code they test
+terminal-server/       the small Go server that runs inside Termux and serves the shells (built by scripts/build-terminal-server.sh into the app's assets)
 docs/                  user documentation, shown on the website and readable here
 site/                  React website (Vite): downloads, docs, Forums and Source
 .github/               workflows: nightly.yml (every push to main), release.yml (stable, manual),

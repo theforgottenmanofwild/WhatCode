@@ -86,6 +86,13 @@ class SettingsActivity : SettingsHubPage("Settings") {
             },
         ))
 
+        content.addView(groupTitle("TERMINAL"))
+        content.addView(group(
+            settingRow(SettingsGlyph.TERMINAL, "Terminal", "Termux, the server, sessions, look and keys") {
+                startActivity(Intent(this, TerminalActivity::class.java))
+            },
+        ))
+
         content.addView(groupTitle("BACKUP"))
         content.addView(group(
             settingRow(SettingsGlyph.BACKUP, "Import and export", "Save or restore your settings as JSON") {

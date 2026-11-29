@@ -22,6 +22,8 @@ internal class TabStrip(
     private val onSelect: (Int) -> Unit,
     private val onClose: (Int) -> Unit,
     private val onMenu: (Int, View) -> Unit,
+    /** Show the bar with a single tab too. */
+    private val always: Boolean = false,
 ) {
     /** What one tab shows. */
     class Label(val name: String, val modified: Boolean)
@@ -46,7 +48,7 @@ internal class TabStrip(
 
     /** Draws the bar for [labels], with the tab at [active] highlighted. */
     fun render(labels: List<Label>, active: Int) {
-        if (labels.size < 2) {
+        if (labels.isEmpty() || (labels.size < 2 && !always)) {
             view.visibility = View.GONE
             return
         }

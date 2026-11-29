@@ -13,6 +13,16 @@
     <uses-permission android:name="android.permission.READ_EXTERNAL_STORAGE" android:maxSdkVersion="29" />
     <uses-permission android:name="android.permission.WRITE_EXTERNAL_STORAGE" android:maxSdkVersion="29" />
 
+    <!--
+      Only used by the terminal, and only asked for when it is first used: runs commands in the Termux app. The query
+      lets the app see whether Termux is installed.
+    -->
+    <uses-permission android:name="com.termux.permission.RUN_COMMAND" />
+
+    <queries>
+        <package android:name="com.termux" />
+    </queries>
+
     <application
         android:allowBackup="true"
         android:largeHeap="true"
@@ -36,6 +46,14 @@
                 <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
             </intent-filter>
         </receiver>
+
+        <!-- Termux reports how a command went through a pending intent that names this receiver. -->
+        <receiver android:name=".terminal.TermuxResultReceiver" android:exported="false" />
+
+        <activity
+            android:name=".settings.TerminalActivity"
+            android:exported="false"
+            android:configChanges="orientation|screenSize|keyboardHidden|screenLayout|smallestScreenSize" />
 
         <activity
             android:name=".update.ReleaseActivity"

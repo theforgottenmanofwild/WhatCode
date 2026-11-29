@@ -272,6 +272,23 @@ object SettingsBackup {
             }
         },
         Section(SnippetFile.PREFS, "Your snippets") { key -> if (key == SnippetFile.KEY_USER) SnippetList else null },
+        Section(TerminalSettings.FILE, "Terminal") { key ->
+            fun whole(range: IntRange) = Kind.Whole(range.first, range.last)
+            when (key) {
+                "enabled", "cursor_blink", "extra_keys", "mouse", "bracketed_paste", "haptic", "panel_reopen" -> Kind.Flag
+                "keep_seconds" -> whole(TerminalSettings.KEEP_RANGE)
+                "font_size" -> whole(TerminalSettings.FONT_RANGE)
+                "scrollback" -> whole(TerminalSettings.SCROLLBACK_RANGE)
+                "panel_height" -> whole(TerminalSettings.PANEL_RANGE)
+                "shell" -> Kind.Checked { TerminalSettings.isShell(it) }
+                "keys" -> Kind.Checked { v -> v.isEmpty() || v.split(' ').all { it in TerminalSettings.ALL_KEYS } }
+                "new_tab" -> Kind.Choice(TerminalSettings.NewTab.values().map { it.key }.toSet())
+                "cursor" -> Kind.Choice(TerminalSettings.CursorChoice.values().map { it.key }.toSet())
+                "colors" -> Kind.Choice(TerminalSettings.Colors.values().map { it.key }.toSet())
+                "bell" -> Kind.Choice(TerminalSettings.Bell.values().map { it.key }.toSet())
+                else -> null
+            }
+        },
         Section("updates", "Update check") { key -> if (key == "auto_check") Kind.Flag else null },
     )
 

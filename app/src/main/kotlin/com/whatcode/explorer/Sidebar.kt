@@ -41,6 +41,15 @@ interface SidebarHost {
     /** Shows the editor, with the tabs as they were. */
     fun showEditor()
 
+    /** True while the terminal's screen is showing. */
+    fun terminalShowing(): Boolean
+
+    /** Whether Terminal is offered (it is on in Settings). */
+    fun terminalEnabled(): Boolean
+
+    /** Shows the terminal, setting it up first when that is still to do. */
+    fun showTerminal()
+
     /** Does what a row of the explorer's options asks for. */
     fun explorerAction(action: ExplorerAction)
 
@@ -76,7 +85,10 @@ class Sidebar(
     private val host: SidebarHost,
     private val palette: AppTheme.Palette,
 ) {
-    enum class Panel { FILES, SEARCH, EXPLORER }
+    enum class Panel { FILES, SEARCH, EXPLORER, TERMINAL }
+
+    /** The screens the strip switches between. */
+    private enum class Screen { EXPLORER, EDITOR, TERMINAL }
 
     private val colorBg get() = palette.background
     private val colorRail get() = palette.rail
@@ -104,7 +116,7 @@ class Sidebar(
     // The icon strip has two faces: the editor's panels, or the two options that switch the screen.
     private val railEditor = LinearLayout(activity)
     private val railSwitch = LinearLayout(activity)
-    private val switchItems = HashMap<Boolean, Triple<FrameLayout, ImageView, TextView>>() // true: File explorer
+    private val switchItems = HashMap<Screen, Triple<FrameLayout, ImageView, TextView>>()
 
     /** The editor's panel that was showing, so it comes back after a visit to the explorer. */
     private var editorPanel = Panel.FILES
@@ -112,6 +124,33 @@ class Sidebar(
     private val files = FilesPanel(activity, workspace, host, palette, close = { close() }, isShowing = { current == Panel.FILES })
     private val searchPanel = SearchPanel(activity, workspace, host, palette, prefs, close = { close() }, hideKeyboard = { hideKeyboard() })
     private val explorerPanel = ExplorerOptionsPanel(activity, palette, host) { close() }
+
+    /** The panel beside the strip on the terminal's screen. */
+    private val terminalPanel = LinearLayout(activity).apply {
+        orientation = LinearLayout.VERTICAL
+        fun row(label: String, tap: () -> Unit) = TextView(activity).apply {
+            text = label
+            setTextColor(palette.text)
+            textSize = 15f
+            gravity = Gravity.CENTER_VERTICAL
+            setPadding(dp(14), 0, dp(14), 0)
+            background = AppTheme.pressable(activity, palette.background, palette.ripple, 0f)
+            setOnClickListener {
+                close()
+                tap()
+            }
+        }
+        val title = TextView(activity).apply {
+            text = "Terminal"
+            setTextColor(palette.text)
+            textSize = 16f
+            gravity = Gravity.CENTER_VERTICAL
+            setPadding(dp(14), 0, dp(14), 0)
+            setBackgroundColor(palette.surface)
+        }
+        addView(title, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(52)))
+        addView(row("Settings") { host.explorerAction(ExplorerAction.SETTINGS) }, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(48)))
+    }
 
     init {
         view.visibility = View.GONE
@@ -130,6 +169,7 @@ class Sidebar(
         panels.addView(files.view, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
         panels.addView(searchPanel.view, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
         panels.addView(explorerPanel.view, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
+        panels.addView(terminalPanel, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
         drawer.addView(panels, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.MATCH_PARENT, 1f))
 
         showPanel(Panel.FILES)
@@ -161,7 +201,7 @@ class Sidebar(
 
     fun open(panel: Panel? = null) {
         syncScreen()
-        if (panel != null && !host.explorerShowing()) showPanel(panel)
+        if (panel != null && !host.explorerShowing() && !host.terminalShowing()) showPanel(panel)
         // The size is worked out each time, in case the screen was turned.
         val screen = activity.resources.displayMetrics.widthPixels
         drawerWidth = minOf((screen * 0.8f).toInt(), dp(380)).coerceAtLeast(minOf(screen, dp(280)))
@@ -209,7 +249,7 @@ class Sidebar(
 
         // The "<" brings the two options that switch the screen.
         railEditor.addView(
-            Icons.button(activity, Icon.PREVIOUS, "File explorer and Code editor", colorMuted) { setSwitching(true) },
+            Icons.button(activity, Icon.PREVIOUS, "File explorer, Code editor and Terminal", colorMuted) { setSwitching(true) },
             LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(52))
         )
         fun item(panel: Panel, icon: Icon, description: String) {
@@ -225,7 +265,7 @@ class Sidebar(
         item(Panel.FILES, Icon.FILES, "Files")
         item(Panel.SEARCH, Icon.FIND, "Search in files")
 
-        fun option(explorer: Boolean, icon: Icon, description: String, caption: String) {
+        fun option(screen: Screen, icon: Icon, description: String, caption: String) {
             val img = ImageView(activity).apply {
                 setImageDrawable(VectorIcon(icon, dp(22)))
                 setColorFilter(colorMuted)
@@ -245,16 +285,17 @@ class Sidebar(
             val bar = View(activity).apply { setBackgroundColor(colorAccent) }
             val cell = FrameLayout(activity).apply {
                 contentDescription = description
-                setOnClickListener { switchScreen(explorer) }
+                setOnClickListener { switchScreen(screen) }
             }
             cell.addView(column, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
             cell.addView(bar, FrameLayout.LayoutParams(dp(3), ViewGroup.LayoutParams.MATCH_PARENT, Gravity.START))
             cell.tag = bar
-            switchItems[explorer] = Triple(cell, img, label)
+            switchItems[screen] = Triple(cell, img, label)
             railSwitch.addView(cell, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(68)))
         }
-        option(true, Icon.FOLDER, "File explorer", "File\nexplorer")
-        option(false, Icon.CODE, "Code editor", "Code\neditor")
+        option(Screen.EXPLORER, Icon.FOLDER, "File explorer", "File\nexplorer")
+        option(Screen.EDITOR, Icon.CODE, "Code editor", "Code\neditor")
+        option(Screen.TERMINAL, Icon.TERMINAL, "Terminal", "Terminal")
 
         rail.addView(railEditor, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
         rail.addView(railSwitch, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
@@ -262,13 +303,20 @@ class Sidebar(
         return rail
     }
 
-    /** Shows the strip's two options (File explorer, Code editor) when [on], or the editor's own icons. */
+    private fun showing(): Screen = when {
+        host.terminalShowing() -> Screen.TERMINAL
+        host.explorerShowing() -> Screen.EXPLORER
+        else -> Screen.EDITOR
+    }
+
+    /** Shows the strip's screen options when [on], or the editor's own icons. */
     private fun setSwitching(on: Boolean) {
         railEditor.visibility = if (on) View.GONE else View.VISIBLE
         railSwitch.visibility = if (on) View.VISIBLE else View.GONE
-        val inExplorer = host.explorerShowing()
-        for ((explorer, item) in switchItems) {
-            val here = explorer == inExplorer
+        val now = showing()
+        switchItems[Screen.TERMINAL]?.first?.visibility = if (host.terminalEnabled()) View.VISIBLE else View.GONE
+        for ((screen, item) in switchItems) {
+            val here = screen == now
             item.first.setBackgroundColor(if (here) colorRailOn else colorRail)
             (item.first.tag as View).visibility = if (here) View.VISIBLE else View.INVISIBLE
             item.second.setColorFilter(if (here) colorText else colorMuted)
@@ -277,32 +325,46 @@ class Sidebar(
     }
 
     /**
-     * File explorer or Code editor was tapped. The explorer while it shows does nothing. The editor from the
-     * explorer shows the editor; from the editor it only brings back the editor's own icons.
+     * A screen's option was tapped. The screen that shows does nothing, except that the editor's brings back the
+     * editor's own icons.
      */
-    private fun switchScreen(explorer: Boolean) {
-        if (explorer && host.explorerShowing()) return
-        if (explorer) host.showExplorer() else if (host.explorerShowing()) host.showEditor()
+    private fun switchScreen(screen: Screen) {
+        if (screen == showing() && screen != Screen.EDITOR) return
+        if (screen != showing()) {
+            when (screen) {
+                Screen.EXPLORER -> host.showExplorer()
+                Screen.EDITOR -> host.showEditor()
+                Screen.TERMINAL -> host.showTerminal()
+            }
+        }
         syncScreen()
     }
 
-    /** Makes the strip and the panel fit the screen that is showing: the explorer's, or the editor's. */
+    /** Makes the strip and the panel fit the screen that is showing. */
     fun syncScreen() {
-        if (host.explorerShowing()) {
-            setSwitching(true)
-            if (current != Panel.EXPLORER) showPanel(Panel.EXPLORER) else explorerPanel.render()
-        } else {
-            setSwitching(false)
-            if (current == Panel.EXPLORER) showPanel(editorPanel)
+        when (showing()) {
+            Screen.EXPLORER -> {
+                setSwitching(true)
+                if (current != Panel.EXPLORER) showPanel(Panel.EXPLORER) else explorerPanel.render()
+            }
+            Screen.TERMINAL -> {
+                setSwitching(true)
+                showPanel(Panel.TERMINAL)
+            }
+            Screen.EDITOR -> {
+                setSwitching(false)
+                if (current == Panel.EXPLORER || current == Panel.TERMINAL) showPanel(editorPanel)
+            }
         }
     }
 
     private fun showPanel(panel: Panel) {
         current = panel
-        if (panel != Panel.EXPLORER) editorPanel = panel
+        if (panel == Panel.FILES || panel == Panel.SEARCH) editorPanel = panel
         files.view.visibility = if (panel == Panel.FILES) View.VISIBLE else View.GONE
         searchPanel.view.visibility = if (panel == Panel.SEARCH) View.VISIBLE else View.GONE
         explorerPanel.view.visibility = if (panel == Panel.EXPLORER) View.VISIBLE else View.GONE
+        terminalPanel.visibility = if (panel == Panel.TERMINAL) View.VISIBLE else View.GONE
         for ((p, item) in railItems) {
             val on = p == panel
             item.first.setBackgroundColor(if (on) colorRailOn else colorRail)
@@ -312,6 +374,8 @@ class Sidebar(
         if (panel == Panel.EXPLORER) {
             hideKeyboard()
             explorerPanel.render()
+        } else if (panel == Panel.TERMINAL) {
+            hideKeyboard()
         } else if (panel == Panel.FILES) {
             hideKeyboard()
             if (isOpen) files.render()

@@ -27,7 +27,7 @@ enum class Icon {
     UP, DOWN, TAB, FIND, UNDO, REDO, SAVE, MOVE_UP, MOVE_DOWN, COPY_DOWN, DELETE_LINE, MATCH, EXPAND, WRAP_TAG,
 
     // sidebar
-    MENU, FILES, FOLDER, FILE, CODE,
+    MENU, FILES, FOLDER, FILE, CODE, TERMINAL,
 
     // file explorer: the add button, the layouts, hidden files and the orders
     PLUS, VIEW_DETAILED, VIEW_COMPACT, VIEW_GRID, HIDDEN, SORT_NAME, SORT_SIZE, SORT_DATE, SORT_DESC,
@@ -71,6 +71,7 @@ class VectorIcon(private val icon: Icon, private val sizePx: Int) : Drawable() {
         canvas.scale(s, s)
         when (icon) {
             Icon.PREVIOUS -> arrow(canvas, 180f)
+            Icon.TERMINAL -> terminal(canvas)
             Icon.NEXT -> arrow(canvas, 0f)
             Icon.UP -> arrow(canvas, 270f)
             Icon.DOWN -> arrow(canvas, 90f)
@@ -130,6 +131,14 @@ class VectorIcon(private val icon: Icon, private val sizePx: Int) : Drawable() {
     // ------------------------------------------------------------------ the shapes
 
     /** A shaft with a chevron head, drawn pointing right and turned by [degrees] (0 right, 90 down, 180 left, 270 up). */
+    /** A window with a prompt: a frame, a chevron and a line for the cursor. */
+    private fun terminal(c: Canvas) {
+        c.drawRoundRect(3f, 4.5f, 21f, 19.5f, 2.5f, 2.5f, line)
+        c.drawLine(7f, 9f, 10.2f, 12f, line)
+        c.drawLine(10.2f, 12f, 7f, 15f, line)
+        c.drawLine(12.5f, 15f, 17f, 15f, line)
+    }
+
     private fun arrow(c: Canvas, degrees: Float) {
         c.save()
         c.rotate(degrees, 12f, 12f)

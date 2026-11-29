@@ -8,7 +8,7 @@ import android.graphics.Typeface
 import android.view.View
 
 /** The small pictures shown at the start of each row on the Settings screen. */
-enum class SettingsGlyph { APPEARANCE, KEYS, TYPING, TABS, AUTOSAVE, BACKUP, UPDATE, ABOUT, EXPLORER, VIEW, SORT, START, TAPS, SAFETY, ROW_MENU, APK, LARGE_FILES, NAVIGATION, TEXT_TOOLS, SNIPPETS, COMPLETION, MULTI_CURSOR }
+enum class SettingsGlyph { APPEARANCE, KEYS, TYPING, TABS, AUTOSAVE, BACKUP, UPDATE, ABOUT, EXPLORER, VIEW, SORT, START, TAPS, SAFETY, ROW_MENU, APK, LARGE_FILES, NAVIGATION, TEXT_TOOLS, SNIPPETS, COMPLETION, MULTI_CURSOR, TERMINAL }
 
 /** A rounded tile with one [SettingsGlyph] drawn in [tint] on top of it. */
 class SettingsGlyphView(
@@ -74,6 +74,14 @@ class SettingsGlyphView(
                 paint.style = Paint.Style.FILL
                 canvas.drawRect(RectF(cx - 4f * d, cy - 8f * d, cx + 3f * d, cy - 3f * d), paint)
                 canvas.drawRoundRect(RectF(cx - 4.5f * d, cy + 1f * d, cx + 4.5f * d, cy + 8f * d), d, d, paint)
+            }
+            SettingsGlyph.TERMINAL -> {
+                // A window with a prompt and a line for the cursor.
+                paint.style = Paint.Style.STROKE
+                canvas.drawRoundRect(RectF(cx - 8.5f * d, cy - 7f * d, cx + 8.5f * d, cy + 7f * d), 2 * d, 2 * d, paint)
+                canvas.drawLine(cx - 5f * d, cy - 3f * d, cx - 2f * d, cy, paint)
+                canvas.drawLine(cx - 2f * d, cy, cx - 5f * d, cy + 3f * d, paint)
+                canvas.drawLine(cx + d, cy + 3f * d, cx + 5f * d, cy + 3f * d, paint)
             }
             SettingsGlyph.BACKUP -> {
                 // Two arrows going opposite ways: one out, one in.

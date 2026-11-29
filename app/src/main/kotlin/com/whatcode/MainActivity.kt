@@ -1,5 +1,10 @@
 package com.whatcode
 
+import com.whatcode.terminal.QuickPanel
+import com.whatcode.terminal.TerminalFolders
+import com.whatcode.terminal.TerminalHub
+import com.whatcode.terminal.TerminalPane
+import com.whatcode.terminal.TerminalSetup
 import android.app.Activity
 import android.content.Context
 import android.content.Intent
@@ -19,6 +24,7 @@ import android.text.TextUtils
 import android.text.TextWatcher
 import android.view.Gravity
 import android.view.InputDevice
+import android.view.KeyEvent
 import android.view.View
 import android.view.ViewGroup
 import android.view.WindowInsets
@@ -92,6 +98,9 @@ class MainActivity : Activity() {
 
         /** Which screen was showing when the screen is built again after a change of theme; see [explorerShowing]. */
         private var pendingExplorerShowing: Boolean? = null
+
+        /** Whether the terminal screen, and before it the explorer, were showing when the screen is built again. */
+        private var pendingTerminal: Pair<Boolean, Boolean>? = null
     }
 
     private val palette by lazy { AppTheme.palette(this) }
@@ -134,6 +143,17 @@ class MainActivity : Activity() {
      * tabs and their unsaved text stay as they are when the person goes from one to the other.
      */
     private var explorerShowing = true
+
+    private var terminalShowing = false
+
+    /** The screen Back returns to from the terminal: the explorer, else the editor. */
+    private var terminalFromExplorer = false
+    private lateinit var terminalPane: TerminalPane
+    private lateinit var terminalSetup: TerminalSetup
+    private lateinit var terminalScreen: LinearLayout
+    private lateinit var terminalHolder: FrameLayout
+    private lateinit var quickPanel: QuickPanel
+    private lateinit var panelButton: View
 
     private var fileUri: Uri? = null
     private var fileName = "untitled.txt"
@@ -232,6 +252,10 @@ class MainActivity : Activity() {
         pendingThemeSnapshot = null
         val screenSnapshot = pendingExplorerShowing
         pendingExplorerShowing = null
+        val terminalSnapshot = pendingTerminal
+        pendingTerminal = null
+        TerminalHub.init(this)
+        terminalSetup = TerminalSetup(this)
         if (snapshot == null) {
             tabs.add(Tab(null, fileName))
         } else {
@@ -306,9 +330,18 @@ class MainActivity : Activity() {
                     showExplorerScreen()
                 }
                 checkCrashRecovery()
+                restoreQuickPanel()
+                // Asked once the explorer is up, and never over a file the app was opened with.
+                if (incoming == null && TerminalHub.settings.shouldAsk) terminalSetup.askWanted { openTerminalScreen() }
             }
         } else {
-            setScreen(explorerOn = screenSnapshot ?: false)
+            if (terminalSnapshot?.first == true) {
+                terminalFromExplorer = terminalSnapshot.second
+                setScreen(explorerOn = false, terminalOn = true)
+            } else {
+                setScreen(explorerOn = screenSnapshot ?: false)
+                editor.post { restoreQuickPanel() }
+            }
         }
         updates.autoCheck()
     }
@@ -327,14 +360,16 @@ class MainActivity : Activity() {
         updates.autoCheckIfAway()
         // Typing, keys and tabs may have been changed in Settings > Code Editor.
         if (::keyBar.isInitialized) applySettings()
+        if (::terminalPane.isInitialized) resumeTerminal()
         // Files may have changed while the app was away, and the access to all files may have been given.
-        if (explorerShowing) explorer.onResume() else checkDiskChanged()
+        if (explorerShowing) explorer.onResume() else if (!terminalShowing) checkDiskChanged()
     }
 
     private fun preserveTabsForThemeRecreation() {
         if (!::editor.isInitialized || tabs.isEmpty()) return
         storeActive()
         pendingExplorerShowing = explorerShowing
+        pendingTerminal = terminalShowing to terminalFromExplorer
         val snapshot = tabs.map { source ->
             Tab(source.uri, source.name).apply {
                 text = if (source === tabs.getOrNull(activeTab)) editor.text.toString() else source.text
@@ -491,6 +526,7 @@ class MainActivity : Activity() {
         handler.removeCallbacksAndMessages(null)
         jobCancelled?.set(true)
         busy?.end()
+        if (::terminalPane.isInitialized && TerminalHub.ui === terminalPane) TerminalHub.ui = null
         super.onDestroy()
         (getSystemService(Context.INPUT_SERVICE) as? InputManager)?.unregisterInputDeviceListener(deviceListener)
     }
@@ -499,6 +535,7 @@ class MainActivity : Activity() {
     override fun onBackPressed() {
         when {
             sidebar.isOpen -> sidebar.close()
+            terminalShowing -> if (terminalFromExplorer) showExplorerScreen() else showEditorScreen()
             // Back goes from the editor to the explorer. In the explorer it goes up a folder (when that is on in
             // Settings > File explorer), and leaves the app from the top.
             explorerShowing -> if (!explorer.back()) confirmExit()
@@ -678,7 +715,9 @@ class MainActivity : Activity() {
 
     private fun applyKeyBarVisibility() {
         if (!::keyBar.isInitialized) return
-        val hide = !editorSettings.showKeyRows || (editorSettings.hideKeysWithKeyboard && hardwareKeyboardConnected())
+        // While the terminal in the quick panel is being typed in, the editor's keys make way for the terminal's.
+        val inTerminal = ::terminalPane.isInitialized && terminalPane.terminal.hasFocus()
+        val hide = inTerminal || !editorSettings.showKeyRows || (editorSettings.hideKeysWithKeyboard && hardwareKeyboardConnected())
         keyBar.view.visibility = if (hide) View.GONE else View.VISIBLE
     }
 
@@ -743,6 +782,8 @@ class MainActivity : Activity() {
             setPadding(dp(6), 0, 0, 0)
         }
         bar.addView(titleView, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
+        panelButton = Icons.button(this, Icon.TERMINAL, "Show or hide the terminal", colorText) { toggleQuickPanel() }
+        bar.addView(panelButton, LinearLayout.LayoutParams(dp(44), dp(40)))
         menuButton = button("\u22EE") { showMenu() }.apply {
             textSize = 22f
             contentDescription = "Menu"
@@ -865,16 +906,19 @@ class MainActivity : Activity() {
 
         // The explorer and the editor share the screen, and the sidebar slides over either, so all sit in one frame.
         editorScreen = root
+        buildTerminal(root)
         explorer = FileExplorer(this, palette, appearance.font.typeface(), explorerHost)
         fitInsets(explorer.view)
         sidebar = Sidebar(this, workspace, sidebarHost, palette)
+        fitInsets(terminalScreen)
         workspace.onFolderChanged = { sidebar.onFolderChanged() }
         val frame = FrameLayout(this)
         frame.addView(root, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
         frame.addView(explorer.view, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
+        frame.addView(terminalScreen, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
         frame.addView(sidebar.view, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
         setContentView(frame)
-        setScreen(explorerShowing)
+        setScreen(explorerShowing, terminalShowing)
     }
 
     /** What the sidebar asks of this screen: open a file, open it at a match, say which file is open. */
@@ -894,6 +938,12 @@ class MainActivity : Activity() {
         override fun showExplorer() = showExplorerScreen()
 
         override fun showEditor() = showEditorScreen()
+
+        override fun terminalShowing(): Boolean = this@MainActivity.terminalShowing
+
+        override fun terminalEnabled(): Boolean = TerminalHub.settings.enabled
+
+        override fun showTerminal() = openTerminalScreen()
 
         override fun explorerAction(action: ExplorerAction) {
             when (action) {
@@ -990,12 +1040,17 @@ class MainActivity : Activity() {
         }
     }
 
-    /** Shows the explorer or the editor. Nothing is closed or saved: the tabs stay as they are. */
-    private fun setScreen(explorerOn: Boolean) {
+    /** Shows the explorer, the editor or the terminal. Nothing is closed or saved: the tabs stay as they are. */
+    private fun setScreen(explorerOn: Boolean, terminalOn: Boolean = false) {
         explorerShowing = explorerOn
+        terminalShowing = terminalOn
         if (::explorer.isInitialized) explorer.view.visibility = if (explorerOn) View.VISIBLE else View.GONE
-        if (::editorScreen.isInitialized) editorScreen.visibility = if (explorerOn) View.GONE else View.VISIBLE
-        if (explorerOn && ::editor.isInitialized) {
+        if (::editorScreen.isInitialized) editorScreen.visibility = if (explorerOn || terminalOn) View.GONE else View.VISIBLE
+        if (::terminalScreen.isInitialized) {
+            terminalScreen.visibility = if (terminalOn) View.VISIBLE else View.GONE
+            placeTerminal()
+        }
+        if ((explorerOn || terminalOn) && ::editor.isInitialized) {
             (getSystemService(Context.INPUT_METHOD_SERVICE) as InputMethodManager).hideSoftInputFromWindow(editor.windowToken, 0)
         }
         if (::sidebar.isInitialized) sidebar.syncScreen()
@@ -1008,8 +1063,176 @@ class MainActivity : Activity() {
     }
 
     private fun showEditorScreen() {
-        if (!explorerShowing) return
+        if (!explorerShowing && !terminalShowing) return
         setScreen(false)
+    }
+
+    // ---------------------------------------------------------------- terminal
+
+    private fun buildTerminal(editorRoot: LinearLayout) {
+        terminalPane = TerminalPane(this, palette, onNewTab = { newTerminalTab() }, onOpenLink = { confirmOpenUrl(it) })
+        TerminalHub.ui = terminalPane
+
+        terminalScreen = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setBackgroundColor(colorBg)
+        }
+        val bar = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            setBackgroundColor(colorBar)
+            setPadding(dp(8), dp(6), dp(8), dp(6))
+        }
+        bar.addView(
+            Icons.button(this, Icon.MENU, "Sidebar", colorText) { sidebar.toggle() },
+            LinearLayout.LayoutParams(dp(44), dp(40))
+        )
+        bar.addView(TextView(this).apply {
+            text = "Terminal"
+            setTextColor(colorAccent)
+            textSize = 16f
+            typeface = Typeface.DEFAULT_BOLD
+            setPadding(dp(6), 0, 0, 0)
+        }, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
+        terminalScreen.addView(bar, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
+        terminalHolder = FrameLayout(this)
+        terminalScreen.addView(terminalHolder, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f))
+
+        quickPanel = QuickPanel(this, palette, editorRoot)
+        quickPanel.onResized = { TerminalHub.settings.panelLastHeight = it }
+        editorRoot.addView(quickPanel.view, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0))
+        terminalPane.terminal.setOnFocusChangeListener { _, _ -> applyKeyBarVisibility() }
+        panelButton.visibility = if (TerminalHub.settings.enabled) View.VISIBLE else View.GONE
+    }
+
+    /** Moves the one terminal to the screen that shows it, so the screen and the panel are always in step. */
+    private fun placeTerminal() {
+        val target = when {
+            terminalShowing -> terminalHolder
+            quickPanel.view.visibility == View.VISIBLE -> quickPanel.holder
+            else -> return
+        }
+        val view = terminalPane.view
+        if (view.parent === target) return
+        (view.parent as? ViewGroup)?.removeView(view)
+        target.addView(view, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
+        terminalPane.tabsChanged()
+    }
+
+    /** The folder a new tab starts in, from the screen the person came from. */
+    private fun terminalFolder(): String {
+        val fromExplorer = explorerShowing || (terminalShowing && terminalFromExplorer)
+        val open = fileUri
+        val current = when {
+            fromExplorer -> explorer.path
+            open?.scheme == "file" -> open.path?.let { File(it).parent }
+            open != null && open.authority == "com.android.externalstorage.documents" ->
+                runCatching { TerminalFolders.fromDocumentId(DocumentsContract.getDocumentId(open)) }.getOrNull()
+                    ?.let { File(it).parent }
+            else -> null
+        }
+        val project = runCatching { workspace.rootId?.let { TerminalFolders.fromDocumentId(it) } }.getOrNull()
+        return TerminalFolders.pick(TerminalHub.settings.newTab, current, project)
+    }
+
+    private fun newTerminalTab() {
+        val folder = terminalFolder()
+        terminalSetup.run {
+            TerminalHub.newTab(folder)
+            terminalPane.terminal.showKeyboard()
+        }
+    }
+
+    /** Runs what is left of the setup, makes sure there is a tab, then [show]s the terminal. */
+    private fun openTerminal(show: () -> Unit) {
+        val folder = terminalFolder()
+        if (TerminalHub.sessions.isNotEmpty()) {
+            show()
+            TerminalHub.ensureServer { failed -> if (failed != null && !isFinishing) terminalSetup.showHelp(failed) }
+            return
+        }
+        terminalSetup.run {
+            show()
+            if (TerminalHub.sessions.isEmpty()) TerminalHub.newTab(folder)
+        }
+    }
+
+    private fun openTerminalScreen() {
+        if (terminalShowing) return
+        openTerminal {
+            if (!terminalShowing) terminalFromExplorer = explorerShowing
+            setScreen(explorerOn = false, terminalOn = true)
+            terminalPane.terminal.requestFocus()
+        }
+    }
+
+    private fun toggleQuickPanel() {
+        if (!TerminalHub.settings.enabled || explorerShowing || terminalShowing) return
+        if (quickPanel.view.visibility == View.VISIBLE) {
+            hideQuickPanel()
+            TerminalHub.settings.panelLastOpen = false
+        } else {
+            openTerminal {
+                showQuickPanel()
+                terminalPane.terminal.showKeyboard()
+            }
+        }
+    }
+
+    private fun showQuickPanel() {
+        quickPanel.view.visibility = View.VISIBLE
+        quickPanel.setPercent(TerminalHub.settings.openingPanelHeight)
+        TerminalHub.settings.panelLastOpen = true
+        placeTerminal()
+    }
+
+    private fun hideQuickPanel() {
+        val hadFocus = terminalPane.terminal.hasFocus()
+        quickPanel.view.visibility = View.GONE
+        if (hadFocus) editor.requestFocus()
+        applyKeyBarVisibility()
+    }
+
+    /** Opens the panel as it was left, when that is wanted and there is something to show. Never starts the setup. */
+    private fun restoreQuickPanel() {
+        val s = TerminalHub.settings
+        if (!s.enabled || !s.panelReopen || !s.panelLastOpen || TerminalHub.sessions.isEmpty()) return
+        showQuickPanel()
+        TerminalHub.resume()
+    }
+
+    /** Back on this screen: settings may have changed, and Termux may have been installed. */
+    private fun resumeTerminal() {
+        TerminalHub.ui = terminalPane
+        val on = TerminalHub.settings.enabled
+        panelButton.visibility = if (on) View.VISIBLE else View.GONE
+        if (!on) {
+            hideQuickPanel()
+            if (terminalShowing) setScreen(explorerOn = terminalFromExplorer)
+        } else if (quickPanel.view.visibility == View.VISIBLE) {
+            quickPanel.setPercent(TerminalHub.settings.openingPanelHeight)
+        }
+        terminalPane.apply()
+        terminalSetup.onResume()
+        if (on && TerminalHub.sessions.isNotEmpty() && (terminalShowing || quickPanel.view.visibility == View.VISIBLE)) {
+            TerminalHub.resume()
+        }
+    }
+
+    override fun onRequestPermissionsResult(requestCode: Int, permissions: Array<out String>, grantResults: IntArray) {
+        super.onRequestPermissionsResult(requestCode, permissions, grantResults)
+        terminalSetup.onPermissionResult(requestCode)
+    }
+
+    override fun dispatchKeyEvent(event: KeyEvent): Boolean {
+        // Ctrl+` shows or hides the terminal under the editor.
+        if (event.keyCode == KeyEvent.KEYCODE_GRAVE && event.isCtrlPressed && !explorerShowing && !terminalShowing &&
+            !sidebar.isOpen && TerminalHub.settings.enabled
+        ) {
+            if (event.action == KeyEvent.ACTION_DOWN && event.repeatCount == 0) toggleQuickPanel()
+            return true
+        }
+        return super.dispatchKeyEvent(event)
     }
 
     /** Selects [length] characters at [col] (from 0) on [line] (from 1) and scrolls them into view. */
@@ -1186,7 +1409,7 @@ class MainActivity : Activity() {
         }
         // Remember the new set of files now, not only when the app is left, so a crash can't lose it.
         guard("session") { saveSession() }
-        if (!explorerShowing) checkDiskChanged()
+        if (!explorerShowing && !terminalShowing) checkDiskChanged()
     }
 
     private fun switchTo(i: Int) {
