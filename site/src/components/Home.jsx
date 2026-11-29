@@ -34,10 +34,11 @@ export default function Home() {
     <>
       <section className="hero">
         <div className="hero-copy">
-          <h1>Browse your files and edit code on your phone.</h1>
+          <h1>Browse your files, edit code and run it on your phone.</h1>
           <p className="lede">
-            WhatCode is a dev tool app with a file explorer to manage your files and a code editor that highlights more than 30 languages and file types, from JavaScript, Kotlin and Python to HTML, CSS and JSON, indents as you
-            type, and keeps <code>{'{ } ( ) ;'}</code>, undo, find and replace and save on scrollable rows above the keyboard. No account needed, and it asks before it updates itself.
+            WhatCode is a dev tool app with a file explorer to manage your files, a code editor that highlights more than 30 languages and file types, from JavaScript, Kotlin and Python to HTML, CSS and JSON, and an optional{' '}
+            <a href={to('/docs/terminal')}>terminal</a> that runs a real shell in Termux. The editor indents as you type, and keeps <code>{'{ } ( ) ;'}</code>, undo, find and replace and save on scrollable rows above the keyboard.
+            No account needed, and it asks before it updates itself.
           </p>
           <Downloads />
         </div>

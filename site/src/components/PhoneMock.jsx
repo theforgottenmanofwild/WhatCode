@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from 'react'
 import ExplorerMock from './ExplorerMock.jsx'
+import TerminalMock from './TerminalMock.jsx'
 
 // The pieces of the sample and their colors were made by the app's own highlighter
 // (Highlighter.kt) reading main.js, so the preview shows what the editor really draws.
@@ -65,10 +66,11 @@ function runs(text, cls, count) {
   return out
 }
 
-// The two screens of the app. It starts on the file explorer, and so does the preview.
+// The screens of the app the preview shows. It starts on the file explorer, and so does the preview.
 const VIEWS = [
   { key: 'explorer', title: 'File explorer', label: 'Preview of the file explorer listing a project folder' },
   { key: 'editor', title: 'Code editor', label: 'Preview of the editor with JavaScript code being typed' },
+  { key: 'terminal', title: 'Terminal', label: 'Preview of the terminal showing a folder listing and git status' },
 ]
 
 const prefersReducedMotion = () =>
@@ -127,6 +129,8 @@ export default function PhoneMock({ animate = true, initialView = 'explorer' }) 
               </div>
               <div className="ed-status">{`Ln ${line}, Col ${col}  ·  ${count} chars  ·  ${LANGUAGE}`}</div>
             </>
+          ) : view === 'terminal' ? (
+            <TerminalMock />
           ) : (
             <ExplorerMock />
           )}

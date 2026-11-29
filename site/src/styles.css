@@ -1067,8 +1067,55 @@ main {
   line-height: 1;
 }
 
+/* the terminal screen, in the editor's colors */
+.tm-tabs {
+  display: flex;
+  align-items: stretch;
+  background: var(--ed-bar);
+  border-bottom: 1px solid var(--ed-key);
+  font-family: var(--mono);
+  font-size: 0.68rem;
+}
+
+.tm-tab {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0.45rem 0.65rem;
+  border-bottom: 2px solid var(--ed-accent);
+  color: var(--ed-text);
+}
+
+.tm-close,
+.tm-plus {
+  color: var(--ed-text);
+  opacity: 0.6;
+}
+
+.tm-plus {
+  padding: 0.45rem 0.7rem;
+  font-size: 0.9rem;
+  line-height: 1.2;
+}
+
+.tm-screen {
+  flex: 1;
+  margin: 0;
+  padding: 0.5rem 0.65rem;
+  font-family: var(--mono);
+  font-size: 0.64rem;
+  line-height: 1.5;
+  white-space: pre-wrap;
+  overflow: hidden;
+}
+
+.tm-path { color: var(--ed-com); }
+
+.tm-keys { padding-bottom: 0.9rem; background: var(--ed-bar); }
+
 .phone-tabs {
   display: flex;
+  flex-wrap: wrap;
   justify-content: center;
   gap: 0.5rem;
   margin-top: 0.9rem;
@@ -1076,7 +1123,7 @@ main {
 
 .phone-tabs button {
   min-height: 2.75rem;
-  padding: 0 0.9rem;
+  padding: 0 0.8rem;
   background: var(--surface);
   border: 1px solid var(--line);
   border-radius: 8px;
