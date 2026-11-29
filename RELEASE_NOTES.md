@@ -54,6 +54,7 @@
 - The menu strip now holds **File explorer**, **Code editor** and **Terminal** ([`185b7d4`](https://github.com/theforgottenmanofwild/WhatCode/commit/185b7d43215ea5a5fff44342c01143b06c7aade2))
 - Asks for **Run commands in Termux environment** when the terminal is first used ([`185b7d4`](https://github.com/theforgottenmanofwild/WhatCode/commit/185b7d43215ea5a5fff44342c01143b06c7aade2))
 - The terminal settings are part of **Import and export** ([`185b7d4`](https://github.com/theforgottenmanofwild/WhatCode/commit/185b7d43215ea5a5fff44342c01143b06c7aade2))
+- The Tab key is labelled **TAB**, like SHFT, CTRL and ALT ([`a798ece`](https://github.com/theforgottenmanofwild/WhatCode/commit/a798ece0ffdd1948d3b319ecfdafe493dfb762f2))
 
 ## 🧩 Bug fixes
 
