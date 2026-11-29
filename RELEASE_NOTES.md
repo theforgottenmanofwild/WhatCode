@@ -35,6 +35,10 @@
 ## 🧩 Bug fixes
 
 - The update error says when GitHub's request limit resets, instead of a cut-off "(t..." ([`20f8a21`](https://github.com/theforgottenmanofwild/WhatCode/commit/20f8a2107dce439eb191ce661ecc3868418f1902))
+- Setting up the built-in terminal no longer fails with "EISDIR (Is a directory)" when it starts from two places at once, and a damaged download is reported clearly ([`43397b6`](https://github.com/theforgottenmanofwild/WhatCode/commit/43397b66e03295556b1ff8db0a3a8fed75e42fcc))
+- The Git panel works with a folder opened from Termux, and no longer asks to open a folder that is already open ([`43397b6`](https://github.com/theforgottenmanofwild/WhatCode/commit/43397b66e03295556b1ff8db0a3a8fed75e42fcc))
+- Git no longer waits for the terminal to connect in folders the app can open itself ([`43397b6`](https://github.com/theforgottenmanofwild/WhatCode/commit/43397b66e03295556b1ff8db0a3a8fed75e42fcc))
+- The code editor no longer leaves an empty strip at its side when the file has nothing to fold ([`43397b6`](https://github.com/theforgottenmanofwild/WhatCode/commit/43397b66e03295556b1ff8db0a3a8fed75e42fcc))
 
 ## 🧹 Removed
 
