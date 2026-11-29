@@ -2,11 +2,11 @@
 
 Termux files is a screen that shows the files and folders inside Termux, which the [file explorer](./03-file-explorer.md) cannot reach because they belong to the Termux app. It is read only: you look and open files as text, and nothing in Termux is changed.
 
-It needs the same setup as the [terminal](./05-terminal.md), because the small server that runs in Termux does the listing. **Termux files** is not in the menu while the terminal is turned off in **Settings > Terminal**.
+It needs the same setup as the [terminal](./05-terminal.md), because the small server that runs in Termux does the listing. **Termux files** is not in the explorer's menu while the terminal is turned off in **Settings > Terminal**.
 
 ## Opening it
 
-Open the menu, tap the **<** at the top of the strip on its left edge, then **Termux files**. The first time, WhatCode goes through the terminal's [setup](./05-terminal.md#setting-it-up) if that is still to do. The screen starts in Termux's home folder, and later in the folder you left it in. Back goes up a folder, and from the top (`/`) returns to the screen you came from.
+In the file explorer, open the menu and tap **Termux files** under **Storage**, below **Phone storage**. In the editor, go to the explorer first (the **<** at the top of the menu's strip, then **File explorer**). The first time, WhatCode goes through the terminal's [setup](./05-terminal.md#setting-it-up) if that is still to do. The screen starts in Termux's home folder, and later in the folder you left it in. Back goes up a folder, and from the top (`/`) returns to the screen you came from.
 
 ## Looking around
 

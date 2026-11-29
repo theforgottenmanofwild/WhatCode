@@ -98,7 +98,7 @@ enum class ExplorerAction { OPEN, OPEN_FOLDER, FIND_FILE, BOOKMARK_CURRENT, TRAS
  * every file of the opened folder) and Run and terminal (run the open file, the terminal, the project's tools).
  * Tapping outside it, or Back, closes it.
  *
- * The strip can also show options that switch the screen (File explorer, Code editor, Terminal and Termux files): in
+ * The strip can also show options that switch the screen (File explorer, Code editor and Terminal): in
  * the editor the "<" at the top of the strip brings them in place of Files and Search. On the file explorer's screen the strip
  * shows them from the start, and the panel beside it holds the explorer's options: how the list looks (details,
  * compact or tiles, hidden files), the order it is in, and Open, Open folder, Find file and Settings.
@@ -283,7 +283,7 @@ class Sidebar(
 
         // The "<" brings the two options that switch the screen.
         railEditor.addView(
-            Icons.button(activity, Icon.PREVIOUS, "File explorer, Code editor, Terminal and Termux files", colorMuted) { setSwitching(true) },
+            Icons.button(activity, Icon.PREVIOUS, "File explorer, Code editor and Terminal", colorMuted) { setSwitching(true) },
             LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(52))
         )
         fun item(panel: Panel, icon: Icon, description: String) {
@@ -331,7 +331,6 @@ class Sidebar(
         option(Screen.EXPLORER, Icon.FOLDER, "File explorer", "File\nexplorer")
         option(Screen.EDITOR, Icon.CODE, "Code editor", "Code\neditor")
         option(Screen.TERMINAL, Icon.TERMINAL, "Terminal", "Terminal")
-        option(Screen.TERMUX, Icon.TERMUX_FILES, "Termux files", "Termux\nfiles")
 
         rail.addView(railEditor, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
         rail.addView(railSwitch, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
@@ -351,9 +350,7 @@ class Sidebar(
         railEditor.visibility = if (on) View.GONE else View.VISIBLE
         railSwitch.visibility = if (on) View.VISIBLE else View.GONE
         val now = showing()
-        // Both need Termux and its server, so both follow the Terminal switch in Settings.
         switchItems[Screen.TERMINAL]?.first?.visibility = if (host.terminalEnabled()) View.VISIBLE else View.GONE
-        switchItems[Screen.TERMUX]?.first?.visibility = if (host.terminalEnabled()) View.VISIBLE else View.GONE
         for ((screen, item) in switchItems) {
             val here = screen == now
             item.first.setBackgroundColor(if (here) colorRailOn else colorRail)
@@ -374,7 +371,8 @@ class Sidebar(
                 Screen.EXPLORER -> host.showExplorer()
                 Screen.EDITOR -> host.showEditor()
                 Screen.TERMINAL -> host.showTerminal()
-                Screen.TERMUX -> host.showTermuxFiles()
+                // It has no option of its own: Storage in the explorer's panel opens it.
+                Screen.TERMUX -> Unit
             }
         }
         syncScreen()
