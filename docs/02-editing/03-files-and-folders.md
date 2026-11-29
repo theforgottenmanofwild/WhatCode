@@ -30,7 +30,7 @@ Files opened this way can be saved back with **Save**.
 
 ## The sidebar
 
-Tap the three-bar button at the top left to slide the sidebar over the editor. A narrow strip of icons on its left edge switches between two panels. Tap outside the sidebar, or press Back, to close it. The **<** at the top of the strip brings in three other options, **File explorer**, **Code editor** and **Terminal**, that switch between the explorer, the editor and the [terminal](../01-basics/05-terminal.md). See [File explorer](../01-basics/03-file-explorer.md#going-to-the-editor-and-back).
+Tap the three-bar button at the top left to slide the sidebar over the editor. A narrow strip of icons on its left edge switches between three panels: **Files**, **Search in files** and **Run and terminal**. Tap outside the sidebar, or press Back, to close it. The **<** at the top of the strip brings in three other options, **File explorer**, **Code editor** and **Terminal**, that switch between the explorer, the editor and the [terminal](../01-basics/05-terminal.md). See [File explorer](../01-basics/03-file-explorer.md#going-to-the-editor-and-back).
 
 **Files** shows the opened folder as a tree. Folders have a folder icon, text files a page with lines of text, and other files their own icon, such as **GO**, **JS**, **PY**, `<>` for HTML or `{}` for JSON. Tap a folder to open or close it, or a file to open it. The file that is open now is highlighted. **Refresh** reads the folder again. With no folder open, the panel has an **Open folder** button.
 
@@ -41,6 +41,8 @@ Results are grouped by file, with the matching lines under each file name, each 
 The search runs in the background, so you can keep using the editor, and results appear while it is still going. While it runs the **Search** button reads **Stop**; tap it to stop and keep what was found so far. Starting a new search, or opening another folder, also stops the old one.
 
 These are not searched: the folders `.git`, `.hg`, `.svn`, `node_modules`, `build`, `dist`, `out`, `target`, `.gradle`, `.idea`, `.next`, `.nuxt`, `__pycache__`, `.cache`, `.venv`, `venv`, `.dart_tool`, `Pods` and `DerivedData`, files larger than 1 MB, and files that are not text, such as images, archives and fonts (their names can still match). At most 1,000 matches are shown, and at most 100 lines of one file. When the limit is reached the status line says so; search for something more specific to see the rest.
+
+**Run and terminal** (the terminal icon) runs the open file, opens the terminal, and lists the tools of the file's project, such as installing its packages, building and testing. See [Project tools](../03-running-code/03-project-tools.md).
 
 ## Opening files from other apps
 

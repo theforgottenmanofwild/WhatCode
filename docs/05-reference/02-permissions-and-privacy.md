@@ -1,0 +1,35 @@
+# Permissions and privacy
+
+What WhatCode asks Android for, why, and where your data goes. It asks for each permission only when the feature that needs it is first used, and the app works without the ones you decline.
+
+## Permissions
+
+| Permission | What for | When it is asked |
+| --- | --- | --- |
+| **All files access** (before Android 11, the storage permission) | The [file explorer](../01-basics/03-file-explorer.md) shows and manages the folders on the phone's storage. | The first time you open a folder that needs it, never when the app starts. The explorer still shows what it can reach if you say no. |
+| **Internet** | The updater looks for new builds on GitHub and downloads them. The terminal's setup can also download Termux from GitHub. | Granted when the app is installed; nothing is downloaded until you say so. |
+| **Install unknown apps** | Installing a downloaded update, a downloaded Termux, or an `.apk` file you open. | The first time you tap **Install**. |
+| **Run commands in Termux environment** | The [terminal](../01-basics/05-terminal.md) and [Run](../03-running-code/01-run.md) send commands to the Termux app. | The first time the terminal is used. |
+
+WhatCode also lets Android show whether Termux is installed, so the terminal's setup can tell you what is missing. It has no permission for the camera, microphone, contacts, location or your phone number.
+
+## What stays on the phone
+
+- **Your files** are read and written only on the phone. The app has no account, sign-in or sync.
+- **Your settings, snippets, key layouts and the list of open files** are kept in the app's own storage. **Settings > Import and export** writes them to a file only when you ask. See [Import and export](../04-the-app/04-import-and-export.md).
+- **Run commands** you confirm are remembered on the phone, per project or file, until you forget them in **Settings > Terminal > Run**.
+- **Terminal sessions** run in Termux on the phone. WhatCode talks to its small server, `wcterm`, over a connection that never leaves the phone (`127.0.0.1`), and the address includes a secret that other apps do not know.
+
+## What goes over the network
+
+- **GitHub, for updates.** The updater reads the newest release from `api.github.com` and downloads the APK from GitHub's servers. It sends no personal data and no identifier beyond what any web request includes, such as your IP address. See [Updating the app](../04-the-app/02-updating.md#privacy).
+- **GitHub, for Termux.** If you say **Yes** to downloading Termux, WhatCode looks up the latest release of Termux on GitHub and downloads the build for your phone's processor, and refuses a file whose checksum does not match.
+- **Web pages you run.** The [web view](../03-running-code/02-web-view.md) opens the pages of your folder and the dev servers of your phone. A page you wrote can, of course, load whatever you wrote it to load.
+
+Everything WhatCode itself sends uses `https`. Plain `http` is allowed only for addresses on the phone (`localhost` and `127.0.0.1`), which is what the web view needs for the pages Run serves and the dev servers you start. The app has no ads, no analytics and no tracking.
+
+## Turning things off
+
+- Turn off **Check for updates when the app opens** on the **Update App** page, and the app stops looking for updates by itself.
+- Turn off **Terminal** in **Settings > Terminal**, and the terminal, its buttons and its server are gone; **Never ask again** stops the question at start.
+- Do not grant **All files access**, and the explorer shows only what Android lets it reach.

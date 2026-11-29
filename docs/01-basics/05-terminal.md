@@ -18,10 +18,17 @@ The setup goes through these steps, and stops at the first one that needs you:
 The terminal is a screen and a quick panel.
 
 - **The screen.** Open the menu, tap the **<** at the top of the strip on its left edge, then **Terminal**. Back returns to the screen you came from.
+- **The sidebar.** In the editor, the **Run and terminal** panel of the sidebar opens the panel, the screen or a new tab, and runs the project's tools. See [Project tools](../03-running-code/03-project-tools.md).
 - **The quick panel.** In the editor, the terminal button in the top bar (or **Ctrl+\`** on a hardware keyboard) shows a terminal under the text. Drag its top edge to change its height. The panel shows the same tab as the screen.
 - **Tabs.** The bar above the terminal has a **+** to open a tab and a **×** on each tab to close it. A tab is named by what the shell says its title is. A new tab opens in the explorer's current folder, or in the folder of the open file when you start it from the editor; **Settings > Terminal** can open it in the project root or Termux's home instead.
 - **Keys.** A row under the terminal holds **Esc**, **Tab**, **Ctrl**, **Alt**, the arrows and a few more keys, and scrolls sideways. **Ctrl** and **Alt** apply to the next key; tap twice to keep them on, a third time to release. Hardware keyboards work, with the usual Ctrl, Alt, function and arrow keys.
 - **Text.** Touch and hold to select, then copy. Paste from the key row or the selection menu. Pinch to change the font size. Programs that ask for the mouse get taps and scrolls.
+
+## Running code
+
+**Run** (▶) in the editor's top bar runs the open file or its project in the terminal, with a command you confirm once per project, in a tab of its own under the editor. When a program prints the address of a page it serves, such as `http://localhost:5173/`, a bar above the terminal offers **Open in web view**. See [Run](../03-running-code/01-run.md) and [The web view](../03-running-code/02-web-view.md).
+
+## Staying connected
 
 Switching between the terminal screen, the quick panel and the editor never closes a session or loses what it printed, and turning the phone is safe too. Shells keep running in Termux while WhatCode is in the background. If the connection drops, a slim **Disconnected** bar appears with **Reconnect**, and WhatCode reconnects by itself, waiting a little longer after each try.
 
@@ -37,10 +44,11 @@ Switching between the terminal screen, the quick panel and the editor never clos
 - **Look** sets the font size, the lines of scrollback, the cursor (block, underline or bar, and whether it blinks) and the colors (like the editor, dark or light).
 - **Input** turns the extra-keys row on or off and chooses its keys, mouse reporting, bracketed paste, haptic feedback and what the terminal bell does (nothing, vibrate or flash).
 - **Quick panel** sets the height it opens with, and whether it opens again where you left it.
+- **Run** says how many projects and files have a remembered run command, and **Forget the remembered commands** clears them, so Run asks again. See [Run](../03-running-code/01-run.md#changing-the-command).
 - **Reset terminal settings** puts these choices back after asking. It does not touch Termux or the installed server.
 
 The terminal settings are part of **Import and export**.
 
 ## What it does not do
 
-There are no split panes and no SSH. Termux is needed; WhatCode does not run a shell by itself.
+There are no split panes and no SSH. Programs that open a desktop window of their own (Tkinter, Qt, GTK and the like) are not shown; programs that show a web page are, in the [web view](../03-running-code/02-web-view.md#programs-that-serve-a-page). Termux is needed; WhatCode does not run a shell by itself.

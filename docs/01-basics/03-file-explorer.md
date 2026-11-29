@@ -4,7 +4,7 @@ The file explorer is the first screen of the app: a list of the folders and file
 
 ## Starting the app
 
-The app always starts on the file explorer, in **Phone storage** unless you pick another start folder in [the explorer's settings](../03-the-app/05-file-explorer-settings.md#start-and-navigation). It goes straight to the editor instead only when you open it with a file from another app (**Open with** or **Share**). The files that were open the last time you used it are brought back in the editor's tabs (see [Tabs](../02-editing/06-tabs.md#settings)), and wait there until you switch to the editor.
+The app always starts on the file explorer, in **Phone storage** unless you pick another start folder in [the explorer's settings](../04-the-app/05-file-explorer-settings.md#start-and-navigation). It goes straight to the editor instead only when you open it with a file from another app (**Open with** or **Share**). The files that were open the last time you used it are brought back in the editor's tabs (see [Tabs](../02-editing/06-tabs.md#settings)), and wait there until you switch to the editor.
 
 The explorer and the editor are two views of the same screen, so going from one to the other closes nothing: your tabs, the cursor in each and any unsaved changes stay as they are.
 
@@ -16,10 +16,10 @@ The path of the folder you are in is at the top, starting with **Phone storage**
 
 Pull the top of the list down and let go to read the folder again.
 
-- Folders come first, then files, each in alphabetical order unless you pick another order in [the menu](#the-menu). Capital letters do not count, and numbers are read as numbers, so `file2` comes before `file10`. All three can be changed in [the explorer's settings](../03-the-app/05-file-explorer-settings.md#sorting).
-- Under each file name are its size and the date and time it was last changed. What the rows show can be changed in [the explorer's settings](../03-the-app/05-file-explorer-settings.md#view).
+- Folders come first, then files, each in alphabetical order unless you pick another order in [the menu](#the-menu). Capital letters do not count, and numbers are read as numbers, so `file2` comes before `file10`. All three can be changed in [the explorer's settings](../04-the-app/05-file-explorer-settings.md#sorting).
+- Under each file name are its size and the date and time it was last changed. What the rows show can be changed in [the explorer's settings](../04-the-app/05-file-explorer-settings.md#view).
 - Tap a folder to go into it, or **..** at the top of the list to go up one level.
-- Tap a file to open it in the editor, in a new tab. A file that is already open is shown instead of being opened twice. Tapping an `.apk` file offers **APK info**, **Install**, **Browse contents**, **Extract** and **Share** (see [APK files](./04-apk-files.md)), and tapping a `.zip`, `.jar` or `.aar` archive offers **Browse contents**, **Extract**, **Hex viewer**, **Open with** and **Share**. Any other file that is not text, such as an image, is not opened in the editor: a message says so, and the file is left as it is. Both can be changed in [the explorer's settings](../03-the-app/05-file-explorer-settings.md#taps): a text file can ask whether to open it in the editor or with another app, and a file that isn't text can open with another app.
+- Tap a file to open it in the editor, in a new tab. A file that is already open is shown instead of being opened twice. Tapping an `.apk` file offers **APK info**, **Install**, **Browse contents**, **Extract** and **Share** (see [APK files](./04-apk-files.md)), and tapping a `.zip`, `.jar` or `.aar` archive offers **Browse contents**, **Extract**, **Hex viewer**, **Open with** and **Share**. Any other file that is not text, such as an image, is not opened in the editor: a message says so, and the file is left as it is. Both can be changed in [the explorer's settings](../04-the-app/05-file-explorer-settings.md#taps): a text file can ask whether to open it in the editor or with another app, and a file that isn't text can open with another app.
 
 The names use the font from **Settings > Appearance**, and the colors are those of the theme.
 
@@ -52,7 +52,7 @@ Tap the **⋮** at the end of a row for its menu (the **⋮** can be hidden in *
 - **Properties** shows the path, the type, the size, the dates and the permissions. For a folder it adds up the size of everything in it while the box is open, and stops when you close the box. For a link it shows where the link points.
 - **Copy path** puts the full path on the clipboard.
 - **Open with** lets another app open a file.
-- **Open in large-file viewer** opens a text file directly in the [large-file viewer](../03-the-app/06-large-files.md#the-large-file-viewer).
+- **Open in large-file viewer** opens a text file directly in the [large-file viewer](../04-the-app/06-large-files.md#the-large-file-viewer).
 - **Hex viewer** opens any file read-only by offset, hex bytes and ASCII, with hex/text search and offset jump.
 - **Bookmark** pins or unpins any file or folder in the sidebar.
 - **Compress to ZIP** packs one or more files and folders into a `.zip` archive without following symbolic links, with progress and **Cancel**.

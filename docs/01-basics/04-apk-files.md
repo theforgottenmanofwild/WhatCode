@@ -33,7 +33,7 @@ On Android 11 and newer, Android hides most other installed packages unless gran
 
 - If **Allow installing unknown apps** is not enabled for WhatCode yet, a prompt explains why in one line and opens Android's permission screen.
 - When installing fails, the message names the cause (signature mismatch, downgrade, low storage, damaged package, blocked or cancelled).
-- After a successful install, the explorer can ask whether to delete the `.apk` file, delete it automatically, or always keep it (see [File explorer settings](../03-the-app/05-file-explorer-settings.md#apk-files)).
+- After a successful install, the explorer can ask whether to delete the `.apk` file, delete it automatically, or always keep it (see [File explorer settings](../04-the-app/05-file-explorer-settings.md#apk-files)).
 
 ## Browsing and extracting archives
 
