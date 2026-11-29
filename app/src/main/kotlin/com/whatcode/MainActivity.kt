@@ -1036,6 +1036,8 @@ class MainActivity : Activity() {
 
         override fun gitFolder(): String? = runCatching { workspace.rootId?.let { TerminalFolders.fromDocumentId(it) } }.getOrNull()
 
+        override fun folderOpen(): Boolean = workspace.hasFolder
+
         override fun gitConnect(restart: Boolean, done: () -> Unit) {
             TerminalHub.settings.enabled = true
             val connected = {
@@ -1088,7 +1090,10 @@ class MainActivity : Activity() {
         val id = workspace.rootId ?: return false
         val root = runCatching { TerminalFolders.fromDocumentId(id) }.getOrNull()?.trimEnd('/') ?: return false
         if (!path.startsWith("$root/")) return false
-        val uri = workspace.uriFor(id.trimEnd('/') + path.removePrefix(root)) ?: return false
+        val rel = path.removePrefix(root)
+        // A volume's own root id ends with its colon ("primary:"): the path inside it follows without a slash.
+        val childId = if (id.endsWith(":")) id + rel.removePrefix("/") else id.trimEnd('/') + rel
+        val uri = workspace.uriFor(childId) ?: return false
         val then = {
             showEditorScreen()
             if (line > 0) editor.post { editor.jumpTo(lineOffset(editor.text, line)) }
@@ -1139,7 +1144,7 @@ class MainActivity : Activity() {
     private fun pathOf(u: Uri?): String? = when {
         u == null -> null
         u.scheme == "file" -> u.path
-        u.authority == "com.android.externalstorage.documents" ->
+        u.authority == "com.android.externalstorage.documents" || u.authority == "com.termux.documents" ->
             runCatching { TerminalFolders.fromDocumentId(DocumentsContract.getDocumentId(u)) }.getOrNull()
         else -> null
     }

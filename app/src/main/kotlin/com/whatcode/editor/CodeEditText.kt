@@ -296,10 +296,11 @@ class CodeEditText(context: Context) : EditText(context) {
         if (l != null && showIndentGuides && !longLines) guides.drawGuides(canvas, l, guideStep(), guideColor)
         super.onDraw(canvas)
         if (l != null && showWhitespace && !largeFile.isOff(Saving.WHITESPACE)) whitespace.draw(canvas, l, whitespaceColor, wrapping)
-        if (l != null && (showLineNumbers || (codeFolding && foldMarkers))) {
+        val markers = markersShown
+        if (l != null && (showLineNumbers || markers)) {
             val foldedColor = if (foldBadgeText != 0) foldBadgeText else bookmarkColor
             gutter.draw(
-                canvas, l, showLineNumbers, codeFolding && foldMarkers, super.getCompoundPaddingLeft(),
+                canvas, l, showLineNumbers, markers, super.getCompoundPaddingLeft(),
                 gutterColor, gutterCurrentColor, gutterDividerColor, gutterColor, foldedColor, ::foldStateAtLine,
             )
         }
@@ -387,7 +388,25 @@ class CodeEditText(context: Context) : EditText(context) {
 
     /** The text starts after the gutter; the cursor, the clipping of the text and the wrapping all follow from this. */
     override fun getCompoundPaddingLeft(): Int =
-        super.getCompoundPaddingLeft() + gutter.width(showLineNumbers, codeFolding && foldMarkers)
+        super.getCompoundPaddingLeft() + gutter.width(showLineNumbers, markersShown)
+
+    /**
+     * The fold markers take room beside the text only while the file has something to fold, so a file without blocks
+     * (or folding turned off) starts at the editor's own margin instead of after an empty strip.
+     */
+    private val markersShown: Boolean
+        get() = codeFolding && foldMarkers && foldingActive && (foldRegions.isNotEmpty() || navigation.folds.count > 0)
+
+    /** Lays the text out again when the fold markers appear or go, since they change where the text starts. */
+    private var markersWereShown = false
+
+    private fun markersMayHaveChanged() {
+        val now = markersShown
+        if (now != markersWereShown) {
+            markersWereShown = now
+            requestLayout()
+        }
+    }
 
     /** See [AppearanceSettings.showWhitespace]. On, faint marks show where the spaces and tabs are. */
     var showWhitespace = false
@@ -642,6 +661,7 @@ class CodeEditText(context: Context) : EditText(context) {
         } else {
             emptyList()
         }
+        markersMayHaveChanged()
         invalidate()
     }
 
@@ -964,7 +984,7 @@ class CodeEditText(context: Context) : EditText(context) {
                         break
                     }
                 }
-                if (pendingFoldUnfoldStart < 0 && foldMarkers &&
+                if (pendingFoldUnfoldStart < 0 && markersShown &&
                     gutter.inGutter(event.x, super.getCompoundPaddingLeft(), showLineNumbers, true)
                 ) {
                     pendingFoldHeader = foldHeaderAtY(event.y)
@@ -1139,7 +1159,7 @@ class CodeEditText(context: Context) : EditText(context) {
     /** The change beside the row at ([x], [y]), when the touch is on the gutter. */
     private fun changeAt(x: Float, y: Float): GitMark? {
         val l = layout ?: return null
-        val zone = if (codeFolding && foldMarkers) gutter.numbersRight(super.getCompoundPaddingLeft()) else compoundPaddingLeft.toFloat()
+        val zone = if (markersShown) gutter.numbersRight(super.getCompoundPaddingLeft()) else compoundPaddingLeft.toFloat()
         if (x >= zone) return null
         val row = l.getLineForVertical((y + scrollY - totalPaddingTop).toInt())
         val start = l.getLineStart(row)
@@ -1371,6 +1391,7 @@ class CodeEditText(context: Context) : EditText(context) {
         removeCallbacks(foldRefreshTask)
         foldRegions = emptyList()
         foldPills.clear()
+        markersMayHaveChanged()
         replaying = true
         try {
             setText(s)

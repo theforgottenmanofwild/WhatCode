@@ -285,7 +285,7 @@ object TerminalHub {
         if (wasRunning) shutdown()
         if (reinstall || !BuiltinEnv.isInstalled(app)) {
             try {
-                BuiltinEnv.install(app)
+                BuiltinEnv.install(app, force = reinstall)
             } catch (e: Exception) {
                 return CheckOutcome.Failed(
                     TermuxProblem.RUN_FAILED,

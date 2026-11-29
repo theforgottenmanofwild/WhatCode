@@ -5,6 +5,8 @@ import java.io.File
 import java.io.FileOutputStream
 import java.io.IOException
 import java.io.InputStream
+import java.nio.file.Files
+import java.nio.file.LinkOption
 import java.util.zip.GZIPInputStream
 
 /**
@@ -14,6 +16,9 @@ import java.util.zip.GZIPInputStream
 object TarExtractor {
 
     private const val BLOCK = 512
+
+    /** What a corrupt archive is reported as. */
+    const val DAMAGED = "The Alpine Linux download is damaged. Try again."
 
     fun interface Linker {
         fun symlink(target: String, linkPath: String)
@@ -51,6 +56,9 @@ object TarExtractor {
 
         while (readExact(input, header)) {
             if (header.all { it == 0.toByte() }) break
+            // A damaged or mixed-up download shows up here first; stop with a clear message instead of writing
+            // files with garbled names.
+            if (!checksumOk(header)) throw IOException(DAMAGED)
             val rawName = readString(header, 0, 100)
             val prefix = readString(header, 345, 155)
             val defaultName = if (prefix.isNotEmpty()) "$prefix/$rawName" else rawName
@@ -89,13 +97,14 @@ object TarExtractor {
 
             when (type) {
                 '5' -> {
+                    if (isLinkOrFile(out)) deleteTree(out)
                     out.mkdirs()
                     skipData(input, size)
                     if (mode > 0) runCatching { chmod.chmod(out.absolutePath, mode and 0x1FF) }
                 }
                 '2' -> {
                     out.parentFile?.mkdirs()
-                    if (out.exists()) out.delete()
+                    deleteTree(out)
                     skipData(input, size)
                     runCatching { linker.symlink(linkTarget, out.absolutePath) }
                 }
@@ -103,13 +112,16 @@ object TarExtractor {
                     out.parentFile?.mkdirs()
                     skipData(input, size)
                     val target = File(destDir, linkTarget.trimStart('/'))
-                    if (target.exists() && target.canonicalPath.startsWith(destCanon)) {
+                    if (target.isFile && target.canonicalPath.startsWith(destCanon + File.separator)) {
+                        deleteTree(out)
                         target.copyTo(out, overwrite = true)
                         if (mode > 0) runCatching { chmod.chmod(out.absolutePath, mode and 0x1FF) }
                     }
                 }
-                '0', '\u0000' -> {
+                '0', '\u0000', '7' -> {
                     out.parentFile?.mkdirs()
+                    // A later entry for the same name wins, whatever was there before (a folder or a link).
+                    if (out.isDirectory || isLink(out)) deleteTree(out)
                     FileOutputStream(out).use { fos ->
                         copyFixed(input, fos, size)
                     }
@@ -121,6 +133,42 @@ object TarExtractor {
                 else -> skipData(input, size)
             }
         }
+    }
+
+    /**
+     * Deletes [file] and, for a real folder, everything in it, without following links: a link is removed itself,
+     * never what it points at. Returns quietly when nothing is there.
+     */
+    fun deleteTree(file: File) {
+        val path = file.toPath()
+        if (!Files.exists(path, LinkOption.NOFOLLOW_LINKS)) return
+        if (Files.isDirectory(path, LinkOption.NOFOLLOW_LINKS)) {
+            Files.newDirectoryStream(path).use { children -> children.forEach { deleteTree(it.toFile()) } }
+        }
+        Files.deleteIfExists(path)
+    }
+
+    private fun isLink(file: File): Boolean = Files.isSymbolicLink(file.toPath())
+
+    private fun isLinkOrFile(file: File): Boolean {
+        val path = file.toPath()
+        return Files.isSymbolicLink(path) || Files.isRegularFile(path, LinkOption.NOFOLLOW_LINKS)
+    }
+
+    /**
+     * The header's own checksum: the sum of its bytes with the checksum field counted as spaces. Old writers summed
+     * signed bytes, so either sum is accepted.
+     */
+    internal fun checksumOk(header: ByteArray): Boolean {
+        val stored = readOctal(header, 148, 8)
+        var unsigned = 0L
+        var signed = 0L
+        for (i in header.indices) {
+            val b = if (i in 148 until 156) ' '.code.toByte() else header[i]
+            unsigned += b.toInt() and 0xFF
+            signed += b.toInt()
+        }
+        return stored == unsigned || stored == signed
     }
 
     private fun parsePax(data: ByteArray): Map<String, String> {
@@ -144,7 +192,7 @@ object TarExtractor {
         var off = 0
         while (off < buf.size) {
             val n = input.read(buf, off, buf.size - off)
-            if (n < 0) return if (off == 0) false else throw IOException("Truncated tar header")
+            if (n < 0) return if (off == 0) false else throw IOException(DAMAGED)
             off += n
         }
         return true

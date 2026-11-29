@@ -838,7 +838,7 @@ class GitScreenActivity : Activity() {
             rows.add(Row("Git version", "Looking…"))
             val list = rowsList(rows)
             body.addView(list)
-            GitHub.probe { p ->
+            GitHub.probe(repo.cwd) { p ->
                 if (mine != generation || !alive()) return@probe
                 val text = (p as? GitResult.Ok)?.value?.version?.ifBlank { "installed" } ?: "unknown"
                 rows[rows.size - 1] = Row("Git version", text)

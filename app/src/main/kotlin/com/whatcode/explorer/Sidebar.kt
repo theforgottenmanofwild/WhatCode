@@ -88,8 +88,11 @@ interface SidebarHost {
     /** Opens a new terminal tab in the open file's folder. */
     fun newTerminalTab()
 
-    /** The opened folder as a path Termux can use, or null when it is not on the phone's own storage. */
+    /** The opened folder as a path, or null when no folder is open or its place has no path (a cloud drive, say). */
     fun gitFolder(): String?
+
+    /** True when a folder is open in the editor, whether or not it has a path. */
+    fun folderOpen(): Boolean
 
     /**
      * Turns the terminal on and runs what is left of connecting to Termux (install, permission, server), then [done].

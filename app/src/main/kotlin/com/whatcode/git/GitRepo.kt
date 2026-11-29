@@ -14,7 +14,7 @@ object GitHub {
         if (Looper.myLooper() == Looper.getMainLooper()) block() else main.post(block)
     }
 
-    fun probe(done: (GitResult<GitProbe>) -> Unit) = client.probe { r -> post { done(r) } }
+    fun probe(cwd: String? = null, done: (GitResult<GitProbe>) -> Unit) = client.probe(cwd) { r -> post { done(r) } }
 
     fun install(onLog: (String) -> Unit, ssh: Boolean, done: (GitResult<Unit>) -> Unit) =
         client.install({ t -> post { onLog(t) } }, ssh) { r -> post { done(r) } }

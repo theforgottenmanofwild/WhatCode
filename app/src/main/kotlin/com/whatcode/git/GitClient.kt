@@ -21,15 +21,17 @@ import java.util.concurrent.TimeUnit
 class GitClient(
     private val endpoint: () -> Endpoint?,
     private val maxMessage: Long = FsClient.MAX_MESSAGE,
-    private val useNative: () -> Boolean = { true },
+    /** True when git for the folder (null: no folder in particular) runs in the app rather than in the server. */
+    private val useNative: (String?) -> Boolean = { cwd -> cwd == null || GitAccess.appCanReach(cwd) },
 ) {
     private val quick = Lane("git-quick")
     private val slow = Lane("git-slow")
     private val idle: ScheduledExecutorService = Executors.newSingleThreadScheduledExecutor { Thread(it, "git-idle").apply { isDaemon = true } }
     private val nativeCancel = java.util.concurrent.atomic.AtomicBoolean(false)
 
-    fun probe(done: (GitResult<GitProbe>) -> Unit) {
-        if (useNative()) {
+    /** Whether git can run for [cwd] (null: in the app), and which git it is. */
+    fun probe(cwd: String? = null, done: (GitResult<GitProbe>) -> Unit) {
+        if (useNative(cwd)) {
             quick.async(done) { GitResult.Ok(NativeGitBackend.probe()) }
             return
         }
@@ -38,7 +40,7 @@ class GitClient(
 
     /** Which long operation the repository at [cwd] is in the middle of. */
     fun state(cwd: String, done: (GitResult<GitOpState>) -> Unit) {
-        if (useNative()) {
+        if (useNative(cwd)) {
             quick.async(done) { GitResult.Ok(NativeGitBackend.state(cwd)) }
             return
         }
@@ -58,7 +60,7 @@ class GitClient(
         done: (GitResult<GitOutput>) -> Unit,
     ) {
         val lane = if (GitCommands.isNetwork(args)) slow else quick
-        if (useNative()) {
+        if (useNative(cwd)) {
             val cancelFlag = if (lane === slow) {
                 nativeCancel.set(false)
                 nativeCancel
@@ -73,6 +75,9 @@ class GitClient(
             lane.ask(timeout, { GitProtocol.run(it, cwd, args, options) }, onLog).then(GitProtocol::output)
         }
     }
+
+    /** True when git for [cwd] needs the terminal server, because the app cannot open that folder itself. */
+    fun needsServer(cwd: String): Boolean = !useNative(cwd)
 
     /** Stops the network command that is running; its answer is a `cancelled` failure. */
     fun cancelNetwork() {

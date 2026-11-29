@@ -65,8 +65,22 @@ object BuiltinEnv {
         return "Downloading Alpine Linux… $pct% ($mb MB)"
     }
 
-    /** Downloads and extracts Alpine Linux minirootfs into [rootfsDir], preparing [homeDir] and DNS config. */
-    fun install(context: Context, onProgress: (String) -> Unit = {}) {
+    /** Only one install runs at a time: the setup screen and the terminal service can both ask for it at once. */
+    private val installLock = Any()
+
+    /**
+     * Downloads and extracts Alpine Linux minirootfs into [rootfsDir], preparing [homeDir] and DNS config. A second
+     * caller waits for an install that is already running and then uses its result, unless [force] asks for a fresh one.
+     */
+    fun install(context: Context, force: Boolean = false, onProgress: (String) -> Unit = {}) = synchronized(installLock) {
+        if (!force && isInstalled(context)) {
+            onProgress("Alpine Linux ready.")
+            return@synchronized
+        }
+        installNow(context, onProgress)
+    }
+
+    private fun installNow(context: Context, onProgress: (String) -> Unit) {
         val arch = alpineArch() ?: throw IOException("Unsupported device architecture: ${Build.SUPPORTED_ABIS.joinToString()}")
         val rootfs = rootfsDir(context)
         val home = homeDir(context)
@@ -84,32 +98,50 @@ object BuiltinEnv {
 
         val url = "$releasesBase/$fileName"
         onProgress("Downloading $fileName…")
-        val archive = File(context.cacheDir, fileName)
+        // A name of its own, so that nothing else writing to the cache can touch the file while it is read.
+        val archive = File.createTempFile("alpine-", ".tar.gz", context.cacheDir)
+        val staging = File(rootfs.parentFile, rootfs.name + ".part")
         try {
             downloadFile(url, archive) { read, total ->
                 onProgress(downloadProgressText(read, total))
             }
             onProgress("Extracting Alpine Linux…")
-            if (rootfs.exists()) rootfs.deleteRecursively()
-            rootfs.mkdirs()
+            // Unpacked beside the old tree and swapped in only when complete, so a failed or stopped setup never
+            // leaves a half-made Alpine that looks installed.
+            TarExtractor.deleteTree(staging)
+            staging.mkdirs()
             archive.inputStream().use { input ->
-                TarExtractor.extractTarGz(input, rootfs)
+                TarExtractor.extractTarGz(input, staging)
             }
-            configureEnvironment(rootfs, home)
+            if (!File(staging, "etc/alpine-release").isFile) {
+                throw IOException("The Alpine Linux download is incomplete. Try again.")
+            }
+            configureEnvironment(staging, home)
+            TarExtractor.deleteTree(rootfs)
+            if (!staging.renameTo(rootfs)) throw IOException("Could not move Alpine Linux into place.")
+            writeProfile(rootfs, home)
             onProgress("Alpine Linux ready.")
         } finally {
             archive.delete()
+            runCatching { TarExtractor.deleteTree(staging) }
         }
     }
 
     /** Removes the extracted Alpine rootfs so it can be reinstalled cleanly. */
-    fun uninstall(context: Context) {
-        rootfsDir(context).deleteRecursively()
+    fun uninstall(context: Context) = synchronized(installLock) {
+        TarExtractor.deleteTree(rootfsDir(context))
     }
 
     private fun configureEnvironment(rootfs: File, home: File) {
         val etc = File(rootfs, "etc").apply { mkdirs() }
-        File(etc, "resolv.conf").writeText("nameserver 8.8.8.8\nnameserver 1.1.1.1\n")
+        val resolv = File(etc, "resolv.conf")
+        // The archive may carry it as a link; write a real file in its place.
+        resolv.delete()
+        resolv.writeText("nameserver 8.8.8.8\nnameserver 1.1.1.1\n")
+    }
+
+    /** The shell profile in [home], pointing at the final place of [rootfs]. */
+    private fun writeProfile(rootfs: File, home: File) {
         val profile = File(home, ".profile")
         if (!profile.exists()) {
             profile.writeText(
@@ -183,7 +215,7 @@ object BuiltinEnv {
         try {
             if (conn.responseCode !in 200..299) throw IOException("HTTP ${conn.responseCode} downloading $url")
             val total = conn.contentLengthLong
-            val buf = ByteArray(16 * 1024)
+            val buf = ByteArray(64 * 1024)
             var read = 0L
             conn.inputStream.use { input ->
                 dest.outputStream().use { out ->
@@ -195,6 +227,9 @@ object BuiltinEnv {
                         onBytes(read, total)
                     }
                 }
+            }
+            if (total > 0 && read != total) {
+                throw IOException("The download stopped early ($read of $total bytes). Check the connection and try again.")
             }
         } finally {
             conn.disconnect()

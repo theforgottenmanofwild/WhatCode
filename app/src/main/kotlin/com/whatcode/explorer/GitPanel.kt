@@ -12,6 +12,7 @@ import android.widget.EditText
 import android.widget.LinearLayout
 import android.widget.ScrollView
 import android.widget.TextView
+import com.whatcode.git.GitAccess
 import com.whatcode.git.GitActions
 import com.whatcode.git.GitChange
 import com.whatcode.git.GitCommands
@@ -27,6 +28,7 @@ import com.whatcode.git.GitResult
 import com.whatcode.git.GitScreenActivity
 import com.whatcode.git.GitStatus
 import com.whatcode.git.GitUi
+import com.whatcode.settings.TerminalSettings
 import com.whatcode.terminal.TerminalHub
 import com.whatcode.ui.AppTheme
 
@@ -189,20 +191,35 @@ internal class GitPanel(
         val path = host.gitFolder()
         if (path == null) {
             clear()
-            note("Open a folder from the phone's storage to use Git. Git works on the files in that folder, through Termux.")
-            button("Open a folder") { close(); host.explorerAction(ExplorerAction.OPEN_FOLDER) }
+            if (host.folderOpen()) {
+                note("Git can't reach the opened folder: it isn't on the phone's storage or in Termux (a cloud drive, for example). Open a folder from one of those to use Git.")
+                button("Open another folder") { close(); host.explorerAction(ExplorerAction.OPEN_FOLDER) }
+            } else {
+                note("Open a folder to use Git. Git works on the files in that folder.")
+                button("Open a folder") { close(); host.explorerAction(ExplorerAction.OPEN_FOLDER) }
+            }
             return
         }
-        if (!host.terminalEnabled() || TerminalHub.currentEndpoint() == null) {
-            connectCard("Git runs in Termux, through the same server as the terminal. It needs to be connected first.")
-            return
+        // Git runs in the app for every folder it can open itself; only the others need the server in Termux.
+        if (GitHub.client.needsServer(path)) {
+            if (GitAccess.inTermux(path) && TerminalHub.settings.backend == TerminalSettings.Backend.BUILTIN) {
+                termuxBackendCard(path)
+                return
+            }
+            if (!host.terminalEnabled() || TerminalHub.currentEndpoint() == null) {
+                connectCard(
+                    if (GitAccess.inTermux(path)) "This folder is in Termux's own storage, so Git runs there, through the same server as the terminal. It needs to be connected first."
+                    else "WhatCode can't open this folder itself (it needs All files access), so Git runs through Termux instead. It needs to be connected first.",
+                )
+                return
+            }
         }
         // A repository that is already on screen stays while it is read again, so the list keeps its place.
         if (shown != path) {
             clear()
             note("Looking at the folder…")
         }
-        GitHub.probe { r ->
+        GitHub.probe(path) { r ->
             if (mine != serial || !alive()) return@probe
             when (r) {
                 is GitResult.Failed -> failure(r.failure)
@@ -236,6 +253,20 @@ internal class GitPanel(
         button("Connect to Termux", primary = true) {
             host.gitConnect(restart = false) { if (alive()) render() }
         }
+    }
+
+    /** A folder in Termux's storage, while the terminal uses the built-in Alpine, which cannot open it. */
+    private fun termuxBackendCard(path: String) {
+        clear()
+        note("This folder is in Termux's own storage:", palette.text)
+        note(path)
+        note("Only Termux can open it. Switch the terminal to Termux and Git runs there, or open the folder from the phone's storage instead.")
+        button("Use Termux for Git and the terminal", primary = true) {
+            TerminalHub.switchBackend(TerminalSettings.Backend.TERMUX) {
+                host.gitConnect(restart = false) { if (alive()) render() }
+            }
+        }
+        button("Open another folder") { close(); host.explorerAction(ExplorerAction.OPEN_FOLDER) }
     }
 
     /** A server that was started by an older app keeps running while terminals are open in it. */

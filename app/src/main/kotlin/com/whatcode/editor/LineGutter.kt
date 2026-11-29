@@ -181,7 +181,8 @@ internal class LineGutter(private val view: TextView) {
                 }
             }
         }
-        if (dividerColor != 0) {
+        // Markers on their own sit in the margin; the line only separates numbers from the text.
+        if (numbers && dividerColor != 0) {
             dividerPaint.color = dividerColor
             val x = left + dividerXOffset
             canvas.drawRect(x, clipRect.top.toFloat(), x + 1f, clipRect.bottom.toFloat(), dividerPaint)
