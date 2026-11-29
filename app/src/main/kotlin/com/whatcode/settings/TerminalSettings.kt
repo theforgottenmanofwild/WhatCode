@@ -12,8 +12,11 @@ interface ValueStore {
 class TerminalSettings(private val store: ValueStore) {
 
     enum class Ask(val key: String) { UNASKED("unasked"), YES("yes"), LATER("later"), NEVER("never") }
+    enum class Backend(val key: String, val label: String) {
+        BUILTIN("builtin", "Built-in (Alpine Linux)"), TERMUX("termux", "Termux")
+    }
     enum class NewTab(val key: String, val label: String) {
-        CURRENT("current", "The current folder"), PROJECT("project", "The project root"), HOME("home", "Termux home")
+        CURRENT("current", "The current folder"), PROJECT("project", "The project root"), HOME("home", "Home folder")
     }
     enum class CursorChoice(val key: String, val label: String) { BLOCK("block", "Block"), UNDERLINE("underline", "Underline"), BAR("bar", "Bar") }
     enum class Colors(val key: String, val label: String) { EDITOR("editor", "Follow the editor"), DARK("dark", "Dark"), LIGHT("light", "Light") }
@@ -26,6 +29,10 @@ class TerminalSettings(private val store: ValueStore) {
     var enabled: Boolean
         get() = flag("enabled", true)
         set(v) = store.put("enabled", v)
+
+    var backend: Backend
+        get() = Backend.values().firstOrNull { it.key == text("backend") } ?: Backend.BUILTIN
+        set(v) = store.put("backend", v.key)
 
     var ask: Ask
         get() = Ask.values().firstOrNull { it.key == text("ask") } ?: Ask.UNASKED
@@ -144,7 +151,7 @@ class TerminalSettings(private val store: ValueStore) {
         val DEFAULT_KEYS = ALL_KEYS.take(12) + listOf("-", "/", "|")
 
         val SETTING_KEYS = listOf(
-            "enabled", "keep_seconds", "shell", "new_tab", "font_size", "scrollback", "cursor", "cursor_blink", "colors",
+            "enabled", "backend", "keep_seconds", "shell", "new_tab", "font_size", "scrollback", "cursor", "cursor_blink", "colors",
             "extra_keys", "keys", "mouse", "bracketed_paste", "haptic", "bell", "panel_height", "panel_reopen",
         )
 

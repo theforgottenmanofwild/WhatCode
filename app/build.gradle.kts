@@ -46,6 +46,15 @@ android {
         targetCompatibility = JavaVersion.VERSION_17
     }
 
+    val wctermJniDir = layout.buildDirectory.dir("generated/wctermJniLibs").get().asFile
+    sourceSets.getByName("main").jniLibs.directories.add(wctermJniDir.absolutePath)
+
+    packaging {
+        jniLibs {
+            useLegacyPackaging = true
+        }
+    }
+
     testOptions {
         // The large-file measurements (see BenchTest) read files of up to 100 MB into memory.
         unitTests.all {
@@ -59,6 +68,32 @@ android {
 }
 
 dependencies {
+    implementation("org.eclipse.jgit:org.eclipse.jgit:6.10.0.202406032230-r")
     // Unit tests in app/src/test (./gradlew test).
     testImplementation("junit:junit:4.13.2")
+}
+
+val prepareWctermJniLibs = tasks.register("prepareWctermJniLibs") {
+    val assetsDir = layout.projectDirectory.dir("src/main/assets/terminal-server")
+    val outDir = layout.buildDirectory.dir("generated/wctermJniLibs")
+    inputs.dir(assetsDir)
+    outputs.dir(outDir)
+    doLast {
+        val abiMap = mapOf(
+            "aarch64" to "arm64-v8a",
+            "arm" to "armeabi-v7a",
+            "x86_64" to "x86_64",
+            "i686" to "x86",
+        )
+        abiMap.forEach { (srcArch, abi) ->
+            val src = assetsDir.file("$srcArch/wcterm").asFile
+            val dst = outDir.get().file("$abi/libwcterm.so").asFile
+            dst.parentFile.mkdirs()
+            src.copyTo(dst, overwrite = true)
+        }
+    }
+}
+
+tasks.named("preBuild") {
+    dependsOn(prepareWctermJniLibs)
 }

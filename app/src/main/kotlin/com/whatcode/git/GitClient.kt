@@ -21,17 +21,29 @@ import java.util.concurrent.TimeUnit
 class GitClient(
     private val endpoint: () -> Endpoint?,
     private val maxMessage: Long = FsClient.MAX_MESSAGE,
+    private val useNative: () -> Boolean = { true },
 ) {
     private val quick = Lane("git-quick")
     private val slow = Lane("git-slow")
     private val idle: ScheduledExecutorService = Executors.newSingleThreadScheduledExecutor { Thread(it, "git-idle").apply { isDaemon = true } }
+    private val nativeCancel = java.util.concurrent.atomic.AtomicBoolean(false)
 
-    fun probe(done: (GitResult<GitProbe>) -> Unit) =
+    fun probe(done: (GitResult<GitProbe>) -> Unit) {
+        if (useNative()) {
+            quick.async(done) { GitResult.Ok(NativeGitBackend.probe()) }
+            return
+        }
         quick.async(done) { quick.ask(30, { GitProtocol.op(it, "probe") }, null).then(GitProtocol::probe) }
+    }
 
     /** Which long operation the repository at [cwd] is in the middle of. */
-    fun state(cwd: String, done: (GitResult<GitOpState>) -> Unit) =
+    fun state(cwd: String, done: (GitResult<GitOpState>) -> Unit) {
+        if (useNative()) {
+            quick.async(done) { GitResult.Ok(NativeGitBackend.state(cwd)) }
+            return
+        }
         quick.async(done) { quick.ask(30, { GitProtocol.op(it, "state", cwd) }, null).then(GitProtocol::state) }
+    }
 
     /** Installs git (and OpenSSH with [ssh]) with Termux's package manager; [onLog] gets what it prints. */
     fun install(onLog: (String) -> Unit, ssh: Boolean = false, done: (GitResult<Unit>) -> Unit) =
@@ -46,6 +58,16 @@ class GitClient(
         done: (GitResult<GitOutput>) -> Unit,
     ) {
         val lane = if (GitCommands.isNetwork(args)) slow else quick
+        if (useNative()) {
+            val cancelFlag = if (lane === slow) {
+                nativeCancel.set(false)
+                nativeCancel
+            } else {
+                java.util.concurrent.atomic.AtomicBoolean(false)
+            }
+            lane.async(done) { NativeGitBackend.run(cwd, args, options, onLog, cancelFlag) }
+            return
+        }
         val timeout = if (options.timeoutSec > 0) options.timeoutSec else DEFAULT_TIMEOUT
         lane.async(done) {
             lane.ask(timeout, { GitProtocol.run(it, cwd, args, options) }, onLog).then(GitProtocol::output)
@@ -53,7 +75,10 @@ class GitClient(
     }
 
     /** Stops the network command that is running; its answer is a `cancelled` failure. */
-    fun cancelNetwork() = slow.cancel()
+    fun cancelNetwork() {
+        nativeCancel.set(true)
+        slow.cancel()
+    }
 
     /** Ends the connections. A later request opens new ones. */
     fun close() {

@@ -50,7 +50,7 @@ class TerminalSetup(private val activity: Activity) {
         val settings = TerminalHub.settings
         AppTheme.dialogBuilder(activity)
             .setTitle("Do you want a terminal in WhatCode?")
-            .setMessage("It runs in the Termux app. You can set it up later from the Terminal entry in the menu.")
+            .setMessage("It uses a built-in Alpine Linux environment right inside WhatCode. You can also switch to Termux in Settings.")
             .setPositiveButton("Yes") { _, _ ->
                 settings.ask = com.whatcode.settings.TerminalSettings.Ask.YES
                 onYes()
@@ -64,6 +64,10 @@ class TerminalSetup(private val activity: Activity) {
     /** Runs whatever is still missing, then [ready]. */
     fun run(ready: () -> Unit) {
         then = ready
+        if (TerminalHub.settings.backend == com.whatcode.settings.TerminalSettings.Backend.BUILTIN) {
+            runBuiltin()
+            return
+        }
         val bridge = TerminalHub.bridge
         when {
             !bridge.installed() -> offerDownload()
@@ -73,6 +77,47 @@ class TerminalSetup(private val activity: Activity) {
                 if (failed == null) finish() else showHelp(failed)
             }
         }
+    }
+
+    private fun runBuiltin() {
+        if (BuiltinEnv.isInstalled(activity)) {
+            TerminalHub.ensureServer { failed ->
+                if (!alive()) return@ensureServer
+                if (failed == null) finish() else showHelp(failed)
+            }
+            return
+        }
+        if (downloading) return
+        downloading = true
+        val cancelled = AtomicBoolean(false)
+        val progress = JobProgress()
+        progress.current = "Preparing built-in Alpine Linux…"
+        val box = BusyDialog(activity, handler, "Setting up terminal") { cancelled.set(true) }.withHide()
+        box.watch(progress)
+        box.start()
+        Thread {
+            var failure: String? = null
+            try {
+                BuiltinEnv.install(activity) { msg ->
+                    if (!cancelled.get()) progress.current = msg
+                }
+            } catch (e: Exception) {
+                failure = e.message ?: "Failed to set up Alpine Linux"
+            }
+            handler.post {
+                downloading = false
+                box.end()
+                if (!alive() || cancelled.get()) return@post
+                if (failure != null) {
+                    showHelp(CheckOutcome.Failed(TermuxProblem.RUN_FAILED, failure))
+                } else {
+                    TerminalHub.ensureServer { failed ->
+                        if (!alive()) return@ensureServer
+                        if (failed == null) finish() else showHelp(failed)
+                    }
+                }
+            }
+        }.start()
     }
 
     private fun finish() {
@@ -105,6 +150,21 @@ class TerminalSetup(private val activity: Activity) {
     /** What failed, in plain words, with the way to fix it. */
     fun showHelp(failed: CheckOutcome.Failed) {
         if (!alive()) return
+        if (TerminalHub.settings.backend == com.whatcode.settings.TerminalSettings.Backend.BUILTIN) {
+            val detail = failed.detail.ifBlank { failed.problem.explanation }
+            AppTheme.dialogBuilder(activity)
+                .setTitle("Built-in terminal")
+                .setMessage(detail)
+                .setPositiveButton("Retry") { _, _ -> then?.let { run(it) } ?: run {} }
+                .setNeutralButton("Switch to Termux") { _, _ ->
+                    TerminalHub.switchBackend(com.whatcode.settings.TerminalSettings.Backend.TERMUX) {
+                        then?.let { run(it) } ?: run {}
+                    }
+                }
+                .setNegativeButton("Close", null)
+                .themed()
+            return
+        }
         val needsCommand = failed.problem == TermuxProblem.EXTERNAL_APPS_OFF || failed.problem == TermuxProblem.NO_ANSWER
         val message = buildString {
             append(failed.problem.explanation)

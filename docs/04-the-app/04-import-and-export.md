@@ -15,7 +15,7 @@ Open **⋮ > Settings** and tap **Import and export** under **Backup**.
 - The **Large files** choices: large file mode, the two sizes, what each turns off, the undo steps kept, the longest line, the wait after typing, the lines colored around the screen, and the large-file viewer options (when to open, word wrap, follow end, line-index chunk size and search cap).
 - The **key rows**, including the rows you set for single languages.
 - The **File explorer** choices: everything on its **View**, **Sorting**, **Start and navigation**, **Taps**, **Safety**, **Row menu** and **APK files** pages (including archive extraction limits and extract folder), the same View and Sort choices as the explorer's menu, and the start folder you typed.
-- The **Git** choices: how Pull brings commits in, the lines of context and whether whitespace is ignored in a diff, the diff layout, and the change bars in the editor. Git's own settings, such as your name and e-mail, stay in Termux.
+- The **Git** choices: how Pull brings commits in, the lines of context and whether whitespace is ignored in a diff, the diff layout, and the change bars in the editor. Git's own global settings, such as your name and e-mail, are stored in `.gitconfig`.
 - Whether the app checks for updates by itself.
 
 It does not hold your files, your folder, your open tabs, the folder the explorer showed last, or anything about the last update check.

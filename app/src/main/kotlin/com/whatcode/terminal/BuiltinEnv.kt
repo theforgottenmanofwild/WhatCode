@@ -1,0 +1,200 @@
+package com.whatcode.terminal
+
+import android.content.Context
+import android.os.Build
+import java.io.File
+import java.io.IOException
+import java.net.HttpURLConnection
+import java.net.URL
+
+/**
+ * Acode-style built-in terminal environment: provisions Alpine Linux minirootfs into the app's private storage
+ * and runs the bundled `libwcterm.so` server directly without requiring the external Termux app.
+ */
+object BuiltinEnv {
+
+    private const val ALPINE_SERIES = "v3.20"
+    private const val ALPINE_FALLBACK_VERSION = "3.20.3"
+    private const val ALPINE_MIRROR = "https://dl-cdn.alpinelinux.org/alpine"
+
+    fun rootfsDir(context: Context): File = File(context.filesDir, "alpine")
+    fun homeDir(context: Context): File = File(context.filesDir, "home")
+    fun binDir(context: Context): File = File(context.filesDir, "bin")
+    fun tmpDir(context: Context): File = File(context.cacheDir, "proot-tmp")
+
+    fun wctermBinary(context: Context): File = File(context.applicationInfo.nativeLibraryDir, "libwcterm.so")
+
+    fun alpineArch(abis: Array<String> = Build.SUPPORTED_ABIS): String? {
+        for (abi in abis) {
+            when (abi) {
+                "arm64-v8a" -> return "aarch64"
+                "armeabi-v7a", "armeabi" -> return "armv7"
+                "x86_64" -> return "x86_64"
+                "x86" -> return "x86"
+            }
+        }
+        return null
+    }
+
+    fun isInstalled(context: Context): Boolean =
+        File(rootfsDir(context), "etc/alpine-release").isFile
+
+    fun installedRelease(context: Context): String? =
+        File(rootfsDir(context), "etc/alpine-release").takeIf { it.isFile }?.readText()?.trim()?.ifEmpty { null }
+
+    /** Resolves the latest minirootfs filename from Alpine's `latest-releases.yaml`, or returns the fallback name. */
+    internal fun parseLatestMinirootfs(yaml: String, arch: String): String? {
+        val prefix = "alpine-minirootfs-"
+        val suffix = "-$arch.tar.gz"
+        for (line in yaml.lineSequence()) {
+            val trimmed = line.trim()
+            if (trimmed.startsWith("file:")) {
+                val file = trimmed.removePrefix("file:").trim().trim('"', '\'')
+                if (file.startsWith(prefix) && file.endsWith(suffix)) return file
+            }
+        }
+        return null
+    }
+
+    /** Downloads and extracts Alpine Linux minirootfs into [rootfsDir], preparing [homeDir] and DNS config. */
+    fun install(context: Context, onProgress: (String) -> Unit = {}) {
+        val arch = alpineArch() ?: throw IOException("Unsupported device architecture: ${Build.SUPPORTED_ABIS.joinToString()}")
+        val rootfs = rootfsDir(context)
+        val home = homeDir(context)
+        val tmp = tmpDir(context)
+        home.mkdirs()
+        tmp.mkdirs()
+        binDir(context).mkdirs()
+
+        onProgress("Checking latest Alpine Linux ($arch)…")
+        val releasesBase = "$ALPINE_MIRROR/$ALPINE_SERIES/releases/$arch"
+        val fileName = runCatching {
+            val yaml = httpGetText("$releasesBase/latest-releases.yaml")
+            parseLatestMinirootfs(yaml, arch)
+        }.getOrNull() ?: "alpine-minirootfs-$ALPINE_FALLBACK_VERSION-$arch.tar.gz"
+
+        val url = "$releasesBase/$fileName"
+        onProgress("Downloading $fileName…")
+        val archive = File(context.cacheDir, fileName)
+        try {
+            downloadFile(url, archive) { read, total ->
+                val mb = read / (1024.0 * 1024.0)
+                if (total > 0) {
+                    val pct = ((read * 100) / total).toInt().coerceIn(0, 100)
+                    onProgress("Downloading Alpine Linux… $pct% (%.1f MB)".format(mb))
+                } else {
+                    onProgress("Downloading Alpine Linux… %.1f MB".format(mb))
+                }
+            }
+            onProgress("Extracting Alpine Linux…")
+            if (rootfs.exists()) rootfs.deleteRecursively()
+            rootfs.mkdirs()
+            archive.inputStream().use { input ->
+                TarExtractor.extractTarGz(input, rootfs)
+            }
+            configureEnvironment(rootfs, home)
+            onProgress("Alpine Linux ready.")
+        } finally {
+            archive.delete()
+        }
+    }
+
+    /** Removes the extracted Alpine rootfs so it can be reinstalled cleanly. */
+    fun uninstall(context: Context) {
+        rootfsDir(context).deleteRecursively()
+    }
+
+    private fun configureEnvironment(rootfs: File, home: File) {
+        val etc = File(rootfs, "etc").apply { mkdirs() }
+        File(etc, "resolv.conf").writeText("nameserver 8.8.8.8\nnameserver 1.1.1.1\n")
+        val profile = File(home, ".profile")
+        if (!profile.exists()) {
+            profile.writeText(
+                """
+                export HOME="${home.absolutePath}"
+                export ALPINE_ROOT="${rootfs.absolutePath}"
+                export TERM="xterm-256color"
+                export COLORTERM="truecolor"
+                """.trimIndent() + "\n",
+            )
+        }
+    }
+
+    /** Starts the bundled `libwcterm.so` directly inside the app's process space. */
+    fun startServer(context: Context, endpoint: Endpoint, keepSeconds: Int): Process {
+        val bin = wctermBinary(context)
+        if (!bin.isFile) {
+            throw IOException("Built-in terminal server binary not found at ${bin.absolutePath}")
+        }
+        val home = homeDir(context).apply { mkdirs() }
+        val tmp = tmpDir(context).apply { mkdirs() }
+        val rootfs = rootfsDir(context)
+        val log = File(context.cacheDir, "wcterm.log")
+
+        val args = listOf(bin.absolutePath) + ServerFiles.startArguments(endpoint, keepSeconds)
+        val pb = ProcessBuilder(args)
+            .directory(home)
+            .redirectErrorStream(true)
+            .redirectOutput(ProcessBuilder.Redirect.to(log))
+
+        val env = pb.environment()
+        env["HOME"] = home.absolutePath
+        env["TMPDIR"] = tmp.absolutePath
+        env["ALPINE_ROOT"] = rootfs.absolutePath
+        env["PREFIX"] = if (rootfs.isDirectory) rootfs.absolutePath else "/system"
+        env["LANG"] = "en_US.UTF-8"
+        env["TERM"] = "xterm-256color"
+        env["COLORTERM"] = "truecolor"
+        env["PATH"] = listOf(
+            binDir(context).absolutePath,
+            File(rootfs, "usr/local/bin").absolutePath,
+            File(rootfs, "usr/bin").absolutePath,
+            File(rootfs, "bin").absolutePath,
+            "/system/bin",
+            "/system/xbin",
+        ).joinToString(":")
+
+        return pb.start()
+    }
+
+    private fun httpGetText(url: String): String {
+        val conn = (URL(url).openConnection() as HttpURLConnection).apply {
+            connectTimeout = 10_000
+            readTimeout = 15_000
+            instanceFollowRedirects = true
+        }
+        try {
+            if (conn.responseCode !in 200..299) throw IOException("HTTP ${conn.responseCode} from $url")
+            return conn.inputStream.bufferedReader().readText()
+        } finally {
+            conn.disconnect()
+        }
+    }
+
+    private fun downloadFile(url: String, dest: File, onBytes: (Long, Long) -> Unit) {
+        val conn = (URL(url).openConnection() as HttpURLConnection).apply {
+            connectTimeout = 15_000
+            readTimeout = 30_000
+            instanceFollowRedirects = true
+        }
+        try {
+            if (conn.responseCode !in 200..299) throw IOException("HTTP ${conn.responseCode} downloading $url")
+            val total = conn.contentLengthLong
+            val buf = ByteArray(16 * 1024)
+            var read = 0L
+            conn.inputStream.use { input ->
+                dest.outputStream().use { out ->
+                    while (true) {
+                        val n = input.read(buf)
+                        if (n < 0) break
+                        out.write(buf, 0, n)
+                        read += n
+                        onBytes(read, total)
+                    }
+                }
+            }
+        } finally {
+            conn.disconnect()
+        }
+    }
+}

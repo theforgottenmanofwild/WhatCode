@@ -59,6 +59,7 @@ object TerminalHub {
         private set
 
     @Volatile private var endpoint: Endpoint? = null
+    @Volatile private var localProcess: Process? = null
     @Volatile private var stopped = false
     private var lastRevival = 0L
 
@@ -69,6 +70,7 @@ object TerminalHub {
     fun init(context: Context) {
         if (::app.isInitialized) return
         app = context.applicationContext
+        com.whatcode.git.NativeGitBackend.globalConfigFile = java.io.File(BuiltinEnv.homeDir(app), ".gitconfig")
         val port = state.getInt("port", 0)
         val token = state.getString("token", null)
         if (port != 0 && token != null) endpoint = Endpoint(port, token)
@@ -205,9 +207,22 @@ object TerminalHub {
     private fun revive() {
         val now = System.currentTimeMillis()
         if (stopped || !settings.enabled || now - lastRevival < 30_000) return
-        if (!bridge.installed() || !bridge.permissionGranted()) return
+        if (settings.backend == TerminalSettings.Backend.TERMUX && (!bridge.installed() || !bridge.permissionGranted())) return
         lastRevival = now
         ensureServer {}
+    }
+
+    /** Switches between Built-in (Alpine) and Termux backends, stopping any running server first. */
+    fun switchBackend(backend: TerminalSettings.Backend, done: () -> Unit = {}) {
+        if (settings.backend == backend) {
+            done()
+            return
+        }
+        stopServer {
+            settings.backend = backend
+            lastError = null
+            done()
+        }
     }
 
     /**
@@ -236,6 +251,9 @@ object TerminalHub {
         val running = serverStatus()
         // A server that is older than the app's stays while it holds shells; Update and Restart replace it.
         if (running != null && !reinstall && !restart && (running.version == shipped || running.sessions > 0)) return null
+        if (settings.backend == TerminalSettings.Backend.BUILTIN) {
+            return startBuiltinServer(reinstall, running != null)
+        }
         val outcome = TermuxChecks.run(bridge)
         if (outcome is CheckOutcome.Failed) return outcome
         outcome as CheckOutcome.Ready
@@ -263,6 +281,45 @@ object TerminalHub {
         return CheckOutcome.Failed(TermuxProblem.RUN_FAILED, "The server would not start. $why")
     }
 
+    private fun startBuiltinServer(reinstall: Boolean, wasRunning: Boolean): CheckOutcome.Failed? {
+        if (wasRunning) shutdown()
+        if (reinstall || !BuiltinEnv.isInstalled(app)) {
+            try {
+                BuiltinEnv.install(app)
+            } catch (e: Exception) {
+                return CheckOutcome.Failed(
+                    TermuxProblem.RUN_FAILED,
+                    "Setting up built-in Alpine Linux failed: ${e.message ?: "unknown error"}",
+                )
+            }
+        }
+        var why = ""
+        repeat(2) {
+            val at = Endpoint(20000 + SecureRandom().nextInt(40000), ServerFiles.newToken())
+            val proc = try {
+                BuiltinEnv.startServer(app, at, settings.keepSeconds)
+            } catch (e: Exception) {
+                why = e.message ?: "Could not launch built-in server."
+                return@repeat
+            }
+            localProcess = proc
+            endpoint = at
+            for (i in 0 until 40) {
+                Thread.sleep(100)
+                if (runningVersion() != null) {
+                    state.edit().putInt("port", at.port).putString("token", at.token).apply()
+                    return null
+                }
+                if (!proc.isAlive) break
+            }
+            why = if (!proc.isAlive) "Built-in server exited with code ${proc.exitValue()}." else "It did not answer in time."
+            runCatching { proc.destroyForcibly() }
+            localProcess = null
+            endpoint = null
+        }
+        return CheckOutcome.Failed(TermuxProblem.RUN_FAILED, "The built-in server would not start. $why")
+    }
+
     private fun install(arch: String, version: String): CheckOutcome.Failed? {
         val program = app.assets.open("${ServerFiles.DIR}/$arch/wcterm").use { it.readBytes() }
         OneShotServer(program).use { server ->
@@ -281,9 +338,18 @@ object TerminalHub {
     }
 
     private fun shutdown() {
-        val at = endpoint ?: return
-        runCatching { LocalHttp.request(at.port, "POST", "/shutdown", at.token) }
+        val at = endpoint
+        if (at != null) runCatching { LocalHttp.request(at.port, "POST", "/shutdown", at.token) }
         endpoint = null
+        localProcess?.let { proc ->
+            runCatching {
+                if (proc.isAlive) {
+                    Thread.sleep(150)
+                    if (proc.isAlive) proc.destroy()
+                }
+            }
+            localProcess = null
+        }
     }
 
     /** Stops the server and with it every shell; the tabs go too. */

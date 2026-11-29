@@ -9,6 +9,7 @@ import android.widget.FrameLayout
 import android.widget.LinearLayout
 import android.widget.Toast
 import com.whatcode.run.runStore
+import com.whatcode.terminal.BuiltinEnv
 import com.whatcode.terminal.CheckOutcome
 import com.whatcode.terminal.TermuxChecks
 import com.whatcode.terminal.TermuxProblem
@@ -88,6 +89,17 @@ class TerminalActivity : SettingsPage("Terminal") {
             if (!it) TerminalHub.stopServer { check() }
             render()
         }
+        content.addView(muted("Terminal backend"))
+        choices(TerminalSettings.Backend.values().toList(), settings.backend, { it.label }) { picked ->
+            if (picked != settings.backend) {
+                busyWith = "Switching backend…"
+                render()
+                TerminalHub.switchBackend(picked) {
+                    busyWith = null
+                    check()
+                }
+            }
+        }
         if (settings.ask == TerminalSettings.Ask.NEVER) {
             add("Ask me again") {
                 settings.askAgain()
@@ -118,7 +130,7 @@ class TerminalActivity : SettingsPage("Terminal") {
 
         content.addView(sectionTitle("SHELL AND FOLDER"))
         content.addView(muted("Shell (applies to new tabs)"))
-        add((if (settings.shell.isEmpty()) "✓  " else "     ") + "Termux default") {
+        add((if (settings.shell.isEmpty()) "✓  " else "     ") + "Default") {
             settings.shell = ""
             render()
         }
@@ -204,6 +216,10 @@ class TerminalActivity : SettingsPage("Terminal") {
     }
 
     private fun renderStatus() {
+        if (settings.backend == TerminalSettings.Backend.BUILTIN) {
+            renderBuiltinStatus()
+            return
+        }
         content.addView(sectionTitle("TERMUX STATUS"))
         val s = status
         if (s == null) {
@@ -242,6 +258,37 @@ class TerminalActivity : SettingsPage("Terminal") {
         // Restarting ends the shells of the running server.
         add("Reinstall (ends open sessions)") { server("Reinstalling…", reinstall = true) }
         add("Update (ends open sessions)") { server("Updating…", restart = true) }
+        add("Start") { server("Starting…") }
+        add("Stop (ends open sessions)") {
+            busyWith = "Stopping…"
+            render()
+            TerminalHub.stopServer {
+                busyWith = null
+                check()
+            }
+        }
+        add("Restart (ends open sessions)") { server("Restarting…", restart = true) }
+    }
+
+    private fun renderBuiltinStatus() {
+        content.addView(sectionTitle("BUILT-IN ENVIRONMENT"))
+        val alpine = BuiltinEnv.installedRelease(this)
+        val arch = BuiltinEnv.alpineArch() ?: "unsupported"
+        val wctermOk = BuiltinEnv.wctermBinary(this).isFile
+        val running = status?.running != null
+        content.addView(muted("Alpine Linux ($arch): " + (alpine?.let { "installed ($it)" } ?: "not installed yet")))
+        content.addView(muted("Server binary: " + if (wctermOk) "ready" else "missing"))
+        content.addView(muted("Server: " + if (running) "running" else "not running"))
+        val error = TerminalHub.lastError
+        if (error != null) content.addView(muted("Last error: $error"))
+        val doing = busyWith
+        if (doing != null) {
+            content.addView(muted(doing))
+            return
+        }
+        add(if (alpine == null) "Install Alpine Linux" else "Reinstall Alpine Linux (ends open sessions)") {
+            server("Setting up Alpine Linux…", reinstall = true)
+        }
         add("Start") { server("Starting…") }
         add("Stop (ends open sessions)") {
             busyWith = "Stopping…"

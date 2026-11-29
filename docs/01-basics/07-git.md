@@ -1,16 +1,10 @@
 # Git
 
-Git in WhatCode is a panel in the editor's sidebar and a few screens behind it, for the folder you have open. It runs the real `git` in Termux, over the same local connection as the [terminal](./05-terminal.md), so it behaves exactly as git does in a shell, and anything you do in the terminal shows up here too.
+Git in WhatCode is a panel in the editor's sidebar and a few screens behind it, for the folder you have open. It runs natively inside WhatCode (powered by Eclipse JGit), so all Git features work immediately out of the box without needing Termux or installing external binaries.
 
-## Setting it up
+## Getting started
 
-Open the sidebar in the editor and tap the **Git** icon, below **Run and terminal**. The panel walks you through what is missing, one step at a time:
-
-1. **A folder.** Git works on the files of the opened folder, so the panel has an **Open a folder** button until one is open. The folder has to be one that Termux can see; if it cannot, the panel says so.
-2. **Connect to Termux.** The panel needs the terminal's server. **Connect to Termux** turns the terminal on, runs its [setup](./05-terminal.md#setting-it-up) if something is missing and starts the server, so there is no trip to Settings. After an app update the panel may offer **Update the server**, which starts the server again and stops programs running in terminal tabs.
-3. **Install git.** If git is not in Termux yet, **Install git** installs it, and shows what the package manager prints while it works. **Install git and OpenSSH** adds OpenSSH, which is only needed for remotes whose address starts with `git@` or `ssh://`. If the install fails, the panel says why, and **Check again** tries once more.
-
-Nothing here runs by itself: every step waits for you to tap it.
+Open the sidebar in the editor and tap the **Git** icon, below **Run and terminal**. Just open any folder on your phone's storage—Git is ready immediately.
 
 ## The Git panel
 
@@ -36,7 +30,7 @@ For a repository, the panel shows the current branch, with **Fetch**, **Pull** a
 - **Tags** creates, pushes and deletes tags. A message makes an annotated tag. Deleting only touches this repository unless you also choose to remove the tag from the remote.
 - **Remotes** adds, renames, removes and changes the address of remotes, and **Test the connection** asks the server whether the address answers.
 - **Reflog** lists where HEAD has been, so a lost commit can be found and checked out again.
-- **Settings** holds the name and e-mail used on commits, the new-repository branch name, whether pull rebases, whether logins are remembered, and line endings. These are git's own global settings in Termux, and an empty field removes the setting.
+- **Settings** holds the name and e-mail used on commits, the new-repository branch name, whether pull rebases, whether logins are remembered, and line endings. Global Git settings are saved in WhatCode's `.gitconfig`, and an empty field removes the setting.
 
 ## Differences
 

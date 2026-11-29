@@ -48,7 +48,7 @@ Import the backup you saved: **Settings > Import and export**. See [Import and e
 
 ### The setup stops at a step
 
-The setup stops at the first step that needs you. The box says which: install Termux (from GitHub, not the Play Store, whose build is outdated), allow **Run commands in Termux environment**, or paste the one command into Termux so it accepts commands from other apps and tap **Check again**. **Settings > Tools > Terminal > Termux status** shows each check, with its fix beside it. See [Terminal](../01-basics/05-terminal.md#setting-it-up).
+With the default **Built-in (Alpine Linux)** backend, tap **Retry** or reinstall Alpine in **Settings > Tools > Terminal**. If you switched to the optional **Termux** backend, the setup stops at the first step that needs you (install Termux from GitHub, allow **Run commands in Termux environment**, or set `allow-external-apps=true` in Termux), and **Settings > Tools > Terminal > Termux status** shows each check with its fix. See [Terminal](../01-basics/05-terminal.md#setting-it-up).
 
 ### The terminal says Disconnected
 
