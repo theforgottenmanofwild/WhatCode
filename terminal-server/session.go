@@ -193,7 +193,9 @@ type Manager struct {
 	mu         sync.Mutex
 	sessions   map[string]*Session
 	lastActive time.Time
-	keepSecs   atomic.Int64 // 0: sessions are never closed for lack of a client
+	// fsOpen counts the open connections of the file view, which keep the server alive like a terminal does.
+	fsOpen   atomic.Int32
+	keepSecs atomic.Int64 // 0: sessions are never closed for lack of a client
 }
 
 func newManager(env []string) *Manager {
@@ -249,6 +251,13 @@ func (m *Manager) closeAll() int {
 	return len(list)
 }
 
+// touch records that the server is in use.
+func (m *Manager) touch() {
+	m.mu.Lock()
+	m.lastActive = m.now()
+	m.mu.Unlock()
+}
+
 // reap closes the sessions nobody has come back to within the keep time and the ones that ended long ago. It
 // returns true once the server has had no session and no client for [idle].
 func (m *Manager) reap(idle time.Duration) bool {
@@ -276,7 +285,7 @@ func (m *Manager) reap(idle time.Duration) bool {
 	}
 	m.mu.Lock()
 	defer m.mu.Unlock()
-	if len(m.sessions) > 0 || anyClient {
+	if len(m.sessions) > 0 || anyClient || m.fsOpen.Load() > 0 {
 		m.lastActive = now
 		return false
 	}

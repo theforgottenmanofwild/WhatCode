@@ -43,6 +43,12 @@ type client struct {
 // dial opens a WebSocket and returns the status of the handshake; the client is nil unless it was a 101.
 func dial(t *testing.T, ts *httptest.Server, query string, headers map[string]string) (*client, int) {
 	t.Helper()
+	return dialPath(t, ts, "/ws?"+query, headers)
+}
+
+// dialPath is dial for any address of the server, such as "/fs?token=...".
+func dialPath(t *testing.T, ts *httptest.Server, target string, headers map[string]string) (*client, int) {
+	t.Helper()
 	c, err := net.Dial("tcp", strings.TrimPrefix(ts.URL, "http://"))
 	if err != nil {
 		t.Fatal(err)
@@ -51,7 +57,7 @@ func dial(t *testing.T, ts *httptest.Server, query string, headers map[string]st
 	rand.Read(keyBytes)
 	key := base64.StdEncoding.EncodeToString(keyBytes)
 	var req strings.Builder
-	fmt.Fprintf(&req, "GET /ws?%s HTTP/1.1\r\nHost: %s\r\nUpgrade: websocket\r\nConnection: Upgrade\r\nSec-WebSocket-Key: %s\r\nSec-WebSocket-Version: 13\r\n", query, strings.TrimPrefix(ts.URL, "http://"), key)
+	fmt.Fprintf(&req, "GET %s HTTP/1.1\r\nHost: %s\r\nUpgrade: websocket\r\nConnection: Upgrade\r\nSec-WebSocket-Key: %s\r\nSec-WebSocket-Version: 13\r\n", target, strings.TrimPrefix(ts.URL, "http://"), key)
 	for k, v := range headers {
 		fmt.Fprintf(&req, "%s: %s\r\n", k, v)
 	}

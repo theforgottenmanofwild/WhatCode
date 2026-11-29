@@ -17,13 +17,14 @@ type Server struct {
 	token    string
 	port     int
 	mgr      *Manager
+	fs       fsConfig
 	started  time.Time
 	stopOnce sync.Once
 	stop     chan struct{}
 }
 
 func newServer(token string, port int, mgr *Manager) *Server {
-	return &Server{token: token, port: port, mgr: mgr, started: time.Now(), stop: make(chan struct{})}
+	return &Server{token: token, port: port, mgr: mgr, fs: defaultFsConfig(), started: time.Now(), stop: make(chan struct{})}
 }
 
 func (s *Server) shutdown() { s.stopOnce.Do(func() { close(s.stop) }) }
@@ -67,6 +68,7 @@ func (s *Server) handler() http.Handler {
 		}
 	}
 	mux.HandleFunc("/ws", guard(s.handleWS))
+	mux.HandleFunc("/fs", guard(s.handleFS))
 	mux.HandleFunc("/status", guard(s.handleStatus))
 	mux.HandleFunc("/close-all", guard(s.handleCloseAll))
 	mux.HandleFunc("/shutdown", guard(s.handleShutdown))
