@@ -283,6 +283,7 @@ object SettingsBackup {
                 "panel_height" -> whole(TerminalSettings.PANEL_RANGE)
                 "shell" -> Kind.Checked { TerminalSettings.isShell(it) }
                 "keys" -> Kind.Checked { v -> v.isEmpty() || v.split(' ').all { it in TerminalSettings.ALL_KEYS } }
+                "backend" -> Kind.Choice(TerminalSettings.Backend.values().map { it.key }.toSet())
                 "new_tab" -> Kind.Choice(TerminalSettings.NewTab.values().map { it.key }.toSet())
                 "cursor" -> Kind.Choice(TerminalSettings.CursorChoice.values().map { it.key }.toSet())
                 "colors" -> Kind.Choice(TerminalSettings.Colors.values().map { it.key }.toSet())

@@ -6,6 +6,7 @@ import java.io.File
 import java.io.IOException
 import java.net.HttpURLConnection
 import java.net.URL
+import java.util.Locale
 
 /**
  * Acode-style built-in terminal environment: provisions Alpine Linux minirootfs into the app's private storage
@@ -56,6 +57,14 @@ object BuiltinEnv {
         return null
     }
 
+    /** The line shown while the minirootfs downloads: with a percentage when the size is known, else just the megabytes. */
+    internal fun downloadProgressText(read: Long, total: Long): String {
+        val mb = String.format(Locale.US, "%.1f", read / (1024.0 * 1024.0))
+        if (total <= 0) return "Downloading Alpine Linux… $mb MB"
+        val pct = ((read * 100) / total).toInt().coerceIn(0, 100)
+        return "Downloading Alpine Linux… $pct% ($mb MB)"
+    }
+
     /** Downloads and extracts Alpine Linux minirootfs into [rootfsDir], preparing [homeDir] and DNS config. */
     fun install(context: Context, onProgress: (String) -> Unit = {}) {
         val arch = alpineArch() ?: throw IOException("Unsupported device architecture: ${Build.SUPPORTED_ABIS.joinToString()}")
@@ -78,13 +87,7 @@ object BuiltinEnv {
         val archive = File(context.cacheDir, fileName)
         try {
             downloadFile(url, archive) { read, total ->
-                val mb = read / (1024.0 * 1024.0)
-                if (total > 0) {
-                    val pct = ((read * 100) / total).toInt().coerceIn(0, 100)
-                    onProgress("Downloading Alpine Linux… $pct% (%.1f MB)".format(mb))
-                } else {
-                    onProgress("Downloading Alpine Linux… %.1f MB".format(mb))
-                }
+                onProgress(downloadProgressText(read, total))
             }
             onProgress("Extracting Alpine Linux…")
             if (rootfs.exists()) rootfs.deleteRecursively()

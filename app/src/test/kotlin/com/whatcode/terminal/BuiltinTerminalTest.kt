@@ -49,6 +49,13 @@ class BuiltinTerminalTest {
     }
 
     @Test
+    fun downloadProgressTextKeepsThePercentSignAndBracket() {
+        assertEquals("Downloading Alpine Linux… 50% (1.0 MB)", BuiltinEnv.downloadProgressText(1024 * 1024, 2 * 1024 * 1024))
+        assertEquals("Downloading Alpine Linux… 100% (3.5 MB)", BuiltinEnv.downloadProgressText(3_670_016, 1_000_000))
+        assertEquals("Downloading Alpine Linux… 2.0 MB", BuiltinEnv.downloadProgressText(2 * 1024 * 1024, -1))
+    }
+
+    @Test
     fun mapsAllAndroidAbisToAlpineArches() {
         assertEquals("aarch64", BuiltinEnv.alpineArch(arrayOf("arm64-v8a")))
         assertEquals("armv7", BuiltinEnv.alpineArch(arrayOf("armeabi-v7a")))
