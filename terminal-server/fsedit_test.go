@@ -513,3 +513,29 @@ func TestEditRequestsThroughTheJSONInterface(t *testing.T) {
 		t.Fatalf("deleting home must be refused: %v", bad)
 	}
 }
+
+func TestSavingThroughALinkChangesTheFileAndKeepsTheLink(t *testing.T) {
+	c, home := editConfig(t)
+	// The temporary folder may itself be reached through a link, so compare with the real one.
+	home, err := filepath.EvalSymlinks(home)
+	if err != nil {
+		t.Fatal(err)
+	}
+	real := filepath.Join(home, "dots", "rc")
+	link := filepath.Join(home, ".rc")
+	mustWrite(t, real, "old", 0o600)
+	if err := os.Symlink(real, link); err != nil {
+		t.Fatal(err)
+	}
+	opened, bad := c.read(link, 0, 0)
+	wantNone(t, bad)
+	_, bad = c.write(fsRequest{Path: link, Data: b64("new"), Upload: "t1", Commit: true, Expect: opened["modified"].(int64)})
+	wantNone(t, bad)
+	st, err := os.Lstat(link)
+	if err != nil || st.Mode()&os.ModeSymlink == 0 {
+		t.Fatal("the link is no longer a link")
+	}
+	if got := readText(t, real); got != "new" {
+		t.Fatalf("the file holds %q", got)
+	}
+}

@@ -95,6 +95,15 @@ func (c fsConfig) target(dest string, how clash, source string) (string, *fsFail
 	return "", &fsFailure{"exists", "Something with this name is already there"}
 }
 
+// followLinks gives the file a link leads to, so that saving through a link changes that file and the link stays a
+// link. A path that leads nowhere yet is given back as it is.
+func followLinks(full string) string {
+	if real, err := filepath.EvalSymlinks(full); err == nil {
+		return real
+	}
+	return full
+}
+
 // partPath is the part file a save with this token writes into.
 func partPath(full, token string) string {
 	return filepath.Join(filepath.Dir(full), "."+filepath.Base(full)+partMarker+token)
@@ -121,6 +130,7 @@ func (c fsConfig) write(r fsRequest) (map[string]any, *fsFailure) {
 	if bad != nil {
 		return nil, bad
 	}
+	full = followLinks(full)
 	data, err := base64.StdEncoding.DecodeString(r.Data)
 	if err != nil {
 		return nil, &fsFailure{"bad", "The data is not valid base64"}
@@ -205,6 +215,7 @@ func (c fsConfig) abort(path, token string) (map[string]any, *fsFailure) {
 	if !validToken(token) {
 		return nil, &fsFailure{"bad", "The upload token is not valid"}
 	}
+	full = followLinks(full)
 	if err := os.Remove(partPath(full, token)); err != nil && !errors.Is(err, fs.ErrNotExist) {
 		return nil, failure(err)
 	}

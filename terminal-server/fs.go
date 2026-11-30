@@ -277,6 +277,8 @@ func (c fsConfig) read(path string, offset, length int64) (map[string]any, *fsFa
 	return map[string]any{
 		"path": full, "size": st.Size(), "offset": offset, "length": n, "eof": eof,
 		"data": base64.StdEncoding.EncodeToString(buf),
+		// When the file was last changed, for a later save to check against.
+		"modified": st.ModTime().UnixMilli(),
 	}, nil
 }
 
