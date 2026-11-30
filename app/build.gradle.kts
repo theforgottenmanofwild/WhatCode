@@ -76,6 +76,10 @@ dependencies {
     implementation("net.lingala.zip4j:zip4j:2.11.5")
     implementation("com.github.luben:zstd-jni:1.5.6-9@aar")
     implementation("com.github.junrar:junrar:7.5.5")
+    // Remote files: SSH and SFTP (the maintained JSch fork, which also makes Ed25519 and RSA keys) and FTP and FTPS
+    // (Apache Commons Net).
+    implementation("com.github.mwiede:jsch:2.28.8")
+    implementation("commons-net:commons-net:3.13.0")
     // Unit tests in app/src/test (./gradlew test).
     testImplementation("junit:junit:4.13.2")
 }
