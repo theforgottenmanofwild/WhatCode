@@ -55,7 +55,7 @@ class FsProtocolTest {
         assertFalse(r.ok)
         assertEquals(4L, r.id)
         assertEquals("denied", r.failure!!.code)
-        assertEquals("Termux does not let WhatCode read this.", r.failure!!.words())
+        assertEquals("Termux does not let WhatCode do this.", r.failure!!.words())
     }
 
     @Test
@@ -129,9 +129,55 @@ class FsProtocolTest {
 
     @Test
     fun everyFailureCodeHasWordsForTheScreen() {
-        for (code in listOf("missing", "denied", "notdir", "loop", "isdir", "special", "offline", "old", "protocol", "cancelled")) {
+        for (code in listOf("missing", "denied", "notdir", "loop", "isdir", "special", "offline", "old", "protocol", "cancelled", "exists", "protected", "inside", "intrash", "changed", "unsure")) {
             assertTrue(code, FsFailure(code, "").words().endsWith("."))
         }
         assertEquals("The request failed.", FsFailure("other", "").words())
+    }
+
+    @Test
+    fun theFieldsOfAChangeAreAddedToTheRequest() {
+        val text = FsProtocol.request(9, "move", "/a", fields = mapOf("dest" to "/b", "clash" to FsClash.KEEP_BOTH.word))
+        val m = SettingsBackup.Json.parse(text) as Map<*, *>
+        assertEquals("/b", m["dest"])
+        assertEquals("keepboth", m["clash"])
+    }
+
+    @Test
+    fun onlyRequestsThatChangeNothingRealAreRepeated() {
+        for (op in listOf("info", "list", "stat", "read", "chmod", "abort", "trashlist")) {
+            assertTrue(op, FsProtocol.safeToRepeat(op, emptyMap()))
+        }
+        for (op in listOf("create", "move", "copy", "delete", "trash", "restore", "trashdelete", "write")) {
+            assertFalse(op, FsProtocol.safeToRepeat(op, emptyMap()))
+        }
+        assertTrue(FsProtocol.safeToRepeat("write", mapOf("upload" to "t")))
+        assertFalse(FsProtocol.safeToRepeat("write", mapOf("upload" to "t", "commit" to true)))
+    }
+
+    @Test
+    fun anOldServerThatDoesNotKnowARequestIsCalledOld() {
+        val f = reply("{\"id\":1,\"ok\":false,\"code\":\"bad\",\"error\":\"Unknown request\"}").failure!!
+        assertEquals("old", f.code)
+    }
+
+    @Test
+    fun theTrashAnswersAreRead() {
+        val item = "{\"id\":\"x1\",\"name\":\"a\",\"original\":\"/h/a\",\"deleted\":5,\"dir\":true}"
+        val one = FsProtocol.trashed(reply("{\"id\":1,\"ok\":true,\"item\":$item}"))!!
+        assertEquals("x1", one.id)
+        assertEquals("/h/a", one.original)
+        assertTrue(one.isDir)
+        val all = FsProtocol.trash(reply("{\"id\":1,\"ok\":true,\"root\":\"/h/t\",\"items\":[$item,{}]}"))!!
+        assertEquals("/h/t", all.root)
+        assertEquals(1, all.items.size)
+    }
+
+    @Test
+    fun aSavedAnswerNeedsTheSizeAndTheTime() {
+        val s = FsProtocol.saved(reply("{\"id\":1,\"ok\":true,\"path\":\"/f\",\"size\":3,\"modified\":77}"))!!
+        assertEquals(3L, s.size)
+        assertEquals(77L, s.modified)
+        assertNull(FsProtocol.saved(reply("{\"id\":1,\"ok\":true,\"path\":\"/f\"}")))
     }
 }
