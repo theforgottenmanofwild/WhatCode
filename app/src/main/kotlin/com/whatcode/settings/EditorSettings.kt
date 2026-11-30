@@ -2,6 +2,7 @@ package com.whatcode.settings
 
 import android.content.Context
 import com.whatcode.editor.FoldBy
+import com.whatcode.editor.snippets.AbbreviationCursor
 import com.whatcode.editor.IndentDefault
 import com.whatcode.editor.TextConvert
 import com.whatcode.editor.TextTools
@@ -199,9 +200,14 @@ class EditorSettings(context: Context) {
         get() = prefs.getBoolean("abbreviations", DEFAULT_ABBREVIATIONS)
         set(v) = prefs.edit().putBoolean("abbreviations", v).apply()
 
+    /** Where the cursor goes after an HTML, XML or JSX abbreviation expands: the end, or its first empty place. */
+    var abbreviationCursor: AbbreviationCursor
+        get() = AbbreviationCursor.fromKey(prefs.getString("abbreviation_cursor", null))
+        set(v) = prefs.edit().putString("abbreviation_cursor", v.key).apply()
+
     /** Puts the choices of the Snippets page back to their defaults. */
     fun resetSnippets() {
-        prefs.edit().remove("snippets").remove("snippets_tab").remove("snippets_builtin").remove("abbreviations").apply()
+        prefs.edit().remove("snippets").remove("snippets_tab").remove("snippets_builtin").remove("abbreviations").remove("abbreviation_cursor").apply()
     }
 
     /** Words from the open files are suggested under the cursor while you type. */

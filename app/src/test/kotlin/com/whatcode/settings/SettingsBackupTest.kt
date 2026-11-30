@@ -404,6 +404,14 @@ class SettingsBackupTest {
     }
 
     @Test
+    fun theAbbreviationCursorChoiceIsBackedUp() {
+        val editor = SettingsBackup.section("editor")!!
+        assertEquals(true, editor.kindOf("abbreviation_cursor") is SettingsBackup.Kind.Choice)
+        assertEquals("stops", parsed("""{ "editor": { "abbreviation_cursor": "stops" } }""").backup!!.sections["editor"]!!["abbreviation_cursor"])
+        assertEquals(1, parsed("""{ "editor": { "abbreviation_cursor": "elsewhere", "snippets": true } }""").backup!!.skipped)
+    }
+
+    @Test
     fun theCompletionChoicesAreBackedUp() {
         val editor = SettingsBackup.section("editor")!!
         for (key in listOf("completion", "completion_other", "completion_enter")) {

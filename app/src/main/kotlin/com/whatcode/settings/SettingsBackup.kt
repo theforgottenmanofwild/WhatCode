@@ -138,6 +138,7 @@ object SettingsBackup {
     private val MODES = ThemeMode.values().map { it.key }.toSet()
     private val INDENTS = IndentDefault.values().map { it.key }.toSet()
     private val FOLD_BYS = com.whatcode.editor.FoldBy.values().map { it.key }.toSet()
+    private val ABBREVIATION_CURSORS = com.whatcode.editor.snippets.AbbreviationCursor.values().map { it.key }.toSet()
 
     private val ACCENT = Kind.Choice(ACCENTS)
     private val FONT = Kind.Choice(FONTS)
@@ -145,6 +146,7 @@ object SettingsBackup {
     private val MODE = Kind.Choice(MODES)
     private val INDENT = Kind.Choice(INDENTS)
     private val FOLD_BY = Kind.Choice(FOLD_BYS)
+    private val ABBREVIATION_CURSOR = Kind.Choice(ABBREVIATION_CURSORS)
     private val FOLD_MIN_LINES = Kind.Whole(EditorSettings.MIN_FOLD_MIN_LINES, EditorSettings.MAX_FOLD_MIN_LINES)
     private val FONT_SIZE = Kind.Whole(AppearanceSettings.MIN_FONT_SIZE, AppearanceSettings.MAX_FONT_SIZE)
     private val LINE_SPACING = Kind.Whole(AppearanceSettings.MIN_LINE_SPACING, AppearanceSettings.MAX_LINE_SPACING)
@@ -201,6 +203,7 @@ object SettingsBackup {
             when {
                 key == "indent_default" -> INDENT
                 key == "fold_by" -> FOLD_BY
+                key == "abbreviation_cursor" -> ABBREVIATION_CURSOR
                 key == "fold_min_lines" -> FOLD_MIN_LINES
                 key == "tab_width" -> TAB_WIDTH
                 key == "json_indent" -> JSON_INDENT

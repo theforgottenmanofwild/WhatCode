@@ -722,6 +722,7 @@ class MainActivity : Activity() {
         editor.snippetsOn = editorSettings.snippets
         editor.snippetsTab = editorSettings.snippetsTab
         editor.abbreviationsOn = editorSettings.abbreviations
+        editor.abbreviationCursor = editorSettings.abbreviationCursor
         editor.snippetSource = SnippetSource(builtIn = editorSettings.snippetsBuiltIn, user = UserSnippets.load(this))
         editor.completion.enabled = editorSettings.completion
         editor.completion.minLetters = editorSettings.completionMinLetters

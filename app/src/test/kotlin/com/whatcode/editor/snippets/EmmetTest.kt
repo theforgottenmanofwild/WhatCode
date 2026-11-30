@@ -215,4 +215,50 @@ class EmmetTest {
         assertNull(out("a".repeat(HtmlAbbreviation.MAX_LENGTH + 1)))
         assertNull(out("div*100>p*100"))
     }
+
+    // ------------------------------------------------------------------ the cursor, when it goes to the empty places
+
+    /** The text with each tab stop marked, as `|1|`, and `|0|` for where the cursor ends up after the last one. */
+    private fun marked(abbr: String, syntax: Syntax = Syntax.HTML): String? {
+        val body = HtmlAbbreviation.expand(abbr, syntax, tabStops = true) ?: return null
+        val p = SnippetBody.parse(body, "", "  ")
+        val marks = ArrayList<Pair<Int, String>>()
+        for (st in p.stops) marks.add(st.start to "|${st.index}|")
+        marks.add(p.finalOffset to "|0|")
+        val sb = StringBuilder(p.text)
+        for ((at, mark) in marks.sortedByDescending { it.first }) sb.insert(at, mark)
+        return sb.toString()
+    }
+
+    @Test
+    fun anEmptyAttributeAndAnEmptyElementAreTabStopsInTheOrderWritten() {
+        assertEquals("<a href=\"|1|\">|2|</a>|0|", marked("a"))
+        assertEquals("<div>|1|</div>|0|", marked("div"))
+        assertEquals("<ul>\n  <li>|1|</li>\n  <li>|2|</li>\n</ul>|0|", marked("ul>li*2"))
+    }
+
+    @Test
+    fun aWrittenValueOrTextIsNotATabStop() {
+        assertEquals("<div>hi</div>|0|", marked("div{hi}"))
+        assertEquals("<a href=\"x\">|1|</a>|0|", marked("a[href=x]"))
+    }
+
+    @Test
+    fun tabStopsWorkInJsxAndXmlToo() {
+        assertEquals("<img src=\"|1|\" alt=\"|2|\" />|0|", marked("img", Syntax.JSX))
+        assertEquals("<item>|1|</item>|0|", marked("item", Syntax.XML))
+    }
+
+    @Test
+    fun theDefaultStillPutsTheCursorAtTheEnd() {
+        assertEquals(HtmlAbbreviation.expand("a>b", Syntax.XML), HtmlAbbreviation.expand("a>b", Syntax.XML, tabStops = false))
+        assertEquals(true, cursorAtEnd("ul>li*3"))
+    }
+
+    @Test
+    fun theChoiceIsReadFromItsKey() {
+        assertEquals(AbbreviationCursor.END, AbbreviationCursor.fromKey(null))
+        assertEquals(AbbreviationCursor.END, AbbreviationCursor.fromKey("other"))
+        assertEquals(AbbreviationCursor.STOPS, AbbreviationCursor.fromKey("stops"))
+    }
 }

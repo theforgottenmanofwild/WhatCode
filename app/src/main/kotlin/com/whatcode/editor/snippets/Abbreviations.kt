@@ -32,15 +32,19 @@ object Abbreviations {
     /**
      * The abbreviation before the cursor in a file of the language [langName], or null. Nothing may be selected.
      * [jsxFile] says the JavaScript or TypeScript file is a .jsx or .tsx one; in any other script nothing expands.
+     * [cursor] says where the cursor goes in markup: the end of it, or its first empty place (CSS always keeps its one place).
      */
-    fun trigger(t: CharSequence, selStart: Int, selEnd: Int, langName: String, jsxFile: Boolean = false): Hit? {
+    fun trigger(
+        t: CharSequence, selStart: Int, selEnd: Int, langName: String, jsxFile: Boolean = false,
+        cursor: AbbreviationCursor = AbbreviationCursor.END,
+    ): Hit? {
         if (selStart != selEnd || selStart <= 0 || selStart > t.length) return null
         // The abbreviation must end at the cursor: the next character is not part of a word.
         if (selStart < t.length && (t[selStart].isLetterOrDigit() || t[selStart] == '_')) return null
         return when {
-            isHtml(langName) -> markup(t, selStart, HtmlAbbreviation.Syntax.HTML)
-            isXml(langName) -> markup(t, selStart, HtmlAbbreviation.Syntax.XML)
-            jsxFile && isScript(langName) -> markup(t, selStart, HtmlAbbreviation.Syntax.JSX)
+            isHtml(langName) -> markup(t, selStart, HtmlAbbreviation.Syntax.HTML, cursor)
+            isXml(langName) -> markup(t, selStart, HtmlAbbreviation.Syntax.XML, cursor)
+            jsxFile && isScript(langName) -> markup(t, selStart, HtmlAbbreviation.Syntax.JSX, cursor)
             isCss(langName) -> css(t, selStart)
             else -> null
         }
@@ -51,8 +55,11 @@ object Abbreviations {
      * and SVG a hint shows only where a tag can start (the start of a line or right after a tag), so a word of a
      * sentence that is also a tag name, such as "form" or "link", does not bring one up. A long preview is cut.
      */
-    fun preview(t: CharSequence, selStart: Int, selEnd: Int, langName: String, jsxFile: Boolean = false): String? {
-        val hit = trigger(t, selStart, selEnd, langName, jsxFile) ?: return null
+    fun preview(
+        t: CharSequence, selStart: Int, selEnd: Int, langName: String, jsxFile: Boolean = false,
+        cursor: AbbreviationCursor = AbbreviationCursor.END,
+    ): String? {
+        val hit = trigger(t, selStart, selEnd, langName, jsxFile, cursor) ?: return null
         if ((isHtml(langName) || isXml(langName)) && !startsTag(t, hit.start)) return null
         val lines = SnippetBody.parse(hit.body, "", "  ").text.lines()
         val shown = lines.take(PREVIEW_LINES).map { if (it.length > PREVIEW_WIDTH) it.take(PREVIEW_WIDTH - 1) + "\u2026" else it }
@@ -67,7 +74,7 @@ object Abbreviations {
         return i < 0 || t[i] == '\n' || t[i] == '\r'
     }
 
-    private fun markup(t: CharSequence, cursor: Int, syntax: HtmlAbbreviation.Syntax): Hit? {
+    private fun markup(t: CharSequence, cursor: Int, syntax: HtmlAbbreviation.Syntax, place: AbbreviationCursor): Hit? {
         // Back over the abbreviation. White space only ends it outside {text} and [attributes].
         var start = cursor
         var braces = 0
@@ -103,7 +110,7 @@ object Abbreviations {
         }
         if (abbr.isEmpty() || insideTag(t, start)) return null
         if (syntax == HtmlAbbreviation.Syntax.JSX && !jsxPosition(t, start)) return null
-        val body = HtmlAbbreviation.expand(abbr, syntax) ?: return null
+        val body = HtmlAbbreviation.expand(abbr, syntax, place == AbbreviationCursor.STOPS) ?: return null
         return Hit(start, body)
     }
 

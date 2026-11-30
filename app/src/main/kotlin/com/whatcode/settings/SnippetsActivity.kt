@@ -6,6 +6,7 @@ import android.text.TextUtils
 import android.view.ViewGroup
 import android.widget.LinearLayout
 import android.widget.Toast
+import com.whatcode.editor.snippets.AbbreviationCursor
 import com.whatcode.editor.snippets.Snippet
 import com.whatcode.editor.snippets.SnippetFile
 import com.whatcode.editor.snippets.UserSnippets
@@ -61,6 +62,16 @@ class SnippetsActivity : SettingsPage("Snippets") {
                 "In CSS, Tab after m10 writes margin: 10px; and after df, display: flex;. Only tag names HTML has are " +
                 "taken, so a plain word is left alone.",
         ) { settings.abbreviations = it }
+        content.addView(muted("After Tab expands HTML, XML or JSX, the cursor goes:"))
+        choices(AbbreviationCursor.entries.toList(), settings.abbreviationCursor, { it.label }, enabled = settings.abbreviations) {
+            settings.abbreviationCursor = it
+        }
+        content.addView(
+            muted(
+                "In the first empty place, a tag such as a with an empty href is filled in first, and Tab goes on to the " +
+                    "next empty attribute or element, and last to the end. In CSS the cursor always goes to the empty value of a property."
+            )
+        )
 
         yourSnippets()
 

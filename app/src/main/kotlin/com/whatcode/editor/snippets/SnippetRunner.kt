@@ -25,7 +25,7 @@ internal object SnippetRunner {
      * before the cursor, so Tab can do its usual work.
      */
     fun expandAbbreviation(editor: CodeEditText): Boolean {
-        val hit = Abbreviations.trigger(editor.text, editor.selectionStart, editor.selectionEnd, editor.lang.name, editor.jsxFile) ?: return false
+        val hit = Abbreviations.trigger(editor.text, editor.selectionStart, editor.selectionEnd, editor.lang.name, editor.jsxFile, editor.abbreviationCursor) ?: return false
         insert(editor, Snippet("", "", hit.body), hit.start, editor.selectionStart)
         return true
     }

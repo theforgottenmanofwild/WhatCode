@@ -61,7 +61,7 @@ internal class AbbreviationHint(private val editor: CodeEditText) {
 
     private fun show() {
         if (!editor.abbreviationsOn || editor.readOnly || !editor.hasFocus() || !editor.isShown) return dismiss()
-        val text = Abbreviations.preview(editor.text, editor.selectionStart, editor.selectionEnd, editor.lang.name, editor.jsxFile)
+        val text = Abbreviations.preview(editor.text, editor.selectionStart, editor.selectionEnd, editor.lang.name, editor.jsxFile, editor.abbreviationCursor)
             ?: return dismiss()
         val p = AppTheme.palette(context)
         label.text = text

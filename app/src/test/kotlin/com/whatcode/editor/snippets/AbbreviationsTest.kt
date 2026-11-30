@@ -275,4 +275,16 @@ class AbbreviationsTest {
         assertEquals(Abbreviations.PREVIEW_WIDTH, wide.length)
         assertEquals(true, wide.endsWith("\u2026"))
     }
+
+    @Test
+    fun theCursorChoiceReachesMarkupButNotCss() {
+        val html = Abbreviations.trigger("a", 1, 1, "HTML", false, AbbreviationCursor.STOPS)!!
+        assertEquals("<a href=\"\${1}\">\${2}</a>", html.body)
+        assertEquals("<a href=\"\"></a>", Abbreviations.trigger("a", 1, 1, "HTML")!!.body)
+        val css = "a {\n  bgc"
+        assertEquals(
+            Abbreviations.trigger(css, css.length, css.length, "CSS")!!.body,
+            Abbreviations.trigger(css, css.length, css.length, "CSS", false, AbbreviationCursor.STOPS)!!.body,
+        )
+    }
 }

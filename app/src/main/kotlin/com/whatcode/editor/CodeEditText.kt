@@ -25,6 +25,7 @@ import com.whatcode.bigfile.TextWindow
 import com.whatcode.editor.completion.CompletionController
 import com.whatcode.editor.completion.WordCompletion
 import com.whatcode.editor.multi.MultiCursor
+import com.whatcode.editor.snippets.AbbreviationCursor
 import com.whatcode.editor.snippets.AbbreviationHint
 import com.whatcode.editor.snippets.SnippetRunner
 import com.whatcode.editor.snippets.SnippetSession
@@ -144,6 +145,9 @@ class CodeEditText(context: Context) : EditText(context) {
 
     /** See [EditorSettings.abbreviations]: Tab after an HTML or CSS abbreviation expands it. */
     var abbreviationsOn = EditorSettings.DEFAULT_ABBREVIATIONS
+
+    /** See [EditorSettings.abbreviationCursor]: where the cursor goes after an HTML, XML or JSX abbreviation expands. */
+    var abbreviationCursor = AbbreviationCursor.END
 
     /** True when the open file is a .jsx or .tsx one, where Tab expands abbreviations into JSX. */
     var jsxFile = false

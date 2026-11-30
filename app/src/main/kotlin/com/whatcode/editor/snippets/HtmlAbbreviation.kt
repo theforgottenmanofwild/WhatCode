@@ -2,7 +2,8 @@ package com.whatcode.editor.snippets
 
 /**
  * The abbreviations known from Emmet, for HTML, XML and JSX: `ul>li.item$*3` turns into a list of three items.
- * [expand] turns an abbreviation into the body of a snippet (see [SnippetBody]); the cursor ends at the end of it.
+ * [expand] turns an abbreviation into the body of a snippet (see [SnippetBody]); the cursor ends at the end of it,
+ * or, with `tabStops`, goes to the first empty attribute or element, and Tab moves on to the next one.
  * [wrap] puts the selected text inside one.
  * Plain logic, no Android.
  *
@@ -175,7 +176,7 @@ object HtmlAbbreviation {
     private class Fail : Exception()
 
     /** The snippet body for [abbr], or null if it is not an abbreviation this understands. */
-    fun expand(abbr: String, syntax: Syntax = Syntax.HTML): String? {
+    fun expand(abbr: String, syntax: Syntax = Syntax.HTML, tabStops: Boolean = false): String? {
         if (abbr.isEmpty() || abbr.length > MAX_LENGTH) return null
         if (syntax == Syntax.HTML) {
             if (abbr == "!" || abbr == "html:5") return PAGE
@@ -185,7 +186,7 @@ object HtmlAbbreviation {
             val p = Parser(abbr, syntax, null)
             val nodes = p.top()
             if (p.count > MAX_ELEMENTS || nodes.isEmpty()) return null
-            render(nodes, syntax)
+            render(nodes, syntax, tabStops)
         } catch (_: Fail) {
             null
         }
@@ -196,7 +197,7 @@ object HtmlAbbreviation {
      * each `$#` of the abbreviation. With `*` and no number (`ul>li*`), each line of the selection gets its own copy.
      * Null if [abbr] is not an abbreviation or nothing is selected.
      */
-    fun wrap(abbr: String, selected: String, syntax: Syntax = Syntax.HTML): String? {
+    fun wrap(abbr: String, selected: String, syntax: Syntax = Syntax.HTML, tabStops: Boolean = false): String? {
         val lines = selected.lines().map { it.trim() }.filter { it.isNotEmpty() }
         if (abbr.isEmpty() || abbr.length > MAX_LENGTH || lines.isEmpty()) return null
         return try {
@@ -204,7 +205,7 @@ object HtmlAbbreviation {
             val nodes = p.top()
             if (p.count > MAX_ELEMENTS || nodes.isEmpty()) return null
             p.finish(nodes)
-            render(nodes, syntax)
+            render(nodes, syntax, tabStops)
         } catch (_: Fail) {
             null
         }
@@ -559,9 +560,11 @@ object HtmlAbbreviation {
 
     // ------------------------------------------------------------------ writing it out
 
-    private fun render(nodes: List<Node>, syntax: Syntax): String {
-        // The cursor always ends at the end of the whole text, so an empty element or attribute has no tab stop.
-        fun next() = ""
+    private fun render(nodes: List<Node>, syntax: Syntax, tabStops: Boolean): String {
+        // By default the cursor ends at the end of the whole text, so an empty element or attribute has no tab stop.
+        // With [tabStops] each empty attribute and empty element is a place to fill in, numbered in the order written.
+        var stop = 0
+        fun next() = if (tabStops) "\${" + (++stop) + "}" else ""
         fun esc(v: String) = v.replace("\\", "\\\\").replace("$", "\\$").replace("}", "\\}")
         val xml = syntax == Syntax.XML
         val jsx = syntax == Syntax.JSX
