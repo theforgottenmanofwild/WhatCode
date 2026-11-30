@@ -28,6 +28,10 @@ import android.widget.Toast
 import com.whatcode.apk.ApkDialogs
 import com.whatcode.apk.ApkNames
 import com.whatcode.apk.ArchiveBrowser
+import com.whatcode.apk.ArchiveDialogs
+import com.whatcode.apk.ArchiveFormat
+import com.whatcode.apk.ArchivePasswords
+import com.whatcode.apk.PasswordException
 import com.whatcode.apk.BinaryXml
 import com.whatcode.apk.HexViewerActivity
 import com.whatcode.bigfile.LargeFileViewerActivity
@@ -575,11 +579,13 @@ class FileExplorer(
         Thread {
             var decodedText: String? = null
             var tooBigOrError: String? = null
+            var locked: PasswordException? = null
+            val password = ArchivePasswords.get(archive)
             try {
-                val bytes = ArchiveBrowser.readEntryBytes(archive, entry.path)
+                val bytes = ArchiveBrowser.readEntryBytes(archive, entry.path, password = password)
                 if (entry.name.lowercase(Locale.ROOT).endsWith(".xml") && BinaryXml.isBinaryXml(bytes)) {
                     val arsc = try {
-                        val arscBytes = ArchiveBrowser.readEntryBytes(archive, "resources.arsc", 16L * 1024L * 1024L)
+                        val arscBytes = ArchiveBrowser.readEntryBytes(archive, "resources.arsc", 16L * 1024L * 1024L, password)
                         BinaryXml.ArscStrings.parse(arscBytes)
                     } catch (_: Exception) {
                         BinaryXml.ArscStrings.EMPTY
@@ -588,6 +594,8 @@ class FileExplorer(
                 } else if (TextFile.isText(ByteArrayInputStream(bytes))) {
                     decodedText = String(bytes, Charsets.UTF_8)
                 }
+            } catch (e: PasswordException) {
+                locked = e
             } catch (e: SecurityException) {
                 tooBigOrError = e.message
             } catch (e: Exception) {
@@ -595,7 +603,12 @@ class FileExplorer(
             }
             ui.post {
                 if (mine != token || !alive()) return@post
+                val need = locked
                 when {
+                    need != null -> ArchiveDialogs.askPassword(activity, archive.name, need.wrong) { typed ->
+                        ArchivePasswords.remember(archive, typed)
+                        openArchiveEntry(archive, entry)
+                    }
                     decodedText != null -> host.openReadOnlyText("${entry.name} (${archive.name})", decodedText!!)
                     tooBigOrError != null -> toast(tooBigOrError!!)
                     else -> HexViewerActivity.launchArchiveEntry(activity, archive, entry.path)
@@ -616,14 +629,27 @@ class FileExplorer(
         if (arch != null) {
             val sub = archivePath
             Thread {
+                var locked: PasswordException? = null
                 val entries = try {
-                    ArchiveBrowser.listFolder(arch, sub)
+                    ArchiveBrowser.listFolder(arch, sub, ArchivePasswords.get(arch))
+                } catch (e: PasswordException) {
+                    locked = e
+                    null
                 } catch (_: Exception) {
                     null
                 }
                 ui.post {
                     if (mine != token || !alive()) return@post
                     pull.done()
+                    val need = locked
+                    if (need != null) {
+                        // The names themselves are locked: ask, then read again; Cancel goes back to the folder.
+                        ArchiveDialogs.askPassword(activity, arch.name, need.wrong, onCancel = { if (mine == token) exitArchive() }) { typed ->
+                            ArchivePasswords.remember(arch, typed)
+                            load()
+                        }
+                        return@post
+                    }
                     show(entries)
                 }
             }.start()
@@ -1049,7 +1075,9 @@ class FileExplorer(
             RowMenu.Action.OPEN_VIEWER -> one?.let { openInViewer(File(it.path)) }
             RowMenu.Action.HEX_VIEWER -> one?.let { HexViewerActivity.launch(activity, File(it.path)) }
             RowMenu.Action.BOOKMARK -> one?.let { toggleBookmark(it.path, it.name) }
-            RowMenu.Action.COMPRESS -> compressFiles(files)
+            RowMenu.Action.COMPRESS_ZIP -> compressFiles(files, ArchiveFormat.ZIP)
+            RowMenu.Action.COMPRESS_7Z -> compressFiles(files, ArchiveFormat.SEVEN_Z)
+            RowMenu.Action.COMPRESS -> compressFiles(files, null)
             RowMenu.Action.APK_INFO -> one?.let { ApkDialogs.showInfo(activity, File(it.path), apkSettings, palette, font, { f -> share(listOf(f)) }, { refresh() }) }
             RowMenu.Action.APK_INSTALL -> one?.let { ApkDialogs.startInstall(activity, File(it.path), apkSettings, palette, font, { f -> share(listOf(f)) }, { refresh() }) }
             RowMenu.Action.BROWSE_CONTENTS -> one?.let { browseArchive(File(it.path)) }
@@ -1123,42 +1151,25 @@ class FileExplorer(
         }
     }
 
-    private fun compressFiles(files: List<File>) {
+    /** Opens the Create archive box for [files]; [preset] is the format to start with, or null for the one used last. */
+    private fun compressFiles(files: List<File>, preset: ArchiveFormat?) {
         if (files.isEmpty()) return
-        val stem = if (files.size == 1) files[0].nameWithoutExtension.ifEmpty { files[0].name } else ExplorerPaths.name(path).ifEmpty { "archive" }
-        val initial = "$stem.zip"
-        askName(activity, font, "Compress to ZIP", initial, "Compress") { rawName ->
-            val zipName = if (rawName.lowercase(Locale.ROOT).endsWith(".zip")) rawName else "$rawName.zip"
-            val destZip = File(path, FileNames.unique(zipName, folder = false) { File(path, it).exists() })
-            val stop = AtomicBoolean(false)
-            val progress = JobProgress()
-            val box = BusyDialog(activity, ui, "Compressing $zipName…") { stop.set(true) }.withHide()
-            box.watch(progress)
-            box.start()
-            Thread {
-                var summary: ArchiveBrowser.ExtractSummary? = null
-                var error: String? = null
-                try {
-                    progress.current = "Preparing…"
-                    var total = 0L
-                    for (f in files) total += FileOps.measure(f, cancelled = { stop.get() })?.bytes ?: 0L
-                    progress.setTotal(total)
-                    summary = ArchiveBrowser.compress(files, destZip, cancelled = { stop.get() }, progress = progress)
-                } catch (e: Exception) {
-                    error = e.message ?: "Compression failed."
+        ArchiveDialogs.create(
+            activity = activity,
+            sources = files,
+            folder = File(path),
+            preset = preset,
+            font = font,
+            onSourceDeleted = { gone ->
+                host.pathDeleted(gone.path)
+                settings.recentFiles = ExplorerBookmarks.removeRecent(settings.recentFiles, gone.path)
+                clip = clip?.let { held ->
+                    val left = held.files.filter { f -> !ExplorerPaths.isInside(f.path, gone.path) }
+                    if (left.isEmpty()) null else Clip(left, held.move)
                 }
-                ui.post {
-                    box.end()
-                    if (!alive()) return@post
-                    when {
-                        error != null -> toast(error!!)
-                        stop.get() -> toast("Compression cancelled")
-                        summary != null -> toast("Created ${destZip.name} (${summary!!.filesExtracted} files)${JobSpeed.suffix(summary!!.filesExtracted, summary!!.elapsedMs)}")
-                    }
-                    load()
-                }
-            }.start()
-        }
+            },
+            onDone = { if (alive()) load() },
+        )
     }
 
     private fun <T> eachOf(

@@ -50,9 +50,26 @@ class RowMenuTest {
     @Test
     fun aSelectionOfManyOnlyGetsWhatWorksOnMany() {
         val all = RowMenu.DEFAULT
-        assertEquals(listOf(Action.COPY, Action.MOVE, Action.DELETE, Action.TRASH, Action.SHARE, Action.COMPRESS), RowMenu.actionsFor(all, 3, 0))
-        assertEquals(listOf(Action.COPY, Action.MOVE, Action.DELETE, Action.TRASH, Action.COMPRESS), RowMenu.actionsFor(all, 3, 1))
+        assertEquals(listOf(Action.COPY, Action.MOVE, Action.DELETE, Action.TRASH, Action.SHARE, Action.COMPRESS_ZIP, Action.COMPRESS_7Z, Action.COMPRESS), RowMenu.actionsFor(all, 3, 0))
+        assertEquals(listOf(Action.COPY, Action.MOVE, Action.DELETE, Action.TRASH, Action.COMPRESS_ZIP, Action.COMPRESS_7Z, Action.COMPRESS), RowMenu.actionsFor(all, 3, 1))
         assertEquals(emptyList<Action>(), RowMenu.actionsFor(all, 0, 0))
+    }
+
+    @Test
+    fun compressHasOneEntryForZipOneFor7zAndOneThatAsks() {
+        assertEquals("Compress to *.zip", Action.COMPRESS_ZIP.label)
+        assertEquals("Compress to *.7z", Action.COMPRESS_7Z.label)
+        assertEquals("Compress\u2026", Action.COMPRESS.label)
+        // The three sit together, in this order, for a file, a folder and a selection.
+        val order = listOf(Action.COMPRESS_ZIP, Action.COMPRESS_7Z, Action.COMPRESS)
+        for ((count, folders) in listOf(1 to 0, 1 to 1, 3 to 0, 3 to 2)) {
+            assertEquals(order, RowMenu.actionsFor(RowMenu.DEFAULT, count, folders).filter { it in order })
+        }
+        // A menu saved before the two new entries existed still reads, and gets them at the end, shown.
+        val old = RowMenu.parse("rename,compress,copy")
+        assertEquals(listOf(Action.RENAME, Action.COMPRESS, Action.COPY), old.take(3).map { it.action })
+        assertTrue(old.first { it.action == Action.COMPRESS_ZIP }.shown)
+        assertTrue(old.first { it.action == Action.COMPRESS_7Z }.shown)
     }
 
     @Test

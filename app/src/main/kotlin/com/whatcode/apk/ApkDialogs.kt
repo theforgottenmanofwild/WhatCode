@@ -194,7 +194,13 @@ object ApkDialogs {
                             cancelled = { stop.get() },
                             onClash = { query -> askOverwrite(activity, query, stop) },
                             progress = progress,
+                            password = ArchivePasswords.get(archive),
+                            onPassword = { wrong ->
+                                ArchiveDialogs.askPasswordBlocking(activity, archive.name, wrong, stop)?.also { ArchivePasswords.remember(archive, it) }
+                            },
                         )
+                    } catch (e: PasswordException) {
+                        error = "Extraction stopped: ${e.message}."
                     } catch (e: SecurityException) {
                         error = e.message ?: "Blocked unsafe archive entry."
                     } catch (e: Exception) {

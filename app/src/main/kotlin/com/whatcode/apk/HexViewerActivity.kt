@@ -284,13 +284,26 @@ class HexViewerActivity : Activity() {
     private fun openArchiveEntryAsync(archive: File, entryPath: String) {
         statusView.text = "Reading archive entry…"
         Thread {
+            var locked = false
             val bytes = try {
-                if (archive.isFile && archive.canRead()) ArchiveBrowser.readEntryBytes(archive, entryPath, MAX_ARCHIVE_BYTES) else null
+                if (archive.isFile && archive.canRead()) {
+                    ArchiveBrowser.readEntryBytes(archive, entryPath, MAX_ARCHIVE_BYTES, ArchivePasswords.get(archive))
+                } else {
+                    null
+                }
+            } catch (_: PasswordException) {
+                locked = true
+                null
             } catch (_: Exception) {
                 null
             }
             ui.post {
                 if (isFinishing || isDestroyed) return@post
+                if (locked) {
+                    toast("This entry is locked with a password. Open it from the archive in the file explorer and type the password, then try again.")
+                    finish()
+                    return@post
+                }
                 if (bytes == null) {
                     toast("Entry is larger than ${MAX_ARCHIVE_BYTES / (1024 * 1024)} MB or could not be read. Extract it first to inspect.")
                     finish()

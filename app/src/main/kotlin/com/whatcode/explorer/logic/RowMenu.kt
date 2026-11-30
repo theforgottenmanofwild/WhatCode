@@ -28,7 +28,9 @@ object RowMenu {
         OPEN_VIEWER("open_viewer", "Open in large-file viewer", forFolders = false),
         HEX_VIEWER("hex", "Hex viewer", forFolders = false),
         BOOKMARK("bookmark", "Bookmark"),
-        COMPRESS("compress", "Compress to ZIP"),
+        COMPRESS_ZIP("compress_zip", "Compress to *.zip"),
+        COMPRESS_7Z("compress_7z", "Compress to *.7z"),
+        COMPRESS("compress", "Compress\u2026"),
         APK_INFO("apk_info", "APK info", forFolders = false, apkOnly = true),
         APK_INSTALL("apk_install", "Install", forFolders = false, apkOnly = true),
         BROWSE_CONTENTS("browse", "Browse contents", forFolders = false, archiveOnly = true),
@@ -36,7 +38,7 @@ object RowMenu {
         ;
 
         /** True when the action can be done on a selection of more than one thing. */
-        val forMany: Boolean get() = this == COPY || this == MOVE || this == DELETE || this == TRASH || this == SHARE || this == COMPRESS
+        val forMany: Boolean get() = this == COPY || this == MOVE || this == DELETE || this == TRASH || this == SHARE || this == COMPRESS_ZIP || this == COMPRESS_7Z || this == COMPRESS
     }
 
     /** One line of the menu's setting: an action and whether it shows. */
