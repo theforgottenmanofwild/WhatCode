@@ -37,6 +37,13 @@ Long-press **Run** and type the right command; it is remembered for the project.
 - **For a page of a folder**, check the file is saved and is inside the folder that is served (see [The web view](./02-web-view.md#opening-a-page-of-a-folder)).
 - **A blank page** often means a script failed: open **⋮ > Console**.
 
+## The console cannot run my line
+
+- **"Refused to evaluate a string as JavaScript"** or an `EvalError`: the page has a Content Security Policy that does not allow `unsafe-eval`, and a page like that forbids running text as code, which is what the console does. Run the line in a page without the policy, or add `'unsafe-eval'` to it while you test.
+- **A name is not defined**: the variable is inside a function or a module script, or the page was reloaded since you made it. The console sees what the page's top level sees.
+- **"waiting for the promise"** for a long time: the promise has not settled. After 30 seconds the console gives up on it and says so.
+- **"The page did not answer"** or **"was reloaded before the promise settled"**: the page was reloading or had no document yet. Wait for it to load and run the line again.
+
 ## The program keeps running after I leave
 
 That is on purpose: programs run in Termux and keep going while WhatCode is closed, as long as the terminal's sessions are kept (**Settings > Tools > Terminal > Sessions**). Tap **Run** again to stop it and start it fresh, press **Ctrl+C** in the Run tab, or close the tab with its **×**.

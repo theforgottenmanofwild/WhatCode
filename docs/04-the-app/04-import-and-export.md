@@ -10,7 +10,7 @@ Open **⋮ > Settings** and tap **Import and export** under **Backup**.
 
 - The **Appearance** choices: Light, Dark or System, the accent color, true black, the editor font, size, line height and margins, the current-line highlight, line numbers, whitespace marks, indent guides, the column ruler, syntax highlighting and every syntax color.
 - The **Typing** choices: closing brackets and quotes, smart indentation, closing, splitting and renaming tags, matching, the clipboard options, the indentation, word wrap, the extra keys, the status bar, pinch-to-zoom bounds and the hardware keyboard options.
-- The **Tabs** (with crash recovery, external file change checks, split view and HTML preview JavaScript), **Navigation** (with **Code folding**, hex color swatches and clickable links), **Text tools**, **Snippets** (with **Abbreviations** and where the cursor goes after one), **Completion**, **Multiple cursors** and **Autosave** choices.
+- The **Tabs** (with crash recovery, external file change checks, split view, HTML preview JavaScript and whether the web view console remembers the lines you type), **Navigation** (with **Code folding**, hex color swatches and clickable links), **Text tools**, **Snippets** (with **Abbreviations** and where the cursor goes after one), **Completion**, **Multiple cursors** and **Autosave** choices.
 - Your own snippets, from **Settings > Tools > Code editor > Snippets**. In the file they are a list, one entry for each snippet with its word, name, language and code. A snippet that fails a check (a word with a space, a language the app does not know, code that is too long) is ignored. A backup with no snippets in it leaves yours as they are.
 - The **Large files** choices: large file mode, the two sizes, what each turns off, the undo steps kept, the longest line, the wait after typing, the lines colored around the screen, and the large-file viewer options (when to open, word wrap, follow end, line-index chunk size and search cap).
 - The **key rows**, including the rows you set for single languages.
@@ -19,7 +19,7 @@ Open **⋮ > Settings** and tap **Import and export** under **Backup**.
 - The **Git** choices: how Pull brings commits in, the lines of context and whether whitespace is ignored in a diff, the diff layout, and the change bars in the editor. Git's own global settings, such as your name and e-mail, are stored in `.gitconfig`.
 - Whether the app checks for updates by itself.
 
-It does not hold your files, your folder, your open tabs, the folder the explorer showed last, or anything about the last update check.
+It does not hold your files, the lines typed in the web view console, your folder, your open tabs, the folder the explorer showed last, or anything about the last update check.
 
 ## Exporting
 

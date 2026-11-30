@@ -39,6 +39,7 @@ Open **⋮ > Settings** and tap **Code editor** under **Tools**, then **Tabs**. 
 - **Check for external file changes** checks when returning to a tab whether the file changed on disk, and offers to reload or keep your buffer.
 - **Split view on wide screens** lets you open a second tab side by side (read-only) on screens 600 dp or wider.
 - **JavaScript in HTML preview** is off by default for safety; turn it on to allow scripts in HTML previews.
+- **Remember web view console lines** is off by default. Turned on, the lines you type in the [web view console](../03-running-code/02-web-view.md#the-console) are saved on the phone for the up and down arrows next time; turned off, they are erased. They are not part of a backup.
 - **Return to default** at the bottom of the page puts all of these back to their defaults. It asks you to confirm first.
 
 ## Good to know

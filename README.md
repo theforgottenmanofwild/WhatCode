@@ -4,6 +4,7 @@ A lightweight dev tool app for Android with a file explorer, a code editor and a
 
 - **File explorer**: browse your phone's folders; bookmarks, recent files, instant Trash with Undo, progress boxes with Hide, archives (zip, 7z, tar and more) you can make with levels, passwords and volumes and open with a password, extract that asks only when a name clashes, file templates, per-folder sorting, and customizable settings.
 - **Code editor**: tabs, split view, syntax highlighting for more than 30 languages, code folding, multi-cursor, word completion, language servers (errors, suggestions, hover, go to definition, format and rename), snippets, Emmet abbreviations (nesting, grouping, numbering, lorem, JSX, CSS shortcuts), encoding switcher, crash recovery, diff view, live Markdown/HTML/SVG preview, and customizable key rows.
+- **Run and web view**: run a file or project and see its page in a built-in web view, with a console that shows the page's messages and runs JavaScript you type, results that open when tapped, and a history of your lines.
 - **Terminal**: a built-in Alpine Linux terminal right inside WhatCode (downloaded on first use, no Termux required), as a screen and as a quick panel under the editor, with tabs and a native emulator (colors, mouse, full-screen programs). Termux remains available as an optional backend in Settings.
 - **Git**: a sidebar panel and screens for the opened folder, powered by a built-in native Git engine (Eclipse JGit) that works immediately with no external setup: stage, commit, amend, push, pull and fetch, a commit graph, branches, stashes, tags, remotes, the reflog, blame, diffs you can stage by hunk (lines under each other or side by side), a conflict resolver, and change bars in the editor.
 - **Termux files**: a read-only look at the files and folders inside Termux, as a screen of its own, opened over the same local connection as the terminal.
@@ -108,6 +109,7 @@ app/src/main/kotlin/com/whatcode/
     DocumentIo.kt        reads and writes the opened documents by address
     StorageAccess.kt     the access to all files: whether it is given, and the settings page for it
     SessionStore.kt      remembers the open files for the next start
+  run/                 Run and the web view: what to run, the page server, the web view screen, and the console (the script sent into the page, results as rows that open, the log and the history of typed lines; plain logic is unit tested)
   terminal/            the terminal: the emulator (plain logic, unit tested), its view, tabs and quick panel, the built-in Alpine Linux setup (BuiltinEnv, TarExtractor), the optional Termux bridge, the server connection and the messages of its file view (plain logic, unit tested)
   git/                 Git: the built-in Eclipse JGit backend (NativeGitBackend), the client, the parsers, diffs, hunk patches, conflicts and the commit graph (plain logic, unit tested), the diff, conflict and Git screens, and the editor's change bars
   termuxfiles/         the Termux files screen and the rules behind it (paths, what a file's bytes are; plain logic, unit tested)

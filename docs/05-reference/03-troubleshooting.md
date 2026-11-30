@@ -70,6 +70,10 @@ Shells are kept for the time set in **Settings > Tools > Terminal > Sessions** (
 
 Programs that open a desktop window of their own (Tkinter, Qt, GTK) are not shown. Programs that show a web page are: see [The web view](../03-running-code/02-web-view.md#programs-that-serve-a-page).
 
+### The web view console says it cannot run my line
+
+A page with a Content Security Policy that forbids `unsafe-eval` does not let the console run text as code, and a name inside a function or a module is out of its reach. See [The console cannot run my line](../03-running-code/05-run-troubleshooting.md#the-console-cannot-run-my-line).
+
 ## Language servers
 
 ### Language servers do not connect
