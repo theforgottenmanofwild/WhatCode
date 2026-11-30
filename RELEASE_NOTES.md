@@ -30,6 +30,11 @@
 - Archives split into volumes of 10 MB up to 4 GB ([`261c773`](https://github.com/theforgottenmanofwild/WhatCode/commit/261c77323b6ae48693c07f02a6eda1dc37270bea))
 - A **Password** box when a locked archive is browsed, opened or extracted ([`c68a9a0`](https://github.com/theforgottenmanofwild/WhatCode/commit/c68a9a023c82133cac0c8633d575d86c72c805b4))
 - Browsing and extracting 7z, RAR 4, tar, cpio, ar, arj, single squeezed files and split archives ([`261c773`](https://github.com/theforgottenmanofwild/WhatCode/commit/261c77323b6ae48693c07f02a6eda1dc37270bea))
+- **Language servers**: connect the editor to a language server on another computer from **Settings > Language servers**, with a switch and a `host:port` address for each language and a **Test connection** button ([`0bf7d9e`](https://github.com/theforgottenmanofwild/WhatCode/commit/0bf7d9e1263ac39c95a1183ff524946c3d2c968d), [`0488893`](https://github.com/theforgottenmanofwild/WhatCode/commit/04888930ec517ec2eaa543277f48ee68fee4ea5a))
+- Errors and warnings from a server marked with wavy lines in the text, and **⋮ > Problems** to list them and jump to one ([`0bf7d9e`](https://github.com/theforgottenmanofwild/WhatCode/commit/0bf7d9e1263ac39c95a1183ff524946c3d2c968d))
+- A server's suggestions in the completion list, ahead of the words from your files ([`0bf7d9e`](https://github.com/theforgottenmanofwild/WhatCode/commit/0bf7d9e1263ac39c95a1183ff524946c3d2c968d))
+- **Go to definition**, **Show information**, **Format document** and **Rename symbol** in the **⋮** menu, for a language whose server is connected; rename also changes the other open files ([`0bf7d9e`](https://github.com/theforgottenmanofwild/WhatCode/commit/0bf7d9e1263ac39c95a1183ff524946c3d2c968d))
+- The **Language servers** choices are part of **Import and export** ([`0bf7d9e`](https://github.com/theforgottenmanofwild/WhatCode/commit/0bf7d9e1263ac39c95a1183ff524946c3d2c968d))
 
 ## 🚀 Improved
 
