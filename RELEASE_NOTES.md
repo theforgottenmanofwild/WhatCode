@@ -23,6 +23,13 @@
 - A conflict resolver that settles each block with ours, theirs or both ([`2e39127`](https://github.com/theforgottenmanofwild/WhatCode/commit/2e39127f60d8aeec881745539f3360df99bdd593))
 - Change bars beside the line numbers, and **Compare with HEAD** in the **⋮** menu ([`2e39127`](https://github.com/theforgottenmanofwild/WhatCode/commit/2e39127f60d8aeec881745539f3360df99bdd593))
 - Git choices are part of **Import and export** ([`2e39127`](https://github.com/theforgottenmanofwild/WhatCode/commit/2e39127f60d8aeec881745539f3360df99bdd593))
+- The **Create archive** box: format, level, password, volumes, delete sources, one archive each ([`c68a9a0`](https://github.com/theforgottenmanofwild/WhatCode/commit/c68a9a023c82133cac0c8633d575d86c72c805b4), [`597d902`](https://github.com/theforgottenmanofwild/WhatCode/commit/597d9025074fce1ac1d44641c76423fe6ac0d465))
+- **Compress to** `*.zip`, **Compress to** `*.7z` and **Compress…** in a row's menu ([`c68a9a0`](https://github.com/theforgottenmanofwild/WhatCode/commit/c68a9a023c82133cac0c8633d575d86c72c805b4))
+- Making 7z, tar, tar.gz, tar.bz2, tar.xz, tar.lz4 and tar.zstd archives ([`261c773`](https://github.com/theforgottenmanofwild/WhatCode/commit/261c77323b6ae48693c07f02a6eda1dc37270bea))
+- Zip passwords with ZipCrypto, AES-128 or AES-256, and 7z passwords ([`261c773`](https://github.com/theforgottenmanofwild/WhatCode/commit/261c77323b6ae48693c07f02a6eda1dc37270bea))
+- Archives split into volumes of 10 MB up to 4 GB ([`261c773`](https://github.com/theforgottenmanofwild/WhatCode/commit/261c77323b6ae48693c07f02a6eda1dc37270bea))
+- A **Password** box when a locked archive is browsed, opened or extracted ([`c68a9a0`](https://github.com/theforgottenmanofwild/WhatCode/commit/c68a9a023c82133cac0c8633d575d86c72c805b4))
+- Browsing and extracting 7z, RAR 4, tar, cpio, ar, arj, single squeezed files and split archives ([`261c773`](https://github.com/theforgottenmanofwild/WhatCode/commit/261c77323b6ae48693c07f02a6eda1dc37270bea))
 
 ## 🚀 Improved
 
@@ -30,7 +37,7 @@
 
 ## ⚙️ Changed
 
-
+- **Compress to ZIP** in a row's menu is now three entries, and opens the **Create archive** box ([`c68a9a0`](https://github.com/theforgottenmanofwild/WhatCode/commit/c68a9a023c82133cac0c8633d575d86c72c805b4))
 
 ## 🧩 Bug fixes
 
@@ -49,3 +56,4 @@
 - Bundled `wcterm` binaries in `jniLibs` (`libwcterm.so`) for direct in-app execution on Android 10+ (`targetSdk = 35`)
 - Added `BuiltinEnv` and `TarExtractor` for on-demand Alpine minirootfs provisioning, plus Eclipse JGit (`NativeGitBackend`) for in-process Git operations
 - The terminal server is version 3 and serves git as well as the shells and the file view ([`2e39127`](https://github.com/theforgottenmanofwild/WhatCode/commit/2e39127f60d8aeec881745539f3360df99bdd593))
+- Archive support uses Commons Compress, XZ for Java, zip4j, zstd-jni and junrar, with tests for every format and level ([`261c773`](https://github.com/theforgottenmanofwild/WhatCode/commit/261c77323b6ae48693c07f02a6eda1dc37270bea))
