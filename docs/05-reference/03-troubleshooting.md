@@ -34,7 +34,11 @@ A locked zip, 7z or RAR asks for its password when you browse, open an entry or 
 
 ### Tab does not insert a tab, or expands a word
 
-After a snippet word or an HTML or CSS abbreviation, **TAB** puts the code in instead of indenting. To turn that off, switch off **Expand with Tab** in **Settings > Tools > Code editor > Snippets**. See [Snippets](../01-basics/02-using-the-editor.md#snippets).
+After a snippet word or an Emmet abbreviation, **TAB** puts the code in instead of indenting. To turn that off, switch off **Expand with Tab** (snippets) or **Abbreviations** (Emmet) in **Settings > Tools > Code editor > Snippets**. See [Snippets](../01-basics/02-using-the-editor.md#snippets) and [Emmet abbreviations](../02-editing/08-emmet.md).
+
+### An abbreviation does not expand
+
+Press **Tab** right after the abbreviation, with nothing selected and no letter after the cursor. HTML only takes tag names HTML has, so a made-up word is left alone. In a `.js` or `.ts` file nothing expands; rename the file to `.jsx` or `.tsx` for JSX, and there it expands only where a tag can start (at the start of a line, or after `(`, `>`, `=` or `return`). In CSS the abbreviation must start a declaration inside `{ }`. If a hint shows above the cursor but **Tab** indents, check that **Abbreviations** is on. If you want **Tab** to jump between the empty attributes of what was written, choose **In the first empty place** under **Abbreviations**; the cursor otherwise ends at the end.
 
 ### The extra keys are gone
 

@@ -3,7 +3,7 @@
 A lightweight dev tool app for Android with a file explorer, a code editor and a terminal, written in Kotlin.
 
 - **File explorer**: browse your phone's folders; bookmarks, recent files, instant Trash with Undo, progress boxes with Hide, archives (zip, 7z, tar and more) you can make with levels, passwords and volumes and open with a password, extract that asks only when a name clashes, file templates, per-folder sorting, and customizable settings.
-- **Code editor**: tabs, split view, syntax highlighting for more than 30 languages, code folding, multi-cursor, word completion, language servers (errors, suggestions, hover, go to definition, format and rename), snippets, encoding switcher, crash recovery, diff view, live Markdown/HTML/SVG preview, and customizable key rows.
+- **Code editor**: tabs, split view, syntax highlighting for more than 30 languages, code folding, multi-cursor, word completion, language servers (errors, suggestions, hover, go to definition, format and rename), snippets, Emmet abbreviations (nesting, grouping, numbering, lorem, JSX, CSS shortcuts), encoding switcher, crash recovery, diff view, live Markdown/HTML/SVG preview, and customizable key rows.
 - **Terminal**: a built-in Alpine Linux terminal right inside WhatCode (downloaded on first use, no Termux required), as a screen and as a quick panel under the editor, with tabs and a native emulator (colors, mouse, full-screen programs). Termux remains available as an optional backend in Settings.
 - **Git**: a sidebar panel and screens for the opened folder, powered by a built-in native Git engine (Eclipse JGit) that works immediately with no external setup: stage, commit, amend, push, pull and fetch, a commit graph, branches, stashes, tags, remotes, the reflog, blame, diffs you can stage by hunk (lines under each other or side by side), a conflict resolver, and change bars in the editor.
 - **Termux files**: a read-only look at the files and folders inside Termux, as a screen of its own, opened over the same local connection as the terminal.
@@ -55,8 +55,8 @@ app/src/main/kotlin/com/whatcode/
     TextToolRunner.kt    the Text tools menu, and running a tool on the editor
     JsonFormat.kt        formatting and minifying JSON, token by token (plain logic, unit tested)
     snippets/            snippets: the built-in ones, reading a body's tab stops, finding the word before the
-                         cursor, the person's own snippets and their file, HTML and CSS abbreviations (plain
-                         logic, unit tested), and the
+                         cursor, the person's own snippets and their file, Emmet abbreviations for HTML, XML,
+                         JSX and CSS (plain logic, unit tested), the hint above the cursor, and the
                          Tab and Snip key handling in the editor
     multi/               several cursors: the rules for editing in many places at once (plain logic, unit tested)
                          and the cursors' drawing and keys in the editor

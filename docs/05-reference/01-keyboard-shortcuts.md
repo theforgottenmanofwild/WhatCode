@@ -28,7 +28,7 @@ See [Tabs](../02-editing/06-tabs.md) and [Autosave](../02-editing/05-autosave.md
 | **Ctrl+Enter** | Open a new line below and move to it (**Ctrl+Shift+Enter** opens it above) |
 | **Ctrl+]** / **Ctrl+[** | Indent / outdent the line or selected lines |
 | **Ctrl+/** | Comment or uncomment the line or selected lines |
-| **Tab** / **Shift+Tab** | Indent / remove one level of indent; after a snippet word or an abbreviation, put the code in |
+| **Tab** / **Shift+Tab** | Indent / remove one level of indent; after a snippet word or an Emmet abbreviation, put the code in |
 | **Ctrl+U** / **Ctrl+Shift+U** | Upper case / lower case |
 | **Ctrl+R** / **Ctrl+Shift+R** | Sort lines A to Z / Z to A |
 | **Ctrl+I** | Swap the two characters round the cursor |

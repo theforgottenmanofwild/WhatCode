@@ -28,7 +28,7 @@ The sections are:
 | Section | What it holds |
 | --- | --- |
 | **Basics** | Installing, the editor screen, the file explorer, APK files, the terminal, the files inside Termux and Git. |
-| **Editing** | The key rows, find and replace, files and folders, languages, autosave, tabs and language servers. |
+| **Editing** | The key rows, find and replace, files and folders, languages, autosave, tabs, language servers and Emmet. |
 | **Running code** | Run, the web view, project tools, installing languages and what to do when a run fails. |
 | **The app** | Release channels, updating, appearance, import and export, explorer settings and large files. |
 | **Reference** | Keyboard shortcuts, permissions and privacy, and troubleshooting, for looking things up. |
