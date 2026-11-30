@@ -80,6 +80,8 @@ dependencies {
     // (Apache Commons Net).
     implementation("com.github.mwiede:jsch:2.28.8")
     implementation("commons-net:commons-net:3.13.0")
+    // Ed25519 keys and signatures on phones whose own security provider does not have them.
+    implementation("org.bouncycastle:bcprov-jdk18on:1.80.2")
     // Unit tests in app/src/test (./gradlew test).
     testImplementation("junit:junit:4.13.2")
 }
