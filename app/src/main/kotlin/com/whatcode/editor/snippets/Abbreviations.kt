@@ -1,8 +1,9 @@
 package com.whatcode.editor.snippets
 
 /**
- * Finding an HTML or CSS abbreviation (see [HtmlAbbreviation] and [CssAbbreviation]) right before the cursor, for Tab
- * to expand. Plain logic, no Android.
+ * Finding an Emmet abbreviation (see [HtmlAbbreviation] and [CssAbbreviation]) right before the cursor, for Tab to
+ * expand: in HTML, XML and SVG anywhere, in .jsx and .tsx files only where markup can start (see [jsxPosition]), and
+ * in CSS, SCSS and Less where a declaration can start. Plain logic, no Android.
  */
 object Abbreviations {
 
@@ -14,21 +15,34 @@ object Abbreviations {
 
     /** The languages abbreviations work in. */
     fun isHtml(langName: String) = langName == "HTML"
+    fun isXml(langName: String) = langName == "XML" || langName == "SVG"
+    private fun isScript(langName: String) = langName == "JavaScript" || langName == "TypeScript"
+
+    /** True for a file name whose JavaScript or TypeScript holds JSX. */
+    fun isJsxFile(fileName: String): Boolean {
+        val n = fileName.lowercase()
+        return n.endsWith(".jsx") || n.endsWith(".tsx")
+    }
     fun isCss(langName: String) = langName == "CSS" || langName == "SCSS" || langName == "Less"
 
-    /** The abbreviation before the cursor in a file of the language [langName], or null. Nothing may be selected. */
-    fun trigger(t: CharSequence, selStart: Int, selEnd: Int, langName: String): Hit? {
+    /**
+     * The abbreviation before the cursor in a file of the language [langName], or null. Nothing may be selected.
+     * [jsxFile] says the JavaScript or TypeScript file is a .jsx or .tsx one; in any other script nothing expands.
+     */
+    fun trigger(t: CharSequence, selStart: Int, selEnd: Int, langName: String, jsxFile: Boolean = false): Hit? {
         if (selStart != selEnd || selStart <= 0 || selStart > t.length) return null
         // The abbreviation must end at the cursor: the next character is not part of a word.
         if (selStart < t.length && (t[selStart].isLetterOrDigit() || t[selStart] == '_')) return null
         return when {
-            isHtml(langName) -> html(t, selStart)
+            isHtml(langName) -> markup(t, selStart, HtmlAbbreviation.Syntax.HTML)
+            isXml(langName) -> markup(t, selStart, HtmlAbbreviation.Syntax.XML)
+            jsxFile && isScript(langName) -> markup(t, selStart, HtmlAbbreviation.Syntax.JSX)
             isCss(langName) -> css(t, selStart)
             else -> null
         }
     }
 
-    private fun html(t: CharSequence, cursor: Int): Hit? {
+    private fun markup(t: CharSequence, cursor: Int, syntax: HtmlAbbreviation.Syntax): Hit? {
         // Back over the abbreviation. White space only ends it outside {text} and [attributes].
         var start = cursor
         var braces = 0
@@ -63,8 +77,22 @@ object Abbreviations {
             }
         }
         if (abbr.isEmpty() || insideTag(t, start)) return null
-        val body = HtmlAbbreviation.expand(abbr) ?: return null
+        if (syntax == HtmlAbbreviation.Syntax.JSX && !jsxPosition(t, start)) return null
+        val body = HtmlAbbreviation.expand(abbr, syntax) ?: return null
         return Hit(start, body)
+    }
+
+    /**
+     * True if markup can start at [pos] in a script: at the start of a line, or after `(`, `>`, `=`, `?`, `:`, `&`,
+     * `|` or the word `return`. So `i` in `for (let i = 0; i` is a variable, and `i` after `return ` is a tag.
+     */
+    private fun jsxPosition(t: CharSequence, pos: Int): Boolean {
+        var i = pos - 1
+        while (i >= 0 && (t[i] == ' ' || t[i] == '\t')) i--
+        if (i < 0 || t[i] == '\n' || t[i] == '\r') return true
+        if (t[i] in "(>=?:&|") return true
+        return i >= 5 && t.subSequence(i - 5, i + 1).toString() == "return" &&
+            (i == 5 || !(t[i - 6].isLetterOrDigit() || t[i - 6] == '_'))
     }
 
     /** True if [pos] is inside a tag, such as between the attributes of `<a href="x" |`. */
@@ -85,7 +113,7 @@ object Abbreviations {
         var start = cursor
         while (start > 0 && start > cursor - 40) {
             val c = t[start - 1]
-            if (c.isLetterOrDigit() || c == '-' || c == '.' || c == '#') start-- else break
+            if (c.isLetterOrDigit() || c == '-' || c == '.' || c == '#' || c == ':') start-- else break
         }
         if (start == cursor) return null
         // Only where a declaration can start: after the indentation, a { or a ;

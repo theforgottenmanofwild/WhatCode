@@ -143,6 +143,9 @@ class CodeEditText(context: Context) : EditText(context) {
 
     /** See [EditorSettings.abbreviations]: Tab after an HTML or CSS abbreviation expands it. */
     var abbreviationsOn = EditorSettings.DEFAULT_ABBREVIATIONS
+
+    /** True when the open file is a .jsx or .tsx one, where Tab expands abbreviations into JSX. */
+    var jsxFile = false
     internal val snippetSession = SnippetSession(this)
 
     // Made when first used, because the platform can call the overrides below while the view is still being built.

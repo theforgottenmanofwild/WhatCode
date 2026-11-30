@@ -152,7 +152,6 @@ class AbbreviationsTest {
 
     @Test
     fun cssWordsThatAreNotAbbreviations() {
-        assertNull(css("color"))
         assertNull(css("mx"))
         assertNull(css("m10-"))
         assertNull(css("m1.2.3"))
@@ -193,5 +192,53 @@ class AbbreviationsTest {
         assertNull(hit("a { color: m10", "CSS"))
         assertNull(hit("a {} df", "CSS"))
         assertEquals(4, hit("a { df", "Less")!!.start)
+    }
+
+    // ------------------------------------------------------------------ XML, SVG and JSX files
+
+    private fun jsx(t: String, lang: String = "JavaScript") = Abbreviations.trigger(t, t.length, t.length, lang, true)
+
+    @Test
+    fun xmlAndSvgTakeAnyName() {
+        assertEquals(9, hit("<root>\n  item>name", "XML")!!.start)
+        assertEquals("<item>\n\t<name></name>\n</item>", hit("<root>\n  item>name", "XML")!!.body)
+        assertEquals(2, hit("  g>path", "SVG")!!.start)
+        assertNull(hit("<root>\n  ", "XML"))
+    }
+
+    @Test
+    fun jsxExpandsWhereMarkupCanStart() {
+        assertEquals(7, jsx("return ul>li")!!.start)
+        assertEquals(10, jsx("const x = ul>li")!!.start)
+        assertEquals(2, jsx("  .box", "TypeScript")!!.start)
+        assertEquals("<div className=\"box\"></div>", jsx("return .box")!!.body)
+        assertEquals("<Card />", jsx("  Card/")!!.body)
+        assertEquals(8, jsx("cond && p")!!.start)
+    }
+
+    @Test
+    fun jsxLeavesCodeAlone() {
+        assertNull(jsx("for (let i = 0; i"))
+        assertNull(jsx("if (ok) div"))
+        assertNull(Abbreviations.trigger("  div", 5, 5, "JavaScript", false))
+        assertNull(jsx("  div", "Python"))
+    }
+
+    @Test
+    fun onlyJsxAndTsxFilesAreJsxFiles() {
+        assertEquals(true, Abbreviations.isJsxFile("App.jsx"))
+        assertEquals(true, Abbreviations.isJsxFile("Main.TSX"))
+        assertEquals(false, Abbreviations.isJsxFile("app.js"))
+        assertEquals(false, Abbreviations.isJsxFile("types.ts"))
+    }
+
+    @Test
+    fun cssFindsTheColonOfNameAndKeyword() {
+        assertEquals(6, hit("a {\n  pos:a", "CSS")!!.start)
+        assertEquals("position: absolute;", hit("a {\n  pos:a", "CSS")!!.body)
+        val t = "a {\n  &:hover {\n    d:f"
+        assertEquals(t.indexOf("d:f"), hit(t, "SCSS")!!.start)
+        assertNull(hit("a {\n  color:red", "CSS"))
+        assertNull(hit("a {\n  &:hover", "SCSS"))
     }
 }

@@ -21,11 +21,11 @@ internal object SnippetRunner {
     }
 
     /**
-     * Tab after an HTML or CSS abbreviation: puts what it stands for in its place. Returns false if there is none
+     * Tab after an Emmet abbreviation: puts what it stands for in its place. Returns false if there is none
      * before the cursor, so Tab can do its usual work.
      */
     fun expandAbbreviation(editor: CodeEditText): Boolean {
-        val hit = Abbreviations.trigger(editor.text, editor.selectionStart, editor.selectionEnd, editor.lang.name) ?: return false
+        val hit = Abbreviations.trigger(editor.text, editor.selectionStart, editor.selectionEnd, editor.lang.name, editor.jsxFile) ?: return false
         insert(editor, Snippet("", "", hit.body), hit.start, editor.selectionStart)
         return true
     }

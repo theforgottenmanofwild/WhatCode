@@ -73,6 +73,7 @@ import com.whatcode.files.Workspace
 import com.whatcode.files.reason
 import com.whatcode.keys.KeyActions
 import com.whatcode.editor.TextTool
+import com.whatcode.editor.snippets.Abbreviations
 import com.whatcode.editor.snippets.SnippetSource
 import com.whatcode.editor.snippets.UserSnippets
 import com.whatcode.editor.TextToolRunner
@@ -226,7 +227,10 @@ class MainActivity : Activity() {
     private var lang: Lang = Highlighter.languageFor(fileName)
         set(v) {
             field = v
-            if (::editor.isInitialized) editor.lang = v
+            if (::editor.isInitialized) {
+                editor.lang = v
+                editor.jsxFile = Abbreviations.isJsxFile(fileName)
+            }
             if (::keyBar.isInitialized) keyBar.setLanguage(v)
         }
 
