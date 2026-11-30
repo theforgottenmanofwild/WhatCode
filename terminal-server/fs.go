@@ -13,10 +13,10 @@ import (
 	"syscall"
 )
 
-// The file view: a read-only look at the files the Termux user can reach, over a WebSocket of its own (/fs). The app
+// The file view: the files the Termux user can reach, over a WebSocket of its own (/fs). The app
 // sends one JSON request per message, {"id":1,"op":"list","path":"/some/folder"}, and gets one JSON answer with the
-// same id, {"id":1,"ok":true,...} or {"id":1,"ok":false,"code":"denied","error":"..."}. Nothing here writes, renames
-// or deletes anything.
+// same id, {"id":1,"ok":true,...} or {"id":1,"ok":false,"code":"denied","error":"..."}. Listing and reading change
+// nothing; the requests that do are in fsedit.go.
 
 const (
 	maxListEntries = 20000
@@ -53,6 +53,18 @@ type fsRequest struct {
 	Path   string `json:"path"`
 	Offset int64  `json:"offset"`
 	Length int64  `json:"length"`
+
+	// Used by the requests that change things (see fsedit.go).
+	Data     string `json:"data"`
+	Dest     string `json:"dest"`
+	Clash    string `json:"clash"`
+	Mode     string `json:"mode"`
+	Dir      bool   `json:"dir"`
+	Truncate bool   `json:"truncate"`
+	Upload   string `json:"upload"`
+	Commit   bool   `json:"commit"`
+	Expect   int64  `json:"expect"`
+	Item     string `json:"item"`
 }
 
 type fsEntry struct {
@@ -289,6 +301,28 @@ func (c fsConfig) answer(raw []byte) []byte {
 		out, bad = c.stat(req.Path)
 	case "read":
 		out, bad = c.read(req.Path, req.Offset, req.Length)
+	case "write":
+		out, bad = c.write(req)
+	case "abort":
+		out, bad = c.abort(req.Path, req.Upload)
+	case "create":
+		out, bad = c.create(req.Path, req.Dir)
+	case "move":
+		out, bad = c.move(req.Path, req.Dest, parseClash(req.Clash))
+	case "copy":
+		out, bad = c.copy(req.Path, req.Dest, parseClash(req.Clash))
+	case "delete":
+		out, bad = c.remove(req.Path)
+	case "chmod":
+		out, bad = c.chmod(req.Path, req.Mode)
+	case "trash":
+		out, bad = c.trash(req.Path)
+	case "trashlist":
+		out = c.trashList()
+	case "restore":
+		out, bad = c.restore(req.Item, req.Dest, parseClash(req.Clash))
+	case "trashdelete":
+		out, bad = c.trashDelete(req.Item)
 	default:
 		bad = &fsFailure{"bad", "Unknown request"}
 	}
