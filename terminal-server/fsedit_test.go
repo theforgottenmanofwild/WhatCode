@@ -539,3 +539,16 @@ func TestSavingThroughALinkChangesTheFileAndKeepsTheLink(t *testing.T) {
 		t.Fatalf("the file holds %q", got)
 	}
 }
+
+func TestReplacingAFolderWithSomethingInsideItIsRefused(t *testing.T) {
+	c, home := editConfig(t)
+	deep := filepath.Join(home, "x", "a", "a")
+	mustWrite(t, deep, "keep", 0o600)
+	_, bad := c.move(deep, filepath.Join(home, "x", "a"), clashReplace)
+	wantCode(t, bad, "inside")
+	_, bad = c.copy(deep, filepath.Join(home, "x", "a"), clashReplace)
+	wantCode(t, bad, "inside")
+	if got := readText(t, deep); got != "keep" {
+		t.Fatalf("the file holds %q", got)
+	}
+}

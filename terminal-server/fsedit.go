@@ -87,6 +87,10 @@ func (c fsConfig) target(dest string, how clash, source string) (string, *fsFail
 		if c.protected(dest) {
 			return "", &fsFailure{"protected", "This place cannot be replaced"}
 		}
+		// Clearing away a folder that holds what is being put there would delete it too.
+		if source != "" && inside(source, dest) {
+			return "", &fsFailure{"inside", "A folder cannot be replaced by something inside it"}
+		}
 		if err := os.RemoveAll(dest); err != nil {
 			return "", failure(err)
 		}
