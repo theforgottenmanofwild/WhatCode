@@ -22,6 +22,8 @@ import android.widget.Toast
 import com.whatcode.explorer.ExplorerSettings
 import com.whatcode.explorer.FileIcons
 import com.whatcode.explorer.askName
+import com.whatcode.explorer.askNewFile
+import com.whatcode.explorer.logic.FileTemplates
 import com.whatcode.explorer.logic.ExplorerFormat
 import com.whatcode.explorer.logic.ExplorerSort
 import com.whatcode.explorer.logic.RowMenu
@@ -720,8 +722,21 @@ internal class TermuxFilesScreen(
 
     private fun make(dir: Boolean) {
         val folder = path
-        askName(activity, font, if (dir) "New folder" else "New file", "", "Create") { name ->
-            one<String>({ client.create(TermuxPaths.child(folder, name), dir, it) }) {}
+        if (dir) {
+            askName(activity, font, "New folder", "", "Create") { name ->
+                one<String>({ client.create(TermuxPaths.child(folder, name), true, it) }) {}
+            }
+            return
+        }
+        askNewFile(activity, font, palette) { name, template ->
+            one<String>({ client.create(TermuxPaths.child(folder, name), false, it) }) { created ->
+                // The file exists now; the template's text goes in as a normal save. A shell script is made runnable.
+                val body = FileTemplates.render(template.id, TermuxPaths.nameOf(created))
+                if (body.isNotEmpty()) {
+                    one<FsSaved>({ client.save(created, body.toByteArray(Charsets.UTF_8), 0, AtomicBoolean(false), it) }) {}
+                }
+                if (template.id == "shell") one<String>({ client.chmod(created, "755", it) }) {}
+            }
         }
     }
 

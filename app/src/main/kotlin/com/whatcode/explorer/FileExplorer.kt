@@ -43,7 +43,6 @@ import com.whatcode.explorer.logic.ExplorerTrash
 import com.whatcode.explorer.logic.FileTemplates
 import com.whatcode.explorer.logic.RowMenu
 import com.whatcode.files.FileOpException
-import com.whatcode.files.FileNames
 import com.whatcode.files.FileOps
 import com.whatcode.files.JobProgress
 import com.whatcode.files.JobSpeed
@@ -909,70 +908,14 @@ class FileExplorer(
 
     /** New file: picks a template and name and creates the file in the folder showing. Called by the add button. */
     fun newFile() {
-        val templates = FileTemplates.ALL
-        var chosenIdx = 0
-        val input = EditText(activity).apply {
-            hint = templates[0].defaultName
-            typeface = font
-            setSingleLine()
-            inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS
+        askNewFile(activity, font, palette) { name, tpl ->
+            work({
+                val created = FileOps.createFile(File(path), name)
+                val body = FileTemplates.render(tpl.id, created.name)
+                if (body.isNotEmpty()) created.writeText(body, Charsets.UTF_8)
+                created
+            })
         }
-        val tplBtn = TextView(activity).apply {
-            text = "Template: ${templates[0].label}  \u25BE"
-            textSize = 13f
-            setTextColor(palette.accent)
-            setPadding(dp(4), dp(8), dp(4), dp(8))
-        }
-        tplBtn.setOnClickListener {
-            val labels = templates.map { it.label }.toTypedArray()
-            AppTheme.dialogBuilder(activity)
-                .setTitle("Choose template")
-                .setItems(labels) { _, which ->
-                    chosenIdx = which
-                    val tpl = templates[which]
-                    tplBtn.text = "Template: ${tpl.label}  \u25BE"
-                    if (input.text.isNullOrBlank() || templates.any { it.defaultName == input.text.toString().trim() }) {
-                        input.setText(tpl.defaultName)
-                        val dot = tpl.defaultName.lastIndexOf('.')
-                        input.setSelection(0, if (dot > 0) dot else tpl.defaultName.length)
-                    }
-                    input.hint = tpl.defaultName
-                }
-                .show().also { AppTheme.styleDialog(it, activity) }
-        }
-        val box = LinearLayout(activity).apply {
-            orientation = LinearLayout.VERTICAL
-            setPadding(dp(20), dp(8), dp(20), 0)
-            addView(tplBtn)
-            addView(input, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
-        }
-        val dialog = AppTheme.dialogBuilder(activity)
-            .setTitle("New file")
-            .setView(box)
-            .setPositiveButton("Create", null)
-            .setNegativeButton("Cancel", null)
-            .create()
-        dialog.window?.setSoftInputMode(android.view.WindowManager.LayoutParams.SOFT_INPUT_STATE_VISIBLE)
-        dialog.show()
-        AppTheme.styleDialog(dialog, activity)
-        dialog.getButton(android.app.AlertDialog.BUTTON_POSITIVE).setOnClickListener {
-            val raw = input.text.toString().trim()
-            val tpl = templates[chosenIdx]
-            val name = raw.ifEmpty { if (tpl.id != "empty") tpl.defaultName else "" }
-            val problem = FileNames.problem(name)
-            if (problem != null) {
-                input.error = problem
-            } else {
-                dialog.dismiss()
-                work({
-                    val created = FileOps.createFile(File(path), name)
-                    val body = FileTemplates.render(tpl.id, created.name)
-                    if (body.isNotEmpty()) created.writeText(body, Charsets.UTF_8)
-                    created
-                })
-            }
-        }
-        input.requestFocus()
     }
 
     /** New folder: asks for a name and makes a folder in the folder showing. Called by the add button. */
