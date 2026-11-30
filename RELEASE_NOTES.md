@@ -35,6 +35,11 @@
 - A server's suggestions in the completion list, ahead of the words from your files ([`0bf7d9e`](https://github.com/theforgottenmanofwild/WhatCode/commit/0bf7d9e1263ac39c95a1183ff524946c3d2c968d))
 - **Go to definition**, **Show information**, **Format document** and **Rename symbol** in the **⋮** menu, for a language whose server is connected; rename also changes the other open files ([`0bf7d9e`](https://github.com/theforgottenmanofwild/WhatCode/commit/0bf7d9e1263ac39c95a1183ff524946c3d2c968d))
 - The **Language servers** choices are part of **Import and export** ([`0bf7d9e`](https://github.com/theforgottenmanofwild/WhatCode/commit/0bf7d9e1263ac39c95a1183ff524946c3d2c968d))
+- **Emmet abbreviations**: press **Tab** after `ul>li.item$*3`, `div#main>p{Hello}` or `(header>nav)+main` to write the markup, with nesting, siblings, climbing, groups, multiplying, numbering, ids, classes, attributes, text, lorem and short names such as `a:link` and `input:c` ([`bf06acd`](https://github.com/theforgottenmanofwild/WhatCode/commit/bf06acd49e7eb30c63c760bf0af798507e6324bc), [`57f8f25`](https://github.com/theforgottenmanofwild/WhatCode/commit/57f8f25216281f1cb2925bbc0932a95c2727d994))
+- Emmet in XML, SVG, JSX and TSX files, and CSS shortcuts like `pos:a`, `jc:sb` and properties written in part, in CSS, SCSS and Less ([`30ce13e`](https://github.com/theforgottenmanofwild/WhatCode/commit/30ce13ed79491504926a3031193cae6b6ef1e3e3))
+- A small hint above the cursor that shows what **Tab** would write ([`c0b066b`](https://github.com/theforgottenmanofwild/WhatCode/commit/c0b066b102c5a113347150b72872513aee6375c9))
+- A **Snippets** setting for where the cursor goes after an abbreviation expands: the end, or the first empty attribute or element with **Tab** moving on ([`0434cf9`](https://github.com/theforgottenmanofwild/WhatCode/commit/0434cf9595253cbfed8916e1ee07bda2d260741a))
+- The Emmet choices are part of **Import and export** ([`0434cf9`](https://github.com/theforgottenmanofwild/WhatCode/commit/0434cf9595253cbfed8916e1ee07bda2d260741a), [`57f8f25`](https://github.com/theforgottenmanofwild/WhatCode/commit/57f8f25216281f1cb2925bbc0932a95c2727d994))
 
 ## 🚀 Improved
 
