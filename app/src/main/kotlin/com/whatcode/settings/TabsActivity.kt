@@ -58,7 +58,18 @@ class TabsActivity : SettingsPage("Tabs") {
             "Run JavaScript in HTML preview", settings.previewJavascript,
             note = "Off by default for safety. Turn on only when previewing HTML files you trust.",
         ) { settings.previewJavascript = it }
+        switchRow(
+            "Remember web view console lines", settings.consoleHistory,
+            note = "Keeps the lines you type in the web view console, so the up and down arrows bring them back next time. " +
+                "Off by default, because a line can hold a password or a token. Turning it off erases them. They are not part of a backup.",
+        ) {
+            settings.consoleHistory = it
+            if (!it) com.whatcode.run.ConsoleHistoryStore(this).clear()
+        }
 
-        defaultsSection("Open files in tabs and reopen the last files?", "Tabs returned to default") { settings.resetTabs() }
+        defaultsSection("Open files in tabs and reopen the last files?", "Tabs returned to default") {
+            settings.resetTabs()
+            com.whatcode.run.ConsoleHistoryStore(this).clear()
+        }
     }
 }

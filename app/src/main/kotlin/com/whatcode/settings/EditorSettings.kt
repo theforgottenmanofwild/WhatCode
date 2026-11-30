@@ -294,6 +294,11 @@ class EditorSettings(context: Context) {
         get() = prefs.getBoolean("preview_javascript", DEFAULT_PREVIEW_JS)
         set(v) = prefs.edit().putBoolean("preview_javascript", v).apply()
 
+    /** Keeps the lines typed in the web view console for next time (off by default: a line can hold a password). */
+    var consoleHistory: Boolean
+        get() = prefs.getBoolean("console_history", DEFAULT_CONSOLE_HISTORY)
+        set(v) = prefs.edit().putBoolean("console_history", v).apply()
+
     /** Enables side-by-side split view on wide screens. */
     var splitView: Boolean
         get() = prefs.getBoolean("split_view", DEFAULT_SPLIT_VIEW)
@@ -344,7 +349,7 @@ class EditorSettings(context: Context) {
     /** Puts the choices of the Tabs page back to its default. */
     fun resetTabs() {
         prefs.edit().remove("open_in_tabs").remove("reopen_last")
-            .remove("crash_recovery").remove("watch_external_changes").remove("split_view").remove("preview_javascript").apply()
+            .remove("crash_recovery").remove("watch_external_changes").remove("split_view").remove("preview_javascript").remove("console_history").apply()
     }
 
     companion object {
@@ -416,6 +421,7 @@ class EditorSettings(context: Context) {
         const val DEFAULT_COLOR_SWATCHES = true
         const val DEFAULT_CLICKABLE_LINKS = true
         const val DEFAULT_PREVIEW_JS = false
+        const val DEFAULT_CONSOLE_HISTORY = false
         const val DEFAULT_SPLIT_VIEW = true
         const val DEFAULT_CRASH_RECOVERY = true
         const val DEFAULT_WATCH_EXTERNAL = true

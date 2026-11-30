@@ -176,7 +176,7 @@ object SettingsBackup {
         "unique_ignore_case", "snippets", "snippets_tab", "snippets_builtin",
         "abbreviations", "completion", "completion_other", "completion_enter", "multi_cursor", "multi_cursor_case",
         "multi_cursor_word", "multi_cursor_lines",
-        "pinch_zoom", "color_swatches", "clickable_links", "preview_javascript", "split_view", "crash_recovery", "watch_external_changes",
+        "pinch_zoom", "color_swatches", "clickable_links", "preview_javascript", "console_history", "split_view", "crash_recovery", "watch_external_changes",
     )
 
     private val SYNTAX_COLORS: Set<String> = buildSet {

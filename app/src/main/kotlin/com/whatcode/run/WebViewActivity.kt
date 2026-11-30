@@ -11,8 +11,19 @@ import android.graphics.Color
 import android.graphics.Typeface
 import android.net.Uri
 import android.os.Bundle
+import android.os.Handler
+import android.os.Looper
+import android.os.SystemClock
+import android.text.InputType
+import android.text.SpannableStringBuilder
+import android.text.Spanned
 import android.text.TextUtils
+import android.text.TextWatcher
+import android.text.Editable
+import android.text.style.ForegroundColorSpan
+import android.view.GestureDetector
 import android.view.Gravity
+import android.view.MotionEvent
 import android.view.View
 import android.view.ViewGroup
 import android.webkit.ConsoleMessage
@@ -22,6 +33,8 @@ import android.webkit.WebResourceError
 import android.webkit.WebResourceRequest
 import android.webkit.WebView
 import android.webkit.WebViewClient
+import android.view.inputmethod.EditorInfo
+import android.widget.EditText
 import android.widget.FrameLayout
 import android.widget.LinearLayout
 import android.widget.ProgressBar
@@ -31,15 +44,19 @@ import android.widget.Toast
 import com.whatcode.ui.AppTheme
 import com.whatcode.ui.Icon
 import com.whatcode.ui.Icons
+import com.whatcode.settings.EditorSettings
 import java.io.File
 import java.io.IOException
 import java.security.SecureRandom
+import kotlin.math.abs
 
 /**
  * The in-app web view that Run opens: a page of the open folder (served on this phone by a [StaticServer], so its own
  * styles, scripts and images load) or the address of a program running in the terminal (a dev server). JavaScript
  * and page storage are on, as in a browser. Pages on this phone stay here; links to other sites open in the browser.
- * The page's console messages are kept, and the top bar shows how many errors there were.
+ * The page's console messages are kept, and the top bar shows how many errors there were. The console also has an input
+ * line that runs what you type in the page ([ConsoleScript]) and shows the result as a row that opens when tapped
+ * ([ConsoleLog]); the lines typed can be gone through again with the arrows or a swipe ([ConsoleHistory]).
  */
 class WebViewActivity : Activity() {
 
@@ -59,13 +76,28 @@ class WebViewActivity : Activity() {
     private var startUrl = ""
     private var failed: String? = null
     private var errors = 0
-    private val log = StringBuilder()
+    private val consoleLog = ConsoleLog()
+    private lateinit var consoleInput: EditText
+    private lateinit var history: ConsoleHistory
+    private lateinit var historyStore: ConsoleHistoryStore
+    private var keepHistory = false
+    private val handler = Handler(Looper.getMainLooper())
+    private var lineCount = 0
+    private var settingInput = false
+    private var renderQueued = false
+
+    /** The rows now on screen and where each starts in the text, to find the row that a tap lands on. */
+    private var rowLines: List<ConsoleLog.Line> = emptyList()
+    private var rowStarts = IntArray(0)
 
     @SuppressLint("SetJavaScriptEnabled")
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         AppTheme.applyWindow(this)
         palette = AppTheme.palette(this)
+        keepHistory = EditorSettings(this).consoleHistory
+        historyStore = ConsoleHistoryStore(this)
+        history = if (keepHistory) historyStore.load() else ConsoleHistory()
 
         startUrl = intent.getStringExtra(EXTRA_URL) ?: startSite() ?: run {
             finish()
@@ -103,7 +135,7 @@ class WebViewActivity : Activity() {
         middle.addView(web, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
         middle.addView(buildErrorView(), FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
         root.addView(middle, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f))
-        root.addView(buildConsole(), LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(220)))
+        root.addView(buildConsole(), LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(270)))
 
         AppTheme.fitSystemBars(root)
         setContentView(root)
@@ -269,13 +301,33 @@ class WebViewActivity : Activity() {
         )
         head.addView(
             TextView(this).apply {
+                text = "Copy result"
+                setTextColor(palette.accent)
+                textSize = 13f
+                gravity = Gravity.CENTER
+                setPadding(dp(12), 0, dp(12), 0)
+                setOnClickListener {
+                    val text = consoleLog.lastResultText()
+                    if (text == null) {
+                        toast("No result to copy yet")
+                    } else {
+                        val cm = getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
+                        cm.setPrimaryClip(ClipData.newPlainText("Console result", text))
+                        toast("Result copied")
+                    }
+                }
+            },
+            LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, dp(36)),
+        )
+        head.addView(
+            TextView(this).apply {
                 text = "Clear"
                 setTextColor(palette.accent)
                 textSize = 13f
                 gravity = Gravity.CENTER
                 setPadding(dp(12), 0, dp(12), 0)
                 setOnClickListener {
-                    log.setLength(0)
+                    consoleLog.clear()
                     errors = 0
                     showLog()
                 }
@@ -291,9 +343,176 @@ class WebViewActivity : Activity() {
             setTextIsSelectable(true)
             setPadding(dp(12), dp(8), dp(12), dp(8))
         }
+        // A tap on a result opens or closes it. The touch is only watched, never taken, so selecting and copying work as before.
+        val taps = GestureDetector(this, object : GestureDetector.SimpleOnGestureListener() {
+            override fun onSingleTapUp(e: MotionEvent): Boolean = tapAt(e)
+        })
+        consoleText.setOnTouchListener { _, ev ->
+            taps.onTouchEvent(ev)
+            false
+        }
         consoleScroll = ScrollView(this).apply { addView(consoleText) }
         consoleBox.addView(consoleScroll, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f))
+        consoleBox.addView(buildInput(), LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
         return consoleBox
+    }
+
+    /** The line under the log: the arrows, the text field and Run. */
+    private fun buildInput(): View {
+        val bar = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            setBackgroundColor(palette.surface)
+            setPadding(dp(4), dp(2), dp(4), dp(2))
+        }
+        bar.addView(Icons.button(this, Icon.UP, "Earlier line", palette.muted) { recall(back = true) }, LinearLayout.LayoutParams(dp(36), dp(40)))
+        bar.addView(Icons.button(this, Icon.DOWN, "Later line", palette.muted) { recall(back = false) }, LinearLayout.LayoutParams(dp(36), dp(40)))
+        consoleInput = EditText(this).apply {
+            setTextColor(palette.text)
+            setHintTextColor(palette.muted)
+            hint = "Run JavaScript"
+            textSize = 13f
+            typeface = Typeface.MONOSPACE
+            inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS
+            imeOptions = EditorInfo.IME_ACTION_SEND or EditorInfo.IME_FLAG_NO_EXTRACT_UI
+            maxLines = 1
+            background = AppTheme.rounded(this@WebViewActivity, palette.background, 10f, palette.outline)
+            setPadding(dp(10), dp(6), dp(10), dp(6))
+            setOnEditorActionListener { _, action, _ ->
+                if (action == EditorInfo.IME_ACTION_SEND) {
+                    runInput()
+                    true
+                } else {
+                    false
+                }
+            }
+            // Editing a line that was brought back makes it a new line, so the next step starts from the newest again.
+            addTextChangedListener(object : TextWatcher {
+                override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) {}
+                override fun onTextChanged(s: CharSequence?, start: Int, before: Int, count: Int) {}
+                override fun afterTextChanged(s: Editable?) {
+                    if (!settingInput && history.browsing) history.stopBrowsing()
+                }
+            })
+        }
+        // A swipe up or down on the field does what the arrows do; the touch is only watched, so typing is unchanged.
+        val swipes = GestureDetector(this, object : GestureDetector.SimpleOnGestureListener() {
+            override fun onFling(e1: MotionEvent?, e2: MotionEvent, velocityX: Float, velocityY: Float): Boolean {
+                if (e1 == null) return false
+                val dy = e2.y - e1.y
+                val dx = e2.x - e1.x
+                if (abs(dy) < dp(28) || abs(dy) < 2 * abs(dx)) return false
+                recall(back = dy < 0)
+                return true
+            }
+        })
+        consoleInput.setOnTouchListener { _, ev ->
+            swipes.onTouchEvent(ev)
+            false
+        }
+        bar.addView(consoleInput, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f).apply { marginStart = dp(2); marginEnd = dp(4) })
+        bar.addView(
+            TextView(this).apply {
+                text = "Run"
+                setTextColor(palette.onAccent)
+                textSize = 13f
+                gravity = Gravity.CENTER
+                background = AppTheme.rounded(this@WebViewActivity, palette.accent, 10f)
+                setOnClickListener { runInput() }
+            },
+            LinearLayout.LayoutParams(dp(52), dp(36)),
+        )
+        return bar
+    }
+
+    // ------------------------------------------------------------------ typing a line
+
+    /** Brings back an earlier line ([back]) or a later one, as the up and down keys of a terminal do. */
+    private fun recall(back: Boolean) {
+        val line = if (back) history.previous(consoleInput.text.toString()) else history.next()
+        if (line != null) setInput(line)
+    }
+
+    private fun setInput(text: String) {
+        settingInput = true
+        consoleInput.setText(text)
+        consoleInput.setSelection(text.length)
+        settingInput = false
+    }
+
+    /** Runs the line in the page. A promise is asked about every [ConsoleScript.POLL_MS] until it settles. */
+    private fun runInput() {
+        val code = consoleInput.text.toString()
+        if (code.isBlank()) return
+        setInput("")
+        history.add(code)
+        if (keepHistory) historyStore.save(history)
+        consoleLog.addInput(code)
+        val id = ++lineCount
+        web.evaluateJavascript(ConsoleScript.start(id, code)) { raw -> answered(id, null, raw, SystemClock.uptimeMillis()) }
+        showLog()
+    }
+
+    /** What the page said for line [id]; [entry] is the place in the log kept for it once it is known to be waiting. */
+    private fun answered(id: Int, entry: Int?, raw: String?, since: Long) {
+        if (isDestroyed) return
+        when (val step = ConsoleScript.decode(raw)) {
+            is ConsoleScript.Step.Done -> if (entry == null) consoleLog.addResult(step.outcome) else consoleLog.settle(entry, step.outcome)
+            ConsoleScript.Step.Gone -> {
+                val outcome = ConsoleOutcome.error(
+                    "Error",
+                    if (entry == null) "The page did not answer." else "The page was reloaded before the promise settled.",
+                )
+                if (entry == null) consoleLog.addResult(outcome) else consoleLog.settle(entry, outcome)
+            }
+            ConsoleScript.Step.Pending -> {
+                val place = entry ?: consoleLog.addWaiting()
+                when {
+                    SystemClock.uptimeMillis() - since >= ConsoleScript.TIMEOUT_SECONDS * 1000L -> {
+                        web.evaluateJavascript(ConsoleScript.drop(id), null)
+                        consoleLog.settle(place, ConsoleOutcome.stillPending(ConsoleScript.TIMEOUT_SECONDS))
+                    }
+                    // Cleared in the meantime: nobody is waiting for it any more.
+                    !consoleLog.isWaiting(place) -> web.evaluateJavascript(ConsoleScript.drop(id), null)
+                    else -> handler.postDelayed({
+                        if (!isDestroyed) web.evaluateJavascript(ConsoleScript.poll(id)) { r -> answered(id, place, r, since) }
+                    }, ConsoleScript.POLL_MS)
+                }
+            }
+        }
+        showLog()
+    }
+
+    /** Opens or closes the result row that the tap [e] landed on. */
+    private fun tapAt(e: MotionEvent): Boolean {
+        val layout = consoleText.layout ?: return false
+        if (rowLines.isEmpty()) return false
+        val x = e.x - consoleText.totalPaddingLeft + consoleText.scrollX
+        val y = e.y - consoleText.totalPaddingTop + consoleText.scrollY
+        if (y < 0 || y > layout.height) return false
+        val offset = layout.getOffsetForHorizontal(layout.getLineForVertical(y.toInt()), x)
+        var i = java.util.Arrays.binarySearch(rowStarts, offset)
+        if (i < 0) i = -i - 2
+        val row = rowLines.getOrNull(i) ?: return false
+        if (!row.expandable || !consoleLog.toggle(row.entry, row.row)) return false
+        val keep = consoleScroll.scrollY
+        showLog(scroll = false)
+        consoleScroll.post { consoleScroll.scrollTo(0, keep) }
+        return true
+    }
+
+    private fun color(style: ConsoleLog.Style): Int? {
+        val light = palette.isLight
+        return when (style) {
+            ConsoleLog.Style.PLAIN, ConsoleLog.Style.CLASS -> null
+            ConsoleLog.Style.MUTED -> palette.muted
+            ConsoleLog.Style.INPUT, ConsoleLog.Style.KEY -> palette.accent
+            ConsoleLog.Style.ERROR -> if (light) 0xFFB3261E.toInt() else 0xFFFF8A80.toInt()
+            ConsoleLog.Style.STRING -> if (light) 0xFF1B7F3B.toInt() else 0xFF8FD18F.toInt()
+            ConsoleLog.Style.NUMBER -> if (light) 0xFF1558D6.toInt() else 0xFF82B1FF.toInt()
+            ConsoleLog.Style.KEYWORD -> if (light) 0xFF8E24AA.toInt() else 0xFFCE93D8.toInt()
+            ConsoleLog.Style.FUNCTION -> if (light) 0xFF9A5B00.toInt() else 0xFFFFCC80.toInt()
+        }
     }
 
     private fun showConsole(on: Boolean) {
@@ -301,11 +520,44 @@ class WebViewActivity : Activity() {
         if (on) showLog()
     }
 
-    private fun showLog() {
-        consoleText.text = if (log.isEmpty()) "Nothing logged yet." else log
-        consoleScroll.post { consoleScroll.fullScroll(View.FOCUS_DOWN) }
+    /** Shows the log again after a change. Many messages in a row are drawn together, not one by one ([scheduleLog]). */
+    private fun showLog(scroll: Boolean = true) {
+        renderQueued = false
+        handler.removeCallbacks(render)
+        if (consoleBox.visibility == View.VISIBLE) {
+            val lines = consoleLog.lines()
+            if (lines.isEmpty()) {
+                consoleText.text = "Nothing logged yet."
+                rowLines = emptyList()
+                rowStarts = IntArray(0)
+            } else {
+                val sb = SpannableStringBuilder()
+                val starts = IntArray(lines.size)
+                lines.forEachIndexed { i, line ->
+                    starts[i] = sb.length
+                    for (span in line.spans) {
+                        val from = sb.length
+                        sb.append(span.text)
+                        color(span.style)?.let { sb.setSpan(ForegroundColorSpan(it), from, sb.length, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE) }
+                    }
+                    sb.append('\n')
+                }
+                rowLines = lines
+                rowStarts = starts
+                consoleText.text = sb
+            }
+            if (scroll) consoleScroll.post { consoleScroll.fullScroll(View.FOCUS_DOWN) }
+        }
         errorBadge.text = "\u26A0 $errors"
         errorBadge.visibility = if (errors > 0) View.VISIBLE else View.GONE
+    }
+
+    private val render = Runnable { showLog() }
+
+    private fun scheduleLog() {
+        if (renderQueued) return
+        renderQueued = true
+        handler.postDelayed(render, 80)
     }
 
     private fun reload() {
@@ -381,9 +633,8 @@ class WebViewActivity : Activity() {
             }
             if (message.messageLevel() == ConsoleMessage.MessageLevel.ERROR) errors++
             val where = message.sourceId()?.substringAfterLast('/')?.takeIf { it.isNotEmpty() }?.let { "  ($it:${message.lineNumber()})" }.orEmpty()
-            if (log.length > MAX_LOG) log.delete(0, log.length - MAX_LOG / 2)
-            log.append(level).append(": ").append(message.message()).append(where).append('\n')
-            showLog()
+            consoleLog.addMessage(level, message.message(), where)
+            scheduleLog()
             return true
         }
     }
@@ -400,6 +651,7 @@ class WebViewActivity : Activity() {
     }
 
     override fun onDestroy() {
+        handler.removeCallbacksAndMessages(null)
         if (::web.isInitialized) web.destroy()
         server?.close()
         server = null
@@ -414,7 +666,6 @@ class WebViewActivity : Activity() {
         private const val EXTRA_ROOT = "root"
         private const val EXTRA_PATH = "path"
         private const val EXTRA_TITLE = "title"
-        private const val MAX_LOG = 200_000
 
         /** Opens the address of a program that serves on this phone. */
         fun openUrl(context: Context, url: String) {
