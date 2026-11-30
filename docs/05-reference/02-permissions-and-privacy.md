@@ -24,9 +24,10 @@ WhatCode also lets Android show whether Termux is installed, so the terminal's s
 
 - **GitHub, for updates.** The updater reads the newest release from `api.github.com` and downloads the APK from GitHub's servers. It sends no personal data and no identifier beyond what any web request includes, such as your IP address. See [Updating the app](../04-the-app/02-updating.md#privacy).
 - **GitHub, for Termux.** If you say **Yes** to downloading Termux, WhatCode looks up the latest release of Termux on GitHub and downloads the build for your phone's processor, and refuses a file whose checksum does not match.
+- **Language servers, only if you switch them on.** For a language you switch on in **Settings > Language servers**, the text of its open files and your edits are sent to the address you typed, over a plain TCP connection that is **not encrypted**. Nothing is sent for a language that is switched off. See [Language servers](../02-editing/07-language-servers.md).
 - **Web pages you run.** The [web view](../03-running-code/02-web-view.md) opens the pages of your folder and the dev servers of your phone. A page you wrote can, of course, load whatever you wrote it to load.
 
-Everything WhatCode itself sends uses `https`. Plain `http` is allowed only for addresses on the phone (`localhost` and `127.0.0.1`), which is what the web view needs for the pages Run serves and the dev servers you start. The app has no ads, no analytics and no tracking.
+Apart from language servers, everything WhatCode itself sends uses `https`. Plain `http` is allowed only for addresses on the phone (`localhost` and `127.0.0.1`), which is what the web view needs for the pages Run serves and the dev servers you start. The app has no ads, no analytics and no tracking.
 
 ## Turning things off
 

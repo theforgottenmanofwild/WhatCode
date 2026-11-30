@@ -66,6 +66,16 @@ Shells are kept for the time set in **Settings > Tools > Terminal > Sessions** (
 
 Programs that open a desktop window of their own (Tkinter, Qt, GTK) are not shown. Programs that show a web page are: see [The web view](../03-running-code/02-web-view.md#programs-that-serve-a-page).
 
+## Language servers
+
+### Language servers do not connect
+
+Open **Settings > Language servers**, switch the language on, check the `host:port` and tap **Test connection**; the page says why a connection failed. The phone and the computer must be on the same network or reach each other some other way, and the computer's firewall must let the port through. The address is the computer's address, not `localhost`, unless the server runs on the phone. A server that only speaks over stdin and stdout needs a tool such as `socat` to put it on a port. After a failure, **⋮ > Reconnect language server** tries again. See [Language servers](../02-editing/07-language-servers.md).
+
+### Errors or suggestions do not show
+
+The server marks and suggests only for the language it was started for, and only while the connection is up. Check that the file's language, shown in the status bar, is the one you switched on, and that **⋮** has entries such as **Go to definition**; if it has none, the connection is not ready. A text longer than 3,000,000 characters is not sent to a server.
+
 ## Problems with Git
 
 ### Git does not show changes for a folder

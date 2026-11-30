@@ -75,3 +75,5 @@ Each language has its own words and rules. A Kotlin file is read as Kotlin and a
 - A line longer than 20,000 characters is not colored at all, so a minified file stays quick. See [Large files](../04-the-app/06-large-files.md).
 - Files longer than 8,000,000 characters are shown without highlighting.
 - Files with the extension `txt`, or with no extension, are plain text.
+
+For errors, suggestions and go to definition from a server, see [Language servers](07-language-servers.md).

@@ -3,7 +3,7 @@
 A lightweight dev tool app for Android with a file explorer, a code editor and a terminal, written in Kotlin.
 
 - **File explorer**: browse your phone's folders; bookmarks, recent files, instant Trash with Undo, progress boxes with Hide, archives (zip, 7z, tar and more) you can make with levels, passwords and volumes and open with a password, extract that asks only when a name clashes, file templates, per-folder sorting, and customizable settings.
-- **Code editor**: tabs, split view, syntax highlighting for more than 30 languages, code folding, multi-cursor, word completion, snippets, encoding switcher, crash recovery, diff view, live Markdown/HTML/SVG preview, and customizable key rows.
+- **Code editor**: tabs, split view, syntax highlighting for more than 30 languages, code folding, multi-cursor, word completion, language servers (errors, suggestions, hover, go to definition, format and rename), snippets, encoding switcher, crash recovery, diff view, live Markdown/HTML/SVG preview, and customizable key rows.
 - **Terminal**: a built-in Alpine Linux terminal right inside WhatCode (downloaded on first use, no Termux required), as a screen and as a quick panel under the editor, with tabs and a native emulator (colors, mouse, full-screen programs). Termux remains available as an optional backend in Settings.
 - **Git**: a sidebar panel and screens for the opened folder, powered by a built-in native Git engine (Eclipse JGit) that works immediately with no external setup: stage, commit, amend, push, pull and fetch, a commit graph, branches, stashes, tags, remotes, the reflog, blame, diffs you can stage by hunk (lines under each other or side by side), a conflict resolver, and change bars in the editor.
 - **Termux files**: a read-only look at the files and folders inside Termux, as a screen of its own, opened over the same local connection as the terminal.
@@ -68,6 +68,7 @@ app/src/main/kotlin/com/whatcode/
     TrimWhitespace.kt    trims the ends of lines when saving, keeping every line ending (plain logic, unit tested)
     WhitespaceMarks.kt   which spaces and tabs get a mark (plain logic, unit tested)
     FindBar.kt           find and replace
+  lsp/                 language servers: the client for the protocol (JSON, messages, a plain TCP connection, the client and the manager that keeps one connection for each server), the saved switches and addresses, the problem marks, and the editor's side of it (LspEditor); plain logic is unit tested
   keys/                the extra keys above the keyboard
     KeyBar.kt            the key rows
     KeyEditor.kt         the saved key layout and the quick key dialogs
@@ -117,6 +118,7 @@ app/src/main/kotlin/com/whatcode/
     SettingsHubPage.kt   a settings page that lists other pages (the hub, File explorer)
     explorer/            Settings > Tools > File explorer and its pages (View, Sorting, Start and navigation, Taps, Safety, Row menu, APK)
     AppearanceActivity.kt, SyntaxColorsActivity.kt, TypingActivity.kt, NavigationActivity.kt, TabsActivity.kt, TextToolsActivity.kt, CompletionActivity.kt, MultiCursorActivity.kt, SnippetsActivity.kt (and SnippetEditDialog.kt), AutosaveActivity.kt, LargeFilesActivity.kt
+    LspActivity.kt       Settings > Tools > Language servers: a switch and an address for each language, and a Test button
     TerminalActivity.kt  Settings > Tools > Terminal, with TerminalSettings.kt (the saved choices, plain logic, unit tested)
     BackupActivity.kt    the Import and export page
     SettingsBackup.kt    what a settings backup holds and how it is read and checked (plain logic, unit tested)

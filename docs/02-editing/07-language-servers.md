@@ -1,0 +1,60 @@
+# Language servers
+
+A language server is a program that understands one programming language. When the editor is connected to one, you get errors and warnings marked in your text, suggestions that know the language, information about the name under the cursor, go to definition, format document and rename symbol. WhatCode does not run servers itself: it connects to servers that run on another computer, or in another app on a network you can reach.
+
+## Switching a language on
+
+1. Open **Settings** and tap **Language servers** (under **Tools**).
+2. Find the language in the list and switch it on. The list holds every language the editor colors, except plain text.
+3. Tap the address row and type where its server listens as `host:port`, for example `192.168.1.20:2087`. The port is a number from 1 to 65535.
+4. Tap **Test connection**. A server that answers shows **Connected** with what it can do. If it does not, the page says why.
+
+Each language has its own address, so you can use a different server for each one, or the same address for several languages. A language with its switch off is left alone: nothing is sent anywhere for its files.
+
+## A server that only speaks over stdin and stdout
+
+WhatCode connects over a plain TCP socket. Many servers talk through their standard input and output instead. A tool such as `socat` can put such a server on a port:
+
+```
+socat TCP-LISTEN:2087,reuseaddr,fork EXEC:"your-server --stdio"
+```
+
+Then use that computer's address and port 2087 in WhatCode.
+
+## The connection is not encrypted
+
+The text of the file is sent to the server as it is, and what the server answers comes back the same way. Use a network you trust, a VPN, or an SSH tunnel, and do not point a language at a server you do not trust. See [Permissions and privacy](../05-reference/02-permissions-and-privacy.md#what-goes-over-the-network).
+
+## What you get
+
+The editor connects the first time you show a file whose language is switched on. It tells the server about the file, sends your changes a moment after you stop typing, and tells it when you save. Files that are not on screen but still open in a tab stay known to the server, and a file is let go when its tab is closed. A text longer than 3,000,000 characters is not sent.
+
+### Errors and warnings
+
+What the server finds wrong is marked with a wavy line under the text: red for an error, and other colors for warnings, information and hints. The marks move as you type and are drawn again when the server sends its next answer. A problem that names no stretch of text is put on the word at that place. At most 1,000 problems are marked in a file, the most serious first.
+
+**⋮ > Problems** lists them with their line and column. Tap one to go there. The entry shows how many errors and warnings there are.
+
+### Suggestions
+
+While you type, the server's suggestions are put in the completion list ahead of the words found in your files. A character that the server names, such as `.`, brings the list up at once. See [Word completion](../01-basics/02-using-the-editor.md#word-completion) and its settings.
+
+### The ⋮ menu
+
+When the language of the file on screen has a server switched on and connected, the **⋮** menu holds the entries the server can do:
+
+- **Go to definition** opens the place where the name under the cursor is defined, in the same file or another one, and puts the cursor there. When there are several places you pick one. A file that is not open is opened for you, if it can be reached.
+- **Show information** shows what the server knows about the name under the cursor, such as its type or its documentation, after any problems at the cursor.
+- **Format document** lets the server tidy the whole file. Only the part that changes is replaced, so your folds and bookmarks stay and one **Undo** takes it back.
+- **Rename symbol** asks for a new name and changes every place the server finds, in one step. Places in other open files are changed too, and those files are marked as unsaved. Files that are not open are not changed, and the message says how many were left out; open them and rename again. If you type in the file while the server works, nothing is changed and you can try again.
+- **Reconnect language server** shows when the connection failed. The message about the failure is shown once.
+
+Format and rename are left out when the file is read-only. An entry the server cannot do is not shown.
+
+## Saving your choices
+
+The switches and addresses are part of [Import and export](../04-the-app/04-import-and-export.md), as the **Language servers** choices.
+
+## When it does not work
+
+See [Language servers do not connect](../05-reference/03-troubleshooting.md#language-servers-do-not-connect).
