@@ -139,7 +139,7 @@ object NativeGitBackend {
             GitResult.Failed(GitFailure("cancelled", "Cancelled."))
         } catch (e: Exception) {
             if (cancelled.get()) GitResult.Failed(GitFailure("cancelled", "Cancelled."))
-            else GitResult.Ok(GitOutput(1, "", e.message ?: "Git error"))
+            else GitResult.Ok(GitOutput(1, "", NativeMessages.explain(e.message ?: e.cause?.message)))
         }
     }
 
@@ -1309,10 +1309,29 @@ object NativeGitBackend {
         when {
             "--rebase" in args -> cmd.setRebase(true)
             "--ff-only" in args -> cmd.setFastForward(MergeCommand.FastForwardMode.FF_ONLY)
+            // The pull button says "merge" on purpose: do not let a rebase setting in the repository change that.
+            "--no-rebase" in args -> cmd.setRebase(false)
         }
         val res = cmd.call()
-        return if (res.isSuccessful) GitOutput(0, "Pull complete", "")
-        else GitOutput(1, "", res.mergeResult?.mergeStatus?.toString() ?: res.rebaseResult?.status?.toString() ?: "Pull failed")
+        if (res.isSuccessful) {
+            val upToDate = res.mergeResult?.mergeStatus == org.eclipse.jgit.api.MergeResult.MergeStatus.ALREADY_UP_TO_DATE
+            return GitOutput(0, if (upToDate) "Already up to date." else "Pull complete", "")
+        }
+        val merge = res.mergeResult
+        val rebase = res.rebaseResult
+        val words = when {
+            merge != null && merge.conflicts != null -> NativeMessages.mergeConflict(merge.conflicts.keys)
+            merge != null && merge.failingPaths != null -> NativeMessages.localChanges(merge.failingPaths.keys)
+            merge?.mergeStatus == org.eclipse.jgit.api.MergeResult.MergeStatus.NOT_SUPPORTED ->
+                "The branches have diverged, so this cannot be fast-forwarded. Pull with merge or rebase instead."
+            merge?.mergeStatus == org.eclipse.jgit.api.MergeResult.MergeStatus.ABORTED && "--ff-only" in args ->
+                "Not possible to fast-forward: the branches have diverged. Pull with merge or rebase instead."
+            rebase != null && !rebase.conflicts.isNullOrEmpty() -> NativeMessages.rebaseConflict(rebase.conflicts)
+            rebase != null && rebase.status == org.eclipse.jgit.api.RebaseResult.Status.UNCOMMITTED_CHANGES ->
+                "Cannot pull with rebase: you have changes that are not committed. Commit or stash them first."
+            else -> merge?.mergeStatus?.toString() ?: rebase?.status?.toString() ?: "Pull failed"
+        }
+        return GitOutput(1, "", words)
     }
 
     private fun cmdPush(
