@@ -508,14 +508,21 @@ internal class GitPanel(
             orientation = LinearLayout.HORIZONTAL
             setPadding(dp(14), dp(2), dp(14), dp(4))
         }
-        fun add(label: String, tap: () -> Unit, long: (() -> Unit)? = null) {
-            val b = GitUi.smallButton(activity, palette, label, false, tap)
+        // Each button stays on one line at the same height, so a count such as "Push ↑20" never wraps and gets cut off.
+        // A button that has something to do (commits to pull or to push) is filled with the accent colour.
+        fun add(label: String, primary: Boolean, tap: () -> Unit, long: (() -> Unit)? = null) {
+            val b = GitUi.smallButton(activity, palette, label, primary, tap).apply {
+                maxLines = 1
+                isSingleLine = true
+                textSize = 12.5f
+                setPadding(dp(4), 0, dp(4), 0)
+            }
             if (long != null) b.setOnLongClickListener { long(); true }
-            bar.addView(b, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f).apply { if (bar.childCount > 0) marginStart = dp(6) })
+            bar.addView(b, LinearLayout.LayoutParams(0, dp(40), 1f).apply { if (bar.childCount > 0) marginStart = dp(6) })
         }
-        add("Fetch", { actions.network("Fetching", GitCommands.fetch()) })
-        add(if (s.behind > 0) "Pull \u2193${s.behind}" else "Pull", { pull(actions, pullMode()) }, { pickPullMode(actions) })
-        add(if (s.ahead > 0) "Push \u2191${s.ahead}" else "Push", { push(r, s, actions, force = false) }, { pushMenu(r, s, actions) })
+        add("Fetch", false, { actions.network("Fetching", GitCommands.fetch()) })
+        add(if (s.behind > 0) "Pull \u2193${s.behind}" else "Pull", s.behind > 0, { pull(actions, pullMode()) }, { pickPullMode(actions) })
+        add(if (s.ahead > 0) "Push \u2191${s.ahead}" else "Push", s.ahead > 0 && s.behind == 0, { push(r, s, actions, force = false) }, { pushMenu(r, s, actions) })
         content.addView(bar)
     }
 
