@@ -52,6 +52,9 @@ class SettingsActivity : SettingsHubPage("Settings") {
             settingRow(SettingsGlyph.EXPLORER, "File explorer", "View, sorting, start folder and what taps do") {
                 startActivity(Intent(this, com.whatcode.settings.explorer.ExplorerSettingsActivity::class.java))
             },
+            settingRow(SettingsGlyph.LSP, "Language servers", "Errors, suggestions, hover, go to definition, format and rename from a server") {
+                startActivity(Intent(this, LspActivity::class.java))
+            },
             settingRow(SettingsGlyph.TERMINAL, "Terminal", "Termux, the server, sessions, look and keys") {
                 startActivity(Intent(this, TerminalActivity::class.java))
             },

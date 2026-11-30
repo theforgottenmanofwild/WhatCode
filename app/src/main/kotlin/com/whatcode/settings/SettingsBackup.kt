@@ -8,6 +8,7 @@ import com.whatcode.explorer.ExplorerSettings
 import com.whatcode.editor.SyntaxRole
 import com.whatcode.editor.snippets.SnippetFile
 import com.whatcode.keys.KeyLayout
+import com.whatcode.lsp.LspSettings
 import com.whatcode.ui.AccentColor
 import com.whatcode.ui.ThemeMode
 
@@ -273,6 +274,13 @@ object SettingsBackup {
             }
         },
         Section(SnippetFile.PREFS, "Your snippets") { key -> if (key == SnippetFile.KEY_USER) SnippetList else null },
+        Section(LspSettings.FILE, "Language servers") { key ->
+            when {
+                LspSettings.isOn(key) -> Kind.Flag
+                LspSettings.isAddressKey(key) -> Kind.Checked { it.isEmpty() || LspSettings.parse(it) != null }
+                else -> null
+            }
+        },
         Section(TerminalSettings.FILE, "Terminal") { key ->
             fun whole(range: IntRange) = Kind.Whole(range.first, range.last)
             when (key) {

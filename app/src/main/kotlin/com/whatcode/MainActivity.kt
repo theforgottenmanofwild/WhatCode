@@ -82,6 +82,9 @@ import com.whatcode.bigfile.LargeFileViewerActivity
 import com.whatcode.bigfile.Plan
 import com.whatcode.bigfile.ViewerOpen
 import com.whatcode.keys.KeyBar
+import com.whatcode.lsp.Lsp
+import com.whatcode.lsp.LspEditor
+import com.whatcode.lsp.RangeEdit
 import com.whatcode.settings.AutosaveSettings
 import com.whatcode.settings.AppearanceSettings
 import com.whatcode.settings.EditorSettings
@@ -102,6 +105,9 @@ class MainActivity : Activity() {
         const val REQ_OPEN = 1
         const val REQ_SAVE_AS = 2
         const val REQ_FOLDER = 3
+
+        /** The first number of the ⋮ menu entries that come from a language server. */
+        private const val LSP_MENU = 100
         private var pendingThemeSnapshot: Pair<List<Tab>, Int>? = null
 
         /** Which screen was showing when the screen is built again after a change of theme; see [explorerShowing]. */
@@ -128,6 +134,9 @@ class MainActivity : Activity() {
     private val syntaxScheme by lazy { SyntaxScheme.of(palette.isLight, palette.editor, appearance.syntaxOverrides(palette.isLight)) }
 
     private lateinit var editor: CodeEditText
+
+    /** The language servers of the editor; see [LspEditor]. */
+    private var lsp: LspEditor? = null
     private lateinit var colouring: EditorColouring
     private lateinit var titleView: TextView
     private lateinit var status: EditorStatus
@@ -388,6 +397,8 @@ class MainActivity : Activity() {
         updates.autoCheckIfAway()
         // Typing, keys and tabs may have been changed in Settings > Tools > Code editor.
         if (::keyBar.isInitialized) applySettings()
+        // The servers may have been switched on or off, or given another address, in Settings > Tools > Language servers.
+        lsp?.refresh(force = true)
         if (::terminalPane.isInitialized) resumeTerminal()
         // A commit or a checkout may have happened on a git screen or in the terminal.
         if (::editor.isInitialized) gitMarks.refresh()
@@ -562,6 +573,7 @@ class MainActivity : Activity() {
         handler.removeCallbacksAndMessages(null)
         jobCancelled?.set(true)
         busy?.end()
+        lsp?.shutdown()
         if (::terminalPane.isInitialized && TerminalHub.ui === terminalPane) TerminalHub.ui = null
         super.onDestroy()
         (getSystemService(Context.INPUT_SERVICE) as? InputManager)?.unregisterInputDeviceListener(deviceListener)
@@ -875,6 +887,7 @@ class MainActivity : Activity() {
 
                 override fun afterTextChanged(s: Editable?) {
                     editSerial++
+                    if (loading) lsp?.textReplaced() else lsp?.textChanged()
                     if (!loading && !readOnly && !modified) {
                         modified = true
                         refreshTitle()
@@ -896,6 +909,7 @@ class MainActivity : Activity() {
             })
         }
         colouring = EditorColouring(editor)
+        lsp = LspEditor(this, editor, handler, lspHost).also { editor.completion.remote = it }
         colouring.onLongLines = { long ->
             editor.longLines = long
             status.longLines = long
@@ -1087,13 +1101,7 @@ class MainActivity : Activity() {
 
     /** Opens a file of the opened folder by its path in Termux, at [line] (from 1; 0 leaves the cursor). */
     private fun openGitPath(path: String, line: Int): Boolean {
-        val id = workspace.rootId ?: return false
-        val root = runCatching { TerminalFolders.fromDocumentId(id) }.getOrNull()?.trimEnd('/') ?: return false
-        if (!path.startsWith("$root/")) return false
-        val rel = path.removePrefix(root)
-        // A volume's own root id ends with its colon ("primary:"): the path inside it follows without a slash.
-        val childId = if (id.endsWith(":")) id + rel.removePrefix("/") else id.trimEnd('/') + rel
-        val uri = workspace.uriFor(childId) ?: return false
+        val uri = workspaceUri(path) ?: return false
         val then = {
             showEditorScreen()
             if (line > 0) editor.post { editor.jumpTo(lineOffset(editor.text, line)) }
@@ -1110,6 +1118,17 @@ class MainActivity : Activity() {
         return true
     }
 
+    /** The address of the file at [path] when it is inside the opened folder, else null. */
+    private fun workspaceUri(path: String): Uri? {
+        val id = workspace.rootId ?: return null
+        val root = runCatching { TerminalFolders.fromDocumentId(id) }.getOrNull()?.trimEnd('/') ?: return null
+        if (!path.startsWith("$root/")) return null
+        val rel = path.removePrefix(root)
+        // A volume's own root id ends with its colon ("primary:"): the path inside it follows without a slash.
+        val childId = if (id.endsWith(":")) id + rel.removePrefix("/") else id.trimEnd('/') + rel
+        return workspace.uriFor(childId)
+    }
+
     /** Where line [line] (from 1) of [text] begins, or the end of the text when it has fewer lines. */
     private fun lineOffset(text: CharSequence, line: Int): Int {
         var at = 0
@@ -1119,6 +1138,73 @@ class MainActivity : Activity() {
             at = next + 1
         }
         return at
+    }
+
+    // ------------------------------------------------------------------ language servers
+
+    /** The address a file in tab [t] has for a language server, or null for a text that has no file. */
+    private fun lspUriOf(t: Tab): String? {
+        val u = uriOf(t) ?: return null
+        val path = pathOf(u)
+        return if (path != null) Lsp.fileUri(path) else Lsp.documentUri(u.toString(), nameOf(t))
+    }
+
+    /** What [LspEditor] asks of this screen. */
+    private val lspHost = object : LspEditor.Host {
+        override fun showing(): LspEditor.Ident? {
+            val t = tabs.getOrNull(activeTab) ?: return null
+            val uri = lspUriOf(t) ?: return null
+            return LspEditor.Ident(uri, lang.name)
+        }
+
+        override fun openFiles(): Set<String> = tabs.mapNotNull { lspUriOf(it) }.toSet()
+
+        override fun open(uri: String, line: Int, character: Int): Boolean = openLspPlace(uri, line, character)
+
+        override fun editTab(uri: String, edits: List<RangeEdit>): Boolean = editOtherTab(uri, edits)
+
+        override fun readOnly(): Boolean = this@MainActivity.readOnly
+
+        override fun indent(): Pair<Int, Boolean> {
+            val unit = editor.indentUnitNow()
+            return if (unit.startsWith("\t")) editorSettings.tabWidth to false else unit.length.coerceIn(1, 16) to true
+        }
+    }
+
+    /** Shows the file [uri] a language server named, with the cursor at [line] and [character] (from 0). */
+    private fun openLspPlace(uri: String, line: Int, character: Int): Boolean {
+        val then = {
+            showEditorScreen()
+            editor.post { editor.jumpTo(Lsp.offset(editor.text, line, character)) }
+            Unit
+        }
+        val open = tabs.indices.firstOrNull { lspUriOf(tabs[it]) == uri }
+        if (open != null) {
+            if (open != activeTab) switchTo(open)
+            then()
+            return true
+        }
+        val path = Lsp.pathOf(uri) ?: return false
+        val target = workspaceUri(path) ?: File(path).takeIf { it.isFile && it.canRead() }?.let { Uri.fromFile(it) } ?: return false
+        openUri(target, then)
+        return true
+    }
+
+    /** Makes [edits] in the open file [uri] when it is not the one on screen (a rename that reached it). */
+    private fun editOtherTab(uri: String, edits: List<RangeEdit>): Boolean {
+        val i = tabs.indices.firstOrNull { it != activeTab && lspUriOf(tabs[it]) == uri } ?: return false
+        val t = tabs[i]
+        if (t.readOnly) return false
+        val spans = Lsp.resolve(t.text, edits)
+        t.text = Lsp.applyEdits(t.text, edits)
+        // The bookmarks and folds move with the text, from the end of the file back so the places stay right.
+        t.navigation?.let { nav -> for ((from, to, with) in spans.asReversed()) nav.edited(from, to - from, with.length) }
+        t.history = null // its steps describe the text as it was
+        t.selStart = t.selStart.coerceIn(0, t.text.length)
+        t.selEnd = t.selEnd.coerceIn(0, t.text.length)
+        t.modified = true
+        refreshTabs()
+        return true
     }
 
     /** The change bars of the editor, and what stands behind them. */
@@ -1563,7 +1649,14 @@ class MainActivity : Activity() {
         popup.menu.add(0, 11, 13, "Open in large-file viewer")
         popup.menu.add(0, 9, 14, "Edit keys")
         popup.menu.add(0, 10, 15, if (updates.needsAttention()) "Settings ●" else "Settings")
+        // What the language server of this file offers: go to definition, information, format, rename, problems.
+        val lspEntries = lsp?.menuEntries().orEmpty()
+        lspEntries.forEachIndexed { i, entry -> popup.menu.add(0, LSP_MENU + i, 10, entry.title) }
         popup.setOnMenuItemClickListener { item ->
+            if (item.itemId >= LSP_MENU) {
+                lspEntries.getOrNull(item.itemId - LSP_MENU)?.run?.invoke()
+                return@setOnMenuItemClickListener true
+            }
             when (item.itemId) {
                 1 -> newFile()
                 2 -> openPicker()
@@ -1608,6 +1701,8 @@ class MainActivity : Activity() {
         handler.postDelayed(highlightTask, 50)
         // The file on screen, or what is saved of it, is different: read what git has of it again.
         if (::editor.isInitialized) gitMarks.refresh()
+        // The language server of the file on screen, and the files it has open.
+        lsp?.refresh()
     }
 
     private fun toast(msg: String) = Toast.makeText(this, msg, Toast.LENGTH_SHORT).show()
@@ -1757,6 +1852,7 @@ class MainActivity : Activity() {
             // The showing tab stays; only the bar changes.
             activeTab = kept
             refreshTabs()
+            lsp?.refresh()
             guard("session") { saveSession() }
         } else {
             showTab(minOf(activeTab, tabs.size - 1))
@@ -1775,7 +1871,8 @@ class MainActivity : Activity() {
     private fun writeTabText(t: Tab, u: Uri, byHand: Boolean = false): Boolean = try {
         val text = if (trimsOnSave(t.name, byHand)) TrimWhitespace.trim(t.text) else t.text
         TextFile.writeWithEncoding(documents.openForWrite(u), text, t.encoding)
-        if (text != t.text) {
+        val trimmed = text != t.text
+        if (trimmed) {
             t.text = text
             t.history = null // its steps describe the text as it was
         }
@@ -1783,6 +1880,7 @@ class MainActivity : Activity() {
         val stamp = stampFor(u)
         t.diskModified = stamp.first
         t.diskSize = stamp.second
+        lspUriOf(t)?.let { lsp?.savedOther(it, text, trimmed) }
         true
     } catch (e: Exception) {
         toast("Save failed: ${reason(e)}")
@@ -2166,6 +2264,7 @@ class MainActivity : Activity() {
                 diskSize = stamp.second
                 saveRecoveryJournal()
                 refreshAll()
+                lsp?.saved()
                 toast("Saved")
             }
         }.start()
@@ -2244,6 +2343,7 @@ class MainActivity : Activity() {
                         diskSize = stamp.second
                         saveRecoveryJournal()
                         refreshAll()
+                        lsp?.saved()
                     }
                     else -> scheduleAutosave() // typed meanwhile: what was written is already behind
                 }
@@ -2285,6 +2385,7 @@ class MainActivity : Activity() {
             diskSize = stamp.second
             saveRecoveryJournal()
             refreshAll()
+            lsp?.saved()
             if (!quiet) toast("Saved")
             true
         } catch (e: Exception) {

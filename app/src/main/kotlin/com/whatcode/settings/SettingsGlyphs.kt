@@ -8,7 +8,7 @@ import android.graphics.Typeface
 import android.view.View
 
 /** The small pictures shown at the start of each row on the Settings screen. */
-enum class SettingsGlyph { APPEARANCE, KEYS, TYPING, TABS, AUTOSAVE, BACKUP, UPDATE, ABOUT, EXPLORER, VIEW, SORT, START, TAPS, SAFETY, ROW_MENU, APK, LARGE_FILES, NAVIGATION, TEXT_TOOLS, SNIPPETS, COMPLETION, MULTI_CURSOR, TERMINAL, CODE_EDITOR }
+enum class SettingsGlyph { APPEARANCE, KEYS, TYPING, TABS, AUTOSAVE, BACKUP, UPDATE, ABOUT, EXPLORER, VIEW, SORT, START, TAPS, SAFETY, ROW_MENU, APK, LARGE_FILES, NAVIGATION, TEXT_TOOLS, SNIPPETS, COMPLETION, MULTI_CURSOR, TERMINAL, CODE_EDITOR, LSP }
 
 /** A rounded tile with one [SettingsGlyph] drawn in [tint] on top of it. */
 class SettingsGlyphView(
@@ -91,6 +91,14 @@ class SettingsGlyphView(
                 canvas.drawLine(cx + 4f * d, cy - 5f * d, cx + 9f * d, cy, paint)
                 canvas.drawLine(cx + 9f * d, cy, cx + 4f * d, cy + 5f * d, paint)
                 canvas.drawLine(cx + 1.5f * d, cy - 6f * d, cx - 1.5f * d, cy + 6f * d, paint)
+            }
+            SettingsGlyph.LSP -> {
+                // Two nodes joined by a line: the editor and a server.
+                paint.style = Paint.Style.STROKE
+                canvas.drawLine(cx - 4f * d, cy, cx + 4f * d, cy, paint)
+                canvas.drawCircle(cx - 7f * d, cy, 3f * d, paint)
+                canvas.drawCircle(cx + 7f * d, cy, 3f * d, paint)
+                canvas.drawLine(cx, cy - 6f * d, cx, cy + 6f * d, paint)
             }
             SettingsGlyph.BACKUP -> {
                 // Two arrows going opposite ways: one out, one in.

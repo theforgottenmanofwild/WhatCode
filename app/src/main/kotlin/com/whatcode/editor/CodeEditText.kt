@@ -31,6 +31,9 @@ import com.whatcode.editor.snippets.SnippetSource
 import com.whatcode.git.GitMark
 import com.whatcode.git.GitUi
 import com.whatcode.git.MarkKind
+import com.whatcode.lsp.Diagnostic
+import com.whatcode.lsp.ProblemMark
+import com.whatcode.lsp.Problems
 import com.whatcode.settings.EditorSettings
 
 /**
@@ -306,6 +309,7 @@ class CodeEditText(context: Context) : EditText(context) {
         }
         if (l != null && codeFolding && !longLines && navigation.folds.count > 0) drawFoldPills(canvas, l) else foldPills.clear()
         if (l != null) drawChanges(canvas, l)
+        if (l != null) drawProblems(canvas, l)
         if (l != null) drawBookmarks(canvas, l)
         if (l != null && !longLines && (colorSwatches || clickableLinks)) drawInlineDecorations(canvas, l)
         if (l != null) multiField?.draw(canvas, l)
@@ -1194,6 +1198,79 @@ class CodeEditText(context: Context) : EditText(context) {
         return false
     }
 
+    // ------------------------------------------------------------------ language server problems
+
+    /** The stretches of text a language server found fault with, in text order; each is underlined with a wavy line. */
+    var problemMarks: List<ProblemMark> = emptyList()
+        set(v) {
+            if (field.isNotEmpty() || v.isNotEmpty()) {
+                field = v
+                invalidate()
+            }
+        }
+
+    private val problemPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE }
+    private val problemClip = Rect()
+    private val problemPath = android.graphics.Path()
+
+    private fun problemColor(severity: Int): Int = when (severity) {
+        Diagnostic.ERROR -> 0xFFE5534B.toInt()
+        Diagnostic.WARNING -> 0xFFD9A441.toInt()
+        Diagnostic.INFO -> 0xFF4C9BE8.toInt()
+        else -> 0xFF8A8F98.toInt()
+    }
+
+    /** Draws a wavy line under each problem, on every screen row the problem covers. */
+    private fun drawProblems(canvas: android.graphics.Canvas, l: android.text.Layout) {
+        val marks = problemMarks
+        if (marks.isEmpty() || !canvas.getClipBounds(problemClip)) return
+        val t = text
+        if (t.isEmpty()) return
+        val firstRow = l.getLineForVertical((problemClip.top - totalPaddingTop).coerceAtLeast(0))
+        val lastRow = l.getLineForVertical((problemClip.bottom - totalPaddingTop).coerceAtLeast(0))
+        val from = l.getLineStart(firstRow).coerceIn(0, t.length)
+        val to = l.getLineEnd(lastRow).coerceIn(from, t.length)
+        val density = resources.displayMetrics.density
+        val amp = 1.5f * density
+        val step = 2.5f * density
+        problemPaint.strokeWidth = maxOf(1f, 1.1f * density)
+        canvas.save()
+        canvas.clipRect(scrollX + compoundPaddingLeft, scrollY, scrollX + width - compoundPaddingRight, scrollY + height)
+        for (m in marks) {
+            if (m.end <= from) continue
+            if (m.start >= to) break
+            val s = m.start.coerceIn(0, t.length)
+            val e = m.end.coerceIn(s, t.length)
+            if (e <= s) continue
+            problemPaint.color = problemColor(m.severity)
+            var row = maxOf(l.getLineForOffset(s), firstRow)
+            val endRow = minOf(l.getLineForOffset((e - 1).coerceAtLeast(s)), lastRow)
+            while (row <= endRow) {
+                val a = maxOf(s, l.getLineStart(row))
+                val b = minOf(e, l.getLineVisibleEnd(row))
+                if (b > a) {
+                    val x1 = maxOf(minOf(l.getPrimaryHorizontal(a), l.getPrimaryHorizontal(b)) + totalPaddingLeft, scrollX.toFloat())
+                    val x2 = minOf(maxOf(l.getPrimaryHorizontal(a), l.getPrimaryHorizontal(b)) + totalPaddingLeft, (scrollX + width).toFloat())
+                    if (x2 > x1) {
+                        val y = l.getLineBottom(row) + totalPaddingTop - amp - density
+                        problemPath.rewind()
+                        problemPath.moveTo(x1, y)
+                        var x = x1
+                        var up = true
+                        while (x < x2) {
+                            x = minOf(x + step, x2)
+                            problemPath.lineTo(x, if (up) y - amp else y + amp * 0.2f)
+                            up = !up
+                        }
+                        canvas.drawPath(problemPath, problemPaint)
+                    }
+                }
+                row++
+            }
+        }
+        canvas.restore()
+    }
+
     private val bookmarkPaint = android.graphics.Paint()
     private val bookmarkClip = android.graphics.Rect()
 
@@ -1312,6 +1389,7 @@ class CodeEditText(context: Context) : EditText(context) {
                 gutter.beforeChange(s, start, count)
                 if (navigation.folds.openTouched(start, start + count).isNotEmpty()) foldsNeedSync = true
                 foldRegions = FoldRegions.shifted(foldRegions, start, count, after)
+                if (problemMarks.isNotEmpty()) problemMarks = Problems.shift(problemMarks, start, count, after)
                 navigation.edited(start, count, after)
                 guideStepCache = 0
                 pendingRemoved = if (replaying) "" else s.subSequence(start, start + count).toString()
@@ -1328,7 +1406,10 @@ class CodeEditText(context: Context) : EditText(context) {
                 }
                 val letter = count == 1 && before == 0 && WordCompletion.isWordChar(s[start])
                 if (multiField?.active == true) completionField?.cancel()
-                else completion.changed(!renamingPartner && (letter || (count == 0 && before == 1)))
+                else completion.changed(
+                    !renamingPartner && (letter || (count == 0 && before == 1)),
+                    if (!renamingPartner && count == 1 && before == 0) s[start] else null,
+                )
                 val added = s.subSequence(start, start + count).toString()
                 if (renamingPartner) {
                     // The partner tag renamed along with the one being edited is one step with that edit.

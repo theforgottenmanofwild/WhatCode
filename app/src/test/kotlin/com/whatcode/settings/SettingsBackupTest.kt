@@ -259,13 +259,35 @@ class SettingsBackupTest {
     @Test
     fun everySectionNamesTheFileItIsSavedIn() {
         assertEquals(
-            listOf("appearance", "editor", "autosave", "large_files", "keys", "explorer_view", "explorer", "explorer_apk", "snippets", "terminal", "updates", "git"),
+            listOf("appearance", "editor", "autosave", "large_files", "keys", "explorer_view", "explorer", "explorer_apk", "snippets", "lsp", "terminal", "updates", "git"),
             SettingsBackup.SECTIONS.map { it.file },
         )
         assertNotNull(SettingsBackup.section("keys"))
         assertNotNull(SettingsBackup.section("explorer_apk"))
         assertNull(SettingsBackup.section("session"))
         assertNull(SettingsBackup.section("workspace"))
+    }
+
+    @Test
+    fun theLanguageServerChoicesAreBackedUp() {
+        val back = parsed(
+            """{ "lsp": { "kotlin.on": true, "kotlin.address": "192.168.1.20:2087", "python.on": false,
+                "python.address": "[::1]:2088", "cpp.address": "", "go.on": "yes", "go.address": "no port",
+                "java.address": "http://x:1", "rust.something": 1 } }""",
+        ).backup!!
+        val lsp = back.sections["lsp"]!!
+        assertEquals(true, lsp["kotlin.on"])
+        assertEquals("192.168.1.20:2087", lsp["kotlin.address"])
+        assertEquals(false, lsp["python.on"])
+        assertEquals("[::1]:2088", lsp["python.address"])
+        assertEquals("", lsp["cpp.address"])
+        // A switch that is not on or off, an address that is not host:port, and a name that is not a setting are left out.
+        assertEquals(5, back.count)
+        assertEquals(4, back.skipped)
+        assertFalse(lsp.containsKey("go.on"))
+        assertFalse(lsp.containsKey("go.address"))
+        assertFalse(lsp.containsKey("java.address"))
+        assertFalse(lsp.containsKey("rust.something"))
     }
 
     @Test
