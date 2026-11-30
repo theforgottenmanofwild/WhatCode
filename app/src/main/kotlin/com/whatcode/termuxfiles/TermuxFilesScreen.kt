@@ -731,7 +731,7 @@ internal class TermuxFilesScreen(
         askNewFile(activity, font, palette) { name, template ->
             one<String>({ client.create(TermuxPaths.child(folder, name), false, it) }) { created ->
                 // The file exists now; the template's text goes in as a normal save. A shell script is made runnable.
-                val body = FileTemplates.render(template.id, TermuxPaths.nameOf(created))
+                val body = FileTemplates.render(template.id, TermuxDocument.nameOf(created))
                 if (body.isNotEmpty()) {
                     one<FsSaved>({ client.save(created, body.toByteArray(Charsets.UTF_8), 0, AtomicBoolean(false), it) }) {}
                 }

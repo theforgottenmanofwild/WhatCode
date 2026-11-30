@@ -78,12 +78,4 @@ class TermuxPathsTest {
         assertEquals("caf", TermuxPaths.text(cut, complete = false))
         assertEquals("caf\u00E9", TermuxPaths.text("caf\u00E9".toByteArray(), complete = true))
     }
-
-    @Test
-    fun namesTheLastPartOfAPath() {
-        assertEquals("a.txt", TermuxPaths.nameOf("/data/home/a.txt"))
-        assertEquals("home", TermuxPaths.nameOf("/data/home/"))
-        assertEquals("a.txt", TermuxPaths.nameOf("a.txt"))
-        assertEquals("/", TermuxPaths.nameOf("/"))
-    }
 }

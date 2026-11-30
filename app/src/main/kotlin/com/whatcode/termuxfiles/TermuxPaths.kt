@@ -16,12 +16,6 @@ object TermuxPaths {
         return p.substringBeforeLast('/').ifEmpty { "/" }
     }
 
-    /** The last part of [path], the name of the file or folder (`/` for the top). */
-    fun nameOf(path: String): String {
-        val p = path.trimEnd('/')
-        return if (p.isEmpty()) "/" else p.substringAfterLast('/')
-    }
-
     /** The path of [name] inside the folder [dir]. */
     fun child(dir: String, name: String): String = if (dir.endsWith("/")) dir + name else "$dir/$name"
 
