@@ -25,6 +25,7 @@ import com.whatcode.bigfile.TextWindow
 import com.whatcode.editor.completion.CompletionController
 import com.whatcode.editor.completion.WordCompletion
 import com.whatcode.editor.multi.MultiCursor
+import com.whatcode.editor.snippets.AbbreviationHint
 import com.whatcode.editor.snippets.SnippetRunner
 import com.whatcode.editor.snippets.SnippetSession
 import com.whatcode.editor.snippets.SnippetSource
@@ -155,6 +156,12 @@ class CodeEditText(context: Context) : EditText(context) {
     internal val completion: CompletionController
         get() = completionField ?: CompletionController(this).also { completionField = it }
 
+    private var hintField: AbbreviationHint? = null
+
+    /** The hint above the cursor that shows what Tab would expand; it follows [abbreviationsOn]. Made when first used. */
+    private val abbreviationHint: AbbreviationHint
+        get() = hintField ?: AbbreviationHint(this).also { hintField = it }
+
     /** Asks for suggested words now (the Complete key and Ctrl+Space). */
     fun showCompletion() = completion.trigger()
 
@@ -172,6 +179,7 @@ class CodeEditText(context: Context) : EditText(context) {
             showSoftInputOnFocus = !v
             if (v) {
                 completionField?.cancel()
+                hintField?.cancel()
                 multiField?.clear()
             }
         }
@@ -1331,17 +1339,22 @@ class CodeEditText(context: Context) : EditText(context) {
 
     override fun onFocusChanged(focused: Boolean, direction: Int, previouslyFocusedRect: Rect?) {
         super.onFocusChanged(focused, direction, previouslyFocusedRect)
-        if (!focused) completionField?.cancel()
+        if (!focused) {
+            completionField?.cancel()
+            hintField?.cancel()
+        }
     }
 
     override fun onScrollChanged(horiz: Int, vert: Int, oldHoriz: Int, oldVert: Int) {
         super.onScrollChanged(horiz, vert, oldHoriz, oldVert)
         completionField?.scrolled()
+        if (hintField != null) abbreviationHint.scrolled()
     }
 
     override fun onDetachedFromWindow() {
         removeCallbacks(foldRefreshTask)
         completionField?.cancel()
+        hintField?.cancel()
         super.onDetachedFromWindow()
     }
 
@@ -1351,6 +1364,7 @@ class CodeEditText(context: Context) : EditText(context) {
         if (marking) refreshBracketMatch()
         multiField?.selectionMoved()
         completionField?.cursorMoved()
+        if (abbreviationsOn) abbreviationHint.changed() else hintField?.cancel()
         onCursorMoved?.invoke()
     }
 
@@ -1472,6 +1486,7 @@ class CodeEditText(context: Context) : EditText(context) {
     /** Replaces the whole text (opening or closing a file); this is not an undoable edit. */
     fun setTextNoHistory(s: CharSequence) {
         completionField?.cancel()
+        hintField?.cancel()
         removeCallbacks(foldRefreshTask)
         foldRegions = emptyList()
         foldPills.clear()

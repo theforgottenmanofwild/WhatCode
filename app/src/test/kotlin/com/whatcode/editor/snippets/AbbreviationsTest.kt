@@ -241,4 +241,38 @@ class AbbreviationsTest {
         assertNull(hit("a {\n  color:red", "CSS"))
         assertNull(hit("a {\n  &:hover", "SCSS"))
     }
+
+    // ------------------------------------------------------------------ the hint above the cursor
+
+    private fun preview(t: String, lang: String, jsx: Boolean = false) = Abbreviations.preview(t, t.length, t.length, lang, jsx)
+
+    @Test
+    fun theHintShowsWhatTabWouldPutIn() {
+        assertEquals("<ul>\n  <li></li>\n  <li></li>\n</ul>", preview("  ul>li*2", "HTML"))
+        assertEquals("<p>x</p>", preview("<div>p{x}", "HTML"))
+        assertEquals("display: flex;", preview("a {\n  df", "CSS"))
+        assertEquals("position: absolute;", preview("a {\n  pos:a", "SCSS"))
+        assertEquals("<div className=\"box\"></div>", preview("return .box", "JavaScript", true))
+        assertEquals("<item></item>", preview("item", "XML"))
+    }
+
+    @Test
+    fun noHintForAWordOfASentenceOrOutsideItsFiles() {
+        assertNull(preview("Fill in the form", "HTML"))
+        assertNull(preview("see the link", "XML"))
+        assertNull(preview("hello", "HTML"))
+        assertNull(preview("ul>li", "Markdown"))
+        assertNull(preview("  div", "JavaScript", false))
+        assertNull(Abbreviations.preview("ul>li", 0, 5, "HTML"))
+    }
+
+    @Test
+    fun aLongHintIsCut() {
+        val tall = preview("ul>li*10", "HTML")!!.lines()
+        assertEquals(Abbreviations.PREVIEW_LINES + 1, tall.size)
+        assertEquals("\u2026", tall.last())
+        val wide = preview("p{" + "x".repeat(100) + "}", "HTML")!!
+        assertEquals(Abbreviations.PREVIEW_WIDTH, wide.length)
+        assertEquals(true, wide.endsWith("\u2026"))
+    }
 }

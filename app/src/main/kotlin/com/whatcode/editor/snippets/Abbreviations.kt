@@ -10,6 +10,10 @@ object Abbreviations {
     /** How far back the start of a CSS block is looked for, so Tab stays quick in a very big file. */
     private const val CSS_LOOK_BACK = 20_000
 
+    /** The most lines, and the most characters in a line, of the preview [preview] gives. */
+    const val PREVIEW_LINES = 8
+    const val PREVIEW_WIDTH = 60
+
     /** An abbreviation that starts at [start] and ends at the cursor, and the snippet [body] it turns into. */
     class Hit(val start: Int, val body: String)
 
@@ -40,6 +44,27 @@ object Abbreviations {
             isCss(langName) -> css(t, selStart)
             else -> null
         }
+    }
+
+    /**
+     * What Tab would put in, as plain lines for the small hint above the cursor, or null for no hint. In HTML, XML
+     * and SVG a hint shows only where a tag can start (the start of a line or right after a tag), so a word of a
+     * sentence that is also a tag name, such as "form" or "link", does not bring one up. A long preview is cut.
+     */
+    fun preview(t: CharSequence, selStart: Int, selEnd: Int, langName: String, jsxFile: Boolean = false): String? {
+        val hit = trigger(t, selStart, selEnd, langName, jsxFile) ?: return null
+        if ((isHtml(langName) || isXml(langName)) && !startsTag(t, hit.start)) return null
+        val lines = SnippetBody.parse(hit.body, "", "  ").text.lines()
+        val shown = lines.take(PREVIEW_LINES).map { if (it.length > PREVIEW_WIDTH) it.take(PREVIEW_WIDTH - 1) + "\u2026" else it }
+        return (if (lines.size > PREVIEW_LINES) shown + "\u2026" else shown).joinToString("\n")
+    }
+
+    /** True if only indentation, or the end of a tag, comes before [pos] on its line. */
+    private fun startsTag(t: CharSequence, pos: Int): Boolean {
+        var i = pos - 1
+        if (i >= 0 && t[i] == '>') return true
+        while (i >= 0 && (t[i] == ' ' || t[i] == '\t')) i--
+        return i < 0 || t[i] == '\n' || t[i] == '\r'
     }
 
     private fun markup(t: CharSequence, cursor: Int, syntax: HtmlAbbreviation.Syntax): Hit? {
