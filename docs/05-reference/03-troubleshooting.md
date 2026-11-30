@@ -74,6 +74,14 @@ Programs that open a desktop window of their own (Tkinter, Qt, GTK) are not show
 
 A page with a Content Security Policy that forbids `unsafe-eval` does not let the console run text as code, and a name inside a function or a module is out of its reach. See [The console cannot run my line](../03-running-code/05-run-troubleshooting.md#the-console-cannot-run-my-line).
 
+### Termux files will not save, or says the file changed
+
+Saving a file from **Termux files** stops when the file was changed in Termux after you opened it, and asks: **Replace** keeps your text, **Discard mine** reopens the file as it is now, and **Save as…** keeps both. If the connection drops at the end of a save, the box **Not sure it was saved** keeps your text and offers **Save again**. A file of more than 2 MB, or one with bytes the editor cannot keep, opens read-only. See [Termux files](../01-basics/06-termux-files.md#editing-and-saving).
+
+### I deleted something in Termux files by mistake
+
+**Move to Trash** keeps it in the **Trash** of the screen's **⋮** menu, and **Undo** in the bar brings it back at once. **Delete** removes it for good. See [Termux files](../01-basics/06-termux-files.md#changing-things).
+
 ## Language servers
 
 ### Language servers do not connect
