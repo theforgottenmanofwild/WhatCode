@@ -34,6 +34,6 @@ class RemoteFailure(val kind: FailureKind, val message: String) {
 }
 
 /** Thrown inside the clients; carries a [RemoteFailure] up to the code that reports it. */
-class RemoteException(val failure: RemoteFailure, cause: Throwable? = null) : Exception(failure.message, cause) {
+open class RemoteException(val failure: RemoteFailure, cause: Throwable? = null) : Exception(failure.message, cause) {
     constructor(kind: FailureKind, message: String, cause: Throwable? = null) : this(RemoteFailure(kind, message), cause)
 }
