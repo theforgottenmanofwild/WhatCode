@@ -9,12 +9,13 @@ class AbbreviationsTest {
     /** What [abbr] turns into, as the text put in (tab stops filled with their text). */
     private fun html(abbr: String): String? = HtmlAbbreviation.expand(abbr)?.let { SnippetBody.parse(it, "", "  ").text }
 
+    /** The cursor always ends at the end of the text: there are no tab stops in an expanded tag. */
     private fun stops(abbr: String): Int = SnippetBody.parse(HtmlAbbreviation.expand(abbr)!!).stops.size
 
     @Test
     fun aTagWithIdAndClasses() {
         assertEquals("<div id=\"main\" class=\"a b\"></div>", html("div#main.a.b"))
-        assertEquals(1, stops("div#main.a.b"))
+        assertEquals(0, stops("div#main.a.b"))
     }
 
     @Test
@@ -26,9 +27,9 @@ class AbbreviationsTest {
 
     @Test
     fun childrenSiblingsAndClimbing() {
-        assertEquals("<nav>\n  <a href=\"\"></a>\n</nav>\n<main></main>", html("nav>a^main"))
+        assertEquals("<nav><a href=\"\"></a></nav>\n<main></main>", html("nav>a^main"))
         assertEquals("<h1></h1>\n<p></p>", html("h1+p"))
-        assertEquals("<div>\n  <p>\n    <span></span>\n  </p>\n</div>\n<footer></footer>", html("div>p>span^^footer"))
+        assertEquals("<div>\n  <p><span></span></p>\n</div>\n<footer></footer>", html("div>p>span^^footer"))
     }
 
     @Test
@@ -42,13 +43,13 @@ class AbbreviationsTest {
             "<ul>\n  <li class=\"item1\"></li>\n  <li class=\"item2\"></li>\n  <li class=\"item3\"></li>\n</ul>",
             html("ul>li.item$*3"),
         )
-        assertEquals(3, stops("ul>li.item$*3"))
+        assertEquals(0, stops("ul>li.item$*3"))
         assertEquals("<p>01</p>\n<p>02</p>", html("p{$$}*2"))
     }
 
     @Test
     fun aChildTakesTheNumberOfItsRepeatedParent() {
-        assertEquals("<li>\n  <a href=\"#1\">1</a>\n</li>\n<li>\n  <a href=\"#2\">2</a>\n</li>", html("li*2>a[href=#$]{$}"))
+        assertEquals("<li><a href=\"#1\">1</a></li>\n<li><a href=\"#2\">2</a></li>", html("li*2>a[href=#$]{$}"))
     }
 
     @Test
@@ -67,7 +68,7 @@ class AbbreviationsTest {
     @Test
     fun voidTagsAndDefaults() {
         assertEquals("<img src=\"\" alt=\"\">", html("img"))
-        assertEquals(2, stops("img"))
+        assertEquals(0, stops("img"))
         assertEquals("<br>", html("br"))
         assertEquals("<input type=\"text\">", html("input"))
         assertEquals("<link rel=\"stylesheet\" href=\"\">", html("link"))
