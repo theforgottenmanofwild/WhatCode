@@ -37,7 +37,9 @@ On Android 11 and newer, Android hides most other installed packages unless gran
 
 ## Browsing and extracting archives
 
-**Browse contents** opens `.apk`, `.zip`, `.jar` and `.aar` archives read-only right in the file explorer:
+**Browse contents** opens archives read-only right in the file explorer. It reads `.apk`, `.zip`, `.jar` and `.aar` (also a zip in pieces, `.z01`), `.7z`, `.rar` (RAR 4 and older; RAR 5 is not supported), `.tar` alone or squeezed as `.tar.gz`, `.tgz`, `.tar.bz2`, `.tar.xz`, `.tar.lzma`, `.tar.zst` or `.tar.lz4`, a single squeezed file (`.gz`, `.bz2`, `.xz`, `.lzma`, `.zst`, `.lz4`), `.cpio`, `.ar` and `.arj`, and a 7z or tar split into numbered pieces (`.001`, `.002`…) from the first piece. Links inside a tar are left out, because one could point out of the folder it is extracted to.
+
+- A **Password** box asks when something is locked: a zip with ZipCrypto or AES, a 7z or a RAR. If the names themselves are locked, it asks before the list shows; otherwise it asks when you open or extract a locked file. **Wrong password** means the last one did not fit. **Show** lets you see what you type. The password is kept only in memory, for the last few archives you used, and never written to the phone or to a settings backup; extracting goes on from the file that needed it, and the files before it stay where they are.
 
 - Text entries open read-only in the editor with syntax highlighting.
 - Compiled binary XML files (such as `AndroidManifest.xml`) are decoded automatically into readable XML using `resources.arsc` strings when present, and opened read-only in the editor.
@@ -46,6 +48,20 @@ On Android 11 and newer, Android hides most other installed packages unless gran
 - When a file is already in the folder, an **Overwrite file?** box shows the existing file and the one in the archive, each with its size and date. Choose **Replace**, **Rename** (keeps both), **Skip** or **Cancel**. Tick **Apply to all files** to use the same answer for every other file that is already there. Nothing is asked if no name clashes.
 - A path that would lead outside the folder (a `..` entry) is left out, never written, and the rest of the archive still extracts. The result message says how many were left out.
 - A zip bomb is caught by how much an archive unpacks compared with its size, and extraction does not start if the disk does not have room for it. A project with thousands of files, such as one with its `.git` folder, extracts normally. **Archive size limit** and **Archive entry limit** in **Settings > Tools > File explorer > APK files** can add a fixed ceiling; both are **No limit** by default.
+
+## Making archives
+
+**Compress to \*.zip**, **Compress to \*.7z** and **Compress…** in a row's menu (or in the **Actions** of a selection) open the **Create archive** box for what you picked. The first two start with that format; **Compress…** starts with the one you used last.
+
+- **Archive** is the name; changing the format changes its ending. The **…** button next to it chooses another folder to save in, as a path. A name that is taken gets a number, as in `Books (2).zip`.
+- **Archive format**: **7z**, **zip**, **tar**, **tar.bz2**, **tar.gz**, **tar.xz**, **tar.lz4** or **tar.zstd** (saved as `.tar.zst`).
+- **Compression level**: **No compression**, **Fastest**, **Fast**, **Normal**, **Maximum** or **Ultra**. A plain **tar** is not squeezed, so it has no level. **Ultra** on 7z and tar.xz uses the strongest setting the phone has memory for, which can be a step lower than a computer's.
+- **Encryption** (zip only): **Data (ZipCrypto)**, **Data (AES-128)** or **Data (AES-256)**, used when a **Password** is typed. A 7z with a password is always AES-256, and the tar formats have no password. AES-192 is not offered, because the zip library cannot write it.
+- **Split into volumes**: **No**, **10 MB**, **100 MB**, **650 MB (CD)**, **700 MB (CD)**, **1 GB** or **4 GB (FAT32)**. A zip is split into `.z01`, `.z02`… ending with the `.zip`; the other formats into `.001`, `.002`….
+- **Delete source files after compression** removes what you packed, permanently and not to **Trash**, and only once every archive is whole.
+- **Create separate archive** (when you picked more than one thing) makes one archive for each, named after it, instead of one holding all of them.
+
+The box remembers the format, level, encryption and volume size for next time, never the password. While it works, a box shows the name of the file it is at and a progress bar, with **Cancel** and **Hide**. Cancel, or an error, leaves nothing behind: no half archive and no stray piece. Symbolic links inside a folder are left out, and the archive is never packed into itself. Each file in a 7z is packed on its own, so 7z's solid mode is not available.
 
 ## Latest build shortcut
 

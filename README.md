@@ -2,12 +2,12 @@
 
 A lightweight dev tool app for Android with a file explorer, a code editor and a terminal, written in Kotlin.
 
-- **File explorer**: browse your phone's folders; bookmarks, recent files, instant Trash with Undo, progress boxes with Hide, ZIP compress/extract that asks only when a name clashes, file templates, per-folder sorting, and customizable settings.
+- **File explorer**: browse your phone's folders; bookmarks, recent files, instant Trash with Undo, progress boxes with Hide, archives (zip, 7z, tar and more) you can make with levels, passwords and volumes and open with a password, extract that asks only when a name clashes, file templates, per-folder sorting, and customizable settings.
 - **Code editor**: tabs, split view, syntax highlighting for more than 30 languages, code folding, multi-cursor, word completion, snippets, encoding switcher, crash recovery, diff view, live Markdown/HTML/SVG preview, and customizable key rows.
 - **Terminal**: a built-in Alpine Linux terminal right inside WhatCode (downloaded on first use, no Termux required), as a screen and as a quick panel under the editor, with tabs and a native emulator (colors, mouse, full-screen programs). Termux remains available as an optional backend in Settings.
 - **Git**: a sidebar panel and screens for the opened folder, powered by a built-in native Git engine (Eclipse JGit) that works immediately with no external setup: stage, commit, amend, push, pull and fetch, a commit graph, branches, stashes, tags, remotes, the reflog, blame, diffs you can stage by hunk (lines under each other or side by side), a conflict resolver, and change bars in the editor.
 - **Termux files**: a read-only look at the files and folders inside Termux, as a screen of its own, opened over the same local connection as the terminal.
-- **APK & binary tools**: inspect APK signatures, permissions, ABIs and versions, install APKs, browse ZIP/APK contents with binary XML decoding, and view any file in the hex viewer.
+- **APK & binary tools**: inspect APK signatures, permissions, ABIs and versions, install APKs, browse the contents of APKs and archives with binary XML decoding, and view any file in the hex viewer.
 - **Large files**: progressive syntax highlighting, large-file mode thresholds, and a streaming large-file viewer with search, tailing, and piece-table editing.
 
 Builds and documentation are on the project website (`site/`): a **stable**
@@ -110,7 +110,7 @@ app/src/main/kotlin/com/whatcode/
   terminal/            the terminal: the emulator (plain logic, unit tested), its view, tabs and quick panel, the built-in Alpine Linux setup (BuiltinEnv, TarExtractor), the optional Termux bridge, the server connection and the messages of its file view (plain logic, unit tested)
   git/                 Git: the built-in Eclipse JGit backend (NativeGitBackend), the client, the parsers, diffs, hunk patches, conflicts and the commit graph (plain logic, unit tested), the diff, conflict and Git screens, and the editor's change bars
   termuxfiles/         the Termux files screen and the rules behind it (paths, what a file's bytes are; plain logic, unit tested)
-  apk/                 APK metadata/signature inspector, archive browser, binary XML decoder, build output locator, hex viewer
+  apk/                 APK metadata/signature inspector, archive readers and writer (zip, 7z, tar, RAR 4 and more), the Create archive and password boxes, binary XML decoder, build output locator, hex viewer
   bigfile/             streaming large-file viewer, sparse line index, search, piece-table overlay editing, atomic save
   settings/            the Settings screens and the saved choices
     SettingsActivity.kt  the settings hub (every settings screen is built on ui/SettingsPage.kt)

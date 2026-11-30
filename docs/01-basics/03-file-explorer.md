@@ -56,9 +56,9 @@ Tap the **⋮** at the end of a row for its menu (the **⋮** can be hidden in *
 - **Open in large-file viewer** opens a text file directly in the [large-file viewer](../04-the-app/06-large-files.md#the-large-file-viewer).
 - **Hex viewer** opens any file read-only by offset, hex bytes and ASCII, with hex/text search and offset jump.
 - **Bookmark** pins or unpins any file or folder in the sidebar.
-- **Compress to ZIP** packs one or more files and folders into a `.zip` archive without following symbolic links, with progress and **Cancel**.
+- **Compress to \*.zip**, **Compress to \*.7z** and **Compress…** pack one or more files and folders into an archive. Each opens the **Create archive** box, with the format already chosen for the first two (see [Making archives](./04-apk-files.md#making-archives)).
 - **APK info** and **Install** (on `.apk` files) show package details and install through Android's installer (see [APK files](./04-apk-files.md)).
-- **Browse contents** and **Extract** (on `.apk`, `.zip`, `.jar` and `.aar` archives) inspect archive entries read-only or extract them safely.
+- **Browse contents** and **Extract** (on `.apk`, `.zip`, `.jar`, `.aar`, `.7z`, `.rar`, `.tar` in all its squeezings, `.gz`, `.bz2`, `.xz`, `.zst`, `.lz4`, `.cpio`, `.ar` and `.arj` files) inspect archive entries read-only or extract them safely. A locked archive asks for its password.
 
 ### Names that are already taken
 
@@ -66,7 +66,7 @@ When what you paste has the same name as something in the folder, the explorer a
 
 ### Selecting several
 
-Press and hold a row to start a selection (or, if **Settings > Tools > File explorer > Taps** says so, to open the row's menu instead). Tap more rows to add them or take them out. A line under the path says how many are selected, with **Cancel** and **Actions**. **Actions** offers **Select all** and the actions that work on many things: **Copy**, **Move**, **Delete**, **Move to Trash**, **Compress to ZIP** and **Share** (the last when no folder is picked). Copy and Move put everything on hold together, and **Paste here** brings it all. If one of them fails, the ones before it are done and the rest keep waiting. Back, or **Cancel**, ends the selection, and so does going to another folder.
+Press and hold a row to start a selection (or, if **Settings > Tools > File explorer > Taps** says so, to open the row's menu instead). Tap more rows to add them or take them out. A line under the path says how many are selected, with **Cancel** and **Actions**. **Actions** offers **Select all** and the actions that work on many things: **Copy**, **Move**, **Delete**, **Move to Trash**, **Compress to \*.zip**, **Compress to \*.7z**, **Compress…** and **Share** (the last when no folder is picked). Copy and Move put everything on hold together, and **Paste here** brings it all. If one of them fails, the ones before it are done and the rest keep waiting. Back, or **Cancel**, ends the selection, and so does going to another folder.
 
 If something goes wrong, for example a folder that can only be changed with access to all files, a message says what could not be done and the list is read again.
 

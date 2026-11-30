@@ -26,6 +26,10 @@ Tap **Rescan** in **Find file**, or **Refresh** in the sidebar's **Files** panel
 
 Extracting checks the free space first, and stops an archive that unpacks to far more than its size. **Cancel** leaves no half-written file. See [APK files](../01-basics/04-apk-files.md).
 
+### An archive asks for a password, or won't open
+
+A locked zip, 7z or RAR asks for its password when you browse, open an entry or extract; **Wrong password** means the last one did not fit, so type it again. WhatCode keeps the password only in memory, for the archives you used last, and asks again after the app is closed. RAR 5 archives are not supported, only RAR 4 and older. See [Browsing and extracting archives](../01-basics/04-apk-files.md#browsing-and-extracting-archives).
+
 ## Problems with editing
 
 ### Tab does not insert a tab, or expands a word
