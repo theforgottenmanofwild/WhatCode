@@ -24,6 +24,7 @@ import com.whatcode.explorer.FileIcons
 import com.whatcode.explorer.askName
 import com.whatcode.explorer.logic.ExplorerFormat
 import com.whatcode.explorer.logic.ExplorerSort
+import com.whatcode.explorer.logic.RowMenu
 import com.whatcode.terminal.FsClash
 import com.whatcode.terminal.FsClient
 import com.whatcode.terminal.FsEntry
@@ -46,8 +47,9 @@ import java.util.concurrent.atomic.AtomicBoolean
 /**
  * The Termux files screen: the files and folders of Termux, which the terminal server there lists and changes over a
  * WebSocket (see [FsClient]). It shows the places Termux starts from, the path as steps to tap, and the folder as a
- * list; a tap opens a folder, or shows a file as text in a read-only tab of the editor. The menus make, rename, copy,
- * move and delete things; deleting moves them to a Trash in Termux's home folder.
+ * list; a tap opens a folder, or opens a file in a tab of the editor that saves back to Termux. A long press starts a
+ * selection (or opens the row menu, as the explorer setting says); the menus make, rename, copy, move and delete
+ * things, one or many; deleting moves them to a Trash in Termux's home folder.
  */
 internal class TermuxFilesScreen(
     private val activity: Activity,
@@ -94,6 +96,9 @@ internal class TermuxFilesScreen(
 
     private var clip: Clip? = null
     private var undo: Undo? = null
+
+    /** What is picked in the selection, by path, in the order it was picked. Empty when nothing is selected. */
+    private var selected: Set<String> = emptySet()
 
     /** Changes still running: the connection is not closed under them. */
     private var jobs = 0
@@ -239,7 +244,9 @@ internal class TermuxFilesScreen(
         list.setOnItemClickListener { _, _, position, _ -> rows.getOrNull(position)?.let { tapped(it) } }
         list.setOnItemLongClickListener { _, v, position, _ ->
             val row = rows.getOrNull(position)
-            if (row != null && !row.up) rowMenu(row, v)
+            if (row != null && !row.up) {
+                if (explorerSettings.longPress == ExplorerSettings.LongPress.SELECT) toggle(row) else rowMenu(row, v)
+            }
             row != null && !row.up
         }
         renderPlaces()
@@ -338,6 +345,11 @@ internal class TermuxFilesScreen(
                 h.icon.setImageDrawable(FileIcons.drawable(row.name, size, palette.muted))
             }
         }
+        line.background = AppTheme.pressable(
+            activity,
+            if (row.path in selected && !row.up) palette.accentSoft else android.graphics.Color.TRANSPARENT,
+            palette.ripple, 0f,
+        )
         h.name.text = if (row.up) ".." else row.name
         h.detail.text = if (row.up || entry == null) "" else detail(entry)
         h.detail.visibility = if (h.detail.text.isEmpty()) View.GONE else View.VISIBLE
@@ -368,11 +380,16 @@ internal class TermuxFilesScreen(
     fun hide() {
         visible = false
         generation++
+        selected = emptySet()
         if (jobs == 0) client.close()
     }
 
     /** Goes up a folder. False at the top, or when no folder is showing, so that Back leaves the screen. */
     fun back(): Boolean {
+        if (selected.isNotEmpty()) {
+            clearSelection()
+            return true
+        }
         val up = if (path.isEmpty()) null else TermuxPaths.parent(path)
         if (up == null || list.visibility != View.VISIBLE) return false
         open(up)
@@ -429,6 +446,7 @@ internal class TermuxFilesScreen(
     }
 
     private fun shown(l: FsListing) {
+        selected = TermuxMenu.kept(selected, sameFolder = l.path == path, listed = l.entries.mapTo(HashSet()) { TermuxPaths.child(l.path, it.name) })
         path = l.path
         lastPath = l.path
         truncated = l.truncated
@@ -453,6 +471,7 @@ internal class TermuxFilesScreen(
         }
         showList()
         list.setSelection(scrollAt[path] ?: 0)
+        selectionChanged()
     }
 
     private fun showList() {
@@ -513,6 +532,10 @@ internal class TermuxFilesScreen(
     // ------------------------------------------------------------------ taps and menus
 
     private fun tapped(row: Row) {
+        if (selected.isNotEmpty() && !row.up) {
+            toggle(row)
+            return
+        }
         if (row.isDir) {
             open(row.path)
             return
@@ -613,28 +636,84 @@ internal class TermuxFilesScreen(
             .show().also { AppTheme.styleDialog(it, activity) }
     }
 
+    /** The menu of one row: the actions of Settings > Tools > File explorer > Row menu that fit Termux, in its order. */
     private fun rowMenu(row: Row, anchor: View) {
+        val actions = TermuxMenu.actionsFor(explorerSettings.rowMenu, 1, if (row.isDir) 1 else 0)
+        val terminal = row.isDir && host.terminalOn()
+        if (actions.isEmpty() && !terminal) {
+            toast("Nothing in the row menu fits this one. Change it in Settings > Tools > File explorer > Row menu.")
+            return
+        }
         val popup = AppTheme.popup(activity, anchor, Gravity.END)
-        popup.menu.add(0, 4, 0, "Rename")
-        popup.menu.add(0, 5, 1, "Copy")
-        popup.menu.add(0, 6, 2, "Move")
-        popup.menu.add(0, 7, 3, "Move to Trash")
-        popup.menu.add(0, 1, 4, "Properties")
-        popup.menu.add(0, 2, 5, "Copy path")
-        if (row.isDir && host.terminalOn()) popup.menu.add(0, 3, 6, "Open terminal here")
+        actions.forEachIndexed { i, action -> popup.menu.add(0, action.ordinal + 1, i, action.label) }
+        if (terminal) popup.menu.add(0, OPEN_TERMINAL, actions.size, "Open terminal here")
+        popup.setOnMenuItemClickListener { item ->
+            if (item.itemId == OPEN_TERMINAL) host.openTerminalHere(row.path) else act(RowMenu.Action.values()[item.itemId - 1], listOf(row))
+            true
+        }
+        popup.show()
+    }
+
+    // ------------------------------------------------------------------ the selection
+
+    private fun toggle(row: Row) {
+        selected = TermuxMenu.toggled(selected, row.path)
+        selectionChanged()
+    }
+
+    private fun clearSelection() {
+        if (selected.isEmpty()) return
+        selected = emptySet()
+        selectionChanged()
+    }
+
+    private fun selectAll() {
+        selected = rows.filter { !it.up }.mapTo(LinkedHashSet()) { it.path }
+        selectionChanged()
+    }
+
+    private fun selectionChanged() {
+        title.text = if (selected.isEmpty()) "Termux files" else "${selected.size} selected"
+        adapter.notifyDataSetChanged()
+    }
+
+    private fun chosenRows(): List<Row> = rows.filter { !it.up && it.path in selected }
+
+    /** The menu of the selection: Select all, then the row-menu actions that work on many things. */
+    private fun selectionMenu(anchor: View) {
+        val chosen = chosenRows()
+        val popup = AppTheme.popup(activity, anchor, Gravity.END)
+        popup.menu.add(0, SELECT_ALL, 0, "Select all")
+        TermuxMenu.actionsFor(explorerSettings.rowMenu, chosen.size, chosen.count { it.isDir }).forEachIndexed { i, action ->
+            popup.menu.add(0, action.ordinal + 1, i + 1, action.label)
+        }
+        popup.menu.add(0, CLEAR_SELECTION, 99, "Clear selection")
         popup.setOnMenuItemClickListener { item ->
             when (item.itemId) {
-                1 -> properties(row)
-                2 -> copy(row.path)
-                3 -> host.openTerminalHere(row.path)
-                4 -> rename(row)
-                5 -> hold(row.path, move = false)
-                6 -> hold(row.path, move = true)
-                else -> askTrash(row)
+                SELECT_ALL -> selectAll()
+                CLEAR_SELECTION -> clearSelection()
+                else -> act(RowMenu.Action.values()[item.itemId - 1], chosen)
             }
             true
         }
         popup.show()
+    }
+
+    /** Does [action] on [chosen], from the row menu (one thing) or the selection (one or more). */
+    private fun act(action: RowMenu.Action, chosen: List<Row>) {
+        val one = chosen.singleOrNull()
+        val paths = chosen.map { it.path }
+        clearSelection()
+        when (action) {
+            RowMenu.Action.RENAME -> one?.let { rename(it) }
+            RowMenu.Action.COPY -> hold(paths, move = false)
+            RowMenu.Action.MOVE -> hold(paths, move = true)
+            RowMenu.Action.DELETE -> askDelete(chosen)
+            RowMenu.Action.TRASH -> askTrash(chosen)
+            RowMenu.Action.PROPERTIES -> one?.let { properties(it) }
+            RowMenu.Action.COPY_PATH -> copy(paths.joinToString("\n"))
+            else -> {}
+        }
     }
 
     // ------------------------------------------------------------------ changing things
@@ -657,29 +736,81 @@ internal class TermuxFilesScreen(
         }
     }
 
-    private fun hold(source: String, move: Boolean) {
-        clip = Clip(listOf(source), move)
+    private fun hold(sources: List<String>, move: Boolean) {
+        clip = Clip(sources, move)
         showNote()
     }
 
-    private fun askTrash(row: Row) {
+    private fun askTrash(chosen: List<Row>) {
+        if (chosen.isEmpty()) return
         if (!explorerSettings.confirmDelete) {
-            trash(row)
+            trash(chosen)
             return
         }
         AppTheme.dialogBuilder(activity)
-            .setTitle("Move ${row.name} to Trash?")
+            .setTitle("Move ${TermuxMenu.things(chosen.map { it.path })} to Trash?")
             .setMessage("It goes to the .WhatCodeTrash folder in Termux's home folder. Tap Undo to put it back.")
-            .setPositiveButton("Move to Trash") { _, _ -> trash(row) }
+            .setPositiveButton("Move to Trash") { _, _ -> trash(chosen) }
             .setNegativeButton("Cancel", null)
             .show().also { AppTheme.styleDialog(it, activity) }
     }
 
-    private fun trash(row: Row) {
-        one<FsTrashItem>({ client.trash(row.path, it) }) { item ->
-            if (clip?.paths?.any { TermuxChanges.isInside(it, row.path) } == true) clip = null
-            undo = Undo("Moved ${row.name} to Trash") {
-                one<String>({ client.restore(item.id, "", FsClash.KEEP_BOTH, it) }) {}
+    private fun trash(chosen: List<Row>) {
+        each("Moving to Trash\u2026", chosen.map { it.path }, { path, done -> client.trash(path, done) }) { outcome ->
+            val gone = outcome.done.map { it.first }
+            if (clip?.paths?.any { held -> gone.any { TermuxChanges.isInside(held, it) } } == true) clip = null
+            val items = outcome.done.map { it.second }
+            if (items.isNotEmpty()) {
+                undo = Undo("Moved ${TermuxMenu.things(gone)} to Trash") { restore(items) }
+            }
+        }
+    }
+
+    /** Puts [items] back from the Trash where they were, keeping both when a name is taken again. */
+    private fun restore(items: List<FsTrashItem>) {
+        undo = null
+        showNote()
+        each("Restoring\u2026", items, { item, done -> client.restore(item.id, "", FsClash.KEEP_BOTH, done) }) {}
+    }
+
+    private fun askDelete(chosen: List<Row>) {
+        if (chosen.isEmpty()) return
+        AppTheme.dialogBuilder(activity)
+            .setTitle("Delete ${TermuxMenu.things(chosen.map { it.path })} for good?")
+            .setMessage("It does not go to the Trash and cannot be put back.")
+            .setPositiveButton("Delete") { _, _ -> delete(chosen) }
+            .setNegativeButton("Cancel", null)
+            .show().also { AppTheme.styleDialog(it, activity) }
+    }
+
+    private fun delete(chosen: List<Row>) {
+        each("Deleting\u2026", chosen.map { it.path }, { path, done -> client.delete(path, done) }) { outcome ->
+            val gone = outcome.done.map { it.first }
+            if (clip?.paths?.any { held -> gone.any { TermuxChanges.isInside(held, it) } } == true) clip = null
+        }
+    }
+
+    /**
+     * Does [step] for each of [items] in turn behind a box with a Cancel, then reads the folder again and says why
+     * if one failed. [after] sees what worked, before the folder is read again.
+     */
+    private fun <I, O> each(
+        title: String,
+        items: List<I>,
+        step: (I, (FsResult<O>) -> Unit) -> Unit,
+        after: (TermuxChanges.Outcome<I, O>) -> Unit,
+    ) {
+        undo = null
+        showNote()
+        val cancelled = AtomicBoolean(false)
+        val busy = BusyDialog(activity, ui, title, onCancel = { cancelled.set(true) })
+        busy.start()
+        jobs++
+        TermuxChanges.inTurn<I, O>(items, { cancelled.get() }, skipTaken = false, step = step) { outcome ->
+            ui.post {
+                busy.end()
+                after(outcome)
+                finishJob(outcome.failure)
             }
         }
     }
@@ -777,7 +908,7 @@ internal class TermuxFilesScreen(
         val last = undo
         note.visibility = if (held == null && last == null) View.GONE else View.VISIBLE
         if (held != null) {
-            val what = held.paths.first().substringAfterLast('/')
+            val what = TermuxMenu.things(held.paths)
             noteText.text = (if (held.move) "Moving " else "Copying ") + what
             noteAction.text = "Paste here"
             noteAction.setOnClickListener { if (list.visibility == View.VISIBLE) paste() }
@@ -826,6 +957,10 @@ internal class TermuxFilesScreen(
     }
 
     private fun showMenu(anchor: View) {
+        if (selected.isNotEmpty()) {
+            selectionMenu(anchor)
+            return
+        }
         val popup = AppTheme.popup(activity, anchor, Gravity.END)
         popup.menu.add(0, 1, 0, "Refresh")
         popup.menu.add(0, 2, 1, "Show hidden files").apply {
@@ -878,8 +1013,14 @@ internal class TermuxFilesScreen(
         if (text.isEmpty()) return
         val clipboard = activity.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
         clipboard.setPrimaryClip(ClipData.newPlainText("path", text))
-        toast("Path copied")
+        toast(if (text.contains('\n')) "Paths copied" else "Path copied")
     }
 
     private fun toast(text: String) = Toast.makeText(activity, text, Toast.LENGTH_SHORT).show()
+
+    private companion object {
+        const val SELECT_ALL = 1000
+        const val CLEAR_SELECTION = 1001
+        const val OPEN_TERMINAL = 1002
+    }
 }
