@@ -11,6 +11,12 @@ import com.whatcode.terminal.FsFileBytes
  */
 object TermuxDocument {
 
+    /**
+     * Where a tab's text came from: the file at [path] in Termux, which had been last changed at [modified] when it was
+     * read or last saved. A save checks the file against that time before it replaces it.
+     */
+    class Ref(val path: String, val modified: Long)
+
     /** What a file read from Termux becomes. */
     sealed class Opened {
         /** Text that can be edited and saved back; [spec] is the encoding it was read in and is written in again. */

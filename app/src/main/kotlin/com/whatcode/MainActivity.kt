@@ -3,11 +3,14 @@ package com.whatcode
 import com.whatcode.run.RunController
 import com.whatcode.run.Task
 import com.whatcode.run.WebViewActivity
+import com.whatcode.terminal.FsFailure
+import com.whatcode.terminal.FsResult
 import com.whatcode.terminal.QuickPanel
 import com.whatcode.terminal.TerminalFolders
 import com.whatcode.terminal.TerminalHub
 import com.whatcode.terminal.TerminalPane
 import com.whatcode.terminal.TerminalSetup
+import com.whatcode.termuxfiles.TermuxDocument
 import com.whatcode.termuxfiles.TermuxFilesScreen
 import android.app.Activity
 import android.content.Context
@@ -99,6 +102,7 @@ import com.whatcode.ui.Icons
 import com.whatcode.ui.ThemeMode
 import com.whatcode.update.UpdateController
 import java.io.File
+import java.util.concurrent.atomic.AtomicBoolean
 
 class MainActivity : Activity() {
 
@@ -193,6 +197,9 @@ class MainActivity : Activity() {
     private var readOnly = false
     private var activeEncoding: TextEncoding.Spec = TextEncoding.Spec.UTF_8
     private var diskModified: Long = -1L
+
+    /** The Termux file the showing text came from, when it has no [fileUri]; a save writes back to it. */
+    private var termuxRef: TermuxDocument.Ref? = null
     private var diskSize: Long = -1L
     private var loading = false
 
@@ -304,6 +311,7 @@ class MainActivity : Activity() {
                     encoding = source.encoding
                     diskModified = source.diskModified
                     diskSize = source.diskSize
+                    termux = source.termux
                     selStart = source.selStart
                     selEnd = source.selEnd
                     scrollY = source.scrollY
@@ -320,6 +328,7 @@ class MainActivity : Activity() {
             activeEncoding = current.encoding
             diskModified = current.diskModified
             diskSize = current.diskSize
+            termuxRef = current.termux
         }
         buildUi()
         if (snapshot != null) {
@@ -424,6 +433,7 @@ class MainActivity : Activity() {
                 encoding = if (source === tabs.getOrNull(activeTab)) this@MainActivity.activeEncoding else source.encoding
                 diskModified = if (source === tabs.getOrNull(activeTab)) this@MainActivity.diskModified else source.diskModified
                 diskSize = if (source === tabs.getOrNull(activeTab)) this@MainActivity.diskSize else source.diskSize
+                termux = if (source === tabs.getOrNull(activeTab)) this@MainActivity.termuxRef else source.termux
                 selStart = if (source === tabs.getOrNull(activeTab)) editor.selectionStart else source.selStart
                 selEnd = if (source === tabs.getOrNull(activeTab)) editor.selectionEnd else source.selEnd
                 scrollY = if (source === tabs.getOrNull(activeTab)) editor.scrollY else source.scrollY
@@ -1254,7 +1264,11 @@ class MainActivity : Activity() {
         }
 
         override fun saveThen(then: () -> Unit) {
-            if (!modified || fileUri == null || readOnly) return then()
+            if (!modified || readOnly) return then()
+            if (fileUri == null) {
+                val t = tabs.getOrNull(activeTab)
+                return if (termuxRef != null && t != null) saveTermux(t, then = then) else then()
+            }
             save()
             var waits = 0
             handler.post(object : Runnable {
@@ -1521,6 +1535,11 @@ class MainActivity : Activity() {
             showEditorScreen()
         }
 
+        override fun openFile(path: String, text: String, spec: TextEncoding.Spec, modified: Long) {
+            openTermuxFile(path, text, spec, modified)
+            showEditorScreen()
+        }
+
         override fun terminalOn(): Boolean = TerminalHub.settings.enabled
 
         override fun openTerminalHere(path: String) {
@@ -1718,6 +1737,7 @@ class MainActivity : Activity() {
     private fun isModified(t: Tab): Boolean = if (isActive(t)) modified else t.modified
     private fun nameOf(t: Tab): String = if (isActive(t)) fileName else t.name
     private fun uriOf(t: Tab): Uri? = if (isActive(t)) fileUri else t.uri
+    private fun termuxOf(t: Tab): TermuxDocument.Ref? = if (uriOf(t) != null) null else if (isActive(t)) termuxRef else t.termux
 
     /** Draws the tab bar again from the open files; see [TabStrip]. */
     private fun refreshTabs() {
@@ -1756,6 +1776,7 @@ class MainActivity : Activity() {
         t.encoding = activeEncoding
         t.diskModified = diskModified
         t.diskSize = diskSize
+        t.termux = termuxRef
         t.text = editor.text.toString()
         t.selStart = editor.selectionStart
         t.selEnd = editor.selectionEnd
@@ -1785,6 +1806,7 @@ class MainActivity : Activity() {
         activeEncoding = t.encoding
         diskModified = t.diskModified
         diskSize = t.diskSize
+        termuxRef = t.termux
         editor.readOnly = readOnly
         status.readOnly = readOnly
         status.encodingLabel = activeEncoding.shortLabel
@@ -1830,9 +1852,11 @@ class MainActivity : Activity() {
         }
         val dialog = AppTheme.dialogBuilder(this).setTitle("Unsaved changes")
         val only = victims.singleOrNull()
-        if (only != null && uriOf(only) != null) {
+        if (only != null && (uriOf(only) != null || termuxOf(only) != null)) {
             dialog.setMessage("Save changes to ${nameOf(only)} before closing it?")
-                .setPositiveButton("Save") { _, _ -> if (saveTab(only)) removeTabs(victims) }
+                .setPositiveButton("Save") { _, _ ->
+                    if (termuxOf(only) != null) saveTermux(only) { removeTabs(victims) } else if (saveTab(only)) removeTabs(victims)
+                }
                 .setNegativeButton("Discard") { _, _ -> removeTabs(victims) }
                 .setNeutralButton("Cancel", null)
         } else {
@@ -1890,6 +1914,188 @@ class MainActivity : Activity() {
     } catch (e: Exception) {
         toast("Save failed: ${reason(e)}")
         false
+    }
+
+    // -------------------------------------------------------------------- Termux files
+
+    /** Opens the Termux file at [path] for editing, or shows its tab if it is open already. */
+    private fun openTermuxFile(path: String, content: String, spec: TextEncoding.Spec, stamp: Long) {
+        val name = TermuxDocument.nameOf(path)
+        val ref = TermuxDocument.Ref(path, stamp)
+        if (!editorSettings.openInTabs) {
+            confirmDiscardActive {
+                handler.removeCallbacks(autosaveTask)
+                loading = true
+                try {
+                    editor.setTextNoHistory(content)
+                } finally {
+                    loading = false
+                }
+                fileUri = null
+                termuxRef = ref
+                fileName = name
+                lang = Highlighter.languageFor(name)
+                modified = false
+                readOnly = false
+                activeEncoding = spec
+                diskModified = -1L
+                diskSize = -1L
+                editor.readOnly = false
+                status.readOnly = false
+                status.encodingLabel = spec.shortLabel
+                refreshAll()
+            }
+            return
+        }
+        val open = tabs.indices.firstOrNull { termuxOf(tabs[it])?.path == path }
+        if (open != null) {
+            if (open != activeTab) switchTo(open)
+            return
+        }
+        storeActive()
+        val tab = Tab(null, name).apply {
+            text = content
+            encoding = spec
+            termux = ref
+        }
+        val cur = tabs[activeTab]
+        if (cur.uri == null && cur.termux == null && !cur.modified && cur.text.isEmpty() && !cur.readOnly) {
+            tabs[activeTab] = tab
+        } else {
+            tabs.add(tab)
+            activeTab = tabs.size - 1
+        }
+        showTab(activeTab)
+    }
+
+    /**
+     * Saves tab [t] back to its file in Termux. The save fails if the file was changed there after it was read, unless
+     * [force]; nothing is replaced until all of it has arrived, so Cancel leaves the file as it was. [then] runs after a
+     * save that worked.
+     */
+    private fun saveTermux(t: Tab, force: Boolean = false, then: () -> Unit = {}) {
+        val ref = termuxOf(t) ?: return
+        if (busy != null) return
+        val active = isActive(t)
+        val name = TermuxDocument.nameOf(ref.path)
+        if (trimsOnSave(name, true)) {
+            if (active) editor.trimTrailingWhitespace() else {
+                val trimmed = TrimWhitespace.trim(t.text)
+                if (trimmed != t.text) {
+                    t.text = trimmed
+                    t.history = null // its steps describe the text as it was
+                }
+            }
+        }
+        val spec = if (active) activeEncoding else t.encoding
+        val data = TermuxDocument.encode(if (active) editor.text.toString() else t.text, spec)
+        if (data == null) {
+            AppTheme.dialogBuilder(this)
+                .setTitle("Characters not in ${spec.label}")
+                .setMessage("Some characters cannot be saved in ${spec.label}. Save $name as UTF-8 instead?")
+                .setPositiveButton("Save as UTF-8") { _, _ ->
+                    if (isActive(t)) {
+                        activeEncoding = TextEncoding.Spec.UTF_8
+                        status.encodingLabel = activeEncoding.shortLabel
+                    } else {
+                        t.encoding = TextEncoding.Spec.UTF_8
+                    }
+                    saveTermux(t, force, then)
+                }
+                .setNegativeButton("Cancel", null)
+                .show().also { AppTheme.styleDialog(it, this) }
+            return
+        }
+        val serial = editSerial
+        val cancelled = AtomicBoolean(false)
+        val box = BusyDialog(this, handler, "Saving $name", onCancel = { cancelled.set(true) })
+        busy = box
+        box.start()
+        termuxFiles.saveFile(ref.path, data, if (force) 0L else ref.modified, cancelled) { result ->
+            if (busy === box) busy = null
+            box.end()
+            if (isFinishing || isDestroyed) return@saveFile
+            when (result) {
+                is FsResult.Ok -> {
+                    val saved = TermuxDocument.Ref(ref.path, result.value.modified)
+                    if (isActive(t)) {
+                        termuxRef = saved
+                        // Typing while the box was not showing yet leaves the file changed, as it was before the save.
+                        if (!active || editSerial == serial) modified = false
+                        refreshAll()
+                    } else {
+                        t.termux = saved
+                        t.modified = false
+                        refreshTabs()
+                    }
+                    toast("Saved")
+                    then()
+                }
+                is FsResult.Failed -> termuxSaveFailed(t, name, result.failure, then)
+            }
+        }
+    }
+
+    /** Tells the person why a save to Termux did not work, and offers what can be done about it. */
+    private fun termuxSaveFailed(t: Tab, name: String, failure: FsFailure, then: () -> Unit) {
+        when (TermuxDocument.advice(failure)) {
+            TermuxDocument.SaveAdvice.CHANGED -> {
+                val dialog = AppTheme.dialogBuilder(this)
+                    .setTitle("Changed in Termux")
+                    .setMessage("$name was changed in Termux after you opened it. Replace it with your text, losing those changes, or throw your changes away and open it as it is now?")
+                    .setPositiveButton("Replace") { _, _ -> saveTermux(t, force = true, then = then) }
+                    .setNegativeButton("Discard mine") { _, _ -> reloadTermux(t) }
+                if (isActive(t)) dialog.setNeutralButton("Save as\u2026") { _, _ -> saveAs() }
+                dialog.show().also { AppTheme.styleDialog(it, this) }
+            }
+            TermuxDocument.SaveAdvice.UNSURE -> AppTheme.dialogBuilder(this)
+                .setTitle("Not sure it was saved")
+                .setMessage("The connection to Termux dropped at the end of the save, so $name may or may not have been replaced. Your text is still here.")
+                .setPositiveButton("Save again") { _, _ -> saveTermux(t, force = true, then = then) }
+                .setNegativeButton("Cancel", null)
+                .show().also { AppTheme.styleDialog(it, this) }
+            TermuxDocument.SaveAdvice.PLAIN ->
+                toast(if (failure.code == "cancelled") "Save cancelled; $name was not changed" else "Save failed: ${failure.words()}")
+        }
+    }
+
+    /** Reads tab [t]'s file from Termux again and puts it in the tab in place of its text. */
+    private fun reloadTermux(t: Tab) {
+        val ref = termuxOf(t) ?: return
+        termuxFiles.readFile(ref.path, AtomicBoolean(false)) { result ->
+            if (isFinishing || isDestroyed) return@readFile
+            val file = (result as? FsResult.Ok)?.value
+            if (file == null) {
+                toast("Could not read it again: ${(result as FsResult.Failed).failure.words()}")
+                return@readFile
+            }
+            val opened = TermuxDocument.open(file) as? TermuxDocument.Opened.Editable
+            if (opened == null) {
+                toast("It can no longer be edited here; open it again from Termux files.")
+                return@readFile
+            }
+            val now = TermuxDocument.Ref(ref.path, file.modified)
+            if (isActive(t)) {
+                loading = true
+                try {
+                    editor.setTextNoHistory(opened.text)
+                } finally {
+                    loading = false
+                }
+                termuxRef = now
+                activeEncoding = opened.spec
+                status.encodingLabel = opened.spec.shortLabel
+                modified = false
+                refreshAll()
+            } else {
+                t.text = opened.text
+                t.history = null
+                t.encoding = opened.spec
+                t.termux = now
+                t.modified = false
+                refreshTabs()
+            }
+        }
     }
 
     // -------------------------------------------------------------------- files
@@ -1956,6 +2162,7 @@ class MainActivity : Activity() {
         activeEncoding = TextEncoding.Spec.UTF_8
         diskModified = -1L
         diskSize = -1L
+        termuxRef = null
         editor.readOnly = false
         status.readOnly = false
         status.encodingLabel = activeEncoding.shortLabel
@@ -1974,6 +2181,7 @@ class MainActivity : Activity() {
                     loading = false
                 }
                 fileUri = null
+                termuxRef = null
                 fileName = name
                 lang = Highlighter.languageFor(name)
                 modified = false
@@ -2213,6 +2421,10 @@ class MainActivity : Activity() {
 
     private fun save() {
         val u = fileUri
+        if (u == null && termuxRef != null && !readOnly) {
+            tabs.getOrNull(activeTab)?.let { saveTermux(it) }
+            return
+        }
         if (readOnly || u == null) saveAs() else saveByHand(u)
     }
 

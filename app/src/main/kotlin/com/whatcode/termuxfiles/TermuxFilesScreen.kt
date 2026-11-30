@@ -27,7 +27,10 @@ import com.whatcode.explorer.logic.ExplorerSort
 import com.whatcode.terminal.FsClash
 import com.whatcode.terminal.FsClient
 import com.whatcode.terminal.FsEntry
+import com.whatcode.files.TextEncoding
 import com.whatcode.terminal.FsFailure
+import com.whatcode.terminal.FsFileBytes
+import com.whatcode.terminal.FsSaved
 import com.whatcode.terminal.FsInfo
 import com.whatcode.terminal.FsListing
 import com.whatcode.terminal.FsResult
@@ -59,6 +62,9 @@ internal class TermuxFilesScreen(
 
         /** Shows [content] as a read-only tab named [name] in the editor. */
         fun openText(name: String, content: String)
+
+        /** Shows the file at [path] as [text] in a tab that can be edited and saved back; see [TermuxDocument.Ref]. */
+        fun openFile(path: String, text: String, spec: TextEncoding.Spec, modified: Long)
 
         /** Whether the terminal is on, so that "Open terminal here" is offered. */
         fun terminalOn(): Boolean
@@ -545,14 +551,55 @@ internal class TermuxFilesScreen(
                     }
                     is FsResult.Ok -> {
                         val file = result.value
-                        if (TermuxPaths.looksBinary(file.data)) {
-                            notice(row.name, "This looks like a binary file (${ExplorerSort.sizeLabel(file.size)}), not text, so it is not shown.")
-                        } else {
-                            host.openText(row.name, TermuxPaths.text(file.data, file.complete))
-                            if (!file.complete) toast("Showing the first ${ExplorerSort.sizeLabel(file.data.size.toLong())} of ${ExplorerSort.sizeLabel(file.size)}")
+                        when (val opened = TermuxDocument.open(file)) {
+                            is TermuxDocument.Opened.Binary ->
+                                notice(row.name, "This looks like a binary file (${ExplorerSort.sizeLabel(file.size)}), not text, so it is not shown.")
+                            is TermuxDocument.Opened.ReadOnly -> {
+                                host.openText(row.name, opened.text)
+                                toast(readOnlyWords(opened))
+                            }
+                            is TermuxDocument.Opened.Editable -> {
+                                host.openFile(row.path, opened.text, opened.spec, file.modified)
+                                if (opened.invalidUtf8) toast("Not valid UTF-8; opened as ${opened.spec.label}.")
+                            }
                         }
                     }
                 }
+            }
+        }
+    }
+
+    /** Why a file is shown but cannot be edited. */
+    private fun readOnlyWords(o: TermuxDocument.Opened.ReadOnly): String = when (o.reason) {
+        TermuxDocument.Reason.PARTIAL ->
+            "Showing the first ${ExplorerSort.sizeLabel(o.shown)} of ${ExplorerSort.sizeLabel(o.size)}. It is read-only, as saving would cut the rest off."
+        TermuxDocument.Reason.NOT_EXACT ->
+            "Read-only: some of its bytes are not text in any encoding the editor knows, so saving would change them."
+    }
+
+    /**
+     * Saves [data] over the file at [path] for the editor (see [FsClient.save]). The connection is kept open until it
+     * is done even if this screen is not showing.
+     */
+    fun saveFile(path: String, data: ByteArray, expect: Long, cancelled: AtomicBoolean, done: (FsResult<FsSaved>) -> Unit) {
+        jobs++
+        client.save(path, data, expect, cancelled) { result ->
+            ui.post {
+                jobs--
+                if (!visible && jobs == 0) client.close()
+                done(result)
+            }
+        }
+    }
+
+    /** Reads the file at [path] again for the editor, all of it up to the limit the screen opens files to. */
+    fun readFile(path: String, cancelled: AtomicBoolean, done: (FsResult<FsFileBytes>) -> Unit) {
+        jobs++
+        client.read(path, TermuxPaths.TEXT_LIMIT, cancelled) { result ->
+            ui.post {
+                jobs--
+                if (!visible && jobs == 0) client.close()
+                done(result)
             }
         }
     }
