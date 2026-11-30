@@ -55,6 +55,9 @@ class SettingsActivity : SettingsHubPage("Settings") {
             settingRow(SettingsGlyph.LSP, "Language servers", "Errors, suggestions, hover, go to definition, format and rename from a server") {
                 startActivity(Intent(this, LspActivity::class.java))
             },
+            settingRow(SettingsGlyph.REMOTE, "Remote connections", "FTP, FTPS, SFTP and SSH servers, and your SSH keys") {
+                startActivity(Intent(this, RemoteActivity::class.java))
+            },
             settingRow(SettingsGlyph.TERMINAL, "Terminal", "Termux, the server, sessions, look and keys") {
                 startActivity(Intent(this, TerminalActivity::class.java))
             },

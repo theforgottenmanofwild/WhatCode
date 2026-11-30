@@ -259,7 +259,7 @@ class SettingsBackupTest {
     @Test
     fun everySectionNamesTheFileItIsSavedIn() {
         assertEquals(
-            listOf("appearance", "editor", "autosave", "large_files", "keys", "explorer_view", "explorer", "explorer_apk", "snippets", "lsp", "terminal", "updates", "git"),
+            listOf("appearance", "editor", "autosave", "large_files", "keys", "explorer_view", "explorer", "explorer_apk", "snippets", "lsp", "remote", "terminal", "updates", "git"),
             SettingsBackup.SECTIONS.map { it.file },
         )
         assertNotNull(SettingsBackup.section("keys"))

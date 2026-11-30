@@ -284,6 +284,15 @@ object SettingsBackup {
                 else -> null
             }
         },
+        // Only the connections and the public halves of keys. Passwords, private keys and trusted servers are in another
+        // file (remote_private) that is never part of a backup.
+        Section(com.whatcode.remote.RemoteStore.FILE, "Remote connections") { key ->
+            when (key) {
+                com.whatcode.remote.RemoteStore.CONNECTIONS -> Kind.Checked { com.whatcode.remote.RemoteStore.isConnectionList(it) }
+                com.whatcode.remote.RemoteStore.KEYS -> Kind.Checked { com.whatcode.remote.RemoteStore.isKeyList(it) }
+                else -> null
+            }
+        },
         Section(TerminalSettings.FILE, "Terminal") { key ->
             fun whole(range: IntRange) = Kind.Whole(range.first, range.last)
             when (key) {

@@ -128,6 +128,20 @@ class RemoteStore(private val store: ValueStore, private val private: ValueStore
             return (value as? List<*>)?.filterIsInstance<Map<*, *>>() ?: emptyList()
         }
 
+        /** True when [text] is a list of connections and every one of them makes sense (checked when a backup is read). */
+        fun isConnectionList(text: String): Boolean {
+            val all = parse(text)
+            return all.isNotEmpty() && parseConnections(text).size == all.size
+        }
+
+        /** True when [text] is a list of keys that each have an id and a public key line. */
+        fun isKeyList(text: String): Boolean {
+            val all = parse(text)
+            return all.isNotEmpty() && all.all {
+                (it["id"] as? String).orEmpty().isNotEmpty() && (it["public"] as? String).orEmpty().startsWith("ssh-")
+            }
+        }
+
         /** Reads the saved connections; one that does not make sense is left out. */
         fun parseConnections(text: String?): List<RemoteConnection> = parse(text).mapNotNull { m ->
             val protocol = RemoteConnection.Protocol.values().firstOrNull { it.name == m["protocol"] } ?: return@mapNotNull null
