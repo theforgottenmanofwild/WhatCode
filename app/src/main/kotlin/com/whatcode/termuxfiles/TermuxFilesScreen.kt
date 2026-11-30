@@ -975,7 +975,8 @@ internal class TermuxFilesScreen(
             isChecked = descending
         }
         popup.menu.add(0, 3, 6, "Copy path")
-        if (path.isNotEmpty() && host.terminalOn()) popup.menu.add(0, 4, 7, "Open terminal here")
+        popup.menu.add(0, 7, 7, "Trash")
+        if (path.isNotEmpty() && host.terminalOn()) popup.menu.add(0, 4, 8, "Open terminal here")
         if (path.isNotEmpty() && list.visibility == View.VISIBLE) {
             popup.menu.add(0, 5, 8, "New file")
             popup.menu.add(0, 6, 9, "New folder")
@@ -998,6 +999,7 @@ internal class TermuxFilesScreen(
                 }
                 3 -> copy(path)
                 4 -> host.openTerminalHere(path)
+                7 -> TermuxTrashDialog(activity, palette, font, client, { ui.post(it) }, { reload() }).show()
             }
             true
         }
