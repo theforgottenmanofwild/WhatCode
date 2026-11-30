@@ -69,6 +69,13 @@ android {
 
 dependencies {
     implementation("org.eclipse.jgit:org.eclipse.jgit:6.10.0.202406032230-r")
+    // Archives in the file explorer: 7z, tar, bzip2, LZ4, ar/cpio/arj (Commons Compress), LZMA/LZMA2 and xz (XZ for
+    // Java), zip with ZipCrypto/AES and split volumes (zip4j), Zstandard (zstd-jni) and RAR 4 (junrar).
+    implementation("org.apache.commons:commons-compress:1.27.1")
+    implementation("org.tukaani:xz:1.10")
+    implementation("net.lingala.zip4j:zip4j:2.11.5")
+    implementation("com.github.luben:zstd-jni:1.5.6-9@aar")
+    implementation("com.github.junrar:junrar:7.5.5")
     // Unit tests in app/src/test (./gradlew test).
     testImplementation("junit:junit:4.13.2")
 }

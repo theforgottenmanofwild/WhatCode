@@ -2,26 +2,22 @@ package com.whatcode.apk
 
 import com.whatcode.explorer.logic.ExplorerSort
 import com.whatcode.files.JobProgress
-import java.io.BufferedOutputStream
 import java.io.ByteArrayOutputStream
 import java.io.File
-import java.io.FileInputStream
 import java.io.FileOutputStream
 import java.io.IOException
+import java.io.InputStream
 import java.nio.file.Files
 import java.nio.file.InvalidPathException
-import java.nio.file.LinkOption
 import java.nio.file.Path
 import java.nio.file.StandardCopyOption
-import java.nio.file.attribute.BasicFileAttributes
 import java.util.Locale
-import java.util.zip.ZipEntry
-import java.util.zip.ZipFile
-import java.util.zip.ZipOutputStream
 
 /**
- * Pure JVM archive inspection and safe extraction for `.apk`, `.zip`, `.jar` and `.aar` files. Blocks zip-slip path
- * escapes and protects against zip bombs using both declared limits and byte-counted streaming checks.
+ * Pure JVM archive inspection and safe extraction for `.apk`, `.zip`, `.jar`, `.aar`, `.7z`, `.rar` (RAR 4), tar in all
+ * its squeezings, single squeezed files, cpio, ar and arj (see [ArchiveReaders]), and the entry point for making a zip.
+ * Blocks zip-slip path escapes and protects against zip bombs using both declared limits and byte-counted streaming
+ * checks.
  */
 object ArchiveBrowser {
 
@@ -65,31 +61,27 @@ object ArchiveBrowser {
     /** The answer; [applyToAll] keeps it for every later file that is already there. */
     class ClashAnswer(val action: ClashAction, val applyToAll: Boolean = false)
 
-    fun isArchive(name: String): Boolean {
-        val low = name.lowercase(Locale.ROOT)
-        return low.endsWith(".apk") || low.endsWith(".zip") || low.endsWith(".jar") || low.endsWith(".aar")
-    }
+    fun isArchive(name: String): Boolean = ArchiveNames.isArchive(name)
 
     /**
      * Lists direct child entries inside [archiveFile] under [subFolder] (`""` for archive root), formatted as
-     * [ExplorerSort.Entry] items so the explorer can reuse its sorting and layouts directly.
+     * [ExplorerSort.Entry] items so the explorer can reuse its sorting and layouts directly. Throws
+     * [PasswordException] when the archive's list is itself locked (a 7z or rar with its names encrypted).
      */
-    fun listFolder(archiveFile: File, subFolder: String): List<ExplorerSort.Entry> {
+    fun listFolder(archiveFile: File, subFolder: String, password: String? = null): List<ExplorerSort.Entry> {
         val prefix = normalizeFolder(subFolder)
         val dirs = LinkedHashMap<String, ExplorerSort.Entry>()
         val files = ArrayList<ExplorerSort.Entry>()
 
-        ZipFile(archiveFile).use { zip ->
-            val e = zip.entries()
-            while (e.hasMoreElements()) {
-                val entry = e.nextElement()
-                val clean = cleanEntryPath(entry.name) ?: continue
+        ArchiveReaders.open(archiveFile, password).use { reader ->
+            for (item in reader.list()) {
+                val clean = cleanEntryPath(item.name) ?: continue
                 if (prefix.isNotEmpty() && !clean.startsWith(prefix)) continue
                 val rest = clean.substring(prefix.length)
                 if (rest.isEmpty()) continue
                 val slash = rest.indexOf('/')
-                if (slash >= 0) {
-                    val dirName = rest.substring(0, slash)
+                if (slash >= 0 || item.isDir) {
+                    val dirName = if (slash >= 0) rest.substring(0, slash) else rest
                     if (dirName.isNotEmpty()) {
                         val full = prefix + dirName + "/"
                         if (!dirs.containsKey(full)) {
@@ -98,19 +90,19 @@ object ArchiveBrowser {
                                 path = full,
                                 isDir = true,
                                 size = 0L,
-                                modified = maxOf(0L, entry.time),
+                                modified = maxOf(0L, item.time),
                                 count = -1,
                             )
                         }
                     }
-                } else if (!entry.isDirectory) {
+                } else {
                     files.add(
                         ExplorerSort.Entry(
                             name = rest,
                             path = clean,
                             isDir = false,
-                            size = maxOf(0L, entry.size),
-                            modified = maxOf(0L, entry.time),
+                            size = maxOf(0L, item.size),
+                            modified = maxOf(0L, item.time),
                             count = -1,
                         )
                     )
@@ -121,25 +113,37 @@ object ArchiveBrowser {
     }
 
     /** Reads one entry's bytes from [archiveFile], aborting if its decompressed size exceeds [maxBytes]. */
-    fun readEntryBytes(archiveFile: File, entryPath: String, maxBytes: Long = DEFAULT_MAX_ENTRY_READ_BYTES): ByteArray {
+    fun readEntryBytes(archiveFile: File, entryPath: String, maxBytes: Long = DEFAULT_MAX_ENTRY_READ_BYTES, password: String? = null): ByteArray {
         val target = cleanEntryPath(entryPath)?.trimEnd('/') ?: throw IllegalArgumentException("Invalid archive path")
-        ZipFile(archiveFile).use { zip ->
-            val entry = zip.getEntry(target) ?: zip.getEntry(entryPath) ?: throw IllegalArgumentException("Entry not found: $entryPath")
-            if (entry.size > maxBytes) throw SecurityException("Entry exceeds the ${maxBytes / (1024 * 1024)} MB limit")
-            val out = ByteArrayOutputStream(entry.size.coerceIn(256L, 64 * 1024L).toInt())
-            val buf = ByteArray(16 * 1024)
-            var total = 0L
-            zip.getInputStream(entry).use { input ->
-                while (true) {
-                    val n = input.read(buf)
-                    if (n < 0) break
-                    total += n
-                    if (total > maxBytes) throw SecurityException("Archive entry exceeds safe decompression limit")
-                    out.write(buf, 0, n)
-                }
+        ArchiveReaders.open(archiveFile, password).use { reader ->
+            val all = reader.list()
+            val item = all.firstOrNull { cleanEntryPath(it.name)?.trimEnd('/') == target }
+                ?: all.firstOrNull { it.name == entryPath }
+                ?: throw IllegalArgumentException("Entry not found: $entryPath")
+            if (item.size > maxBytes) throw SecurityException("Entry exceeds the ${maxBytes / (1024 * 1024)} MB limit")
+            var bytes: ByteArray? = null
+            reader.visit(setOf(item.index)) { _, open ->
+                bytes = readCapped(open(), maxBytes, item.size)
+                false
             }
-            return out.toByteArray()
+            return bytes ?: throw IllegalArgumentException("Entry not found: $entryPath")
         }
+    }
+
+    private fun readCapped(stream: InputStream, maxBytes: Long, declared: Long): ByteArray {
+        val out = ByteArrayOutputStream(declared.coerceIn(256L, 64 * 1024L).toInt())
+        val buf = ByteArray(16 * 1024)
+        var total = 0L
+        stream.use { input ->
+            while (true) {
+                val n = input.read(buf)
+                if (n < 0) break
+                total += n
+                if (total > maxBytes) throw SecurityException("Archive entry exceeds safe decompression limit")
+                out.write(buf, 0, n)
+            }
+        }
+        return out.toByteArray()
     }
 
     /** Resolves [entryPath] under [destDir] and throws [SecurityException] if it would escape [destDir] (zip-slip). */
@@ -174,7 +178,9 @@ object ArchiveBrowser {
      * and deleted again if the job stops or fails; a file that replaces another is written under a temporary name and
      * renamed when it is whole, so a stop or a failure never leaves half a file, nor damages one that was
      * being replaced. A failure while writing stops it and is returned in the summary, with what was already
-     * extracted left in place.
+     * extracted left in place. When something in the archive needs a [password] that was not given or was wrong,
+     * [onPassword] is asked for another (null gives up) and the extraction goes on from that file; without it, or when it
+     * gives up, [PasswordException] is thrown and nothing of that file is left behind.
      */
     fun extract(
         archiveFile: File,
@@ -185,6 +191,8 @@ object ArchiveBrowser {
         cancelled: () -> Boolean = { false },
         onClash: ((ClashQuery) -> ClashAnswer)? = null,
         progress: JobProgress? = null,
+        password: String? = null,
+        onPassword: ((wrong: Boolean) -> String?)? = null,
     ): ExtractSummary {
         val startedAt = System.nanoTime()
         var waitedNs = 0L
@@ -199,15 +207,20 @@ object ArchiveBrowser {
         var blocked = 0
         var error: String? = null
         var stopped = false
+        // What was already dealt with (extracted or skipped), so that a new try with another password does not ask again.
+        val doneRel = HashSet<String>()
+        var sticky: ClashAction? = null
+        var pw = password
 
-        ZipFile(archiveFile).use { zip ->
-            val all = zip.entries()
-            val selected = ArrayList<Pair<ZipEntry, String>>()
+        while (true) {
+        try {
+        blocked = 0
+        ArchiveReaders.open(archiveFile, pw).use { reader ->
+            val selected = LinkedHashMap<Int, String>()
             var declaredSum = 0L
             var entriesSeen = 0
-            while (all.hasMoreElements()) {
+            for (entry in reader.list()) {
                 if (cancelled()) return ExtractSummary(0, 0, 0, cancelled = true)
-                val entry = all.nextElement()
                 if (entry.name.trim('/', '\\').isEmpty()) continue
                 val clean = cleanEntryPath(entry.name)
                 if (clean == null) {
@@ -235,7 +248,7 @@ object ArchiveBrowser {
                         throw SecurityException("Archive is bigger than the size limit set in Settings")
                     }
                 }
-                selected.add(entry to relPath)
+                selected[entry.index] = relPath
             }
             val packed = archiveFile.length()
             if (declaredSum > limits.ratioFloorBytes && packed > 0 && declaredSum / packed > limits.maxRatio) {
@@ -267,18 +280,20 @@ object ArchiveBrowser {
                 if (!dir.canonicalFile.toPath().startsWith(destPath)) throw SecurityException("Blocked unsafe folder: ${dir.name}")
             }
 
-            var sticky: ClashAction? = null
             val buf = ByteArray(128 * 1024)
-            for ((entry, relPath) in selected) {
+            val archiveBytes = archiveFile.length()
+            reader.visit(selected.keys) { entry, open ->
                 if (cancelled()) {
                     stopped = true
-                    break
+                    return@visit false
                 }
+                val relPath = selected.getValue(entry.index)
                 val rawOut = lexicalTarget(destPath, relPath)!!
-                if (entry.isDirectory) {
+                if (entry.isDir) {
                     ensureDir(rawOut)
-                    continue
+                    return@visit true
                 }
+                if (relPath in doneRel) return@visit true
                 val parent = rawOut.parentFile ?: destDir
                 ensureDir(parent)
                 progress?.current = relPath
@@ -306,7 +321,7 @@ object ArchiveBrowser {
                     when (action) {
                         ClashAction.CANCEL -> {
                             stopped = true
-                            break
+                            return@visit false
                         }
                         ClashAction.SKIP -> target = null
                         ClashAction.RENAME -> target = uniqueName(rawOut)
@@ -317,9 +332,10 @@ object ArchiveBrowser {
                     }
                 }
                 if (target == null) {
+                    doneRel.add(relPath)
                     skipped++
                     progress?.add(maxOf(0L, entry.size))
-                    continue
+                    return@visit true
                 }
                 var entryBytes = 0L
                 // A new file is written where it belongs and removed again if the job stops or fails. Only a file that
@@ -327,7 +343,7 @@ object ArchiveBrowser {
                 // damaged. (A rename per file is slow on shared storage, so it is not paid for new files.)
                 val partial = if (replacing) File(target.parentFile ?: destDir, ".wc${System.nanoTime()}.part") else target
                 try {
-                    zip.getInputStream(entry).use { input ->
+                    open().use { input ->
                         FileOutputStream(partial).use { output ->
                             while (true) {
                                 if (cancelled()) {
@@ -341,9 +357,13 @@ object ArchiveBrowser {
                                 if (limits.maxTotalBytes > 0 && totalBytes > limits.maxTotalBytes) {
                                     throw SecurityException("Extracted size passed the size limit set in Settings")
                                 }
-                                val packedEntry = entry.compressedSize
+                                val packedEntry = entry.packed
                                 if (packedEntry > 0 && entryBytes > limits.ratioFloorBytes && entryBytes / packedEntry > limits.maxRatio) {
                                     throw SecurityException("A file unpacks to far more than it should (possible zip bomb)")
+                                }
+                                // Formats that do not say each file's packed size are held to the size of the whole archive.
+                                if (archiveBytes > 0 && totalBytes > limits.ratioFloorBytes && totalBytes / archiveBytes > limits.maxRatio) {
+                                    throw SecurityException("Archive unpacks to far more than its size (possible zip bomb)")
                                 }
                                 output.write(buf, 0, n)
                                 progress?.add(n.toLong())
@@ -363,24 +383,37 @@ object ArchiveBrowser {
                 } catch (e: SecurityException) {
                     partial.delete()
                     throw e
+                } catch (e: PasswordException) {
+                    partial.delete()
+                    throw e
                 } catch (e: Exception) {
                     partial.delete()
                     error = "${relPath.substringAfterLast('/')}: ${e.message ?: e.javaClass.simpleName}"
-                    break
+                    return@visit false
                 }
                 if (stopped) {
                     partial.delete()
-                    break
+                    return@visit false
                 }
                 filesOut++
+                doneRel.add(relPath)
+                true
             }
+        }
+        } catch (e: PasswordException) {
+            // Asked for here, so the person can type it while the files before this one stay where they are.
+            pw = onPassword?.invoke(e.wrong) ?: throw e
+            continue
+        }
+        break
         }
         return ExtractSummary(filesOut, totalBytes, skipped, error, stopped, blocked, (System.nanoTime() - startedAt - waitedNs) / 1_000_000)
     }
 
     /**
-     * Compresses [sources] into [destZip], never following symbolic links inside folders. Cleans up partial output if
-     * cancelled or on error.
+     * Compresses [sources] into the zip [destZip] at the usual level, never following symbolic links inside folders.
+     * Cleans up partial output if cancelled or on error. For the other formats, levels, passwords and pieces see
+     * [ArchiveWriter].
      */
     fun compress(
         sources: List<File>,
@@ -389,83 +422,8 @@ object ArchiveBrowser {
         onProgress: (filesAdded: Int, bytesWritten: Long) -> Unit = { _, _ -> },
         progress: JobProgress? = null,
     ): ExtractSummary {
-        val startedAt = System.nanoTime()
-        destZip.parentFile?.mkdirs()
-        var filesAdded = 0
-        var bytesWritten = 0L
-        val buf = ByteArray(128 * 1024)
-        var completed = false
-        // The archive must never be packed into itself. Its real path is worked out once, not for every file.
-        val outReal = destZip.canonicalFile
-        val followLinks = emptyArray<LinkOption>()
-        val keepLinks = arrayOf(LinkOption.NOFOLLOW_LINKS)
-        try {
-            // Buffered: the zip stream writes headers and compressed pieces a few hundred bytes at a time, and each of
-            // those would otherwise be its own write to the disk.
-            ZipOutputStream(BufferedOutputStream(FileOutputStream(destZip), 256 * 1024)).use { zos ->
-                /**
-                 * [real] is the file's real path. Below a top item it is just the folder's real path plus the name,
-                 * since links are skipped there, so no per-file lookup is needed. One look at the file's attributes
-                 * tells link, folder, plain file and date at once.
-                 */
-                fun writeEntry(file: File, real: File, entryPath: String, top: Boolean) {
-                    if (cancelled()) return
-                    val attrs = try {
-                        Files.readAttributes(file.toPath(), BasicFileAttributes::class.java, *(if (top) followLinks else keepLinks))
-                    } catch (_: IOException) {
-                        return
-                    }
-                    if (!top && attrs.isSymbolicLink) return
-                    if (real == outReal) return
-                    val clean = cleanEntryPath(entryPath) ?: return
-                    val time = maxOf(0L, attrs.lastModifiedTime().toMillis())
-                    if (attrs.isDirectory) {
-                        val dirPath = if (clean.endsWith("/")) clean else "$clean/"
-                        zos.putNextEntry(ZipEntry(dirPath).apply { this.time = time })
-                        zos.closeEntry()
-                        val kids = file.listFiles() ?: return
-                        for (kid in kids) {
-                            if (cancelled()) break
-                            writeEntry(kid, File(real, kid.name), dirPath + kid.name, top = false)
-                        }
-                    } else if (attrs.isRegularFile) {
-                        zos.putNextEntry(ZipEntry(clean.trimEnd('/')).apply { this.time = time })
-                        progress?.current = file.name
-                        FileInputStream(file).use { input ->
-                            while (true) {
-                                if (cancelled()) break
-                                val n = input.read(buf)
-                                if (n < 0) break
-                                zos.write(buf, 0, n)
-                                bytesWritten += n
-                                progress?.add(n.toLong())
-                            }
-                        }
-                        zos.closeEntry()
-                        filesAdded++
-                        onProgress(filesAdded, bytesWritten)
-                    }
-                }
-                for (src in sources) {
-                    if (cancelled()) break
-                    if (!src.exists() && !Files.isSymbolicLink(src.toPath())) continue
-                    writeEntry(src, src.canonicalFile, src.name, top = true)
-                }
-            }
-            completed = !cancelled()
-        } finally {
-            if (!completed) destZip.delete()
-        }
-        return ExtractSummary(filesAdded, bytesWritten, 0, elapsedMs = (System.nanoTime() - startedAt) / 1_000_000)
-    }
-
-    private fun resolveClash(target: File, mode: ClashMode): File? {
-        if (!target.exists()) return target
-        return when (mode) {
-            ClashMode.OVERWRITE -> target
-            ClashMode.SKIP -> null
-            ClashMode.KEEP_BOTH -> uniqueName(target)
-        }
+        val result = ArchiveWriter.create(sources, destZip, ArchiveOptions(ArchiveFormat.ZIP, ArchiveLevel.NORMAL), cancelled, progress, onProgress)
+        return ExtractSummary(result.files, result.bytes, 0, elapsedMs = result.elapsedMs)
     }
 
     private fun uniqueName(file: File): File {
