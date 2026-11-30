@@ -19,15 +19,19 @@ import android.widget.LinearLayout
 import android.widget.ListView
 import android.widget.TextView
 import android.widget.Toast
+import com.whatcode.explorer.ExplorerSettings
 import com.whatcode.explorer.FileIcons
+import com.whatcode.explorer.askName
 import com.whatcode.explorer.logic.ExplorerFormat
 import com.whatcode.explorer.logic.ExplorerSort
+import com.whatcode.terminal.FsClash
 import com.whatcode.terminal.FsClient
 import com.whatcode.terminal.FsEntry
 import com.whatcode.terminal.FsFailure
 import com.whatcode.terminal.FsInfo
 import com.whatcode.terminal.FsListing
 import com.whatcode.terminal.FsResult
+import com.whatcode.terminal.FsTrashItem
 import com.whatcode.terminal.TerminalHub
 import com.whatcode.ui.AppTheme
 import com.whatcode.ui.BusyDialog
@@ -37,10 +41,10 @@ import com.whatcode.ui.VectorIcon
 import java.util.concurrent.atomic.AtomicBoolean
 
 /**
- * The Termux files screen: a read-only look at the files and folders of Termux, which the terminal server there lists
- * over a WebSocket (see [FsClient]). It shows the places Termux starts from, the path as steps to tap, and the folder
- * as a list; a tap opens a folder, or shows a file as text in a read-only tab of the editor. Nothing here changes
- * anything in Termux.
+ * The Termux files screen: the files and folders of Termux, which the terminal server there lists and changes over a
+ * WebSocket (see [FsClient]). It shows the places Termux starts from, the path as steps to tap, and the folder as a
+ * list; a tap opens a folder, or shows a file as text in a read-only tab of the editor. The menus make, rename, copy,
+ * move and delete things; deleting moves them to a Trash in Termux's home folder.
  */
 internal class TermuxFilesScreen(
     private val activity: Activity,
@@ -74,6 +78,19 @@ internal class TermuxFilesScreen(
     private val client = FsClient({ TerminalHub.currentEndpoint() })
 
     private var visible = false
+    private val explorerSettings = ExplorerSettings(activity)
+
+    /** What waits to be pasted, and whether it is to be moved. */
+    private class Clip(val paths: List<String>, val move: Boolean)
+
+    /** What the Undo button would do. */
+    private class Undo(val summary: String, val run: () -> Unit)
+
+    private var clip: Clip? = null
+    private var undo: Undo? = null
+
+    /** Changes still running: the connection is not closed under them. */
+    private var jobs = 0
     private var info: FsInfo? = null
 
     /** Counts the lists asked for, so that the answer to an old one never replaces a newer one. */
@@ -134,6 +151,21 @@ internal class TermuxFilesScreen(
         setPadding(dp(14), 0, dp(14), 0)
         setBackgroundColor(palette.surface)
     }
+    private val noteText = TextView(activity).apply {
+        setTextColor(palette.text)
+        textSize = 13f
+        maxLines = 2
+        ellipsize = TextUtils.TruncateAt.MIDDLE
+    }
+    private val noteAction = chip("") {}.apply { setTextColor(palette.accent) }
+    private val noteCancel = chip("") {}.apply { setTextColor(palette.muted) }
+    private val note = LinearLayout(activity).apply {
+        orientation = LinearLayout.HORIZONTAL
+        gravity = Gravity.CENTER_VERTICAL
+        setBackgroundColor(palette.surface)
+        setPadding(dp(14), 0, dp(4), 0)
+        visibility = View.GONE
+    }
     private lateinit var title: TextView
 
     private val adapter = object : BaseAdapter() {
@@ -191,6 +223,10 @@ internal class TermuxFilesScreen(
         middle.addView(list, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
         middle.addView(message, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
         view.addView(middle, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f))
+        note.addView(noteText, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
+        note.addView(noteAction, LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, dp(44)))
+        note.addView(noteCancel, LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, dp(44)))
+        view.addView(note, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
         view.addView(status, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(28)))
 
         list.adapter = adapter
@@ -326,7 +362,7 @@ internal class TermuxFilesScreen(
     fun hide() {
         visible = false
         generation++
-        client.close()
+        if (jobs == 0) client.close()
     }
 
     /** Goes up a folder. False at the top, or when no folder is showing, so that Back leaves the screen. */
@@ -532,18 +568,187 @@ internal class TermuxFilesScreen(
 
     private fun rowMenu(row: Row, anchor: View) {
         val popup = AppTheme.popup(activity, anchor, Gravity.END)
-        popup.menu.add(0, 1, 0, "Properties")
-        popup.menu.add(0, 2, 1, "Copy path")
-        if (row.isDir && host.terminalOn()) popup.menu.add(0, 3, 2, "Open terminal here")
+        popup.menu.add(0, 4, 0, "Rename")
+        popup.menu.add(0, 5, 1, "Copy")
+        popup.menu.add(0, 6, 2, "Move")
+        popup.menu.add(0, 7, 3, "Move to Trash")
+        popup.menu.add(0, 1, 4, "Properties")
+        popup.menu.add(0, 2, 5, "Copy path")
+        if (row.isDir && host.terminalOn()) popup.menu.add(0, 3, 6, "Open terminal here")
         popup.setOnMenuItemClickListener { item ->
             when (item.itemId) {
                 1 -> properties(row)
                 2 -> copy(row.path)
-                else -> host.openTerminalHere(row.path)
+                3 -> host.openTerminalHere(row.path)
+                4 -> rename(row)
+                5 -> hold(row.path, move = false)
+                6 -> hold(row.path, move = true)
+                else -> askTrash(row)
             }
             true
         }
         popup.show()
+    }
+
+    // ------------------------------------------------------------------ changing things
+
+    private fun make(dir: Boolean) {
+        val folder = path
+        askName(activity, font, if (dir) "New folder" else "New file", "", "Create") { name ->
+            one<String>({ client.create(TermuxPaths.child(folder, name), dir, it) }) {}
+        }
+    }
+
+    private fun rename(row: Row) {
+        val folder = TermuxPaths.parent(row.path) ?: return
+        askName(activity, font, "Rename", row.name, "Rename") { name ->
+            if (name == row.name) return@askName
+            one<String>({ client.move(row.path, TermuxPaths.child(folder, name), FsClash.FAIL, it) }) {
+                // What waits to be pasted may no longer be where it was.
+                if (clip?.paths?.any { p -> TermuxChanges.isInside(p, row.path) } == true) clip = null
+            }
+        }
+    }
+
+    private fun hold(source: String, move: Boolean) {
+        clip = Clip(listOf(source), move)
+        showNote()
+    }
+
+    private fun askTrash(row: Row) {
+        if (!explorerSettings.confirmDelete) {
+            trash(row)
+            return
+        }
+        AppTheme.dialogBuilder(activity)
+            .setTitle("Move ${row.name} to Trash?")
+            .setMessage("It goes to the .WhatCodeTrash folder in Termux's home folder. Tap Undo to put it back.")
+            .setPositiveButton("Move to Trash") { _, _ -> trash(row) }
+            .setNegativeButton("Cancel", null)
+            .show().also { AppTheme.styleDialog(it, activity) }
+    }
+
+    private fun trash(row: Row) {
+        one<FsTrashItem>({ client.trash(row.path, it) }) { item ->
+            if (clip?.paths?.any { TermuxChanges.isInside(it, row.path) } == true) clip = null
+            undo = Undo("Moved ${row.name} to Trash") {
+                one<String>({ client.restore(item.id, "", FsClash.KEEP_BOTH, it) }) {}
+            }
+        }
+    }
+
+    private fun paste() {
+        val held = clip ?: return
+        val folder = path
+        val chosen = when (explorerSettings.clash) {
+            ExplorerSettings.Clash.ASK -> null
+            ExplorerSettings.Clash.KEEP_BOTH -> FsClash.KEEP_BOTH
+            ExplorerSettings.Clash.REPLACE -> FsClash.REPLACE
+            ExplorerSettings.Clash.SKIP -> FsClash.FAIL
+        }
+        if (chosen != null) {
+            pasteWith(held, folder, chosen)
+            return
+        }
+        val names = byPath.keys.mapTo(HashSet()) { it.substringAfterLast('/') }
+        if (TermuxChanges.taken(held.paths, folder, names) == 0) {
+            // Nothing is in the way as far as the list shows; if something has appeared since, it is left alone.
+            pasteWith(held, folder, FsClash.FAIL)
+            return
+        }
+        AppTheme.dialogBuilder(activity)
+            .setTitle("Name already taken")
+            .setMessage("${held.paths.first().substringAfterLast('/')} is already in this folder.")
+            .setPositiveButton("Keep both") { _, _ -> pasteWith(held, folder, FsClash.KEEP_BOTH) }
+            .setNeutralButton("Replace") { _, _ -> pasteWith(held, folder, FsClash.REPLACE) }
+            .setNegativeButton("Skip") { _, _ -> pasteWith(held, folder, FsClash.FAIL) }
+            .show().also { AppTheme.styleDialog(it, activity) }
+    }
+
+    private fun pasteWith(held: Clip, folder: String, chosen: FsClash) {
+        clip = null
+        undo = null
+        showNote()
+        val cancelled = AtomicBoolean(false)
+        val busy = BusyDialog(activity, ui, if (held.move) "Moving\u2026" else "Copying\u2026", onCancel = { cancelled.set(true) })
+        busy.start()
+        jobs++
+        TermuxChanges.inTurn<String, String>(
+            held.paths, { cancelled.get() }, skipTaken = chosen == FsClash.FAIL,
+            step = { source, done ->
+                val dest = TermuxPaths.child(folder, source.substringAfterLast('/'))
+                val clash = TermuxChanges.clashFor(source, folder, held.move, chosen)
+                if (held.move) client.move(source, dest, clash, done) else client.copy(source, dest, clash, done)
+            },
+        ) { outcome ->
+            ui.post {
+                busy.end()
+                // Only what really moved, and to another folder, can be moved back.
+                val moved = if (held.move) outcome.done.filter { it.first != it.second } else emptyList()
+                if (moved.isNotEmpty()) {
+                    val what = if (moved.size == 1) moved[0].first.substringAfterLast('/') else "${moved.size} items"
+                    undo = Undo("Moved $what") {
+                        for ((from, to) in moved) one<String>({ client.move(to, from, FsClash.KEEP_BOTH, it) }) {}
+                    }
+                }
+                if (outcome.skipped > 0) toast("Skipped ${outcome.skipped}: the name is already taken")
+                finishJob(outcome.failure)
+            }
+        }
+    }
+
+    /** Runs one change, says why if it failed, and reads the folder again. [done] runs only when it worked. */
+    private fun <T> one(start: ((FsResult<T>) -> Unit) -> Unit, done: (T) -> Unit) {
+        undo = null
+        showNote()
+        jobs++
+        start { result ->
+            ui.post {
+                if (result is FsResult.Ok) done(result.value)
+                finishJob((result as? FsResult.Failed)?.failure)
+            }
+        }
+    }
+
+    private fun finishJob(failure: FsFailure?) {
+        jobs--
+        if (activity.isFinishing || activity.isDestroyed) return
+        if (!visible) {
+            if (jobs == 0) client.close()
+        } else {
+            reload()
+        }
+        showNote()
+        if (failure != null) {
+            if (failure.code == "old") failed(failure, "") else notice("Not done", failure.words())
+        }
+    }
+
+    /** The bar above the status line: what waits to be pasted, or else what can be undone. */
+    private fun showNote() {
+        val held = clip
+        val last = undo
+        note.visibility = if (held == null && last == null) View.GONE else View.VISIBLE
+        if (held != null) {
+            val what = held.paths.first().substringAfterLast('/')
+            noteText.text = (if (held.move) "Moving " else "Copying ") + what
+            noteAction.text = "Paste here"
+            noteAction.setOnClickListener { if (list.visibility == View.VISIBLE) paste() }
+            noteCancel.text = "Cancel"
+            noteCancel.setOnClickListener {
+                clip = null
+                showNote()
+            }
+        } else if (last != null) {
+            noteText.text = last.summary
+            noteAction.text = "Undo"
+            noteAction.setOnClickListener { last.run() }
+            noteCancel.text = "Dismiss"
+            noteCancel.setOnClickListener {
+                undo = null
+                showNote()
+            }
+        }
     }
 
     private fun properties(row: Row) {
@@ -589,8 +794,14 @@ internal class TermuxFilesScreen(
         }
         popup.menu.add(0, 3, 6, "Copy path")
         if (path.isNotEmpty() && host.terminalOn()) popup.menu.add(0, 4, 7, "Open terminal here")
+        if (path.isNotEmpty() && list.visibility == View.VISIBLE) {
+            popup.menu.add(0, 5, 8, "New file")
+            popup.menu.add(0, 6, 9, "New folder")
+        }
         popup.setOnMenuItemClickListener { item ->
             when (item.itemId) {
+                5 -> make(dir = false)
+                6 -> make(dir = true)
                 1 -> reload()
                 2 -> {
                     showHidden = !showHidden
