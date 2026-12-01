@@ -23,16 +23,23 @@ A save first checks that the file on the server is still the one you opened. If 
 
 ## Changing things
 
-Long press a row for **Open in editor**, **Rename**, **Download** (to a place you pick) and **Delete**. The buttons above the list make a **New file** or **New folder**, **Upload** a file from the phone, **Refresh**, open an **SSH shell** and **Disconnect**. Delete removes the file or folder and everything in it from the server for good. Long jobs show the progress box with a **Cancel**, and a dropped connection is connected again by itself for listing and for downloads.
+Long press a row for **Open in editor** (on a file), **Open in code editor** (on a folder), **Rename**, **Download** (to a place you pick) and **Delete**. The buttons above the list make a **New file** or **New folder**, **Upload** a file from the phone, **Refresh**, **Open folder**, open an **SSH shell** and **Disconnect**. Delete removes the file or folder and everything in it from the server for good. Long jobs show the progress box with a **Cancel**, and a dropped connection is connected again by itself for listing and for downloads.
 
 ## SSH shell
 
 For SFTP and SSH connections, **SSH shell** opens a tab in the [terminal](./05-terminal.md) screen with a shell on the server, using the same login and the same trusted host key. It does not need Termux. When the shell ends or the connection drops, the tab says so and **Reconnect** starts a new shell; a shell tab is not kept for the next start of the app.
 
+## Opening a folder in the editor
+
+**Open folder**, among the buttons above the list, makes the folder you are looking at the editor's folder. Long press a folder and tap **Open in code editor** to do the same for that one. The screen closes and the folder is shown in the sidebar's **Files** tree (see [Files and folders](../02-editing/03-files-and-folders.md#a-folder-on-a-server-or-in-termux)). It is remembered, so it is there again the next time you start the app.
+
+## Tabs after a restart
+
+The remote files that are open when you leave the app come back in their tabs the next time you start it, with the connection and path they had, so **Save** still writes to the right place. They are read one after the other, so the app does not wait on the network. A file that cannot be read, because the server did not answer or the connection is gone, is left out, and a message names it. If the connection asks for its password each time, connect once in Remote files first.
+
 ## What it does not do
 
-- A remote folder cannot yet be opened as the editor's folder in the sidebar; you open its files one at a time.
-- Opened remote tabs are not brought back after the app is closed.
 - It does not move or copy things between servers.
+- A server folder has no place on the phone, so [Git](./07-git.md) and Run do not work in it.
 
 See [Permissions and privacy](../05-reference/02-permissions-and-privacy.md) for what goes over the network and where passwords and keys are kept, and [Troubleshooting](../05-reference/03-troubleshooting.md#remote-files) when a connection fails.

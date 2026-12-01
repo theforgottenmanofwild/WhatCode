@@ -54,6 +54,7 @@ Tap the **⋮** at the end of a row for its menu (the **⋮** can be hidden in *
 - **Copy path** puts the full path on the clipboard.
 - **Open with** lets another app open a file.
 - **Open in large-file viewer** opens a text file directly in the [large-file viewer](../04-the-app/06-large-files.md#the-large-file-viewer).
+- **Open in code editor** (on folders) makes the folder the editor's folder, as **Open folder** does (see [Files and folders](../02-editing/03-files-and-folders.md#working-with-a-folder)). The editor is shown with the sidebar open on its **Files** tree, so there is no box to ask first.
 - **Hex viewer** opens any file read-only by offset, hex bytes and ASCII, with hex/text search and offset jump.
 - **Bookmark** pins or unpins any file or folder in the sidebar.
 - **Compress to \*.zip**, **Compress to \*.7z** and **Compress…** pack one or more files and folders into an archive. Each opens the **Create archive** box, with the format already chosen for the first two (see [Making archives](./04-apk-files.md#making-archives)).

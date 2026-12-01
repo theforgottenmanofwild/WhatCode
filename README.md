@@ -6,9 +6,9 @@ A lightweight dev tool app for Android with a file explorer, a code editor and a
 - **Code editor**: tabs, split view, syntax highlighting for more than 30 languages, code folding, multi-cursor, word completion, language servers (errors, suggestions, hover, go to definition, format and rename), snippets, Emmet abbreviations (nesting, grouping, numbering, lorem, JSX, CSS shortcuts), encoding switcher, crash recovery, diff view, live Markdown/HTML/SVG preview, and customizable key rows.
 - **Run and web view**: run a file or project and see its page in a built-in web view, with a console that shows the page's messages and runs JavaScript you type, results that open when tapped, and a history of your lines.
 - **Terminal**: a built-in Alpine Linux terminal right inside WhatCode (downloaded on first use, no Termux required), as a screen and as a quick panel under the editor, with tabs and a native emulator (colors, mouse, full-screen programs). Termux remains available as an optional backend in Settings.
-- **Remote files**: browse, edit and save files on FTP, FTPS and SFTP servers, upload, download, rename and delete, an SSH shell in the terminal screen, and saved connections with SSH keys made or imported in the app, passwords and keys locked with the Android Keystore and left out of backups.
+- **Remote files**: browse, edit and save files on FTP, FTPS and SFTP servers, upload, download, rename and delete, any server folder opened as the editor's folder with its files in the sidebar tree, their tabs brought back after a restart, an SSH shell in the terminal screen, and saved connections with SSH keys made or imported in the app, passwords and keys locked with the Android Keystore and left out of backups.
 - **Git**: a sidebar panel and screens for the opened folder, powered by a built-in native Git engine (Eclipse JGit) that works immediately with no external setup: stage, commit, amend, push, pull and fetch, a commit graph, branches, stashes, tags, remotes, the reflog, blame, diffs you can stage by hunk (lines under each other or side by side), a conflict resolver, and change bars in the editor.
-- **Termux files**: browse and fully manage the files and folders inside Termux from a screen of its own, over the same local connection as the terminal: open files in the editor and save them back (with a check for changes made in Termux), make, rename, copy, move, delete, restore from a Trash, with the file explorer's row menu and selecting.
+- **Termux files**: browse and fully manage the files and folders inside Termux from a screen of its own, over the same local connection as the terminal: open files in the editor and save them back (with a check for changes made in Termux), open a folder as the editor's folder, make, rename, copy, move, delete, restore from a Trash, with the file explorer's row menu and selecting.
 - **APK & binary tools**: inspect APK signatures, permissions, ABIs and versions, install APKs, browse the contents of APKs and archives with binary XML decoding, and view any file in the hex viewer.
 - **Large files**: progressive syntax highlighting, large-file mode thresholds, and a streaming large-file viewer with search, tailing, and piece-table editing.
 
@@ -102,7 +102,8 @@ app/src/main/kotlin/com/whatcode/
     FileSearch.kt        Find file / search in folder
     SearchLogic.kt       which files and folders are searched, patterns and matching lines (plain logic, unit tested)
   files/               files, folders and what was open
-    Workspace.kt         the open folder and its file list
+    Workspace.kt         the open folder, on the phone, in Termux or on a server, and its file list
+    FolderSource.kt      where the open folder is and how it is written down, and the addresses of the files in it (plain logic, unit tested)
     FileOps.kt           new file and folder, rename, delete, copy and move, and the rules for names (plain logic, unit tested)
     JobProgress.kt       how far a copy, move, delete, Trash, compress or extract has got (plain logic, unit tested)
     TextFile.kt          reads and writes file text without changing any line ending (plain logic, unit tested)
@@ -110,6 +111,7 @@ app/src/main/kotlin/com/whatcode/
     DocumentIo.kt        reads and writes the opened documents by address
     StorageAccess.kt     the access to all files: whether it is given, and the settings page for it
     SessionStore.kt      remembers the open files for the next start
+    SessionPlan.kt       how the remembered tabs are brought back, the Termux and server ones last (plain logic, unit tested)
   run/                 Run and the web view: what to run, the page server, the web view screen, and the console (the script sent into the page, results as rows that open, the log and the history of typed lines; plain logic is unit tested)
   terminal/            the terminal: the emulator (plain logic, unit tested), its view, tabs and quick panel, the built-in Alpine Linux setup (BuiltinEnv, TarExtractor), the optional Termux bridge, the server connection and the messages of its file view (plain logic, unit tested)
   git/                 Git: the built-in Eclipse JGit backend (NativeGitBackend), the client, the parsers, diffs, hunk patches, conflicts and the commit graph (plain logic, unit tested), the diff, conflict and Git screens, and the editor's change bars

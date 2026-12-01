@@ -28,6 +28,17 @@ The files that are open when you leave the app are opened again the next time yo
 
 Files opened this way can be saved back with **Save**.
 
+### A folder on a server or in Termux
+
+The editor's folder can also be a folder of Termux or on a server, not only one on the phone. Choose **Open in code editor** in the row menu of a folder in the [file explorer](../01-basics/03-file-explorer.md#working-with-files-and-folders) or in [Termux files](../01-basics/06-termux-files.md), or **Open folder** or **Open in code editor** in [Remote files](../01-basics/08-remote-files.md#opening-a-folder-in-the-editor). The folder opens in the sidebar's **Files** tree and is remembered for the next start.
+
+A file you tap in the tree opens as a normal tab and **Save** writes it back to the same place, with the same check for a change made meanwhile. What is different from a folder on the phone:
+
+- **Git** and **Run** work only in a folder on the phone.
+- **Search in files** works only in a folder on the phone; in the others it says so.
+- **Find file** is off for a folder on a server, because reading a whole server is slow. Browse it in the tree instead.
+- The tree cannot ask for a password or a trust question. Connect once in Remote files first, even for a connection that asks for its password each time, then tap **Refresh**.
+
 ## The sidebar
 
 Tap the three-bar button at the top left to slide the sidebar over the editor. A narrow strip of icons on its left edge switches between four panels: **Files**, **Search in files**, **Run and terminal** and **Git** (see [Git](../01-basics/07-git.md)). Tap outside the sidebar, or press Back, to close it. The **<** at the top of the strip brings in three other options, **File explorer**, **Code editor** and **Terminal**, that switch between the explorer, the editor and the [terminal](../01-basics/05-terminal.md). See [File explorer](../01-basics/03-file-explorer.md#going-to-the-editor-and-back).

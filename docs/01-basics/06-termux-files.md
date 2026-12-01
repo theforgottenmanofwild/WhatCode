@@ -14,7 +14,7 @@ In the file explorer, open the menu and tap **Termux files** under **Storage**, 
 - **The path.** The folders on the way to the one you are in are written above the list. Tap one to go straight there.
 - **The list.** Each line shows the name, and under it the size, when it changed and its permissions. A link also shows where it points, and opens like the folder or file it leads to. The line at the top, `..`, goes up a folder. A line at the bottom of the screen counts the items, and says how many are hidden.
 - **Opening a file.** A tap opens the file as text in a tab of the editor, and **Save** writes it back to the same place in Termux (see [Editing and saving](#editing-and-saving)). A file of more than 2 MB asks first, and then shows only its first 2 MB in a read-only tab, because saving would cut the rest off. A file that is not text, a program or a picture for instance, is not shown, and neither are devices, pipes and sockets.
-- **Touch and hold** a line to start picking it or to open its row menu, as **Pressing and holding a row** in **Settings > Tools > File explorer > Taps** says. The row menu holds the actions chosen in **Settings > Tools > File explorer > Row menu** that fit Termux, in the same order, such as **Rename**, **Copy**, **Move**, **Move to Trash**, **Delete**, **Properties** and **Copy path**. On a folder there is also **Open terminal here**, which opens a terminal tab in that folder. Actions that belong to the phone's own storage, such as **Share** and **Open with**, are left out.
+- **Touch and hold** a line to start picking it or to open its row menu, as **Pressing and holding a row** in **Settings > Tools > File explorer > Taps** says. The row menu holds the actions chosen in **Settings > Tools > File explorer > Row menu** that fit Termux, in the same order, such as **Rename**, **Copy**, **Move**, **Move to Trash**, **Delete**, **Properties** and **Copy path**. On a folder there is also **Open terminal here**, which opens a terminal tab in that folder, and **Open in code editor**, which makes it the editor's folder (see [As the editor's folder](#as-the-editors-folder)). Actions that belong to the phone's own storage, such as **Share** and **Open with**, are left out.
 
 The **⋮** menu has **Refresh**, **Show hidden files** (on to start with), **Sort by name**, **Sort by size**, **Sort by date**, **Reverse order**, **Copy path**, **Trash**, **Open terminal here**, **New file** and **New folder**. The sorting and hidden files choices are remembered.
 
@@ -39,8 +39,11 @@ A file opened from Termux files keeps its place in Termux with its tab. Edit it 
 - **Changed in Termux.** If the file was changed in Termux after you opened it, the save stops and asks. **Replace** writes your text over it, losing those changes. **Discard mine** throws your edits away and opens the file as it is now. **Save as…** keeps both by saving your text somewhere else.
 - **Not sure it was saved.** If the connection drops at the very end of a save, WhatCode cannot know whether the file was replaced. Your text stays in the tab, and **Save again** tries once more.
 - A file is only open for editing when saving it would write back exactly what was read. A file that has bytes the editor cannot keep in its encoding, or that was cut at 2 MB, opens read-only and says why.
+- The Termux files that are open when you leave the app come back in their tabs the next time you start it, if the Termux server is running. See [Tabs](../02-editing/06-tabs.md#termux-and-server-files).
 
+## As the editor's folder
 
+**Open in code editor** in a folder's row menu shows the editor with that folder in the sidebar's **Files** tree, where a tap on a file opens it as a tab that saves back to Termux, with the same check for changes made in Termux. The folder is remembered for the next start. **Git** and **Run** do not work in a Termux folder, **Search in files** says it only reads the phone's own files, and the tree needs the Termux server to be running. See [Files and folders](../02-editing/03-files-and-folders.md#a-folder-on-a-server-or-in-termux).
 
 ## What it can see
 

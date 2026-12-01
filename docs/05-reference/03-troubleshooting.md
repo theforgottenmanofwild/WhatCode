@@ -96,6 +96,18 @@ The host key or certificate is not the one you trusted. This can happen when the
 
 The file on the server was changed after you opened it, so WhatCode asks before replacing it. Choose **Replace** to keep your text, **Discard mine** to read the server's version, or **Save as** to keep both. If the connection asked for its password each time, open **Remote files** and connect again first.
 
+### A server folder in the sidebar says to connect first
+
+The sidebar's **Files** tree cannot ask for a password or a trust question. Open **Remote files**, connect to the server once (this holds for a connection that asks for its password each time too), come back to the editor and tap **Refresh**. See [Files and folders](../02-editing/03-files-and-folders.md#a-folder-on-a-server-or-in-termux).
+
+### Search in files, Find file, Git or Run do not work in a folder
+
+**Search in files**, **Git** and **Run** work only in a folder on the phone, so in a folder of Termux or on a server they say so. **Find file** is also off for a folder on a server, because reading a whole server is slow; browse it in the tree. To use them, open a folder on the phone instead.
+
+### Termux or server tabs did not come back
+
+A tab is left out when its file could not be read, and a message names the file and says why. A Termux file needs the Termux server to be running, so open **Termux files** once (or start the terminal) and open the file again. A server file needs its connection to still be saved. They are read after the other tabs, so they can take a moment, and they are added at the end of the tab bar. See [Tabs](../02-editing/06-tabs.md#termux-and-server-files).
+
 ## Language servers
 
 ### Language servers do not connect
