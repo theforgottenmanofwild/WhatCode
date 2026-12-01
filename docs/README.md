@@ -30,7 +30,7 @@ The sections are:
 | **Basics** | Installing, the editor screen, the file explorer, APK files, the terminal, the files inside Termux, files on servers and Git. |
 | **Editing** | The key rows, find and replace, files and folders, languages, autosave, tabs, language servers and Emmet. |
 | **Running code** | Run, the web view, project tools, installing languages and what to do when a run fails. |
-| **The app** | Release channels, updating, appearance, import and export, explorer settings and large files. |
+| **The app** | Release channels, updating, appearance, import and export, explorer settings, large files and the processes the app runs. |
 | **Reference** | Keyboard shortcuts, permissions and privacy, and troubleshooting, for looking things up. |
 
 - **A folder is a section** in the website's menu. Its name gives the section title (`02-editing` becomes "Editing"), and the number sets the order of sections.

@@ -71,6 +71,10 @@ Format and rename are left out when the file is read-only. An entry the server c
 
 The switches and addresses are part of [Import and export](../04-the-app/04-import-and-export.md), as the **Language servers** choices.
 
+## Seeing and stopping the servers
+
+Every server the app starts, and every install, is listed on the [Processes](../04-the-app/07-processes.md) page, where you can stop, restart or read the log of each.
+
 ## When it does not work
 
 See [Language servers do not connect](../05-reference/03-troubleshooting.md#language-servers-do-not-connect).
