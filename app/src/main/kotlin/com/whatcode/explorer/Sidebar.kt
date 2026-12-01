@@ -58,6 +58,9 @@ interface SidebarHost {
     /** Shows the Termux files screen, setting up Termux and its server first when that is still to do. */
     fun showTermuxFiles()
 
+    /** Opens the Remote files screen: the saved FTP, FTPS, SFTP and SSH connections. */
+    fun showRemoteFiles()
+
     /** Does what a row of the explorer's options asks for. */
     fun explorerAction(action: ExplorerAction)
 

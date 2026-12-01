@@ -216,9 +216,25 @@ internal class ExplorerOptionsPanel(
         val roots = if (settings.showStorageRoots) StorageRoots.list(activity) else emptyList()
         // Termux's files need Termux and its server, so they follow the Terminal switch in Settings.
         val termux = host.terminalEnabled()
-        if (roots.isNotEmpty() || termux) {
+        run {
             heading("Storage")
             for (r in roots) pathRow(r.label, r.path)
+            rows.addView(
+                TextView(activity).apply {
+                    text = "Remote files"
+                    setTextColor(colorText)
+                    textSize = 13f
+                    maxLines = 1
+                    gravity = Gravity.CENTER_VERTICAL
+                    setPadding(dp(18), 0, dp(8), 0)
+                    background = AppTheme.pressable(activity, Color.TRANSPARENT, palette.ripple, 0f)
+                    setOnClickListener {
+                        close()
+                        host.showRemoteFiles()
+                    }
+                },
+                LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(42)),
+            )
             if (termux) {
                 rows.addView(
                     TextView(activity).apply {

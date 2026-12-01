@@ -54,6 +54,11 @@
         <receiver android:name=".terminal.TermuxResultReceiver" android:exported="false" />
 
         <activity
+            android:name=".remote.RemoteFilesActivity"
+            android:exported="false"
+            android:configChanges="orientation|screenSize|keyboardHidden|screenLayout|smallestScreenSize" />
+
+        <activity
             android:name=".settings.RemoteActivity"
             android:exported="false"
             android:configChanges="orientation|screenSize|keyboardHidden|screenLayout|smallestScreenSize" />

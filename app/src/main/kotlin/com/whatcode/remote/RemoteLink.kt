@@ -34,6 +34,13 @@ class RemoteLink(
         live[connection.id]?.typed = password
     }
 
+    /** What is needed to log in to [connection] now, including a password typed in this run. */
+    @Synchronized
+    fun credentials(connection: RemoteConnection): Credentials = store.credentials(connection, live[connection.id]?.typed)
+
+    /** The remembered identity of the server of [id], or null. */
+    fun trusted(id: String): String? = store.trusted(id)
+
     /** Hangs up and forgets everything held for [id]. */
     @Synchronized
     fun forget(id: String) {

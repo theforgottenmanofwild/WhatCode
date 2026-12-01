@@ -103,6 +103,11 @@ class TerminalPane(
                 gravity = Gravity.CENTER
                 setPadding(dp(12), 0, dp(12), 0)
                 setOnClickListener {
+                    val now = TerminalHub.current
+                    if (now != null && now.isLink) {
+                        now.reconnect()
+                        return@setOnClickListener
+                    }
                     TerminalHub.ensureServer { failed ->
                         if (failed != null) barText.text = "${failed.problem.explanation} ${failed.detail}".trim()
                     }

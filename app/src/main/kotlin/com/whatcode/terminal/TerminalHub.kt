@@ -113,7 +113,7 @@ object TerminalHub {
 
     private fun saveTabs() {
         state.edit()
-            .putString("tabs", sessions.joinToString("\n") { "${it.id}\t${it.cwd}" })
+            .putString("tabs", sessions.filter { !it.isLink }.joinToString("\n") { "${it.id}\t${it.cwd}" })
             .putInt("active", active)
             .apply()
     }
@@ -124,6 +124,17 @@ object TerminalHub {
         active = sessions.lastIndex
         saveTabs()
         stopped = false
+        s.start()
+        tabsChanged()
+        return s
+    }
+
+    /** A tab with a shell that is not in Termux (an SSH shell), named [label]. It is not kept for the next start. */
+    fun newLinkTab(link: ShellLink, label: String): TerminalSession {
+        val s = TerminalSession(UUID.randomUUID().toString(), "", { settings.shell }, { endpoint }, settings.scrollback, listener, link)
+        s.label = label
+        sessions.add(s)
+        active = sessions.lastIndex
         s.start()
         tabsChanged()
         return s
@@ -165,7 +176,7 @@ object TerminalHub {
         val at = endpoint
         session.close()
         // With no connection the server still holds the shell: connect once only to end it.
-        if (!connected && at != null && session.state != SessionState.EXITED) {
+        if (!session.isLink && !connected && at != null && session.state != SessionState.EXITED) {
             Thread {
                 runCatching {
                     val ws = WebSocket.connect(at.port, SessionProtocol.path(at.token, session.id, 80, 24, "", "", null))
@@ -183,7 +194,7 @@ object TerminalHub {
     /** Connects every tab that is not connected, starting the server if it has to. */
     fun resume() {
         stopped = false
-        sessions.forEach { it.start() }
+        sessions.filter { !it.isLink }.forEach { it.start() }
     }
 
     fun applyScrollback() = sessions.forEach { it.setScrollback(settings.scrollback) }
@@ -239,7 +250,7 @@ object TerminalHub {
             }
             lastError = failure?.let { "${it.problem.explanation} ${it.detail}".trim() }
             main.post {
-                if (failure == null) sessions.forEach { it.reconnect() }
+                if (failure == null) sessions.filter { !it.isLink }.forEach { it.reconnect() }
                 ui?.tabsChanged()
                 done(failure)
             }

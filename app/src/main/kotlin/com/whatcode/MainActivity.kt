@@ -3,6 +3,16 @@ package com.whatcode
 import com.whatcode.run.RunController
 import com.whatcode.run.Task
 import com.whatcode.run.WebViewActivity
+import com.whatcode.remote.FailureKind
+import com.whatcode.remote.RemoteDocument
+import com.whatcode.remote.RemoteErrors
+import com.whatcode.remote.RemoteException
+import com.whatcode.remote.RemoteFilesActivity
+import com.whatcode.remote.RemoteHandoff
+import com.whatcode.remote.SshShellLink
+import com.whatcode.remote.Transfer
+import com.whatcode.remote.remoteLink
+import com.whatcode.remote.remoteStore
 import com.whatcode.terminal.FsFailure
 import com.whatcode.terminal.FsResult
 import com.whatcode.terminal.QuickPanel
@@ -110,6 +120,7 @@ class MainActivity : Activity() {
         const val REQ_OPEN = 1
         const val REQ_SAVE_AS = 2
         const val REQ_FOLDER = 3
+        const val REQ_REMOTE = 4
 
         /** The first number of the ⋮ menu entries that come from a language server. */
         private const val LSP_MENU = 100
@@ -611,6 +622,10 @@ class MainActivity : Activity() {
     @Deprecated("Deprecated in Java")
     override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
         super.onActivityResult(requestCode, resultCode, data)
+        if (requestCode == REQ_REMOTE) {
+            takeRemote()
+            return
+        }
         val u = data?.data
         if (resultCode != RESULT_OK || u == null) return
         when (requestCode) {
@@ -1031,6 +1046,10 @@ class MainActivity : Activity() {
         override fun termuxFilesShowing(): Boolean = this@MainActivity.termuxShowing
 
         override fun showTermuxFiles() = openTermuxFilesScreen()
+
+        override fun showRemoteFiles() {
+            startActivityForResult(Intent(this@MainActivity, RemoteFilesActivity::class.java), REQ_REMOTE)
+        }
 
         override fun explorerAction(action: ExplorerAction) {
             when (action) {
@@ -1919,9 +1938,14 @@ class MainActivity : Activity() {
     // -------------------------------------------------------------------- Termux files
 
     /** Opens the Termux file at [path] for editing, or shows its tab if it is open already. */
-    private fun openTermuxFile(path: String, content: String, spec: TextEncoding.Spec, stamp: Long) {
+    private fun openTermuxFile(
+        path: String,
+        content: String,
+        spec: TextEncoding.Spec,
+        stamp: Long,
+        ref: TermuxDocument.Ref = TermuxDocument.Ref(path, stamp),
+    ) {
         val name = TermuxDocument.nameOf(path)
-        val ref = TermuxDocument.Ref(path, stamp)
         if (!editorSettings.openInTabs) {
             confirmDiscardActive {
                 handler.removeCallbacks(autosaveTask)
@@ -1947,7 +1971,7 @@ class MainActivity : Activity() {
             }
             return
         }
-        val open = tabs.indices.firstOrNull { termuxOf(tabs[it])?.path == path }
+        val open = tabs.indices.firstOrNull { sameSource(termuxOf(tabs[it]), ref) }
         if (open != null) {
             if (open != activeTab) switchTo(open)
             return
@@ -1966,6 +1990,169 @@ class MainActivity : Activity() {
             activeTab = tabs.size - 1
         }
         showTab(activeTab)
+    }
+
+    /** True when two references are the same file: the same path in Termux, or on the same connection. */
+    private fun sameSource(a: TermuxDocument.Ref?, b: TermuxDocument.Ref): Boolean {
+        if (a == null || a.path != b.path) return false
+        val ra = a as? RemoteDocument.Ref
+        val rb = b as? RemoteDocument.Ref
+        return (ra == null && rb == null) || (ra != null && rb != null && ra.connectionId == rb.connectionId)
+    }
+
+    /** Takes what the Remote files screen left: a file to open in a tab, or a shell to start. */
+    private fun takeRemote() {
+        RemoteHandoff.takeFile()?.let {
+            openTermuxFile(it.ref.path, it.text, it.spec, it.ref.modified, it.ref)
+            showEditorScreen()
+        }
+        RemoteHandoff.takeShell()?.let { openSshShell(it) }
+    }
+
+    /** Starts an SSH shell for the saved connection [id] in a terminal tab. */
+    private fun openSshShell(id: String) {
+        val c = remoteStore(this).connection(id) ?: return
+        val link = remoteLink(this)
+        val credentials = try {
+            link.credentials(c)
+        } catch (e: RemoteException) {
+            toast(e.failure.message)
+            return
+        }
+        TerminalHub.newLinkTab(SshShellLink(c, credentials, link.trusted(c.id)), c.name)
+        if (!terminalShowing) {
+            terminalFromExplorer = explorerShowing
+            setScreen(explorerOn = false, terminalOn = true)
+        }
+        terminalPane.tabsChanged()
+        terminalPane.terminal.requestFocus()
+    }
+
+    /**
+     * Saves [data] over the file of [t] on its server, off the main thread. The file on the server is checked against
+     * what was read first, unless [force]; it is written through a part file, so Cancel or a dropped connection leaves
+     * the old file as it was.
+     */
+    private fun saveRemote(t: Tab, ref: RemoteDocument.Ref, data: ByteArray, force: Boolean, then: () -> Unit) {
+        val connection = remoteStore(this).connection(ref.connectionId)
+        if (connection == null) {
+            toast("The connection of this file was deleted. Use Save as to keep your text.")
+            return
+        }
+        val name = RemoteDocument.nameOf(ref.path)
+        val active = isActive(t)
+        val serial = editSerial
+        val stop = AtomicBoolean(false)
+        val box = BusyDialog(this, handler, "Saving $name", onCancel = { stop.set(true) })
+        busy = box
+        box.start()
+        val transfer = object : Transfer {
+            override val cancelled: Boolean get() = stop.get()
+        }
+        Thread {
+            var saved: RemoteDocument.Ref? = null
+            var failure: com.whatcode.remote.RemoteFailure? = null
+            try {
+                saved = remoteLink(this).session(connection).run { c ->
+                    if (!force && RemoteDocument.changedSince(ref, c.stat(ref.path))) {
+                        throw RemoteException(FailureKind.CHANGED, "$name was changed on the server after you opened it.")
+                    }
+                    c.upload(ref.path, java.io.ByteArrayInputStream(data), transfer)
+                    RemoteDocument.afterSave(ref, data.size, c.stat(ref.path))
+                }
+            } catch (e: Throwable) {
+                failure = (e as? RemoteException)?.failure ?: RemoteErrors.map(e, connection.host)
+            }
+            handler.post {
+                if (busy === box) busy = null
+                box.end()
+                if (isFinishing || isDestroyed) return@post
+                val ok = saved
+                if (ok != null) {
+                    if (isActive(t)) {
+                        termuxRef = ok
+                        if (!active || editSerial == serial) modified = false
+                        refreshAll()
+                    } else {
+                        t.termux = ok
+                        t.modified = false
+                        refreshTabs()
+                    }
+                    toast("Saved")
+                    then()
+                } else {
+                    remoteSaveFailed(t, ref, name, failure ?: return@post, then)
+                }
+            }
+        }.start()
+    }
+
+    /** Tells the person why a save to a server did not work, and offers what can be done about it. */
+    private fun remoteSaveFailed(t: Tab, ref: RemoteDocument.Ref, name: String, failure: com.whatcode.remote.RemoteFailure, then: () -> Unit) {
+        when (failure.kind) {
+            FailureKind.CHANGED -> {
+                val dialog = AppTheme.dialogBuilder(this)
+                    .setTitle("Changed on the server")
+                    .setMessage("$name was changed on the server after you opened it. Replace it with your text, losing those changes, or throw your changes away and open it as it is now?")
+                    .setPositiveButton("Replace") { _, _ -> saveTermux(t, force = true, then = then) }
+                    .setNegativeButton("Discard mine") { _, _ -> reloadRemote(t, ref) }
+                if (isActive(t)) dialog.setNeutralButton("Save as\u2026") { _, _ -> saveAs() }
+                dialog.show().also { AppTheme.styleDialog(it, this) }
+            }
+            FailureKind.DROPPED -> AppTheme.dialogBuilder(this)
+                .setTitle("Not sure it was saved")
+                .setMessage("The connection dropped during the save, so $name may or may not have been replaced. Your text is still here.")
+                .setPositiveButton("Save again") { _, _ -> saveTermux(t, force = true, then = then) }
+                .setNegativeButton("Cancel", null)
+                .show().also { AppTheme.styleDialog(it, this) }
+            FailureKind.CANCELLED -> toast("Save cancelled; $name was not changed")
+            FailureKind.NEEDS_PASSWORD, FailureKind.HOST_KEY_REFUSED, FailureKind.CERT_REFUSED ->
+                toast("Open Remote files and connect first, then save again. Your text is still here.")
+            else -> toast("Save failed: ${failure.message}")
+        }
+    }
+
+    /** Reads tab [t]'s file from its server again and puts it in the tab in place of its text. */
+    private fun reloadRemote(t: Tab, ref: RemoteDocument.Ref) {
+        val connection = remoteStore(this).connection(ref.connectionId) ?: return
+        Thread {
+            try {
+                val (bytes, now) = remoteLink(this).session(connection).run(retry = true) { c ->
+                    val out = java.io.ByteArrayOutputStream()
+                    c.download(ref.path, out)
+                    out.toByteArray() to c.stat(ref.path)
+                }
+                val opened = RemoteDocument.open(bytes, bytes.size.toLong()) as? TermuxDocument.Opened.Editable
+                handler.post {
+                    if (isFinishing || isDestroyed) return@post
+                    if (opened == null) return@post toast("It can no longer be edited here; open it again from Remote files.")
+                    val fresh = RemoteDocument.Ref(ref.path, now?.modified ?: ref.modified, ref.connectionId, bytes.size.toLong())
+                    if (isActive(t)) {
+                        loading = true
+                        try {
+                            editor.setTextNoHistory(opened.text)
+                        } finally {
+                            loading = false
+                        }
+                        termuxRef = fresh
+                        activeEncoding = opened.spec
+                        status.encodingLabel = opened.spec.shortLabel
+                        modified = false
+                        refreshAll()
+                    } else {
+                        t.text = opened.text
+                        t.history = null
+                        t.encoding = opened.spec
+                        t.termux = fresh
+                        t.modified = false
+                        refreshTabs()
+                    }
+                }
+            } catch (e: Throwable) {
+                val f = (e as? RemoteException)?.failure ?: RemoteErrors.map(e, connection.host)
+                handler.post { toast("Could not read it again: ${f.message}") }
+            }
+        }.start()
     }
 
     /**
@@ -2004,6 +2191,10 @@ class MainActivity : Activity() {
                 }
                 .setNegativeButton("Cancel", null)
                 .show().also { AppTheme.styleDialog(it, this) }
+            return
+        }
+        if (ref is RemoteDocument.Ref) {
+            saveRemote(t, ref, data, force, then)
             return
         }
         val serial = editSerial
@@ -2062,6 +2253,7 @@ class MainActivity : Activity() {
     /** Reads tab [t]'s file from Termux again and puts it in the tab in place of its text. */
     private fun reloadTermux(t: Tab) {
         val ref = termuxOf(t) ?: return
+        if (ref is RemoteDocument.Ref) return reloadRemote(t, ref)
         termuxFiles.readFile(ref.path, AtomicBoolean(false)) { result ->
             if (isFinishing || isDestroyed) return@readFile
             val file = (result as? FsResult.Ok)?.value
