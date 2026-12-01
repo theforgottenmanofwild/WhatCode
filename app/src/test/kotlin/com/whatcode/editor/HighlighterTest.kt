@@ -33,6 +33,31 @@ class HighlighterTest {
     }
 
     @Test
+    fun furtherLanguagesAreChosenByFileNameAndRead() {
+        val files = mapOf(
+            "a.lua" to "Lua", "a.luau" to "Luau", "a.zig" to "Zig", "a.jl" to "Julia", "a.hs" to "Haskell", "a.ex" to "Elixir",
+            "a.ml" to "OCaml", "a.ps1" to "PowerShell", "a.tf" to "Terraform", "a.vue" to "Vue", "CMakeLists.txt" to "CMake",
+        )
+        for ((file, name) in files) assertEquals(name, Highlighter.languageFor(file).name)
+        val odd = listOf("--[[", "[==[ x", "{- x", "(* x", "<# x", "#= x", "#[ x", "'' x", "\"", "'", "#", "@", "$")
+        for ((exts, lang) in com.whatcode.editor.highlight.MoreLanguages.byExtension) {
+            val file = "a." + exts.substringBefore(' ')
+            assertEquals(lang.name, Highlighter.languageFor(file).name)
+            for (src in odd) assertWellFormed(src + "\nx = 1 // y\n", file)
+        }
+    }
+
+    @Test
+    fun luaBlockCommentsAndLongStringsRunOverLines() {
+        val src = "--[[ one\ntwo ]] local a = [==[ x\ny ]==] -- tail\n"
+        val pieces = tokens(src, "a.lua").map { src.substring(it.first, it.second) }
+        assertTrue(pieces.contains("--[[ one\ntwo ]]"))
+        assertTrue(pieces.contains("[==[ x\ny ]==]"))
+        assertTrue(pieces.contains("local"))
+        assertTrue(pieces.contains("-- tail"))
+    }
+
+    @Test
     fun plainTextHasNoColours() {
         assertEquals(0, tokens("anything 123 \"here\"", "a.txt").size)
     }

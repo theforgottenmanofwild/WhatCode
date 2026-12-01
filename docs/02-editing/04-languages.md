@@ -1,6 +1,6 @@
 # Languages and highlighting
 
-The editor colors more than 30 languages and file types. The language is chosen from the file name, and the status bar shows its name, such as **JavaScript** or **YAML**. Highlighting reads the text with patterns, not a full parser, so unusual syntax can be colored imperfectly. It never changes your text.
+The editor colors more than 70 languages and file types. The language is chosen from the file name, and the status bar shows its name, such as **JavaScript** or **YAML**. Highlighting reads the text with patterns, not a full parser, so unusual syntax can be colored imperfectly. It never changes your text.
 
 ## Languages
 
@@ -40,6 +40,46 @@ The editor colors more than 30 languages and file types. The language is chosen 
 | INI | `ini` `cfg` `conf` `editorconfig` |
 | Properties | `properties` |
 | Markdown | `md` `markdown` |
+| Lua | `lua` `rockspec` |
+| Luau | `luau` |
+| Zig | `zig` `zon` |
+| R | `r` |
+| Julia | `jl` |
+| Haskell | `hs` |
+| Elm | `elm` |
+| Elixir | `ex` `exs` |
+| Erlang | `erl` `hrl` |
+| Clojure | `clj` `cljs` `cljc` `edn` |
+| Lisp | `lisp` `lsp` `cl` `el` `scm` `rkt` |
+| Perl | `pl` `pm` |
+| PowerShell | `ps1` `psm1` `psd1` |
+| Batch | `bat` `cmd` |
+| Objective-C | `m` `mm` |
+| Groovy | `groovy` |
+| Nim | `nim` `nims` `nimble` |
+| OCaml | `ml` `mli` |
+| F# | `fs` `fsi` `fsx` |
+| Pascal | `pas` `pp` `dpr` |
+| D | `d` |
+| Crystal | `cr` |
+| Haxe | `hx` |
+| Solidity | `sol` |
+| Protocol Buffers | `proto` |
+| GraphQL | `graphql` `gql` |
+| CMake | `CMakeLists.txt` `cmake` |
+| Nix | `nix` |
+| Terraform | `tf` `tfvars` `hcl` |
+| GLSL | `glsl` `vert` `frag` `geom` `comp` |
+| Fortran | `f` `f90` `f95` `f03` `f08` |
+| Ada | `adb` `ads` |
+| Assembly | `asm` `s` |
+| Verilog | `v` `vh` `sv` `svh` |
+| VHDL | `vhd` `vhdl` |
+| Tcl | `tcl` |
+| Prisma | `prisma` |
+| Vue | `vue` |
+| Svelte | `svelte` |
+| Astro | `astro` |
 | Text | anything else, such as `txt` or no extension |
 
 Each language has its own words and rules. A Kotlin file is read as Kotlin and a Rust file as Rust, so `fun` and `fn` are keywords only where they should be.
@@ -63,7 +103,7 @@ Each language has its own words and rules. A Kotlin file is read as Kotlin and a
 ## Mixed files
 
 - An HTML file colors what is inside `<script>` as JavaScript and what is inside `<style>` as CSS.
-- Strings and comments can run over several lines in the languages that allow it, such as `` `template strings` `` and `/* block comments */`.
+- Strings and comments can run over several lines in the languages that allow it, such as `` `template strings` ``, `/* block comments */` and the `--[[ ]]` comments of Lua.
 - A string that is not closed is colored to the end of its line, so a missing quote does not color the rest of the file.
 - Markdown colors headings, lists, quotes, links, bold text, inline code and fenced code blocks.
 

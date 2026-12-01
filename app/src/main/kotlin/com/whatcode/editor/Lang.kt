@@ -50,6 +50,8 @@ class Lang(
     val trailingHash: Boolean = false,
     /** A word followed by a colon, after a { or a comma, is the key of an object (`{ id: 1 }`). */
     val objectKeys: Boolean = false,
+    /** Patterns tried before comments and strings, for the kinds of those that only this language has. */
+    val early: List<Pair<String, Int>> = emptyList(),
 ) {
     val lineComment: String? get() = lineComments.firstOrNull()
 

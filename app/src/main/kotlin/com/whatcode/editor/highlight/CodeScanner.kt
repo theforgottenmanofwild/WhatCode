@@ -14,6 +14,7 @@ internal object CodeScanner {
 
     private fun codeRules(lang: Lang): Compiled = ruleCache.getOrPut("code:" + lang.name) {
         val specs = ArrayList<Pair<String, Int>>()
+        specs.addAll(lang.early)
         if (lang.lineComments.isNotEmpty()) {
             specs.add("(?:" + lang.lineComments.joinToString("|") { Pattern.quote(it) } + ")[^\\n]*" to COMMENT)
         }

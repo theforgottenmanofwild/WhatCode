@@ -90,6 +90,10 @@ class LspSettings(private val store: ValueStore) {
             "Go module" -> "go.mod"
             "JSON with comments" -> "jsonc"
             "Gradle" -> "groovy"
+            "F#" -> "fsharp"
+            "Batch" -> "bat"
+            "Protocol Buffers" -> "proto"
+            "Assembly" -> "asm"
             else -> language.lowercase()
         }
     }

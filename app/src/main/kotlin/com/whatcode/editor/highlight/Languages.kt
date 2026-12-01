@@ -264,6 +264,7 @@ internal object Languages {
         add("ini cfg conf editorconfig", INI)
         add("properties", PROPERTIES)
         add("md markdown", MARKDOWN)
+        for ((exts, lang) in MoreLanguages.byExtension) add(exts, lang)
     }
 
     private val byName: Map<String, Lang> = mapOf(
@@ -272,7 +273,7 @@ internal object Languages {
         "gnumakefile" to MAKEFILE,
         "go.mod" to GO_MOD,
         "go.work" to GO_MOD,
-    )
+    ) + MoreLanguages.byFileName
 
     /** Every language the editor knows, by name, for lists such as the key layouts. Text comes last. */
     val languages: List<Lang> by lazy {
