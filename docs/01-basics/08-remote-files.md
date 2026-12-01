@@ -1,0 +1,38 @@
+# Remote files
+
+Remote files is a screen for the files on your servers: browse a folder, open a file in the editor and save it back, and make, rename, delete, upload and download things, over FTP, FTP with TLS (FTPS) or SFTP. For a server that speaks SSH it can also open a shell in the terminal screen.
+
+## Setting up a connection
+
+**Settings > Tools > Remote connections** holds the saved connections. Tap **Add connection** and fill in the name, the protocol, the address, the port, the user and the start folder. For FTPS you choose explicit (the secure connection starts after hello, usually port 21) or implicit (it starts at once, usually port 990). **Test** says exactly what failed: the address was not found, the server refused or did not answer, the login was wrong, the server's key or certificate changed, or its certificate is not trusted.
+
+- **Password.** It is kept encrypted with the Android Keystore. Choose **Ask each time** to type it when you connect instead; it is then kept only in memory until you tap **Disconnect** or the app is closed.
+- **SSH keys.** For SFTP and SSH you can log in with a key instead. In the connection's box you can create a key pair on the phone (Ed25519, or RSA 4096), show and copy the public key to put on the server, or import a private key from a file, with its passphrase if it has one. Each connection picks which key it uses. A private key is never shown again after it is saved.
+- **Trust.** The first time you connect to an SSH or SFTP server, WhatCode shows its host key fingerprint and asks if you trust it; for FTPS it shows the certificate. Only a server you trusted is used, and if what it shows changes later the connection is refused with a loud warning.
+- **Plain FTP** is not encrypted. Saving one shows a warning, and the connection is marked **Not encrypted**.
+
+## Opening it
+
+In the file explorer's menu, tap **Remote files** under **Storage**. Tap a connection to connect. The screen shows the folder, starting at the connection's start folder, with the folders first. A tap on a folder opens it, **..** goes up, and Back goes up a folder and from the top returns to the list of connections.
+
+## Editing and saving
+
+A tap on a file opens it in a tab of the editor, if it is text that can be saved back exactly as it was read. A file that is not text, is too big (over 8 MB), or would change when saved is not opened; download it instead. The tab remembers the connection and the path, so **Save** writes to the right place.
+
+A save first checks that the file on the server is still the one you opened. If it was changed there, you are asked to replace it, throw your changes away and read it again, or save somewhere else. The new text goes to a part file next to the real one and is only swapped in at the end, so Cancel or a dropped connection leaves the old file as it was. If the connection drops at the very end you are told the file may or may not have been replaced. If the connection asked for its password each time and you have since disconnected, open Remote files and connect, then save again; your text stays in the tab.
+
+## Changing things
+
+Long press a row for **Open in editor**, **Rename**, **Download** (to a place you pick) and **Delete**. The buttons above the list make a **New file** or **New folder**, **Upload** a file from the phone, **Refresh**, open an **SSH shell** and **Disconnect**. Delete removes the file or folder and everything in it from the server for good. Long jobs show the progress box with a **Cancel**, and a dropped connection is connected again by itself for listing and for downloads.
+
+## SSH shell
+
+For SFTP and SSH connections, **SSH shell** opens a tab in the [terminal](./05-terminal.md) screen with a shell on the server, using the same login and the same trusted host key. It does not need Termux. When the shell ends or the connection drops, the tab says so and **Reconnect** starts a new shell; a shell tab is not kept for the next start of the app.
+
+## What it does not do
+
+- A remote folder cannot yet be opened as the editor's folder in the sidebar; you open its files one at a time.
+- Opened remote tabs are not brought back after the app is closed.
+- It does not move or copy things between servers.
+
+See [Permissions and privacy](../05-reference/02-permissions-and-privacy.md) for what goes over the network and where passwords and keys are kept, and [Troubleshooting](../05-reference/03-troubleshooting.md#remote-files) when a connection fails.

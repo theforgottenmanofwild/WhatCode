@@ -82,6 +82,20 @@ Saving a file from **Termux files** stops when the file was changed in Termux af
 
 **Move to Trash** keeps it in the **Trash** of the screen's **⋮** menu, and **Undo** in the bar brings it back at once. **Delete** removes it for good. See [Termux files](../01-basics/06-termux-files.md#changing-things).
 
+## Remote files
+
+### A connection fails
+
+Open **Settings > Tools > Remote connections** and tap **Test**; it says what failed. **Address not found** means a typo or no internet. **Refused** means nothing listens on that port, for example FTPS implicit needs port 990 and SFTP needs 22. **Did not answer** may be a firewall. **Wrong login** is the user, the password or the key. See [Remote files](../01-basics/08-remote-files.md).
+
+### The server has changed
+
+The host key or certificate is not the one you trusted. This can happen when the server was reinstalled, but it can also mean someone is pretending to be it. Nothing was sent. If you are sure, choose **Forget the old one** and trust the new one when asked.
+
+### A remote file will not save, or says it changed
+
+The file on the server was changed after you opened it, so WhatCode asks before replacing it. Choose **Replace** to keep your text, **Discard mine** to read the server's version, or **Save as** to keep both. If the connection asked for its password each time, open **Remote files** and connect again first.
+
 ## Language servers
 
 ### Language servers do not connect

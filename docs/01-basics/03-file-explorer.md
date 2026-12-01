@@ -34,7 +34,7 @@ Tap the three-bar button at the top left to open the menu. The strip of icons on
 - **Find file** looks for files and folders by name, extension, minimum size or modified date; see [Finding a file](#finding-a-file).
 - **Bookmark this folder** and **Trash** let you jump to pinned folders, recent files, mounted SD cards or USB drives, and deleted items waiting to be restored.
 - **Settings** opens the settings. It reads **Settings ●** when an update is waiting for you.
-- **Storage** lists the phone's storage, such as **Phone storage** and any SD card or USB drive, and **Termux files**, which shows the [files inside Termux](./06-termux-files.md). **Termux files** is there while the terminal is turned on in **Settings > Tools > Terminal**, and does not depend on **Show storage volumes**.
+- **Storage** lists the phone's storage, such as **Phone storage** and any SD card or USB drive, and **Termux files**, which shows the [files inside Termux](./06-termux-files.md). **Remote files** opens the [files on your servers](./08-remote-files.md) over FTP, FTPS and SFTP. **Termux files** is there while the terminal is turned on in **Settings > Tools > Terminal**, and does not depend on **Show storage volumes**.
 
 Tap outside the menu, or press Back, to close it.
 

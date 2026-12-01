@@ -16,6 +16,7 @@ Open **⋮ > Settings** and tap **Import and export** under **Backup**.
 - The **key rows**, including the rows you set for single languages.
 - The **File explorer** choices: everything on its **View**, **Sorting**, **Start and navigation**, **Taps**, **Safety**, **Row menu** and **APK files** pages (including archive extraction limits and extract folder), the same View and Sort choices as the explorer's menu, and the start folder you typed.
 - The **Language servers** choices: which languages are switched on and the `host:port` address of each one's server. A switch that is not on or off, and an address that is not `host:port`, are ignored.
+- The **Remote connections**: each saved connection's name, protocol, address, port, user, start folder and which saved key it uses, and the public half of each SSH key. **Passwords, private keys, key passphrases and the servers you trusted are not in a backup**; after importing you type the passwords again, import the private keys again, and trust each server again.
 - The **Git** choices: how Pull brings commits in, the lines of context and whether whitespace is ignored in a diff, the diff layout, and the change bars in the editor. Git's own global settings, such as your name and e-mail, are stored in `.gitconfig`.
 - Whether the app checks for updates by itself.
 
