@@ -97,4 +97,29 @@ class BuiltinTerminalTest {
         }
         return baos.toByteArray()
     }
+
+    @Test
+    fun seriesIsTheFirstTwoNumbers() {
+        assertEquals("3.24", BuiltinEnv.seriesOf("3.24.4"))
+        assertEquals("3.20", BuiltinEnv.seriesOf(" 3.20.3\n"))
+        assertEquals(null, BuiltinEnv.seriesOf("edge"))
+        assertEquals(null, BuiltinEnv.seriesOf(null))
+    }
+
+    @Test
+    fun anOlderSeriesNeedsAnUpdate() {
+        assertTrue(BuiltinEnv.isOutdated("3.20.3"))
+        assertTrue(BuiltinEnv.isOutdated("3.23.9"))
+        assertTrue(BuiltinEnv.isOutdated("2.99.0"))
+        assertTrue(!BuiltinEnv.isOutdated("3.24.0"))
+        assertTrue(!BuiltinEnv.isOutdated("3.24.4"))
+        assertTrue(!BuiltinEnv.isOutdated("3.25.1"))
+        assertTrue(!BuiltinEnv.isOutdated("4.0.0"))
+    }
+
+    @Test
+    fun nothingInstalledIsNotOutdatedAndAnUnreadableTextIs() {
+        assertTrue(!BuiltinEnv.isOutdated(null))
+        assertTrue(BuiltinEnv.isOutdated("edge"))
+    }
 }

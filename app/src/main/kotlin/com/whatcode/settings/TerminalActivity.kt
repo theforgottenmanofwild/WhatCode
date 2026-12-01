@@ -280,6 +280,9 @@ class TerminalActivity : SettingsPage("Terminal") {
         val wctermOk = BuiltinEnv.wctermBinary(this).isFile
         val running = status?.running != null
         content.addView(muted("Alpine Linux ($arch): " + (alpine?.let { "installed ($it)" } ?: "not installed yet")))
+        if (BuiltinEnv.needsUpdate(this)) {
+            content.addView(muted("This Linux is older than the app expects (${BuiltinEnv.MINIMUM_SERIES} or newer). Updating sets it up again: open sessions end and programs installed inside it, such as language servers, have to be installed again. Your files and home folder stay."))
+        }
         content.addView(muted("Server binary: " + if (wctermOk) "ready" else "missing"))
         content.addView(muted("Server: " + if (running) "running" else "not running"))
         val error = TerminalHub.lastError

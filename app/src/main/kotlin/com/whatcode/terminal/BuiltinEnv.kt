@@ -14,9 +14,34 @@ import java.util.Locale
  */
 object BuiltinEnv {
 
-    private const val ALPINE_SERIES = "v3.20"
-    private const val ALPINE_FALLBACK_VERSION = "3.20.3"
+    /**
+     * The newest stable series, whatever it is when the app is used: its folder always holds the current release.
+     * [ALPINE_FALLBACK_VERSION] is the release that was current when this app was built, used only when the list of releases cannot be read.
+     */
+    private const val ALPINE_SERIES = "latest-stable"
+    private const val ALPINE_FALLBACK_VERSION = "3.24.4"
     private const val ALPINE_MIRROR = "https://dl-cdn.alpinelinux.org/alpine"
+
+    /** The oldest Alpine series this version of the app is made for: an older Linux is offered an update. */
+    const val MINIMUM_SERIES = "3.24"
+
+    /** `3.24` from `3.24.4`; null when the text is not a release. */
+    fun seriesOf(release: String?): String? {
+        val parts = release?.trim()?.split('.') ?: return null
+        if (parts.size < 2 || parts[0].toIntOrNull() == null || parts[1].toIntOrNull() == null) return null
+        return parts[0] + "." + parts[1]
+    }
+
+    /** True when [release] (the text of /etc/alpine-release) is from a series older than [minimum]. A text that cannot be read counts as old. */
+    fun isOutdated(release: String?, minimum: String = MINIMUM_SERIES): Boolean {
+        if (release == null) return false
+        val have = seriesOf(release) ?: return true
+        val want = minimum.split('.').map { it.toInt() }
+        val got = have.split('.').map { it.toInt() }
+        return got[0] < want[0] || (got[0] == want[0] && got[1] < want[1])
+    }
+
+    fun needsUpdate(context: Context): Boolean = isOutdated(installedRelease(context))
 
     fun rootfsDir(context: Context): File = File(context.filesDir, "alpine")
     fun homeDir(context: Context): File = File(context.filesDir, "home")
