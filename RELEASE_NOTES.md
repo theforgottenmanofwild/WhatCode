@@ -14,7 +14,7 @@
 
 ## ✨ Newly added
 
-- **Built-in terminal (Alpine Linux)**: WhatCode now includes an Acode-style built-in terminal powered by Alpine Linux and the bundled `wcterm` server—no external Termux app required
+- **Built-in terminal (Alpine Linux)**: WhatCode now includes a built-in terminal powered by Alpine Linux and the bundled `wcterm` server—no external Termux app required
 - **Built-in native Git (Eclipse JGit)**: Full Git integration (status, diff, hunk staging, commit, amend, branches, tags, stashes, remotes, reflog, blame, conflict resolution, clone, fetch, pull, and push) now runs natively inside the app without needing Termux or external `git` binaries
 - A **Terminal backend** setting in **Settings > Tools > Terminal** to switch between **Built-in (Alpine Linux)** (default) and **Termux**
 - A **Git** panel in the editor's sidebar: changes, stage, commit, amend, push, pull and fetch ([`2e39127`](https://github.com/theforgottenmanofwild/WhatCode/commit/2e39127f60d8aeec881745539f3360df99bdd593))
