@@ -81,6 +81,7 @@ import com.whatcode.files.FolderLister
 import com.whatcode.files.FolderSource
 import com.whatcode.files.PhoneLister
 import com.whatcode.files.DocumentIo
+import com.whatcode.files.SessionPlan
 import com.whatcode.files.SessionStore
 import com.whatcode.files.IoPlan
 import com.whatcode.files.NotTextException
@@ -246,6 +247,9 @@ class MainActivity : Activity() {
 
     /** True while a remembered session has not been brought back, so a blank screen must not replace it. */
     private var sessionKept = false
+
+    /** Remembered tabs of files in Termux or on a server that are still to be read back. */
+    private val pendingFolderFiles = ArrayList<SessionStore.Entry>()
 
     private var lang: Lang = Highlighter.languageFor(fileName)
         set(v) {
@@ -492,17 +496,22 @@ class MainActivity : Activity() {
         var active = 0
         tabs.forEachIndexed { i, tab ->
             val showing = i == activeTab
-            val uri = (if (showing) fileUri else tab.uri) ?: return@forEachIndexed
+            // A file in Termux or on a server is remembered by its address there.
+            val address = (if (showing) fileUri else tab.uri)?.toString()
+                ?: (if (showing) termuxRef else tab.termux)?.let { addressOfRef(it) }
+                ?: return@forEachIndexed
             if (showing) active = entries.size
             entries.add(
-                if (showing) SessionStore.Entry(uri.toString(), editor.selectionStart, editor.selectionEnd, editor.scrollY)
-                else SessionStore.Entry(uri.toString(), tab.selStart, tab.selEnd, tab.scrollY)
+                if (showing) SessionStore.Entry(address, editor.selectionStart, editor.selectionEnd, editor.scrollY)
+                else SessionStore.Entry(address, tab.selStart, tab.selEnd, tab.scrollY)
             )
         }
+        // Tabs still being read from Termux or a server are not lost if the app is left before they are back.
+        val saved = SessionPlan.toSave(entries, pendingFolderFiles)
         // The last reopen failed and the person has not opened anything since: keep the remembered files instead of
         // replacing them with an empty list, so the next start can try again.
-        if (entries.isEmpty() && sessionKept) return
-        sessionStore.save(entries, active)
+        if (saved.isEmpty() && sessionKept) return
+        sessionStore.save(saved, active)
     }
 
     /** A file read back from the remembered session, before it gets a tab. */
@@ -552,16 +561,18 @@ class MainActivity : Activity() {
         // Until the files are showing again, the saved list must not be replaced by an empty one.
         sessionKept = true
 
+        // Files in Termux or on a server are read afterwards, one at a time; the rest are reopened now.
+        val plan = SessionPlan.split(session.entries, session.active)
         val files = ArrayList<SavedFile>()
         val failures = ArrayList<String>()
         var active = -1
-        session.entries.forEachIndexed { i, entry ->
+        plan.direct.forEachIndexed { i, entry ->
             var shortName = "a file"
             try {
                 val uri = Uri.parse(entry.uri)
                 shortName = uri.lastPathSegment ?: shortName
                 val text = documents.read(uri)
-                if (i == session.active) active = files.size
+                if (i == plan.directActive) active = files.size
                 files.add(SavedFile(uri, documents.displayName(uri) ?: shortName, text, entry))
             } catch (t: Throwable) {
                 // One file that can't be read (access lost, too large) must not stop the others.
@@ -570,7 +581,8 @@ class MainActivity : Activity() {
             }
         }
         if (files.isEmpty()) {
-            toast("Couldn't reopen the last files: ${failures.joinToString(", ")}")
+            if (failures.isNotEmpty()) toast("Couldn't reopen the last files: ${failures.joinToString(", ")}")
+            restoreFolderFiles(plan.later, plan.laterActive)
             return false
         }
         return try {
@@ -579,6 +591,7 @@ class MainActivity : Activity() {
             showTab(if (active >= 0) active else 0)
             sessionKept = false
             if (failures.isNotEmpty()) toast("Couldn't reopen: ${failures.joinToString(", ")}")
+            restoreFolderFiles(plan.later, plan.laterActive)
             true
         } catch (t: Throwable) {
             // Start with a blank file. The saved files are kept (see sessionKept), so the next start can try again;
@@ -2000,69 +2013,149 @@ class MainActivity : Activity() {
         }
     }
 
-    private fun readTermuxForEditor(path: String, then: () -> Unit) {
-        val name = TermuxDocument.nameOf(path)
+    /** What reading a file of Termux or of a server gave. */
+    private sealed class FolderRead {
+        class Editable(val name: String, val text: String, val spec: TextEncoding.Spec, val ref: TermuxDocument.Ref) : FolderRead()
+        class ReadOnly(val name: String, val text: String, val why: String) : FolderRead()
+        class Failed(val name: String, val why: String) : FolderRead()
+    }
+
+    /** Reads the file [target] points at, off the main thread, and calls [done] on the main thread unless [cancelled]. */
+    private fun readFolderFile(target: FolderAddress.Target, cancelled: java.util.concurrent.atomic.AtomicBoolean, done: (FolderRead) -> Unit) {
+        when (target) {
+            is FolderAddress.Target.TermuxFile -> {
+                val name = TermuxDocument.nameOf(target.path)
+                termuxFiles.readFile(target.path, cancelled) { result ->
+                    if (isFinishing || isDestroyed || cancelled.get()) return@readFile
+                    done(
+                        when (result) {
+                            is FsResult.Failed -> FolderRead.Failed(name, result.failure.words())
+                            is FsResult.Ok -> when (val opened = TermuxDocument.open(result.value)) {
+                                is TermuxDocument.Opened.Binary -> FolderRead.Failed(name, "it looks like a binary file, not text")
+                                is TermuxDocument.Opened.ReadOnly -> FolderRead.ReadOnly(name, opened.text, "saving it would change it")
+                                is TermuxDocument.Opened.Editable ->
+                                    FolderRead.Editable(name, opened.text, opened.spec, TermuxDocument.Ref(target.path, result.value.modified))
+                            }
+                        }
+                    )
+                }
+            }
+            is FolderAddress.Target.RemoteFile -> {
+                val name = RemoteDocument.nameOf(target.path)
+                val connection = remoteStore(this).connection(target.connectionId)
+                if (connection == null) {
+                    done(FolderRead.Failed(name, "that connection is not saved any more"))
+                    return
+                }
+                Thread {
+                    val read: FolderRead = try {
+                        val (bytes, now) = remoteLink(this).session(connection).run(retry = true) { c ->
+                            val entry = c.stat(target.path)
+                            RemoteDocument.tooBig(entry?.size ?: 0L)?.let { throw RemoteException(FailureKind.TOO_BIG, it) }
+                            val out = java.io.ByteArrayOutputStream()
+                            c.download(target.path, out, object : Transfer { override val cancelled: Boolean get() = cancelled.get() })
+                            out.toByteArray() to entry
+                        }
+                        when (val opened = RemoteDocument.open(bytes, bytes.size.toLong())) {
+                            is TermuxDocument.Opened.Editable -> FolderRead.Editable(
+                                name, opened.text, opened.spec,
+                                RemoteDocument.Ref(target.path, now?.modified ?: 0L, target.connectionId, bytes.size.toLong()),
+                            )
+                            is TermuxDocument.Opened.ReadOnly -> FolderRead.Failed(name, "it cannot be edited here without changing it")
+                            else -> FolderRead.Failed(name, "it is not a text file")
+                        }
+                    } catch (e: Throwable) {
+                        FolderRead.Failed(name, (e as? RemoteException)?.failure?.message ?: RemoteErrors.map(e, connection.host).message)
+                    }
+                    handler.post { if (!isFinishing && !isDestroyed && !cancelled.get()) done(read) }
+                }.start()
+            }
+        }
+    }
+
+    private fun readTermuxForEditor(path: String, then: () -> Unit) = readForEditor(FolderAddress.Target.TermuxFile(path), then)
+
+    private fun readRemoteForEditor(connectionId: String, path: String, then: () -> Unit) =
+        readForEditor(FolderAddress.Target.RemoteFile(connectionId, path), then)
+
+    /** Reads the file and opens it in a tab (or read-only), with a Cancel box while it is read. */
+    private fun readForEditor(target: FolderAddress.Target, then: () -> Unit) {
+        val name = when (target) {
+            is FolderAddress.Target.TermuxFile -> TermuxDocument.nameOf(target.path)
+            is FolderAddress.Target.RemoteFile -> RemoteDocument.nameOf(target.path)
+        }
         val cancelled = java.util.concurrent.atomic.AtomicBoolean(false)
         val box = BusyDialog(this, handler, "Opening $name", onCancel = { cancelled.set(true) })
         box.start()
-        termuxFiles.readFile(path, cancelled) { result ->
+        readFolderFile(target, cancelled) { read ->
             box.end()
-            if (isFinishing || isDestroyed || cancelled.get()) return@readFile
-            when (result) {
-                is FsResult.Failed -> toast("$name: ${result.failure.words()}")
-                is FsResult.Ok -> when (val opened = TermuxDocument.open(result.value)) {
-                    is TermuxDocument.Opened.Binary -> toast("$name looks like a binary file, not text, so it is not shown.")
-                    is TermuxDocument.Opened.ReadOnly -> {
-                        openReadOnlyTab(name, opened.text)
-                        toast("$name is shown read-only: saving it would change it.")
-                        then()
-                    }
-                    is TermuxDocument.Opened.Editable -> {
-                        openTermuxFile(path, opened.text, opened.spec, result.value.modified)
-                        then()
-                    }
+            when (read) {
+                is FolderRead.Failed -> toast("${read.name}: ${read.why}")
+                is FolderRead.ReadOnly -> {
+                    openReadOnlyTab(read.name, read.text)
+                    toast("${read.name} is shown read-only: ${read.why}.")
+                    then()
+                }
+                is FolderRead.Editable -> {
+                    openTermuxFile(read.ref.path, read.text, read.spec, read.ref.modified, read.ref)
+                    then()
                 }
             }
         }
     }
 
-    private fun readRemoteForEditor(connectionId: String, path: String, then: () -> Unit) {
-        val connection = remoteStore(this).connection(connectionId) ?: return toast("That connection is not saved any more.")
-        val name = RemoteDocument.nameOf(path)
-        val cancelled = java.util.concurrent.atomic.AtomicBoolean(false)
-        val box = BusyDialog(this, handler, "Opening $name", onCancel = { cancelled.set(true) })
-        box.start()
-        Thread {
-            try {
-                val (bytes, now) = remoteLink(this).session(connection).run(retry = true) { c ->
-                    val entry = c.stat(path)
-                    RemoteDocument.tooBig(entry?.size ?: 0L)?.let { throw RemoteException(FailureKind.TOO_BIG, it) }
-                    val out = java.io.ByteArrayOutputStream()
-                    c.download(path, out, object : Transfer { override val cancelled: Boolean get() = cancelled.get() })
-                    out.toByteArray() to entry
-                }
-                val opened = RemoteDocument.open(bytes, bytes.size.toLong())
-                handler.post {
-                    box.end()
-                    if (isFinishing || isDestroyed || cancelled.get()) return@post
-                    when (opened) {
-                        is TermuxDocument.Opened.Editable -> {
-                            val ref = RemoteDocument.Ref(path, now?.modified ?: 0L, connectionId, bytes.size.toLong())
-                            openTermuxFile(path, opened.text, opened.spec, ref.modified, ref)
-                            then()
+    /**
+     * Brings back the tabs of files in Termux or on a server that were open, one after the other, without taking the
+     * screen from what the person is doing. The tab that was showing is shown again if nothing else was touched.
+     */
+    private fun restoreFolderFiles(entries: List<SessionStore.Entry>, activeIndex: Int) {
+        if (entries.isEmpty()) return
+        pendingFolderFiles.addAll(entries)
+        var start: Tab? = tabs.getOrNull(activeTab)
+        val failed = ArrayList<Pair<String, String>>()
+        fun next(i: Int) {
+            if (i >= entries.size) {
+                if (failed.isNotEmpty()) toast(SessionPlan.failureWords(failed))
+                return
+            }
+            val entry = entries[i]
+            val target = FolderAddress.parse(entry.uri)
+            if (target == null) {
+                pendingFolderFiles.remove(entry)
+                return next(i + 1)
+            }
+            readFolderFile(target, java.util.concurrent.atomic.AtomicBoolean(false)) { read ->
+                pendingFolderFiles.remove(entry)
+                when (read) {
+                    is FolderRead.Failed -> failed.add(read.name to read.why)
+                    is FolderRead.ReadOnly -> failed.add(read.name to read.why)
+                    is FolderRead.Editable -> if (tabs.none { sameSource(termuxOf(it), read.ref) }) {
+                        val tab = Tab(null, read.name).apply {
+                            text = read.text
+                            encoding = read.spec
+                            termux = read.ref
+                            selStart = entry.selStart
+                            selEnd = entry.selEnd
+                            scrollY = entry.scrollY
                         }
-                        is TermuxDocument.Opened.ReadOnly -> toast("$name cannot be edited here without changing it. Download it from Remote files instead.")
-                        else -> toast("$name is not a text file. Download it from Remote files instead.")
+                        val blankStart = tabs.size == 1 && fileUri == null && termuxRef == null && !modified && !readOnly && editor.text.isEmpty()
+                        if (blankStart) {
+                            storeActive()
+                            tabs[0] = tab
+                            showTab(0)
+                            start = tab
+                        } else {
+                            tabs.add(tab)
+                            refreshTabs()
+                            if (i == activeIndex && tabs.getOrNull(activeTab) === start && !modified) switchTo(tabs.size - 1)
+                        }
+                        sessionKept = false
                     }
                 }
-            } catch (e: Throwable) {
-                val f = (e as? RemoteException)?.failure ?: RemoteErrors.map(e, connection.host)
-                handler.post {
-                    box.end()
-                    if (!isFinishing && !isDestroyed && !cancelled.get()) toast("$name: ${f.message}")
-                }
+                next(i + 1)
             }
-        }.start()
+        }
+        next(0)
     }
 
     // -------------------------------------------------------------------- Termux files
