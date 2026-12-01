@@ -109,6 +109,9 @@ class TerminalActivity : SettingsPage("Terminal") {
         }
 
         renderStatus()
+        if (settings.backend == TerminalSettings.Backend.BUILTIN) {
+            add("Environment check") { startActivity(android.content.Intent(this, EnvCheckActivity::class.java)) }
+        }
 
         content.addView(sectionTitle("SESSIONS"))
         numberRow(

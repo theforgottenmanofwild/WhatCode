@@ -192,6 +192,29 @@ object BuiltinEnv {
         return pb.start()
     }
 
+    /** The native libraries the app ships for proot (see scripts/fetch-proot.sh). */
+    fun prootFiles(context: Context): List<File> {
+        val dir = File(context.applicationInfo.nativeLibraryDir)
+        return PROOT_LIBS.map { File(dir, it) }
+    }
+
+    /** Where proot is started from: the links that give its libraries the names it asks for are made first. */
+    fun proot(context: Context): Proot {
+        val native = File(context.applicationInfo.nativeLibraryDir)
+        val links = Proot.ensureLinks(native, File(context.filesDir, "prootlib"))
+        return Proot(
+            File(native, "libproot.so"), File(native, "libproot-loader.so"), listOf(links, native),
+            rootfsDir(context), homeDir(context).apply { mkdirs() }, tmpDir(context).apply { mkdirs() },
+        )
+    }
+
+    /** The part of the app's own environment that programs started from it keep (the Android folders). */
+    fun hostEnv(): Map<String, String> =
+        HOST_ENV.mapNotNull { name -> System.getenv(name)?.let { name to it } }.toMap()
+
+    private val PROOT_LIBS = listOf("libproot.so", "libproot-loader.so", "libtalloc.so", "libandroid-shmem.so")
+    private val HOST_ENV = listOf("ANDROID_ROOT", "ANDROID_DATA", "ANDROID_I18N_ROOT", "ANDROID_TZDATA_ROOT", "ANDROID_ART_ROOT")
+
     private fun httpGetText(url: String): String {
         val conn = (URL(url).openConnection() as HttpURLConnection).apply {
             connectTimeout = 10_000

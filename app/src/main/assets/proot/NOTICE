@@ -1,0 +1,10 @@
+proot 5.1.107.102, libtalloc 2.5.0 and libandroid-shmem 0.7, built by the Termux project.
+
+proot is free software under the GNU General Public License, version 2 or later.
+Source: https://github.com/termux/proot (the packaging: https://github.com/termux/termux-packages).
+libtalloc is part of Samba, under the GNU Lesser General Public License, version 3 or later.
+Source: https://www.samba.org/ftp/talloc/
+libandroid-shmem is under the BSD 3-clause license.
+Source: https://github.com/termux/libandroid-shmem
+
+The files are used unchanged, started by the app as separate programs.

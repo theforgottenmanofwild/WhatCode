@@ -88,8 +88,10 @@ dependencies {
 
 val prepareWctermJniLibs = tasks.register("prepareWctermJniLibs") {
     val assetsDir = layout.projectDirectory.dir("src/main/assets/terminal-server")
+    val prootDir = layout.projectDirectory.dir("src/main/assets/proot")
     val outDir = layout.buildDirectory.dir("generated/wctermJniLibs")
     inputs.dir(assetsDir)
+    inputs.dir(prootDir)
     outputs.dir(outDir)
     doLast {
         val abiMap = mapOf(
@@ -103,6 +105,15 @@ val prepareWctermJniLibs = tasks.register("prepareWctermJniLibs") {
             val dst = outDir.get().file("$abi/libwcterm.so").asFile
             dst.parentFile.mkdirs()
             src.copyTo(dst, overwrite = true)
+            // proot and its libraries: programs and libraries the app starts, so they ship as native libraries.
+            mapOf(
+                "proot" to "libproot.so",
+                "loader" to "libproot-loader.so",
+                "libtalloc.so" to "libtalloc.so",
+                "libandroid-shmem.so" to "libandroid-shmem.so",
+            ).forEach { (from, to) ->
+                prootDir.file("$srcArch/$from").asFile.copyTo(outDir.get().file("$abi/$to").asFile, overwrite = true)
+            }
         }
     }
 }
