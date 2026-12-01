@@ -1,0 +1,320 @@
+package com.whatcode.lsp
+
+import java.util.concurrent.Executors
+import java.util.concurrent.TimeUnit
+
+/**
+ * The servers the app starts itself, as the editor uses them: [LspScheduler] says which run, this keeps each running
+ * one told about its files, puts the answers and problems of several servers of one file together, and respects the
+ * feature switches. [connect] starts a server and gives the connection to it (it may block; it is called on a
+ * background thread). No Android here (unit tested with a server on the computer).
+ */
+class ManagedServers(
+    private val defs: () -> List<ServerDef>,
+    private val settings: () -> LspServerSettings,
+    private val installed: (String) -> Boolean,
+    roots: LspRoots,
+    private val connect: (LspScheduler.Key, ServerDef) -> LspConnection,
+    private val main: (Runnable) -> Unit,
+    now: () -> Long = { System.currentTimeMillis() },
+) {
+    @Volatile var listener: LspManager.Listener? = null
+
+    private class Doc(val language: String, val path: String, var text: String)
+
+    private class Running(val key: LspScheduler.Key, val client: LspClient) {
+        val opened = HashSet<String>()
+    }
+
+    // Never held while the scheduler is called: the scheduler calls back into this class while it holds its own lock.
+    private val lock = Any()
+    private val docs = LinkedHashMap<String, Doc>()
+    private val running = HashMap<LspScheduler.Key, Running>()
+    private val problems = HashMap<String, LinkedHashMap<String, List<Diagnostic>>>()
+    private val sender = Executors.newSingleThreadExecutor { r -> Thread(r, "lsp-managed-send").apply { isDaemon = true } }
+    private val worker = Executors.newCachedThreadPool { r -> Thread(r, "lsp-managed").apply { isDaemon = true } }
+
+    private val scheduler = LspScheduler(
+        servers = { defs().map { it.spec } },
+        enabled = { id -> usable(id) },
+        roots = roots,
+        launcher = object : LspScheduler.Launcher {
+            override fun start(key: LspScheduler.Key, spec: ServerSpec, callbacks: LspScheduler.Callbacks) = launch(key, callbacks)
+        },
+        limits = { settings().limits() },
+        startTimeoutMs = { settings().startTimeoutSeconds(it) * 1000L },
+        now = now,
+    ).also { it.onChange = { tellState() } }
+
+    private fun def(id: String) = defs().firstOrNull { it.id == id }
+
+    private fun usable(id: String): Boolean {
+        val d = def(id) ?: return false
+        return settings().enabled(id, d.defaultEnabled) && installed(id)
+    }
+
+    /** True when some installed and switched on server serves [language]. */
+    fun handles(language: String): Boolean = defs().any { language in it.spec.languages && usable(it.id) }
+
+    fun statuses(): List<LspScheduler.Status> = scheduler.statuses()
+
+    // ------------------------------------------------------------------ files
+
+    fun fileShown(uri: String, language: String, text: String) {
+        val path = realPath(uri) ?: return
+        val known = synchronized(lock) { docs[uri] }
+        if (known != null && known.language != language) fileClosed(uri)
+        var different = false
+        synchronized(lock) {
+            val d = docs[uri]
+            if (d == null) docs[uri] = Doc(language, path, text) else if (d.text != text) {
+                d.text = text
+                different = true
+            }
+        }
+        if (different) sendToOpened(uri) { it.change(uri, text) }
+        val keys = scheduler.fileShown(uri, path, language)
+        synchronized(lock) { for (k in keys) running[k]?.let { openOn(it, uri) } }
+    }
+
+    fun changed(uri: String, text: String) {
+        synchronized(lock) { (docs[uri] ?: return).text = text }
+        sendToOpened(uri) { it.change(uri, text) }
+    }
+
+    fun saved(uri: String, text: String) {
+        synchronized(lock) { (docs[uri] ?: return).text = text }
+        sendToOpened(uri) { it.save(uri, text) }
+    }
+
+    fun fileClosed(uri: String) {
+        synchronized(lock) {
+            docs.remove(uri) ?: return
+            problems.remove(uri)
+            for (r in running.values) if (r.opened.remove(uri)) send { r.client.close(uri) }
+        }
+        scheduler.fileClosed(uri)
+    }
+
+    fun retain(uris: Set<String>) {
+        val gone = synchronized(lock) { docs.keys.filter { it !in uris } }
+        gone.forEach { fileClosed(it) }
+    }
+
+    /** Call now and then: idle servers stop and ones that do not start are given up. */
+    fun tick() = scheduler.tick()
+
+    /** The choices or the installed servers may have changed. */
+    fun settingsChanged() {
+        scheduler.settingsChanged()
+        val all = synchronized(lock) { docs.map { it.key to it.value } }
+        for ((uri, d) in all) {
+            val keys = scheduler.fileShown(uri, d.path, d.language)
+            synchronized(lock) { for (k in keys) running[k]?.let { openOn(it, uri) } }
+        }
+    }
+
+    /** Starts the failed or stopped servers of [uri] again. */
+    fun retry(uri: String) = scheduler.serversFor(uri).forEach { scheduler.retry(it.key) }
+
+    fun shutdown() {
+        scheduler.shutdown()
+        synchronized(lock) {
+            docs.clear()
+            problems.clear()
+        }
+        sender.shutdown()
+        worker.shutdown()
+    }
+
+    private fun send(work: () -> Unit) {
+        if (!sender.isShutdown) sender.execute { runCatching(work) }
+    }
+
+    private fun sendToOpened(uri: String, work: (LspClient) -> Unit) {
+        synchronized(lock) { for (r in running.values) if (uri in r.opened) send { work(r.client) } }
+    }
+
+    /** Call with the lock held. */
+    private fun openOn(r: Running, uri: String) {
+        val d = docs[uri] ?: return
+        if (!r.opened.add(uri)) return
+        val text = d.text
+        send { r.client.open(uri, LspSettings.languageId(d.language), text) }
+    }
+
+    // ------------------------------------------------------------------ one server
+
+    private inner class Session(val key: LspScheduler.Key) : LspScheduler.Handle {
+        @Volatile var stopped = false
+        @Volatile var connection: LspConnection? = null
+        @Volatile var client: LspClient? = null
+
+        override fun stop() {
+            stopped = true
+            val c = client
+            val raw = connection
+            drop(this)
+            if (!worker.isShutdown) worker.execute { runCatching { c?.close() ?: raw?.close() } }
+            else Thread { runCatching { c?.close() ?: raw?.close() } }.apply { isDaemon = true }.start()
+        }
+    }
+
+    private fun launch(key: LspScheduler.Key, callbacks: LspScheduler.Callbacks): LspScheduler.Handle {
+        val session = Session(key)
+        worker.execute {
+            try {
+                val d = def(key.serverId) ?: throw LspException("This server is not known.")
+                val connection = connect(key, d)
+                session.connection = connection
+                if (session.stopped) {
+                    connection.close()
+                    return@execute
+                }
+                val client = LspClient(connection)
+                client.onDiagnostics = { uri, list -> if (!session.stopped) found(key.serverId, uri, list) }
+                connection.onClosed = { why ->
+                    if (!session.stopped) {
+                        drop(session)
+                        callbacks.exited(why)
+                    }
+                }
+                val options = settings().initOptions(key.serverId).takeIf { it.isNotEmpty() }?.let { Json.parse(it) }
+                client.initialize(settings().startTimeoutSeconds(key.serverId) * 1000L, Lsp.fileUri(key.root), options)
+                session.client = client
+                synchronized(lock) {
+                    if (session.stopped) return@execute
+                    val r = Running(key, client)
+                    running[key] = r
+                    for ((uri, doc) in docs) if (serves(d, doc, key.root)) openOn(r, uri)
+                }
+                callbacks.ready()
+                tellState()
+            } catch (e: Exception) {
+                runCatching { session.connection?.close() }
+                if (!session.stopped) callbacks.exited(e.message ?: "The server could not be started.")
+            }
+        }
+        return session
+    }
+
+    private fun serves(d: ServerDef, doc: Doc, root: String): Boolean =
+        doc.language in d.spec.languages && doc.path.startsWith(root.trimEnd('/') + "/")
+
+    private fun drop(session: Session) {
+        val changed = ArrayList<Pair<String, List<Diagnostic>>>()
+        synchronized(lock) {
+            val r = running[session.key] ?: return
+            if (r.client !== session.client) return
+            running.remove(session.key)
+            for (uri in r.opened) {
+                val byServer = problems[uri] ?: continue
+                if (byServer.remove(session.key.serverId) != null) changed.add(uri to merged(uri))
+            }
+        }
+        for ((uri, list) in changed) tellProblems(uri, list)
+    }
+
+    // ------------------------------------------------------------------ what the servers say
+
+    private fun found(serverId: String, uri: String, list: List<Diagnostic>) {
+        if (!settings().feature(serverId, LspServerSettings.Feature.DIAGNOSTICS)) return
+        val all = synchronized(lock) {
+            if (uri !in docs) return
+            problems.getOrPut(uri) { LinkedHashMap() }[serverId] = list
+            merged(uri)
+        }
+        tellProblems(uri, all)
+    }
+
+    private fun merged(uri: String): List<Diagnostic> = problems[uri]?.values?.flatten().orEmpty()
+
+    private fun tellProblems(uri: String, list: List<Diagnostic>) {
+        listener?.let { main(Runnable { it.diagnostics(uri, list) }) }
+    }
+
+    private fun tellState() {
+        listener?.let { main(Runnable { it.stateChanged() }) }
+    }
+
+    private fun clientsFor(uri: String): List<Pair<String, LspClient>> {
+        val order = scheduler.serversFor(uri).map { it.key }
+        return synchronized(lock) { order.mapNotNull { k -> running[k]?.let { k.serverId to it.client } } }
+    }
+
+    /** Where the servers of [uri] stand, taken together: ready as soon as one is. */
+    fun state(uri: String): LspManager.State {
+        val all = scheduler.serversFor(uri)
+        if (all.isEmpty()) return LspManager.State(LspManager.Phase.OFF, null, null, null)
+        val clients = clientsFor(uri)
+        if (clients.isNotEmpty()) {
+            fun any(f: LspServerSettings.Feature?, has: (LspClient.Capabilities) -> Boolean) =
+                clients.any { (id, c) -> (f == null || settings().feature(id, f)) && has(c.capabilities) }
+            val caps = LspClient.Capabilities(
+                completion = any(LspServerSettings.Feature.COMPLETION) { it.completion },
+                hover = any(LspServerSettings.Feature.HOVER) { it.hover },
+                definition = any(null) { it.definition },
+                formatting = any(LspServerSettings.Feature.FORMATTING) { it.formatting },
+                rename = any(null) { it.rename },
+                triggers = clients.filter { settings().feature(it.first, LspServerSettings.Feature.COMPLETION) }
+                    .flatMap { it.second.capabilities.triggers }.toSet(),
+                serverName = null,
+            )
+            val names = all.filter { s -> clients.any { it.first == s.key.serverId } }.joinToString { it.name }
+            return LspManager.State(LspManager.Phase.READY, null, names, caps)
+        }
+        val waiting = all.firstOrNull { it.phase == LspScheduler.Phase.STARTING || it.phase == LspScheduler.Phase.QUEUED }
+        if (waiting != null) return LspManager.State(LspManager.Phase.CONNECTING, waiting.message, waiting.name, null)
+        val failed = all.firstOrNull { it.phase == LspScheduler.Phase.FAILED } ?: all.first()
+        return LspManager.State(LspManager.Phase.FAILED, failed.message ?: "It is not running.", failed.name, null)
+    }
+
+    /**
+     * Asks every running server of [uri] that [supports] the question and has [feature] switched on, in order of
+     * preference; only the first of them when [firstOnly] (formatting and renaming change the text). [combine] makes
+     * one answer of theirs. [done] is called on the main thread.
+     */
+    fun <T> ask(
+        uri: String,
+        feature: LspServerSettings.Feature?,
+        supports: (LspClient.Capabilities) -> Boolean,
+        firstOnly: Boolean,
+        work: (LspClient) -> T,
+        combine: (List<T>) -> T?,
+        done: (T?, String?) -> Unit,
+    ) {
+        worker.execute {
+            var result: T? = null
+            var problem: String? = null
+            try {
+                sender.submit(Runnable {}).get(5, TimeUnit.SECONDS)
+                var fit = clientsFor(uri).filter { (id, c) -> (feature == null || settings().feature(id, feature)) && supports(c.capabilities) }
+                if (firstOnly) fit = fit.take(1)
+                val answers = ArrayList<T>()
+                for ((_, client) in fit) {
+                    try {
+                        answers.add(work(client))
+                    } catch (e: Exception) {
+                        problem = e.message ?: "The server did not answer."
+                    }
+                }
+                if (answers.isNotEmpty()) {
+                    result = combine(answers)
+                    problem = null
+                } else if (fit.isEmpty()) {
+                    problem = "No language server is ready for this."
+                }
+            } catch (e: Exception) {
+                problem = e.message ?: "The server did not answer."
+            }
+            val r = result
+            val p = problem
+            main(Runnable { done(r, p) })
+        }
+    }
+
+    companion object {
+        /** The path of a file a server on this phone can be given, or null for a file that has only a made up address. */
+        fun realPath(uri: String): String? = Lsp.pathOf(uri)?.takeIf { !it.startsWith("/document/") }
+    }
+}

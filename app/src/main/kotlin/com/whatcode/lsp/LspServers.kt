@@ -19,11 +19,15 @@ class ServerSpec(
  * Finds the project root of a file for a server: the nearest folder above the file that holds one of the server's
  * markers. [listDir] gives the names in a folder, or null when it cannot be read.
  */
-class LspRoots(private val listDir: (String) -> Set<String>?, private val workspace: String?) {
+class LspRoots(private val listDir: (String) -> Set<String>?, private val openFolder: () -> String?) {
+
+    constructor(listDir: (String) -> Set<String>?, workspace: String?) : this(listDir, { workspace })
 
     /** The root for the file at [path], or null when the server has markers and none is found. */
     fun rootFor(path: String, markers: List<String>): String? {
-        if (markers.isEmpty()) return workspace ?: parent(path)
+        val workspace = openFolder()?.trimEnd('/')?.ifEmpty { null }
+        // The open folder is the project of a file inside it; a file from elsewhere has its own folder.
+        if (markers.isEmpty()) return workspace?.takeIf { path.startsWith("$it/") } ?: parent(path)
         var dir = parent(path)
         var guard = 0
         while (guard++ < MAX_DEPTH) {

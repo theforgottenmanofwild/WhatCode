@@ -41,6 +41,9 @@ internal class LspEditor(
 
         fun readOnly(): Boolean
 
+        /** The path of the folder open in the editor, or null when there is none. */
+        fun workspacePath(): String?
+
         /** The size of one indent and whether it is made of spaces, for formatting. */
         fun indent(): Pair<Int, Boolean>
     }
@@ -49,6 +52,32 @@ internal class LspEditor(
     class Entry(val title: String, val run: () -> Unit)
 
     private val manager = LspManager({ lspSettings(context) }, { r -> handler.post(r) })
+    private val managed = managedServers(context, { host.workspacePath() }, { r -> handler.post(r) })
+    private val tickTask = object : Runnable {
+        override fun run() {
+            managed.tick()
+            handler.postDelayed(this, TICK_MS)
+        }
+    }
+
+    /** A language with a server at an address uses that one; every other language uses the servers the app starts. */
+    private fun remote(language: String) = lspSettings(context).server(language) != null
+
+    private fun stateOf(file: Ident): LspManager.State =
+        if (remote(file.language)) manager.state(file.language) else managed.state(file.uri)
+
+    private fun <T> ask(
+        file: Ident,
+        feature: LspServerSettings.Feature?,
+        supports: (LspClient.Capabilities) -> Boolean,
+        work: (LspClient) -> T,
+        done: (T?, String?) -> Unit,
+        firstOnly: Boolean = false,
+        combine: (List<T>) -> T? = { LspMerge.firstNonEmpty(it) ?: it.firstOrNull() },
+    ) {
+        if (remote(file.language)) manager.ask(file.language, work, done)
+        else managed.ask(file.uri, feature, supports, firstOnly, work, combine, done)
+    }
 
     private var current: Ident? = null
 
@@ -63,6 +92,8 @@ internal class LspEditor(
 
     init {
         manager.listener = this
+        managed.listener = this
+        handler.postDelayed(tickTask, TICK_MS)
     }
 
     private fun usable(): Boolean = editor.text.length <= MAX_CHARS
@@ -81,12 +112,14 @@ internal class LspEditor(
         open = host.openFiles()
         if (before != null && now != null && before.uri == now.uri && before.language == now.language && !redo) {
             manager.retain(open)
+            managed.retain(open)
             return
         }
         handler.removeCallbacks(sendTask)
         pending = false
         current = now
-        watching = now != null && lspSettings(context).server(now.language) != null
+        if (redo) managed.settingsChanged()
+        watching = now != null && (remote(now.language) || managed.handles(now.language))
         problems.keys.retainAll(open)
         if (now == null || !watching) {
             editor.problemMarks = emptyList()
@@ -94,8 +127,14 @@ internal class LspEditor(
             val known = problems[now.uri]
             editor.problemMarks = if (known != null) Problems.marks(editor.text, known) else emptyList()
         }
-        if (now != null) manager.fileShown(now.uri, now.language, editor.text.toString())
-        manager.retain(open + listOfNotNull(now?.uri))
+        if (now != null) {
+            val text = editor.text.toString()
+            manager.fileShown(now.uri, now.language, text)
+            if (remote(now.language)) managed.fileClosed(now.uri) else managed.fileShown(now.uri, now.language, text)
+        }
+        val keep = open + listOfNotNull(now?.uri)
+        manager.retain(keep)
+        managed.retain(keep)
     }
 
     /** The text was changed by the person typing: the server is told after a short pause. */
@@ -125,7 +164,9 @@ internal class LspEditor(
         if (!pending) return
         pending = false
         val cur = current ?: return
-        manager.changed(cur.uri, editor.text.toString())
+        val text = editor.text.toString()
+        manager.changed(cur.uri, text)
+        managed.changed(cur.uri, text)
     }
 
     /** The file on screen was saved. */
@@ -133,18 +174,26 @@ internal class LspEditor(
         val cur = current ?: return
         if (!watching) return
         flush()
-        manager.saved(cur.uri, editor.text.toString())
+        val text = editor.text.toString()
+        manager.saved(cur.uri, text)
+        managed.saved(cur.uri, text)
     }
 
     /** A file that is not on screen was saved with [text] (changed by the save when [trimmed]). */
     fun savedOther(uri: String, text: String, trimmed: Boolean) {
-        if (trimmed) manager.changed(uri, text)
+        if (trimmed) {
+            manager.changed(uri, text)
+            managed.changed(uri, text)
+        }
         manager.saved(uri, text)
+        managed.saved(uri, text)
     }
 
     fun shutdown() {
         handler.removeCallbacks(sendTask)
+        handler.removeCallbacks(tickTask)
         manager.shutdown()
+        managed.shutdown()
     }
 
     // ------------------------------------------------------------------ what the servers say
@@ -159,7 +208,7 @@ internal class LspEditor(
     override fun stateChanged() {
         val cur = current ?: return
         if (!watching) return
-        val s = manager.state(cur.language)
+        val s = stateOf(cur)
         when (s.phase) {
             LspManager.Phase.FAILED -> {
                 val key = "${s.address}|${s.message}"
@@ -179,14 +228,14 @@ internal class LspEditor(
         get() {
             val cur = current ?: return false
             if (!watching) return false
-            val s = manager.state(cur.language)
+            val s = stateOf(cur)
             return s.phase == LspManager.Phase.READY && s.capabilities?.completion == true
         }
 
     override val triggers: Set<Char>
         get() {
             val cur = current ?: return emptySet()
-            return manager.state(cur.language).capabilities?.triggers ?: emptySet()
+            return stateOf(cur).capabilities?.triggers ?: emptySet()
         }
 
     override fun suggest(cursor: Int, trigger: Char?, done: (List<CompletionEntry>?) -> Unit) {
@@ -197,7 +246,10 @@ internal class LspEditor(
         }
         flush()
         val (line, character) = Lsp.position(editor.text, cursor)
-        manager.ask(cur.language, { c -> c.completion(cur.uri, line, character, trigger) }) { found, _ -> done(found) }
+        ask(
+            cur, LspServerSettings.Feature.COMPLETION, { it.completion }, { c -> c.completion(cur.uri, line, character, trigger) },
+            { found, _ -> done(found) }, combine = { lists -> LspMerge.union(lists) { it.label to it.insert } },
+        )
     }
 
     // ------------------------------------------------------------------ the menu
@@ -206,12 +258,12 @@ internal class LspEditor(
     fun menuEntries(): List<Entry> {
         val cur = current ?: return emptyList()
         if (!watching) return emptyList()
-        val state = manager.state(cur.language)
+        val state = stateOf(cur)
         val out = ArrayList<Entry>()
         when (state.phase) {
             LspManager.Phase.FAILED -> out.add(Entry("Reconnect language server") {
                 lastFailure = null
-                manager.retry(cur.language)
+                if (remote(cur.language)) manager.retry(cur.language) else managed.retry(cur.uri)
                 toast("Connecting to ${state.address ?: "the language server"}")
             })
             LspManager.Phase.READY -> {
@@ -239,14 +291,16 @@ internal class LspEditor(
         val cur = current ?: return
         flush()
         val (line, character) = Lsp.position(editor.text, editor.selectionStart)
-        manager.ask(cur.language, { c -> c.definition(cur.uri, line, character) }) { places, why ->
+        ask(
+            cur, null, { it.definition }, { c -> c.definition(cur.uri, line, character) },
+            combine = { lists -> LspMerge.union(lists) { Triple(it.uri, it.line, it.character) } }, done = { places, why ->
             when {
                 places == null -> toast(why ?: "The server did not answer")
                 places.isEmpty() -> toast("No definition found")
                 places.size == 1 -> openPlace(places[0])
                 else -> choosePlace(places)
             }
-        }
+        })
     }
 
     private fun openPlace(p: Location) {
@@ -278,13 +332,13 @@ internal class LspEditor(
         }
         flush()
         val (line, character) = Lsp.position(editor.text, editor.selectionStart)
-        manager.ask(cur.language, { c -> c.hover(cur.uri, line, character) }) { text, why ->
+        ask(cur, LspServerSettings.Feature.HOVER, { it.hover }, { c -> c.hover(cur.uri, line, character) }, { text, why ->
             if (text == null && why != null && here.isEmpty()) {
                 toast(why)
             } else {
                 showText("Information", listOf(here, text.orEmpty()).filter { it.isNotBlank() }.joinToString("\n\n"))
             }
-        }
+        })
     }
 
     private fun showText(title: String, body: String) {
@@ -315,7 +369,7 @@ internal class LspEditor(
         flush()
         val before = editor.text.toString()
         val (size, spaces) = host.indent()
-        manager.ask(cur.language, { c -> c.formatting(cur.uri, size, spaces) }) { edits, why ->
+        ask(cur, LspServerSettings.Feature.FORMATTING, { it.formatting }, { c -> c.formatting(cur.uri, size, spaces) }, firstOnly = true, done = { edits, why ->
             when {
                 edits == null -> toast(why ?: "The server did not answer")
                 current?.uri != cur.uri || editor.text.toString() != before ->
@@ -323,7 +377,7 @@ internal class LspEditor(
                 edits.isEmpty() -> toast("Nothing to format")
                 else -> toast(if (replaceText(Lsp.applyEdits(before, edits))) "Formatted" else "Already formatted")
             }
-        }
+        })
     }
 
     private fun rename() {
@@ -354,7 +408,7 @@ internal class LspEditor(
         flush()
         val before = editor.text.toString()
         val (line, character) = Lsp.position(before, editor.selectionStart)
-        manager.ask(cur.language, { c -> c.rename(cur.uri, line, character, name) }) { changes, why ->
+        ask(cur, null, { it.rename }, { c -> c.rename(cur.uri, line, character, name) }, firstOnly = true, done = ask@{ changes, why ->
             if (changes == null) {
                 toast(why ?: "The server did not answer")
                 return@ask
@@ -386,7 +440,7 @@ internal class LspEditor(
             if (otherFiles > 0) said.append(" and $otherPlaces in $otherFiles other open file${if (otherFiles == 1) "" else "s"}")
             if (skipped > 0) said.append(". $skipped file${if (skipped == 1) " that is" else "s that are"} not open ${if (skipped == 1) "was" else "were"} not changed")
             toast(said.toString())
-        }
+        })
     }
 
     /** The name the cursor is in or right after, or "". */
@@ -430,6 +484,7 @@ internal class LspEditor(
         /** A text longer than this is not sent to a server. */
         const val MAX_CHARS = 3_000_000
         const val SEND_DELAY_MS = 400L
+        const val TICK_MS = 5_000L
         const val MAX_LISTED = 300
         const val MAX_SHOWN = 6000
     }

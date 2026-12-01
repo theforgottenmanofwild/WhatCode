@@ -108,7 +108,8 @@ class LspInstaller(
     }
 
     /** Forgets installs that were running when the app died. Returns the ids. */
-    fun recover(): List<String> = state.recover(LspCatalog.all.map { it.id })
+    fun recover(): List<String> =
+        TerminalSettings.Backend.values().flatMap { state.forBackend(it).recover(LspCatalog.all.map { d -> d.id }) }
 
     private fun pump(backend: TerminalSettings.Backend) {
         val next: Job
@@ -118,7 +119,7 @@ class LspInstaller(
             next.phase = Phase.RUNNING
             next.stage = if (next.op == InstallOp.CHECK) "Checking…" else next.progress.stage
         }
-        if (next.op == InstallOp.INSTALL || next.op == InstallOp.UPDATE) state.markInstalling(next.def.id)
+        if (next.op == InstallOp.INSTALL || next.op == InstallOp.UPDATE) state.forBackend(next.backend).markInstalling(next.def.id)
         val script = InstallScripts.script(next.def, next.source, next.op, next.backend)
         val sink = object : Sink {
             override fun output(text: String) {
@@ -164,20 +165,20 @@ class LspInstaller(
         when (job.op) {
             InstallOp.INSTALL, InstallOp.UPDATE ->
                 if (binaryPresent(job.def, job.backend)) {
-                    state.markInstalled(id)
+                    state.forBackend(job.backend).markInstalled(id)
                 } else {
                     job.phase = Phase.FAILED; job.stage = "Failed"
                     job.error = InstallErrors.explain("missing-binary", "", 0)
-                    state.clear(id)
+                    state.forBackend(job.backend).clear(id)
                 }
-            InstallOp.UNINSTALL -> state.clear(id)
-            InstallOp.CHECK -> { job.outdated = job.progress.outdated; job.progress.outdated?.let { state.setOutdated(id, it) } }
+            InstallOp.UNINSTALL -> state.forBackend(job.backend).clear(id)
+            InstallOp.CHECK -> { job.outdated = job.progress.outdated; job.progress.outdated?.let { state.forBackend(job.backend).setOutdated(id, it) } }
         }
     }
 
     /** After a job that did not succeed: a half done install or update is not an install. */
     private fun cleanAfter(job: Job) {
-        if (job.op == InstallOp.INSTALL || job.op == InstallOp.UPDATE) state.clear(job.def.id)
+        if (job.op == InstallOp.INSTALL || job.op == InstallOp.UPDATE) state.forBackend(job.backend).clear(job.def.id)
     }
 
     private companion object {

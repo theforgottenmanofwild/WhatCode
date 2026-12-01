@@ -7,8 +7,8 @@ import java.io.Closeable
  * open and what is in them (always the whole text, which every server accepts), and the five questions the editor
  * asks (suggestions, information, definition, formatting and renaming). No Android here (unit tested).
  *
- * The server may be on another machine, so no folder of this phone is offered as the project: files are opened by
- * name and text alone, and a server that wants a project root works in single file mode.
+ * A server at an address may be on another machine, so no folder of this phone is offered to it as the project: files
+ * are opened by name and text alone. A server the app starts itself is told its project folder in [initialize].
  */
 class LspClient(private val connection: LspConnection) : Closeable {
 
@@ -39,12 +39,13 @@ class LspClient(private val connection: LspConnection) : Closeable {
     val alive: Boolean get() = connection.alive
 
     @Suppress("UNCHECKED_CAST")
-    fun initialize(timeoutMs: Long = 15_000): Capabilities {
+    fun initialize(timeoutMs: Long = 15_000, rootUri: String? = null, options: Any? = null): Capabilities {
         val params = mapOf(
             "processId" to null,
             "clientInfo" to mapOf("name" to "WhatCode"),
-            "rootUri" to null,
-            "workspaceFolders" to null,
+            "rootUri" to rootUri,
+            "workspaceFolders" to rootUri?.let { listOf(mapOf("uri" to it, "name" to it.trimEnd('/').substringAfterLast('/'))) },
+            "initializationOptions" to options,
             "capabilities" to mapOf(
                 "general" to mapOf("positionEncodings" to listOf("utf-16")),
                 "textDocument" to mapOf(

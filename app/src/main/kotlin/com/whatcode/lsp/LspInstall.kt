@@ -226,12 +226,16 @@ object InstallErrors {
  * finished, and the program is really there. An install that was cut short (the app was killed, the job failed) leaves
  * no "installed" record, so a half installed server is never shown or used as installed. No Android here.
  */
-class InstallState(private val store: ValueStore) {
+class InstallState(private val store: ValueStore, private val scope: String = "") {
+
+    /** The record of one environment: a server installed in the built-in Linux is not thereby installed in Termux. */
+    fun forBackend(backend: TerminalSettings.Backend): InstallState =
+        InstallState(store, if (backend == TerminalSettings.Backend.TERMUX) "termux." else "")
 
     enum class State { NOT_INSTALLED, INSTALLING, INSTALLED, UPDATE_AVAILABLE }
 
-    private fun key(id: String) = "install.$id"
-    private fun outdatedKey(id: String) = "outdated.$id"
+    private fun key(id: String) = "install.$scope$id"
+    private fun outdatedKey(id: String) = "outdated.$scope$id"
 
     fun record(id: String): String? = store.get(key(id)) as? String
 

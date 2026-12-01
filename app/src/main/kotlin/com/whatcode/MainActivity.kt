@@ -1222,6 +1222,8 @@ class MainActivity : Activity() {
 
         override fun readOnly(): Boolean = this@MainActivity.readOnly
 
+        override fun workspacePath(): String? = workspace.localPath
+
         override fun indent(): Pair<Int, Boolean> {
             val unit = editor.indentUnitNow()
             return if (unit.startsWith("\t")) editorSettings.tabWidth to false else unit.length.coerceIn(1, 16) to true
