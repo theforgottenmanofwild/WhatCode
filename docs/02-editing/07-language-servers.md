@@ -1,8 +1,24 @@
 # Language servers
 
-A language server is a program that understands one programming language. When the editor is connected to one, you get errors and warnings marked in your text, suggestions that know the language, information about the name under the cursor, go to definition, format document and rename symbol. WhatCode does not run servers itself: it connects to servers that run on another computer, or in another app on a network you can reach.
+A language server is a program that understands one programming language. When the editor is connected to one, you get errors and warnings marked in your text, suggestions that know the language, information about the name under the cursor, go to definition, format document and rename symbol. WhatCode can install servers and run them on your phone in the terminal's environment, or connect to a server that runs somewhere else.
 
-## Switching a language on
+## Servers on this phone
+
+The terminal has to be switched on (see **Settings > Tools > Terminal**). Servers are installed into the environment the terminal uses, the built-in Linux or Termux, and each environment keeps its own installs.
+
+1. Open **Settings > Language servers** and tap a server under **Servers on this phone**.
+2. Tap **Install**. A progress bar shows how far it is; **Cancel** stops it. If it fails, **Copy log** copies what the installer printed.
+3. Open a file of one of the server's languages in a project.
+
+A server being **Enabled** only means it is allowed to run. It starts when a file of its languages is on screen and, for servers that need a project, when a folder above the file holds the project's marker, such as `go.mod`, `package.json` or `Cargo.toml`. One copy runs for each project, and several servers can serve one file. The file has to have a path on the phone.
+
+- **Max servers running at once** is 2 unless you change it. When it is reached, the server used longest ago with no open file is stopped; if all are in use, the new one waits.
+- **Stop idle servers after** stops a server some time after its last file is closed.
+- Each server's page has its startup timeout, initialization options as JSON, and switches for hover, completion, diagnostics and formatting.
+
+Some servers could not be confirmed to work on every phone. Their page says so.
+
+## Remote servers: switching a language on
 
 1. Open **Settings** and tap **Language servers** (under **Tools**).
 2. Find the language in the list and switch it on. The list holds every language the editor colors, except plain text.

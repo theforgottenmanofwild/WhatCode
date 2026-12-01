@@ -44,7 +44,7 @@ fun managedServers(context: Context, workspace: () -> String?, main: (Runnable) 
 }
 
 /** Starts the terminal server if it is not answering. Blocks, so never call it on the main thread. */
-private fun ensureTerminalServer() {
+internal fun ensureTerminalServer() {
     check(Looper.myLooper() != Looper.getMainLooper())
     if (!TerminalHub.settings.enabled) throw LspException("Switch the terminal on in Settings to run language servers.")
     val done = CountDownLatch(1)
