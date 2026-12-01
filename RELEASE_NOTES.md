@@ -55,6 +55,15 @@
 - SSH keys made in the app (Ed25519 or RSA 4096) or imported from a file, and a warning when a plain FTP connection is saved ([`7665798`](https://github.com/theforgottenmanofwild/WhatCode/commit/7665798f0f82aca1b2db6633cce84cc59a80992f), [`8953cf1`](https://github.com/theforgottenmanofwild/WhatCode/commit/8953cf15085c2127692d8a828d39591f8fd95a88))
 - Passwords and private keys are locked with the Android Keystore and are never part of **Import and export** ([`7665798`](https://github.com/theforgottenmanofwild/WhatCode/commit/7665798f0f82aca1b2db6633cce84cc59a80992f), [`a807f57`](https://github.com/theforgottenmanofwild/WhatCode/commit/a807f57d22685b738dab9a6a814cd733b764f343))
 - Plain words for what failed: address not found, refused, no answer, wrong login, host key or certificate problems ([`a22ac39`](https://github.com/theforgottenmanofwild/WhatCode/commit/a22ac396cb22060f5609ad0340853e3b2ec653bc))
+- **Open in code editor** in the row menu of a folder, in the file explorer, Termux files and Remote files ([`18c3c95`](https://github.com/theforgottenmanofwild/WhatCode/commit/18c3c9564e39a567faed002781e94fabf1c0290d))
+- An **Open folder** button in Remote files for the folder you are in ([`18c3c95`](https://github.com/theforgottenmanofwild/WhatCode/commit/18c3c9564e39a567faed002781e94fabf1c0290d))
+- A folder of Termux or on a server can be the editor's folder, shown in the sidebar's **Files** tree ([`18c3c95`](https://github.com/theforgottenmanofwild/WhatCode/commit/18c3c9564e39a567faed002781e94fabf1c0290d))
+- That folder is remembered for the next start ([`18c3c95`](https://github.com/theforgottenmanofwild/WhatCode/commit/18c3c9564e39a567faed002781e94fabf1c0290d))
+- A file tapped in that tree opens as a tab and saves back to its place ([`18c3c95`](https://github.com/theforgottenmanofwild/WhatCode/commit/18c3c9564e39a567faed002781e94fabf1c0290d))
+- The file that is open is highlighted in the tree ([`18c3c95`](https://github.com/theforgottenmanofwild/WhatCode/commit/18c3c9564e39a567faed002781e94fabf1c0290d))
+- Termux and server files that were open come back in their tabs when the app starts ([`4e932f4`](https://github.com/theforgottenmanofwild/WhatCode/commit/4e932f41f3248956f0caf67eda3187f54baf5875))
+- They are read one after the other, so the app does not wait on the network ([`4e932f4`](https://github.com/theforgottenmanofwild/WhatCode/commit/4e932f41f3248956f0caf67eda3187f54baf5875))
+- A file that cannot be reopened is left out, and a message names it ([`4e932f4`](https://github.com/theforgottenmanofwild/WhatCode/commit/4e932f41f3248956f0caf67eda3187f54baf5875))
 
 ## 🚀 Improved
 
