@@ -80,9 +80,21 @@ class RowMenuTest {
         assertFalse(Action.APK_INFO in folder)
         assertFalse(Action.BROWSE_CONTENTS in folder)
         assertTrue(Action.PROPERTIES in folder)
-        assertEquals(Action.values().filter { !it.apkOnly && !it.archiveOnly }, RowMenu.actionsFor(RowMenu.DEFAULT, 1, 0))
-        assertEquals(Action.values().filter { !it.apkOnly }, RowMenu.actionsFor(RowMenu.DEFAULT, 1, 0, isApk = false, isArchive = true))
-        assertEquals(Action.values().toList(), RowMenu.actionsFor(RowMenu.DEFAULT, 1, 0, isApk = true))
+        // "Open in code editor" is for folders only.
+        assertTrue(Action.OPEN_IN_EDITOR in folder)
+        assertEquals(Action.values().filter { !it.apkOnly && !it.archiveOnly && it.forFiles }, RowMenu.actionsFor(RowMenu.DEFAULT, 1, 0))
+        assertEquals(Action.values().filter { !it.apkOnly && it.forFiles }, RowMenu.actionsFor(RowMenu.DEFAULT, 1, 0, isApk = false, isArchive = true))
+        assertEquals(Action.values().filter { it.forFiles }, RowMenu.actionsFor(RowMenu.DEFAULT, 1, 0, isApk = true))
+    }
+
+    @Test
+    fun openInCodeEditorIsOnlyForOneFolderAndAnOldSavedMenuGetsItAtTheEnd() {
+        assertEquals("Open in code editor", Action.OPEN_IN_EDITOR.label)
+        assertFalse(Action.OPEN_IN_EDITOR in RowMenu.actionsFor(RowMenu.DEFAULT, 1, 0))
+        assertFalse(Action.OPEN_IN_EDITOR in RowMenu.actionsFor(RowMenu.DEFAULT, 3, 3))
+        val old = RowMenu.parse("rename,copy")
+        assertTrue(old.first { it.action == Action.OPEN_IN_EDITOR }.shown)
+        assertEquals(Action.OPEN_IN_EDITOR, RowMenu.parse(RowMenu.write(RowMenu.DEFAULT)).first { it.action == Action.OPEN_IN_EDITOR }.action)
     }
 
     @Test

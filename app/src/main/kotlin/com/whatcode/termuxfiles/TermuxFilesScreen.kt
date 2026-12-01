@@ -28,6 +28,7 @@ import com.whatcode.explorer.logic.ExplorerFormat
 import com.whatcode.explorer.logic.ExplorerSort
 import com.whatcode.explorer.logic.RowMenu
 import com.whatcode.terminal.FsClash
+import com.whatcode.files.FolderEntry
 import com.whatcode.terminal.FsClient
 import com.whatcode.terminal.FsEntry
 import com.whatcode.files.TextEncoding
@@ -69,6 +70,9 @@ internal class TermuxFilesScreen(
 
         /** Shows the file at [path] as [text] in a tab that can be edited and saved back; see [TermuxDocument.Ref]. */
         fun openFile(path: String, text: String, spec: TextEncoding.Spec, modified: Long)
+
+        /** Makes the folder [path] of Termux the code editor's folder. */
+        fun openFolderInEditor(path: String)
 
         /** Whether the terminal is on, so that "Open terminal here" is offered. */
         fun terminalOn(): Boolean
@@ -617,6 +621,31 @@ internal class TermuxFilesScreen(
         }
     }
 
+    /**
+     * Lists the folder [path] for the editor's sidebar. It waits for the answer, so call it off the main thread. A
+     * folder that cannot be read is thrown as an [java.io.IOException] in words.
+     */
+    fun listFolder(path: String): List<FolderEntry> {
+        ui.post { jobs++ }
+        val latch = java.util.concurrent.CountDownLatch(1)
+        var answer: FsResult<FsListing>? = null
+        client.list(path) { r ->
+            answer = r
+            latch.countDown()
+        }
+        val arrived = latch.await(40, java.util.concurrent.TimeUnit.SECONDS)
+        ui.post {
+            jobs--
+            if (!visible && jobs == 0) client.close()
+        }
+        val result = if (arrived) answer else null
+        return when (result) {
+            is FsResult.Ok -> result.value.entries.map { FolderEntry(TermuxPaths.child(result.value.path, it.name), it.name, it.isDir, if (it.isDir) -1L else it.size) }
+            is FsResult.Failed -> throw java.io.IOException(result.failure.words())
+            null -> throw java.io.IOException("Termux did not answer. Open Termux files to reconnect.")
+        }
+    }
+
     /** Reads the file at [path] again for the editor, all of it up to the limit the screen opens files to. */
     fun readFile(path: String, cancelled: AtomicBoolean, done: (FsResult<FsFileBytes>) -> Unit) {
         jobs++
@@ -714,6 +743,7 @@ internal class TermuxFilesScreen(
             RowMenu.Action.TRASH -> askTrash(chosen)
             RowMenu.Action.PROPERTIES -> one?.let { properties(it) }
             RowMenu.Action.COPY_PATH -> copy(paths.joinToString("\n"))
+            RowMenu.Action.OPEN_IN_EDITOR -> one?.let { host.openFolderInEditor(it.path) }
             else -> {}
         }
     }

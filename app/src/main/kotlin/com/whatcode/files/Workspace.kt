@@ -21,11 +21,14 @@ import android.widget.ListView
 import android.widget.TextView
 import android.widget.Toast
 import com.whatcode.ui.AppTheme
+import com.whatcode.terminal.TerminalFolders
+import java.io.File
 import java.util.Locale
 
 /**
  * The opened folder: picking it, browsing it level by level, and finding files anywhere inside it.
- * Access goes through Android's folder picker, so the app only sees the folder the user chose.
+ * Access goes through Android's folder picker, so the app only sees the folder the user chose. The folder can also be
+ * a [FolderSource]: a folder of the phone's storage, of Termux or of a server, read through a [FolderLister].
  */
 class Workspace(
     private val activity: Activity,
@@ -47,18 +50,54 @@ class Workspace(
     private var treeUri: Uri? = null
     private var rootName = ""
 
+    /** The opened folder when it is not a document tree; it then takes the place of [treeUri]. */
+    private var source: FolderSource? = null
+    private var lister: FolderLister? = null
+
+    /** How the folders of a source are read; set by the screen, which knows Termux and the saved connections. */
+    var listerFor: ((FolderSource) -> FolderLister?)? = null
+
     /** Called after another folder has been opened. */
     var onFolderChanged: (() -> Unit)? = null
 
-    val hasFolder: Boolean get() = treeUri != null
+    val hasFolder: Boolean get() = source != null || treeUri != null
     val folderName: String get() = rootName
-    val rootId: String? get() = treeUri?.let { DocumentsContract.getTreeDocumentId(it) }
+    val rootId: String? get() = source?.path ?: treeUri?.let { DocumentsContract.getTreeDocumentId(it) }
+
+    /** The opened folder when it is a source (phone folder, Termux or a server), else null. */
+    val folderSource: FolderSource? get() = source
+
+    /** The path of the opened folder on this phone, which Git and Run work in; null when there is none (a server). */
+    val localPath: String?
+        get() {
+            source?.let { return it.localPath }
+            val id = treeUri?.let { DocumentsContract.getTreeDocumentId(it) } ?: return null
+            return runCatching { TerminalFolders.fromDocumentId(id) }.getOrNull()
+        }
+
+    /** False for a folder whose files are not on this phone, so Search in files cannot read them. */
+    val canSearch: Boolean get() = source?.searchable ?: true
+
+    /** False for a folder on a server, where walking every folder to find a file would be slow. */
+    val canWalk: Boolean get() = source?.walkable ?: true
 
     /** The address of a file or folder inside the opened folder, from its document id. */
-    fun uriFor(id: String): Uri? = treeUri?.let { docUri(it, id) }
+    fun uriFor(id: String): Uri? {
+        val s = source
+        if (s != null) return FolderAddress.of(s, id)?.let { Uri.parse(it) } ?: Uri.fromFile(File(id))
+        return treeUri?.let { docUri(it, id) }
+    }
 
     /** What is directly inside a folder of the opened folder. Reads from storage, so call it off the main thread. */
-    fun listChildren(parentId: String): List<Entry> {
+    fun listChildren(parentId: String): List<Entry> = kids(parentId)
+
+    private fun kids(parentId: String): List<Entry> {
+        val s = source
+        if (s != null) {
+            val reader = lister ?: listerFor?.invoke(s)?.also { lister = it }
+                ?: throw IllegalStateException("This folder cannot be read right now.")
+            return reader.list(parentId).map { Entry(it.id, it.name, it.isDir, it.size) }
+        }
         val tree = treeUri ?: return emptyList()
         return children(tree, parentId)
     }
@@ -75,7 +114,11 @@ class Workspace(
 
     init {
         val saved = prefs.getString("tree", null)
-        if (saved != null) {
+        val savedSource = FolderAddress.read(prefs.getString("source", null))
+        if (savedSource != null) {
+            source = savedSource
+            rootName = prefs.getString("name", null) ?: savedSource.label
+        } else if (saved != null) {
             val u = Uri.parse(saved)
             if (activity.contentResolver.persistedUriPermissions.any { it.uri == u && it.isReadPermission }) {
                 treeUri = u
@@ -125,8 +168,25 @@ class Workspace(
             }
         }
         treeUri = uri
+        source = null
+        lister = null
         rootName = displayName(uri, DocumentsContract.getTreeDocumentId(uri)) ?: "Folder"
-        prefs.edit().putString("tree", uri.toString()).putString("name", rootName).apply()
+        prefs.edit().putString("tree", uri.toString()).remove("source").putString("name", rootName).apply()
+        folderChanged()
+        toast("Opened folder: $rootName")
+    }
+
+    /** Opens [folder] for the editor in place of the open folder: a folder of the phone, of Termux or of a server. */
+    fun openSource(folder: FolderSource) {
+        source = folder
+        lister = null
+        rootName = folder.label
+        prefs.edit().putString("source", FolderAddress.write(folder)).putString("name", rootName).apply()
+        folderChanged()
+        toast("Opened folder: $rootName")
+    }
+
+    private fun folderChanged() {
         browse.clear()
         indexGen++
         index.clear()
@@ -134,7 +194,6 @@ class Workspace(
         indexedAt = 0L
         onIndexChanged?.invoke()
         onFolderChanged?.invoke()
-        toast("Opened folder: $rootName")
     }
 
     private fun displayName(tree: Uri, id: String): String? = try {
@@ -147,7 +206,7 @@ class Workspace(
 
     /** True (after asking) when no folder is open yet. */
     private fun needFolder(): Boolean {
-        if (treeUri != null) return false
+        if (hasFolder) return false
         AppTheme.dialogBuilder(activity)
             .setTitle("No folder open")
             .setMessage("Open a folder first to browse and search its files.")
@@ -185,8 +244,8 @@ class Workspace(
 
     fun showFiles() {
         if (needFolder()) return
-        val tree = treeUri ?: return
-        if (browse.isEmpty()) browse.add(DocumentsContract.getTreeDocumentId(tree) to rootName)
+        val root = rootId ?: return
+        if (browse.isEmpty()) browse.add(root to rootName)
 
         val header = TextView(activity).apply {
             textSize = 13f
@@ -236,7 +295,7 @@ class Workspace(
                 var entries: List<Entry> = emptyList()
                 var error: String? = null
                 try {
-                    entries = children(tree, here)
+                    entries = kids(here)
                 } catch (e: Exception) {
                     error = e.message ?: e.javaClass.simpleName
                 }
@@ -265,7 +324,7 @@ class Workspace(
                         } else {
                             r.add("📄  ${e.name}" to {
                                 dialog.dismiss()
-                                onOpenFile(docUri(tree, e.id))
+                                uriFor(e.id)?.let(onOpenFile)
                             })
                         }
                     }
@@ -286,7 +345,8 @@ class Workspace(
 
     /** Walks the whole folder tree, however deep, and streams what it finds to the main thread. */
     private fun startIndex() {
-        val tree = treeUri ?: return
+        val rootId = rootId ?: return
+        if (!canWalk) return
         val gen = ++indexGen
         index.clear()
         indexing = true
@@ -294,7 +354,6 @@ class Workspace(
         Thread {
             val visited = HashSet<String>()
             val stack = ArrayList<Pair<String, String>>() // document id to path so far
-            val rootId = DocumentsContract.getTreeDocumentId(tree)
             stack.add(rootId to "")
             visited.add(rootId)
             var batch = ArrayList<Found>()
@@ -317,7 +376,7 @@ class Workspace(
             while (stack.isNotEmpty() && gen == indexGen) {
                 val (id, prefix) = stack.removeAt(stack.size - 1)
                 val kids = try {
-                    children(tree, id)
+                    kids(id)
                 } catch (_: Exception) {
                     continue // an unreadable folder is skipped, the rest is still searched
                 }
@@ -339,7 +398,7 @@ class Workspace(
 
     fun showFind() {
         if (needFolder()) return
-        val tree = treeUri ?: return
+        if (!canWalk) return toast("Find file does not work on a folder on a server. Browse it in the sidebar instead.")
         val stale = indexedAt != 0L && System.currentTimeMillis() - indexedAt > 10 * 60_000L
         if (!indexing && (indexedAt == 0L || stale)) startIndex()
 
@@ -408,7 +467,7 @@ class Workspace(
         list.setOnItemClickListener { _, _, pos, _ ->
             shown.getOrNull(pos)?.let {
                 dialog.dismiss()
-                onOpenFile(docUri(tree, it.id))
+                uriFor(it.id)?.let(onOpenFile)
             }
         }
         dialog.setOnDismissListener { onIndexChanged = null }

@@ -21,6 +21,13 @@ class TermuxMenuTest {
     }
 
     @Test
+    fun oneFolderCanAlsoBeOpenedInTheCodeEditor() {
+        val got = TermuxMenu.actionsFor(RowMenu.DEFAULT, 1, 1)
+        assertTrue(RowMenu.Action.OPEN_IN_EDITOR in got)
+        assertFalse(RowMenu.Action.OPEN_IN_EDITOR in TermuxMenu.actionsFor(RowMenu.DEFAULT, 1, 0))
+    }
+
+    @Test
     fun manyThingsGetOnlyTheActionsThatWorkOnMany() {
         val got = TermuxMenu.actionsFor(RowMenu.DEFAULT, 3, 1)
         assertEquals(listOf(RowMenu.Action.COPY, RowMenu.Action.MOVE, RowMenu.Action.DELETE, RowMenu.Action.TRASH), got)

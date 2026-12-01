@@ -96,6 +96,7 @@ class RemoteFilesActivity : SettingsPage("Remote files") {
         add("Refresh") { load() }
         content.addView(bar)
         val bar2 = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
+        bar2.addView(button("Open folder") { openFolder(c, path) }, LinearLayout.LayoutParams(0, dp(40), 1f).apply { setMargins(dp(2), dp(4), dp(2), 0) })
         if (c.protocol.usesSsh) {
             bar2.addView(button("SSH shell") { startShell(c) }, LinearLayout.LayoutParams(0, dp(40), 1f).apply { setMargins(dp(2), dp(4), dp(2), 0) })
         }
@@ -135,6 +136,7 @@ class RemoteFilesActivity : SettingsPage("Remote files") {
     private fun menu(c: RemoteConnection, e: RemoteEntry) {
         val items = ArrayList<Pair<String, () -> Unit>>()
         if (!e.isFolder) items.add("Open in editor" to { openFile(c, e) })
+        if (e.isFolder) items.add("Open in code editor" to { openFolder(c, e.path) })
         items.add("Rename" to { askRename(e) })
         if (!e.isFolder) items.add("Download" to { pickDownload(e) })
         items.add("Delete" to { askDelete(e) })
@@ -187,6 +189,13 @@ class RemoteFilesActivity : SettingsPage("Remote files") {
             entries = list
             render()
         }
+    }
+
+    /** Hands the folder [folderPath] of the server to the editor as its folder, and closes this screen. */
+    private fun openFolder(c: RemoteConnection, folderPath: String) {
+        RemoteHandoff.folder = com.whatcode.files.FolderSource.Remote(c.id, c.name, folderPath)
+        setResult(Activity.RESULT_OK)
+        finish()
     }
 
     private fun openFile(c: RemoteConnection, e: RemoteEntry) {

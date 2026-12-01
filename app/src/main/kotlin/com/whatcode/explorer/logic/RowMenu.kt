@@ -25,6 +25,7 @@ object RowMenu {
         PROPERTIES("properties", "Properties"),
         COPY_PATH("copy_path", "Copy path"),
         OPEN_WITH("open_with", "Open with", forFolders = false),
+        OPEN_IN_EDITOR("open_in_editor", "Open in code editor", forFiles = false),
         OPEN_VIEWER("open_viewer", "Open in large-file viewer", forFolders = false),
         HEX_VIEWER("hex", "Hex viewer", forFolders = false),
         BOOKMARK("bookmark", "Bookmark"),

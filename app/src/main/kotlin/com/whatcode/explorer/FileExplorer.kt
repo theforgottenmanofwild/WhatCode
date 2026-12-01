@@ -84,6 +84,9 @@ class FileExplorer(
         /** Opens [file] in the editor. */
         fun openFile(file: File)
 
+        /** Makes the folder [folder] of the phone the code editor's folder. */
+        fun openFolderInEditor(folder: File)
+
         /** Opens read-only text (e.g. a decoded archive XML or text entry) in the editor. */
         fun openReadOnlyText(name: String, content: String)
 
@@ -1015,6 +1018,7 @@ class FileExplorer(
             RowMenu.Action.PROPERTIES -> one?.let { PropertiesDialog.show(activity, File(it.path), options.decimalSizes) { p -> copyText(p) } }
             RowMenu.Action.COPY_PATH -> copyText(files.joinToString("\n") { it.absolutePath })
             RowMenu.Action.OPEN_WITH -> one?.let { openWith(File(it.path)) }
+            RowMenu.Action.OPEN_IN_EDITOR -> one?.let { if (it.isDir) host.openFolderInEditor(File(it.path)) }
             RowMenu.Action.OPEN_VIEWER -> one?.let { openInViewer(File(it.path)) }
             RowMenu.Action.HEX_VIEWER -> one?.let { HexViewerActivity.launch(activity, File(it.path)) }
             RowMenu.Action.BOOKMARK -> one?.let { toggleBookmark(it.path, it.name) }

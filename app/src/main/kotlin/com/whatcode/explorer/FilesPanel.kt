@@ -47,6 +47,9 @@ internal class FilesPanel(
     private val expanded = HashSet<String>()
     private val cache = HashMap<String, List<Workspace.Entry>>()
     private val loading = HashSet<String>()
+
+    /** Why a folder could not be read, by folder; shown in its place until Refresh. */
+    private val errors = HashMap<String, String>()
     private val ui = Handler(Looper.getMainLooper())
     private var latestBuild: BuildOutputLocator.Candidate? = null
     private var latestBuildUri: Uri? = null
@@ -89,6 +92,7 @@ internal class FilesPanel(
         header.addView(
             smallButton("Refresh") {
                 cache.clear()
+                errors.clear()
                 loading.clear()
                 latestBuild = null
                 latestBuildUri = null
@@ -144,6 +148,7 @@ internal class FilesPanel(
     /** Another folder was opened: forget what was read of the old one. */
     fun reset() {
         cache.clear()
+        errors.clear()
         loading.clear()
         expanded.clear()
         latestScanGen++
@@ -300,6 +305,13 @@ internal class FilesPanel(
     }
 
     private fun addChildren(parentId: String, depth: Int) {
+        errors[parentId]?.let { why ->
+            treeBox.addView(note("Couldn't read this folder: $why", depth))
+            if (workspace.folderSource is com.whatcode.files.FolderSource.Remote) {
+                treeBox.addView(note("Open Remote files and connect to the server first, then tap Refresh.", depth))
+            }
+            return
+        }
         val list = cache[parentId]
         if (list == null) {
             load(parentId)
@@ -321,14 +333,16 @@ internal class FilesPanel(
     private fun load(parentId: String) {
         if (!loading.add(parentId)) return
         Thread {
+            var why: String? = null
             val entries = try {
                 workspace.listChildren(parentId)
-            } catch (_: Exception) {
+            } catch (e: Exception) {
+                why = e.message ?: e.javaClass.simpleName
                 emptyList()
             }
             ui.post {
                 loading.remove(parentId)
-                cache[parentId] = entries
+                if (why != null && workspace.folderSource != null) errors[parentId] = why else cache[parentId] = entries
                 if (alive() && isShowing()) render()
             }
         }.start()

@@ -75,6 +75,11 @@ import com.whatcode.explorer.SidebarHost
 import com.whatcode.explorer.logic.ExplorerBookmarks
 import com.whatcode.explorer.logic.ExplorerPaths
 import com.whatcode.files.CrashRecovery
+import com.whatcode.files.FolderAddress
+import com.whatcode.files.FolderEntry
+import com.whatcode.files.FolderLister
+import com.whatcode.files.FolderSource
+import com.whatcode.files.PhoneLister
 import com.whatcode.files.DocumentIo
 import com.whatcode.files.SessionStore
 import com.whatcode.files.IoPlan
@@ -292,6 +297,7 @@ class MainActivity : Activity() {
         appearanceAtCreate = AppearanceSettings.signature(this)
         AppTheme.applyWindow(this)
         workspace = Workspace(this, REQ_FOLDER) { uri -> openUri(uri) }
+        workspace.listerFor = ::folderLister
         autosave = AutosaveSettings(this)
         largeFiles = LargeFileSettings(this)
         largeConfig = largeFiles.config()
@@ -1029,7 +1035,7 @@ class MainActivity : Activity() {
             openUri(uri) { if (fileUri == uri) selectRange(line, col, length) }
         }
 
-        override fun currentFile(): Uri? = fileUri
+        override fun currentFile(): Uri? = fileUri ?: termuxRef?.let { Uri.parse(addressOfRef(it)) }
 
         override fun explorerShowing(): Boolean = this@MainActivity.explorerShowing
 
@@ -1082,7 +1088,7 @@ class MainActivity : Activity() {
 
         override fun newTerminalTab() = this@MainActivity.newTerminalTabShown()
 
-        override fun gitFolder(): String? = runCatching { workspace.rootId?.let { TerminalFolders.fromDocumentId(it) } }.getOrNull()
+        override fun gitFolder(): String? = workspace.localPath
 
         override fun folderOpen(): Boolean = workspace.hasFolder
 
@@ -1155,7 +1161,11 @@ class MainActivity : Activity() {
     /** The address of the file at [path] when it is inside the opened folder, else null. */
     private fun workspaceUri(path: String): Uri? {
         val id = workspace.rootId ?: return null
-        val root = runCatching { TerminalFolders.fromDocumentId(id) }.getOrNull()?.trimEnd('/') ?: return null
+        workspace.folderSource?.let { source ->
+            val inside = source.localPath?.trimEnd('/')?.takeIf { path.startsWith("$it/") }
+            return if (inside != null) workspace.uriFor(path) else null
+        }
+        val root = workspace.localPath?.trimEnd('/') ?: return null
         if (!path.startsWith("$root/")) return null
         val rel = path.removePrefix(root)
         // A volume's own root id ends with its colon ("primary:"): the path inside it follows without a slash.
@@ -1274,7 +1284,7 @@ class MainActivity : Activity() {
         override fun fileName(): String = this@MainActivity.fileName
         override fun hasFile(): Boolean = fileUri != null
         override fun filePath(): String? = pathOf(fileUri)
-        override fun workspacePath(): String? = runCatching { workspace.rootId?.let { TerminalFolders.fromDocumentId(it) } }.getOrNull()
+        override fun workspacePath(): String? = workspace.localPath
         override fun text(): String = editor.text.toString()
         override fun previewJavascript(): Boolean = editorSettings.previewJavascript
         override fun terminalOn(): Boolean = TerminalHub.settings.enabled
@@ -1313,6 +1323,8 @@ class MainActivity : Activity() {
 
     /** What the file explorer asks of this screen: open a file in the editor, open the sidebar. */
     private val explorerHost = object : FileExplorer.Host {
+        override fun openFolderInEditor(folder: File) = this@MainActivity.openFolderInEditor(FolderSource.Phone(folder.absolutePath))
+
         override fun openFile(file: File) {
             openUri(Uri.fromFile(file)) { showEditorScreen() }
         }
@@ -1487,7 +1499,7 @@ class MainActivity : Activity() {
                     ?.let { File(it).parent }
             else -> null
         }
-        val project = runCatching { workspace.rootId?.let { TerminalFolders.fromDocumentId(it) } }.getOrNull()
+        val project = workspace.localPath
         return TerminalFolders.pick(TerminalHub.settings.newTab, current, project)
     }
 
@@ -1558,6 +1570,8 @@ class MainActivity : Activity() {
             openTermuxFile(path, text, spec, modified)
             showEditorScreen()
         }
+
+        override fun openFolderInEditor(path: String) = this@MainActivity.openFolderInEditor(FolderSource.Termux(path))
 
         override fun terminalOn(): Boolean = TerminalHub.settings.enabled
 
@@ -1935,6 +1949,122 @@ class MainActivity : Activity() {
         false
     }
 
+    // ------------------------------------------------------ folders of Termux and servers
+
+    /** How the editor's sidebar reads the folders of [source]. */
+    private fun folderLister(source: FolderSource): FolderLister? = when (source) {
+        is FolderSource.Phone -> PhoneLister()
+        is FolderSource.Termux -> object : FolderLister {
+            override fun list(path: String): List<FolderEntry> = termuxFiles.listFolder(path)
+        }
+        is FolderSource.Remote -> object : FolderLister {
+            override fun list(path: String): List<FolderEntry> {
+                val c = remoteStore(this@MainActivity).connection(source.connectionId)
+                    ?: throw java.io.IOException("The connection \"${source.connectionName}\" is not saved any more.")
+                try {
+                    return remoteLink(this@MainActivity).session(c).run(retry = true) { it.list(path) }
+                        .map { FolderEntry(it.path, it.name, it.isFolder, it.size) }
+                } catch (e: Throwable) {
+                    throw java.io.IOException((e as? RemoteException)?.failure?.message ?: RemoteErrors.map(e, c.host).message)
+                }
+            }
+        }
+    }
+
+    /** Makes [source] the editor's folder and shows it in the sidebar's Files list. */
+    private fun openFolderInEditor(source: FolderSource) {
+        workspace.openSource(source)
+        showEditorScreen()
+        editor.post { sidebar.open(Sidebar.Panel.FILES) }
+    }
+
+    /** The address of the file a tab got from Termux or a server, the one the sidebar's tree uses for it. */
+    private fun addressOfRef(ref: TermuxDocument.Ref): String =
+        if (ref is RemoteDocument.Ref) FolderAddress.remote(ref.connectionId, ref.path) else FolderAddress.termux(ref.path)
+
+    /** Opens a file of the editor's folder that is in Termux or on a server: its tab if it has one, else it is read first. */
+    private fun openFolderFile(target: FolderAddress.Target, then: () -> Unit) {
+        val probe = when (target) {
+            is FolderAddress.Target.TermuxFile -> TermuxDocument.Ref(target.path, 0L)
+            is FolderAddress.Target.RemoteFile -> RemoteDocument.Ref(target.path, 0L, target.connectionId, 0L)
+        }
+        val open = tabs.indices.firstOrNull { sameSource(termuxOf(tabs[it]), probe) }
+        if (open != null) {
+            if (open != activeTab) switchTo(open)
+            then()
+            return
+        }
+        when (target) {
+            is FolderAddress.Target.TermuxFile -> readTermuxForEditor(target.path, then)
+            is FolderAddress.Target.RemoteFile -> readRemoteForEditor(target.connectionId, target.path, then)
+        }
+    }
+
+    private fun readTermuxForEditor(path: String, then: () -> Unit) {
+        val name = TermuxDocument.nameOf(path)
+        val cancelled = java.util.concurrent.atomic.AtomicBoolean(false)
+        val box = BusyDialog(this, handler, "Opening $name", onCancel = { cancelled.set(true) })
+        box.start()
+        termuxFiles.readFile(path, cancelled) { result ->
+            box.end()
+            if (isFinishing || isDestroyed || cancelled.get()) return@readFile
+            when (result) {
+                is FsResult.Failed -> toast("$name: ${result.failure.words()}")
+                is FsResult.Ok -> when (val opened = TermuxDocument.open(result.value)) {
+                    is TermuxDocument.Opened.Binary -> toast("$name looks like a binary file, not text, so it is not shown.")
+                    is TermuxDocument.Opened.ReadOnly -> {
+                        openReadOnlyTab(name, opened.text)
+                        toast("$name is shown read-only: saving it would change it.")
+                        then()
+                    }
+                    is TermuxDocument.Opened.Editable -> {
+                        openTermuxFile(path, opened.text, opened.spec, result.value.modified)
+                        then()
+                    }
+                }
+            }
+        }
+    }
+
+    private fun readRemoteForEditor(connectionId: String, path: String, then: () -> Unit) {
+        val connection = remoteStore(this).connection(connectionId) ?: return toast("That connection is not saved any more.")
+        val name = RemoteDocument.nameOf(path)
+        val cancelled = java.util.concurrent.atomic.AtomicBoolean(false)
+        val box = BusyDialog(this, handler, "Opening $name", onCancel = { cancelled.set(true) })
+        box.start()
+        Thread {
+            try {
+                val (bytes, now) = remoteLink(this).session(connection).run(retry = true) { c ->
+                    val entry = c.stat(path)
+                    RemoteDocument.tooBig(entry?.size ?: 0L)?.let { throw RemoteException(FailureKind.TOO_BIG, it) }
+                    val out = java.io.ByteArrayOutputStream()
+                    c.download(path, out, object : Transfer { override val cancelled: Boolean get() = cancelled.get() })
+                    out.toByteArray() to entry
+                }
+                val opened = RemoteDocument.open(bytes, bytes.size.toLong())
+                handler.post {
+                    box.end()
+                    if (isFinishing || isDestroyed || cancelled.get()) return@post
+                    when (opened) {
+                        is TermuxDocument.Opened.Editable -> {
+                            val ref = RemoteDocument.Ref(path, now?.modified ?: 0L, connectionId, bytes.size.toLong())
+                            openTermuxFile(path, opened.text, opened.spec, ref.modified, ref)
+                            then()
+                        }
+                        is TermuxDocument.Opened.ReadOnly -> toast("$name cannot be edited here without changing it. Download it from Remote files instead.")
+                        else -> toast("$name is not a text file. Download it from Remote files instead.")
+                    }
+                }
+            } catch (e: Throwable) {
+                val f = (e as? RemoteException)?.failure ?: RemoteErrors.map(e, connection.host)
+                handler.post {
+                    box.end()
+                    if (!isFinishing && !isDestroyed && !cancelled.get()) toast("$name: ${f.message}")
+                }
+            }
+        }.start()
+    }
+
     // -------------------------------------------------------------------- Termux files
 
     /** Opens the Termux file at [path] for editing, or shows its tab if it is open already. */
@@ -2007,6 +2137,7 @@ class MainActivity : Activity() {
             showEditorScreen()
         }
         RemoteHandoff.takeShell()?.let { openSshShell(it) }
+        RemoteHandoff.takeFolder()?.let { openFolderInEditor(it) }
     }
 
     /** Starts an SSH shell for the saved connection [id] in a terminal tab. */
@@ -2458,6 +2589,7 @@ class MainActivity : Activity() {
             then()
             return
         }
+        FolderAddress.parse(u.toString())?.let { return openFolderFile(it, then) }
         storeActive()
         val existing = tabs.indexOfFirst { it.uri == u }
         if (existing >= 0) {

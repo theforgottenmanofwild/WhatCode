@@ -14,6 +14,7 @@ object TermuxMenu {
         RowMenu.Action.TRASH,
         RowMenu.Action.PROPERTIES,
         RowMenu.Action.COPY_PATH,
+        RowMenu.Action.OPEN_IN_EDITOR,
     )
 
     /**

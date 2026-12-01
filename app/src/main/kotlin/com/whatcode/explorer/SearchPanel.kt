@@ -200,6 +200,10 @@ internal class SearchPanel(
             resultsBox.addView(noFolderView(activity, palette, workspace, "Open a folder first to search its files."))
             return
         }
+        if (!workspace.canSearch) {
+            status.text = "Search in files reads the files on this phone, so it does not work in a folder of Termux or on a server."
+            return
+        }
         if (q.isEmpty()) {
             status.text = "Type what to look for."
             return
