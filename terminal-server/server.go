@@ -6,6 +6,8 @@ import (
 	"io"
 	"net"
 	"net/http"
+	"os"
+	"path/filepath"
 	"regexp"
 	"strconv"
 	"strings"
@@ -17,6 +19,7 @@ type Server struct {
 	token    string
 	port     int
 	mgr      *Manager
+	jobs     *jobTable
 	fs       fsConfig
 	started  time.Time
 	stopOnce sync.Once
@@ -24,7 +27,7 @@ type Server struct {
 }
 
 func newServer(token string, port int, mgr *Manager) *Server {
-	return &Server{token: token, port: port, mgr: mgr, fs: defaultFsConfig(), started: time.Now(), stop: make(chan struct{})}
+	return &Server{token: token, port: port, mgr: mgr, jobs: newJobTable(mgr, filepath.Join(os.TempDir(), "wcterm-jobs")), fs: defaultFsConfig(), started: time.Now(), stop: make(chan struct{})}
 }
 
 func (s *Server) shutdown() { s.stopOnce.Do(func() { close(s.stop) }) }
@@ -64,6 +67,7 @@ func (s *Server) handler() http.Handler {
 				http.Error(w, "forbidden", http.StatusForbidden)
 				return
 			}
+			s.jobs.touch()
 			h(w, r)
 		}
 	}
@@ -74,6 +78,11 @@ func (s *Server) handler() http.Handler {
 	mux.HandleFunc("/close-all", guard(s.handleCloseAll))
 	mux.HandleFunc("/shutdown", guard(s.handleShutdown))
 	mux.HandleFunc("/config", guard(s.handleConfig))
+	mux.HandleFunc("/job", guard(s.handleJobWS))
+	mux.HandleFunc("/jobs", guard(s.handleJobsList))
+	mux.HandleFunc("/jobs/run", guard(s.handleJobsRun))
+	mux.HandleFunc("/jobs/stop", guard(s.handleJobsStop))
+	mux.HandleFunc("/jobs/log", guard(s.handleJobsLog))
 	return mux
 }
 

@@ -34,6 +34,7 @@ type Session struct {
 	ptmx *os.File
 	cmd  *exec.Cmd
 
+	started    time.Time
 	mu         sync.Mutex
 	ring       *ring
 	client     *wsConn
@@ -51,7 +52,7 @@ func (m *Manager) spawn(id string, o spawnOpts) (*Session, error) {
 	if err != nil {
 		return nil, err
 	}
-	s := &Session{id: id, mgr: m, ptmx: ptmx, cmd: cmd, ring: newRing(ringSize), detachedAt: m.now()}
+	s := &Session{id: id, mgr: m, ptmx: ptmx, cmd: cmd, ring: newRing(ringSize), detachedAt: m.now(), started: m.now()}
 	go s.pump()
 	return s, nil
 }
@@ -154,6 +155,18 @@ func (s *Session) resize(cols, rows int) {
 	}
 }
 
+// busy is true while a command runs in the shell (something other than the shell itself has the terminal in front).
+func (s *Session) busy() bool {
+	s.mu.Lock()
+	done := s.exited || s.gone
+	s.mu.Unlock()
+	if done {
+		return false
+	}
+	pg, err := foregroundPgrp(s.ptmx)
+	return err == nil && pg != s.cmd.Process.Pid
+}
+
 func (s *Session) hasClient() bool {
 	s.mu.Lock()
 	defer s.mu.Unlock()
@@ -194,8 +207,10 @@ type Manager struct {
 	sessions   map[string]*Session
 	lastActive time.Time
 	// fsOpen counts the open connections of the file view, which keep the server alive like a terminal does.
-	fsOpen   atomic.Int32
-	keepSecs atomic.Int64 // 0: sessions are never closed for lack of a client
+	fsOpen atomic.Int32
+	// activeJobs counts the running jobs (see jobs.go), which keep the server alive too.
+	activeJobs atomic.Int32
+	keepSecs   atomic.Int64 // 0: sessions are never closed for lack of a client
 }
 
 func newManager(env []string) *Manager {
@@ -230,6 +245,17 @@ func (m *Manager) remove(s *Session) {
 	}
 	m.lastActive = m.now()
 	m.mu.Unlock()
+}
+
+// snapshotSessions is the sessions as they are now, for the list of processes.
+func (m *Manager) snapshotSessions() []*Session {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	list := make([]*Session, 0, len(m.sessions))
+	for _, s := range m.sessions {
+		list = append(list, s)
+	}
+	return list
 }
 
 func (m *Manager) count() int {
@@ -285,7 +311,7 @@ func (m *Manager) reap(idle time.Duration) bool {
 	}
 	m.mu.Lock()
 	defer m.mu.Unlock()
-	if len(m.sessions) > 0 || anyClient || m.fsOpen.Load() > 0 {
+	if len(m.sessions) > 0 || anyClient || m.fsOpen.Load() > 0 || m.activeJobs.Load() > 0 {
 		m.lastActive = now
 		return false
 	}

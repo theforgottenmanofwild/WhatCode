@@ -26,6 +26,7 @@ func main() {
 	token := flag.String("token", os.Getenv("WCTERM_TOKEN"), "secret every request must carry")
 	keep := flag.Int("keep", 0, "seconds to keep a session nobody is connected to (0: for ever)")
 	idle := flag.Int("idle", 1800, "seconds with no session and no client before the server exits (0: never)")
+	logs := flag.String("logs", "", "folder for the logs of jobs (default: a folder in the temporary folder)")
 	showVersion := flag.Bool("version", false, "print the version and exit")
 	flag.Parse()
 	if *showVersion {
@@ -45,9 +46,13 @@ func main() {
 	mgr := newManager(os.Environ())
 	mgr.keepSecs.Store(int64(*keep))
 	srv := newServer(*token, ln.Addr().(*net.TCPAddr).Port, mgr)
+	if *logs != "" {
+		srv.jobs.logDir = *logs
+	}
 	fmt.Printf("wcterm %s listening 127.0.0.1:%d\n", version, srv.port)
 	go func() {
 		for range time.Tick(time.Second) {
+			srv.jobs.reap()
 			if mgr.reap(time.Duration(*idle) * time.Second) {
 				srv.shutdown()
 				return
@@ -56,6 +61,7 @@ func main() {
 	}()
 	go func() {
 		<-srv.stop
+		srv.jobs.stopAll()
 		mgr.closeAll()
 		ln.Close()
 	}()

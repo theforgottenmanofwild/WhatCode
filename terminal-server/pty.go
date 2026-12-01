@@ -115,3 +115,15 @@ func killGroup(cmd *exec.Cmd, sig syscall.Signal) {
 		}
 	}
 }
+
+const tiocgpgrp = 0x540F
+
+// foregroundPgrp is the process group that has the terminal in front: the shell's own while it waits for a command,
+// another while a command runs.
+func foregroundPgrp(f *os.File) (int, error) {
+	var pg int32
+	if err := ioctl(f.Fd(), tiocgpgrp, unsafe.Pointer(&pg)); err != nil {
+		return 0, err
+	}
+	return int(pg), nil
+}

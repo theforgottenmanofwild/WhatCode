@@ -244,7 +244,12 @@ func (s *Server) runGit(ctx context.Context, req gitRequest, onLog func(string))
 		cmd.Stderr = errOut
 	}
 	started := time.Now()
-	runErr := cmd.Run()
+	runErr := cmd.Start()
+	if runErr == nil {
+		untrack := s.jobs.track("git "+req.Args[0], cwd, cmd)
+		runErr = cmd.Wait()
+		untrack()
+	}
 	exit := 0
 	if runErr != nil {
 		var ee *exec.ExitError
