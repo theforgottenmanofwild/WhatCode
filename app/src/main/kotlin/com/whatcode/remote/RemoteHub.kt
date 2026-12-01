@@ -24,3 +24,10 @@ fun remoteStore(context: Context): RemoteStore {
     }
     return RemoteStore(values(RemoteStore.FILE), values(RemoteStore.PRIVATE_FILE), KeystoreLock())
 }
+
+private var sharedLink: RemoteLink? = null
+
+/** The one set of open connections of the app. */
+@Synchronized
+fun remoteLink(context: Context): RemoteLink =
+    sharedLink ?: RemoteLink(remoteStore(context)).also { sharedLink = it }
