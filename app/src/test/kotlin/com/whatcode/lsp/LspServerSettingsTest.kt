@@ -1,0 +1,66 @@
+package com.whatcode.lsp
+
+import com.whatcode.settings.ValueStore
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+class LspServerSettingsTest {
+
+    private class MapStore : ValueStore {
+        val m = HashMap<String, Any?>()
+        override fun get(key: String) = m[key]
+        override fun put(key: String, value: Any?) { if (value == null) m.remove(key) else m[key] = value }
+    }
+
+    private val store = MapStore()
+    private val s = LspServerSettings(store)
+
+    @Test
+    fun theDefaultsSuitAPhone() {
+        assertEquals(2, s.maxRunning)
+        assertEquals(300, s.idleSeconds)
+        assertTrue(s.onlyWhenNeeded)
+        assertEquals(30, s.startTimeoutSeconds("gopls"))
+        assertTrue(s.enabled("gopls", true))
+        assertFalse(s.enabled("ty", false))
+        assertTrue(s.feature("gopls", LspServerSettings.Feature.HOVER))
+        assertFalse(s.feature("gopls", LspServerSettings.Feature.INLAY_HINTS))
+    }
+
+    @Test
+    fun valuesAreKeptInsideTheirLimits() {
+        s.maxRunning = 0
+        assertEquals(1, s.maxRunning)
+        s.setStartTimeoutSeconds("gopls", 1)
+        assertEquals(5, s.startTimeoutSeconds("gopls"))
+        s.idleSeconds = LspServerSettings.NEVER
+        assertEquals(-1L, s.limits().idleMs)
+        s.idleSeconds = 60
+        assertEquals(60_000L, s.limits().idleMs)
+    }
+
+    @Test
+    fun initializationOptionsMustBeAJsonObject() {
+        assertTrue(s.setInitOptions("gopls", " {\n \"staticcheck\": true } "))
+        assertFalse(s.setInitOptions("gopls", "[1]"))
+        assertFalse(s.setInitOptions("gopls", "{oops"))
+        assertTrue(s.initOptions("gopls").startsWith("{"))
+        assertTrue(s.setInitOptions("gopls", "  "))
+        assertEquals("", s.initOptions("gopls"))
+    }
+
+    @Test
+    fun theBackupKnowsItsOwnNamesAndNoOthers() {
+        assertEquals(LspServerSettings.KeyKind.FLAG, LspServerSettings.kindOf("server.rust-analyzer.on"))
+        assertEquals(LspServerSettings.KeyKind.FLAG, LspServerSettings.kindOf("server.gopls.inlay"))
+        assertEquals(LspServerSettings.KeyKind.OPTIONS, LspServerSettings.kindOf("server.gopls.options"))
+        assertEquals(LspServerSettings.KeyKind.MAX, LspServerSettings.kindOf("global.max"))
+        assertNull(LspServerSettings.kindOf("server..on"))
+        assertNull(LspServerSettings.kindOf("server.gopls.other"))
+        assertNull(LspServerSettings.kindOf("kotlin.on"))
+        assertFalse(LspSettings.isOn("server.gopls.on"))
+    }
+}

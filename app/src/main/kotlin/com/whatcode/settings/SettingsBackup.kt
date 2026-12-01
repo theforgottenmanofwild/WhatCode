@@ -8,6 +8,7 @@ import com.whatcode.explorer.ExplorerSettings
 import com.whatcode.editor.SyntaxRole
 import com.whatcode.editor.snippets.SnippetFile
 import com.whatcode.keys.KeyLayout
+import com.whatcode.lsp.LspServerSettings
 import com.whatcode.lsp.LspSettings
 import com.whatcode.ui.AccentColor
 import com.whatcode.ui.ThemeMode
@@ -35,6 +36,16 @@ object SettingsBackup {
     const val MAX_BYTES = 256 * 1024
 
     private const val MAX_DEPTH = 8
+
+    /** The settings of the servers the app starts itself, which are saved beside those of the remote ones. */
+    private fun lspServerKind(key: String): Kind? = when (LspServerSettings.kindOf(key)) {
+        LspServerSettings.KeyKind.FLAG -> Kind.Flag
+        LspServerSettings.KeyKind.MAX -> Kind.Whole(LspServerSettings.MAX_RANGE.first, LspServerSettings.MAX_RANGE.last)
+        LspServerSettings.KeyKind.IDLE -> Kind.Whole(LspServerSettings.NEVER, LspServerSettings.IDLE_RANGE.last)
+        LspServerSettings.KeyKind.TIMEOUT -> Kind.Whole(LspServerSettings.TIMEOUT_RANGE.first, LspServerSettings.TIMEOUT_RANGE.last)
+        LspServerSettings.KeyKind.OPTIONS -> Kind.Checked { LspServerSettings.isInitOptions(it) }
+        null -> null
+    }
 
     // ------------------------------------------------------------------ what each setting holds
 
@@ -281,7 +292,7 @@ object SettingsBackup {
             when {
                 LspSettings.isOn(key) -> Kind.Flag
                 LspSettings.isAddressKey(key) -> Kind.Checked { it.isEmpty() || LspSettings.parse(it) != null }
-                else -> null
+                else -> lspServerKind(key)
             }
         },
         // Only the connections and the public halves of keys. Passwords, private keys and trusted servers are in another
