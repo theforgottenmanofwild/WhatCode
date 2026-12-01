@@ -4,6 +4,8 @@ import java.io.BufferedInputStream
 import java.io.BufferedOutputStream
 import java.io.Closeable
 import java.io.IOException
+import java.io.InputStream
+import java.io.OutputStream
 import java.net.InetSocketAddress
 import java.net.Socket
 import java.util.concurrent.ConcurrentHashMap
@@ -15,12 +17,18 @@ import java.util.concurrent.atomic.AtomicLong
 class LspException(message: String, val code: Int = 0) : IOException(message)
 
 /**
- * One plain TCP connection to a language server: messages go out framed, a thread reads what comes back, an answer
- * wakes the request that waits for it, and everything else (notifications) goes to [onNotification]. The server's own
- * requests (such as asking for configuration) get an empty answer, so a server that waits for one does not hang.
- * No Android here (unit tested with a socket on the computer).
+ * One connection to a language server over a pair of streams (a plain TCP socket, or the pipes of a server the app
+ * started itself): messages go out framed, a thread reads what comes back, an answer wakes the request that waits for
+ * it, and everything else (notifications) goes to [onNotification]. The server's own requests (such as asking for
+ * configuration) get an empty answer, so a server that waits for one does not hang.
+ * No Android here (unit tested with a socket and with pipes on the computer).
  */
-class LspConnection private constructor(private val socket: Socket) : Closeable {
+class LspConnection private constructor(
+    source: InputStream,
+    sink: OutputStream,
+    /** Ends the streams; called once the connection is over, however it ended. */
+    private val closer: Closeable,
+) : Closeable {
 
     private class Pending {
         val done = CountDownLatch(1)
@@ -28,8 +36,8 @@ class LspConnection private constructor(private val socket: Socket) : Closeable 
         @Volatile var error: LspException? = null
     }
 
-    private val input = BufferedInputStream(socket.getInputStream())
-    private val output = BufferedOutputStream(socket.getOutputStream())
+    private val input = BufferedInputStream(source)
+    private val output = BufferedOutputStream(sink)
     private val pending = ConcurrentHashMap<Long, Pending>()
     private val ids = AtomicLong(0)
 
@@ -72,7 +80,7 @@ class LspConnection private constructor(private val socket: Socket) : Closeable 
                 p.done.countDown()
             }
             pending.clear()
-            runCatching { socket.close() }
+            runCatching { closer.close() }
             runCatching { onClosed(why) }
         }
     }
@@ -150,7 +158,7 @@ class LspConnection private constructor(private val socket: Socket) : Closeable 
 
     override fun close() {
         closedOnPurpose = true
-        runCatching { socket.close() }
+        runCatching { closer.close() }
     }
 
     companion object {
@@ -172,7 +180,14 @@ class LspConnection private constructor(private val socket: Socket) : Closeable 
                 runCatching { socket.close() }
                 throw LspException("Could not connect to $host:$port (${e.message ?: "refused"}).")
             }
-            return LspConnection(socket).also { it.start() }
+            return LspConnection(socket.getInputStream(), socket.getOutputStream(), socket).also { it.start() }
         }
+
+        /**
+         * A connection over [source] (what the server writes) and [sink] (what it reads), for a server the app started
+         * itself. [closer] is called when the connection ends, to stop the server's side.
+         */
+        fun overStreams(source: InputStream, sink: OutputStream, closer: Closeable): LspConnection =
+            LspConnection(source, sink, closer).also { it.start() }
     }
 }
