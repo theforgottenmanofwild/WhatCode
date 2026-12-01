@@ -92,7 +92,7 @@ class JobInstallRunner(
         val client = api()
         val spec = environment(job.backend).let {
             it.spec(
-                id = "install-${job.def.id}-${job.id}", kind = "install", name = "Install ${job.def.spec.name}",
+                id = "install-${job.def.id}-${System.currentTimeMillis()}-${job.id}", kind = "install", name = "Install ${job.def.spec.name}",
                 belongsTo = job.def.spec.name, command = it.shell(script), leaseSeconds = LEASE_SECONDS,
             )
         }

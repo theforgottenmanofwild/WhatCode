@@ -93,6 +93,12 @@ object LspInstalls {
         work.execute { installer.enqueue(def, op, backend) }
     }
 
+    /** The unfinished job the terminal server knows as [jobId] (`job:install-<server>-<time>-<number>`). */
+    fun jobWithServerId(context: Context, jobId: String): LspInstaller.Job? {
+        val number = jobId.substringAfterLast('-').toIntOrNull() ?: return null
+        return get(context).jobs().firstOrNull { it.id == number && !it.finished && jobId.startsWith("job:install-${it.def.id}-") }
+    }
+
     fun cancel(context: Context, job: LspInstaller.Job) {
         val installer = get(context)
         work.execute { installer.cancel(job) }

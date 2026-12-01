@@ -5,7 +5,10 @@ import java.io.IOException
 import java.util.concurrent.TimeUnit
 
 /** Runs a program as a child of the app and collects what it prints, stopping it when it takes too long. */
-class ProcessRunner : CommandRunner {
+class ProcessRunner(
+    /** Told about each program while it runs; what it returns is called when the program has ended. */
+    private val onStart: (argv: List<String>, process: Process) -> (() -> Unit) = { _, _ -> {} },
+) : CommandRunner {
 
     override fun run(argv: List<String>, env: Map<String, String>, timeoutMs: Long): CommandRunner.Outcome {
         val started = System.currentTimeMillis()
@@ -17,6 +20,7 @@ class ProcessRunner : CommandRunner {
         } catch (e: IOException) {
             return CommandRunner.Outcome(null, "", System.currentTimeMillis() - started, "could not start: ${e.message}")
         }
+        val ended = onStart(argv, process)
         val out = ByteArrayOutputStream()
         val reader = Thread {
             val buf = ByteArray(8192)
@@ -35,6 +39,7 @@ class ProcessRunner : CommandRunner {
             if (!process.waitFor(2, TimeUnit.SECONDS)) process.destroyForcibly()
         }
         reader.join(1_000)
+        ended()
         val text = synchronized(out) { out.toString(Charsets.UTF_8.name()) }
         val millis = System.currentTimeMillis() - started
         return if (finished) CommandRunner.Outcome(process.exitValue(), text, millis) else CommandRunner.Outcome(null, text, millis)

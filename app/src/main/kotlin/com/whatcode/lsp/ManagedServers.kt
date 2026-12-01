@@ -117,6 +117,14 @@ class ManagedServers(
     /** Starts the failed or stopped servers of [uri] again. */
     fun retry(uri: String) = scheduler.serversFor(uri).forEach { scheduler.retry(it.key) }
 
+    /** Stops one server because the person asked for it; it stays stopped until [restart] or [retry]. */
+    fun stop(key: LspScheduler.Key) = scheduler.stopServer(key)
+
+    fun restart(key: LspScheduler.Key) {
+        scheduler.stopServer(key)
+        scheduler.retry(key)
+    }
+
     fun shutdown() {
         scheduler.shutdown()
         synchronized(lock) {

@@ -2,6 +2,7 @@ package com.whatcode.run
 
 import android.annotation.SuppressLint
 import android.app.Activity
+import com.whatcode.processes.AppProcesses
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
@@ -73,6 +74,8 @@ class WebViewActivity : Activity() {
     private lateinit var consoleScroll: ScrollView
 
     private var server: StaticServer? = null
+    /** Takes the server off the Processes list. */
+    private var unlist: (() -> Unit)? = null
     private var startUrl = ""
     private var failed: String? = null
     private var errors = 0
@@ -156,6 +159,7 @@ class WebViewActivity : Activity() {
             return null
         }
         server = s
+        unlist = AppProcesses.preview(this, root, s.port) { runOnUiThread { s.close(); if (!isFinishing) finish() } }
         val origin = "http://127.0.0.1:${s.port}"
         CookieManager.getInstance().apply {
             setAcceptCookie(true)
@@ -653,6 +657,7 @@ class WebViewActivity : Activity() {
     override fun onDestroy() {
         handler.removeCallbacksAndMessages(null)
         if (::web.isInitialized) web.destroy()
+        unlist?.invoke()
         server?.close()
         server = null
         super.onDestroy()

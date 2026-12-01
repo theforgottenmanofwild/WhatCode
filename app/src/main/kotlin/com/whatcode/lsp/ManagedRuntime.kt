@@ -20,7 +20,8 @@ fun managedServers(context: Context, workspace: () -> String?, main: (Runnable) 
     val builtin = BuiltinJobEnvironment({ BuiltinEnv.proot(app) }, { BuiltinEnv.hostEnv() })
     val termux = TermuxJobEnvironment()
     val starts = AtomicInteger()
-    return ManagedServers(
+    lateinit var made: ManagedServers
+    made = ManagedServers(
         defs = { LspCatalog.all },
         settings = { LspServerSettings(store) },
         installed = { id ->
@@ -37,10 +38,25 @@ fun managedServers(context: Context, workspace: () -> String?, main: (Runnable) 
                 command = def.launch, cwd = key.root, binds = listOf(key.root),
             )
             val pipe = client.openStream(spec)
+            ServerJobs.add("job:" + spec.id, made, key)
             LspConnection.overStreams(pipe.input, pipe.output, pipe)
         },
         main = main,
     )
+    return made
+}
+
+/** Which running job is which server of which editor, so the Processes page can stop one the right way. */
+object ServerJobs {
+    class Owner(val servers: ManagedServers, val key: LspScheduler.Key)
+
+    private val owners = java.util.concurrent.ConcurrentHashMap<String, Owner>()
+
+    internal fun add(jobId: String, servers: ManagedServers, key: LspScheduler.Key) {
+        owners[jobId] = Owner(servers, key)
+    }
+
+    fun of(jobId: String): Owner? = owners[jobId]
 }
 
 /** Starts the terminal server if it is not answering. Blocks, so never call it on the main thread. */

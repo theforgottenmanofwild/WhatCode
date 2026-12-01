@@ -8,7 +8,7 @@ import android.graphics.Typeface
 import android.view.View
 
 /** The small pictures shown at the start of each row on the Settings screen. */
-enum class SettingsGlyph { APPEARANCE, KEYS, TYPING, TABS, AUTOSAVE, BACKUP, UPDATE, ABOUT, EXPLORER, VIEW, SORT, START, TAPS, SAFETY, ROW_MENU, APK, LARGE_FILES, NAVIGATION, TEXT_TOOLS, SNIPPETS, COMPLETION, MULTI_CURSOR, TERMINAL, CODE_EDITOR, LSP, REMOTE }
+enum class SettingsGlyph { APPEARANCE, KEYS, TYPING, TABS, AUTOSAVE, BACKUP, UPDATE, ABOUT, EXPLORER, VIEW, SORT, START, TAPS, SAFETY, ROW_MENU, APK, LARGE_FILES, NAVIGATION, TEXT_TOOLS, SNIPPETS, COMPLETION, MULTI_CURSOR, TERMINAL, CODE_EDITOR, LSP, REMOTE, PROCESSES }
 
 /** A rounded tile with one [SettingsGlyph] drawn in [tint] on top of it. */
 class SettingsGlyphView(
@@ -36,6 +36,15 @@ class SettingsGlyphView(
         paint.strokeCap = Paint.Cap.ROUND
         paint.strokeJoin = Paint.Join.ROUND
         when (glyph) {
+            // Three bars of a monitor, each with its dot.
+            SettingsGlyph.PROCESSES -> {
+                paint.style = Paint.Style.FILL
+                for ((row, length) in listOf(11f, 7f, 9f).withIndex()) {
+                    val y = cy + (row - 1) * 6.5f * d
+                    canvas.drawCircle(cx - 8f * d, y, 2f * d, paint)
+                    canvas.drawRoundRect(RectF(cx - 3.5f * d, y - 1.5f * d, cx - 3.5f * d + length * d, y + 1.5f * d), 1.5f * d, 1.5f * d, paint)
+                }
+            }
             SettingsGlyph.APPEARANCE -> {
                 val r = 8f * d
                 paint.style = Paint.Style.STROKE

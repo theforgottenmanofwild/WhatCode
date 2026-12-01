@@ -31,6 +31,8 @@ data class ProcessInfo(
     /** A terminal session with a command still running in it. */
     val busy: Boolean = false,
     val canRestart: Boolean = false,
+    /** The terminal server watches this one: it may belong to another app (Termux), whose /proc this app cannot read. */
+    val checkedByServer: Boolean = false,
 )
 
 /** What can be done to one process; each owner of a process supplies its own. None of these may block for long. */
@@ -156,7 +158,7 @@ class ProcessRegistry(
         val identity = info.identity
         var status = if (stoppingNow) Status.STOPPING else info.status
         var memory = info.memoryKb
-        if (identity != null && (status == Status.RUNNING || status == Status.STARTING || status == Status.STOPPING)) {
+        if (identity != null && !info.checkedByServer && (status == Status.RUNNING || status == Status.STARTING || status == Status.STOPPING)) {
             if (!proc.same(identity)) status = Status.STOPPED else proc.memoryKb(identity.pid)?.let { memory = it }
         }
         return info.copy(status = status, memoryKb = memory)
@@ -168,7 +170,7 @@ class ProcessRegistry(
     private fun infoFor(id: String): ProcessInfo? = snapshot().firstOrNull { it.id == id }
 
     private fun alive(info: ProcessInfo, c: ProcessController): Boolean =
-        c.isAlive() && (info.identity == null || proc.same(info.identity))
+        c.isAlive() && (info.identity == null || info.checkedByServer || proc.same(info.identity))
 
     /** Stops [id]: asks it to end, waits up to [graceMs], then ends it by force. Blocks; call from a background thread. */
     fun stop(id: String, graceMs: Long = 3_000): StopResult {

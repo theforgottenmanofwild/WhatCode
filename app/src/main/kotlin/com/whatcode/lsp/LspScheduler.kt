@@ -55,6 +55,8 @@ class LspScheduler(
         var lastUsed = 0L
         var startedAt = 0L
         var queuedAt = 0L
+        /** Stopped by the person: showing a file again does not start it until they ask or its files were all closed. */
+        var held = false
         val crashes = ArrayList<Long>()
     }
 
@@ -85,7 +87,7 @@ class LspScheduler(
             inst.lastUsed = now()
             fileKeys.getOrPut(uri) { HashSet() }.add(key)
             keys.add(key)
-            if (inst.phase == Phase.STOPPED) request(inst)
+            if (inst.phase == Phase.STOPPED && !inst.held) request(inst)
             dirty = true
         }
         keys
@@ -105,6 +107,7 @@ class LspScheduler(
     }
 
     private fun afterLastFile(inst: Instance) {
+        inst.held = false
         when {
             inst.phase == Phase.QUEUED -> inst.phase = Phase.STOPPED
             inst.phase == Phase.FAILED -> instances.remove(inst.key)
@@ -239,15 +242,17 @@ class LspScheduler(
         val inst = instances[key] ?: return@locked
         if (inst.phase == Phase.FAILED || inst.phase == Phase.STOPPED) {
             inst.crashes.clear()
+            inst.held = false
             request(inst)
             dirty = true
         }
     }
 
-    /** Stops one server on purpose (the Processes page). It is started again by [retry] or when a file of it is shown again. */
+    /** Stops one server on purpose (the Processes page). It is started again by [retry], or when a file of it is shown after all were closed. */
     fun stopServer(key: Key) = locked {
         val inst = instances[key] ?: return@locked
         if (active(inst) || inst.phase == Phase.QUEUED) stop(inst)
+        inst.held = true
         drain()
     }
 

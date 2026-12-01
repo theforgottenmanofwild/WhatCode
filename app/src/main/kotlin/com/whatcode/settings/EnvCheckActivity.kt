@@ -8,6 +8,7 @@ import android.view.ViewGroup
 import android.widget.LinearLayout
 import android.widget.TextView
 import android.widget.Toast
+import com.whatcode.processes.AppProcesses
 import com.whatcode.terminal.BuiltinEnv
 import com.whatcode.terminal.EnvCheck
 import com.whatcode.terminal.ProcessRunner
@@ -66,7 +67,7 @@ class EnvCheckActivity : SettingsPage("Environment check") {
         Thread {
             val check = try {
                 EnvCheck(
-                    BuiltinEnv.proot(app), BuiltinEnv.rootfsDir(app), BuiltinEnv.prootFiles(app), BuiltinEnv.hostEnv(), ProcessRunner(),
+                    BuiltinEnv.proot(app), BuiltinEnv.rootfsDir(app), BuiltinEnv.prootFiles(app), BuiltinEnv.hostEnv(), ProcessRunner { _, process -> AppProcesses.child(app, "Environment check", process) },
                 )
             } catch (e: Exception) {
                 runOnUiThread {
