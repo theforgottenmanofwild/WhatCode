@@ -226,19 +226,28 @@ class JobPipe(private val ws: WebSocket) : Closeable {
     }
 }
 
+/** What the app asks of the terminal server about jobs; [JobClient] is the real one, tests use a fake. */
+interface JobApi {
+    fun openStream(spec: JobSpec): JobPipe
+    fun run(spec: JobSpec): String
+    fun list(): List<JobRow>
+    fun stop(id: String, force: Boolean): Boolean
+    fun log(id: String, offset: Long = 0, max: Int = 1 shl 20): String?
+}
+
 /** Talks to the terminal server about jobs. [endpoint] is where the server is now (null when it is not running). */
 class JobClient(
     private val endpoint: () -> Endpoint?,
     private val http: (port: Int, method: String, path: String, token: String, body: String, timeoutMs: Int) -> LocalHttp.Response =
         { port, method, path, token, body, timeoutMs -> LocalHttp.request(port, method, path, token, body, timeoutMs) },
     private val connect: (Endpoint) -> WebSocket = { WebSocket.connect(it.port, JobProtocol.socketPath(it.token)) },
-) {
+) : JobApi {
     class NoServer : IOException("The terminal server is not running")
 
     private fun at(): Endpoint = endpoint() ?: throw NoServer()
 
     /** Starts a program with pipes for its input and output (a language server). The first message tells the server what to run. */
-    fun openStream(spec: JobSpec): JobPipe {
+    override fun openStream(spec: JobSpec): JobPipe {
         val ws = connect(at())
         try {
             ws.sendText(spec.toJson())
@@ -250,7 +259,7 @@ class JobClient(
     }
 
     /** Starts a program that has no pipes (an install); what it prints goes to its log. Returns the id to ask about it. */
-    fun run(spec: JobSpec): String {
+    override fun run(spec: JobSpec): String {
         val e = at()
         val r = http(e.port, "POST", "/jobs/run", e.token, spec.toJson(), 5000)
         if (r.status != 200) throw IOException(r.body.trim().ifEmpty { "The server answered ${r.status}" })
@@ -258,7 +267,7 @@ class JobClient(
             ?: throw IOException("Unreadable answer")
     }
 
-    fun list(): List<JobRow> {
+    override fun list(): List<JobRow> {
         val e = at()
         val r = http(e.port, "GET", "/jobs", e.token, "", 3000)
         if (r.status != 200) throw IOException("The server answered ${r.status}")
@@ -266,7 +275,7 @@ class JobClient(
     }
 
     /** True when the server found the process and signalled it (graceful, or with [force] at once). */
-    fun stop(id: String, force: Boolean): Boolean {
+    override fun stop(id: String, force: Boolean): Boolean {
         val e = at()
         val r = http(e.port, "POST", JobProtocol.stopPath(id, force), e.token, "", 3000)
         if (r.status != 200) throw IOException(r.body.trim().ifEmpty { "The server answered ${r.status}" })
@@ -274,7 +283,7 @@ class JobClient(
     }
 
     /** A part of a job's log from [offset] (the whole log when it is small); null when there is none. */
-    fun log(id: String, offset: Long = 0, max: Int = 1 shl 20): String? {
+    override fun log(id: String, offset: Long, max: Int): String? {
         val e = at()
         val r = http(e.port, "GET", JobProtocol.logPath(id, offset, max), e.token, "", 5000)
         return if (r.status == 200) r.body else null

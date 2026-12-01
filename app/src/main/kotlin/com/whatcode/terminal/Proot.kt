@@ -38,6 +38,8 @@ class Proot(
         seccomp: Boolean = true,
         hostEnv: Map<String, String> = emptyMap(),
         extraEnv: Map<String, String> = emptyMap(),
+        /** Folders of the phone made visible inside Alpine at the same path, so a project is found where the app says it is. */
+        binds: List<String> = emptyList(),
     ): Launch {
         val argv = ArrayList<String>()
         argv += program.absolutePath
@@ -45,6 +47,7 @@ class Proot(
         argv += listOf("-r", rootfs.absolutePath)
         argv += listOf("-b", "/dev", "-b", "/proc")
         argv += listOf("-b", "${home.absolutePath}:/root")
+        for (b in binds.distinct()) if (b.startsWith("/") && ':' !in b && b != "/") argv += listOf("-b", b)
         argv += listOf("-w", cwd)
         argv += command
         val env = LinkedHashMap<String, String>()
