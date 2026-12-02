@@ -40,7 +40,7 @@ class LspInstallTest {
         val s = script("typescript", InstallOp.INSTALL)
         assertTrue("--no-audit --no-fund" in s)
         assertTrue("apk add --no-progress --no-cache nodejs npm" in s)
-        assertTrue("'typescript-language-server' 'typescript'" in s)
+        assertTrue("'typescript-language-server' 'typescript@6'" in s)
         val t = script("typescript", InstallOp.INSTALL, termux)
         assertTrue("pkg install -y nodejs" in t)
     }
@@ -72,6 +72,19 @@ class LspInstallTest {
         assertTrue("npm uninstall -g" in script("typescript", InstallOp.UNINSTALL))
         assertTrue("apk del" in script("gopls", InstallOp.UNINSTALL))
         assertTrue("still-there" in script("gopls", InstallOp.UNINSTALL))
+    }
+
+    @Test
+    fun typescriptStaysOnSixBecauseSevenHasNoTsserver() {
+        // TypeScript 7 has no lib/tsserver.js, so typescript-language-server and vtsls fail to initialize with it.
+        val update = script("typescript", InstallOp.UPDATE)
+        assertTrue("'typescript-language-server@latest' 'typescript@6'" in update)
+        assertFalse("typescript@latest" in update)
+        assertTrue("'typescript-language-server' 'typescript'" in script("typescript", InstallOp.UNINSTALL))
+        val check = script("typescript", InstallOp.CHECK)
+        assertTrue("npm outdated -g --parseable 'typescript-language-server'" in check)
+        assertTrue("npm ls -g --depth=0 'typescript@6' >/dev/null 2>&1 || OUT=yes" in check)
+        assertTrue("typescript@6" in script("vtsls", InstallOp.INSTALL) && "@vtsls/language-server@latest" in script("vtsls", InstallOp.UPDATE))
     }
 
     @Test

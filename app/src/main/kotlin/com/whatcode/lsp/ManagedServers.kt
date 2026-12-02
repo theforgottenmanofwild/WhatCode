@@ -200,7 +200,7 @@ class ManagedServers(
                 tellState()
             } catch (e: Exception) {
                 runCatching { session.connection?.close() }
-                if (!session.stopped) callbacks.exited(e.message ?: "The server could not be started.")
+                if (!session.stopped) callbacks.exited(explainFailure(e.message))
             }
         }
         return session
@@ -322,6 +322,20 @@ class ManagedServers(
     }
 
     companion object {
+        /**
+         * A sentence for why a server did not start. The words every JSON-RPC server puts before its own message are
+         * dropped, and the one failure with a known cure says what to do.
+         */
+        fun explainFailure(message: String?): String {
+            val text = message?.trim().orEmpty().replace(Regex("^Request \\S+ failed with message:\\s*"), "")
+            if (text.isEmpty()) return "The server could not be started."
+            if ("valid TypeScript installation" in text) {
+                return "This server needs TypeScript 6, and TypeScript 7 has no tsserver. Open Settings > Tools > Language servers, " +
+                    "tap this server, then Check for update and Update."
+            }
+            return text
+        }
+
         /** The path of a file a server on this phone can be given, or null for a file that has only a made up address. */
         fun realPath(uri: String): String? = Lsp.pathOf(uri)?.takeIf { !it.startsWith("/document/") }
     }

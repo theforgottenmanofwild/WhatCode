@@ -161,4 +161,13 @@ class ManagedServersTest {
         fakes[0].die()
         await("a second start") { fakes.size == 2 && "textDocument/didOpen" in fakes[1].seen }
     }
+
+    @Test
+    fun aFailedInitializeIsExplainedWithoutTheProtocolWords() {
+        val raw = "Request initialize failed with message: Could not find a valid TypeScript installation. Please ensure that the \"typescript\" dependency is installed in the workspace. Exiting."
+        val says = ManagedServers.explainFailure(raw)
+        assertTrue("Update" in says && "TypeScript 6" in says && "Request initialize" !in says)
+        assertEquals("Out of memory", ManagedServers.explainFailure("Request initialize failed with message: Out of memory"))
+        assertEquals("The server could not be started.", ManagedServers.explainFailure(null))
+    }
 }

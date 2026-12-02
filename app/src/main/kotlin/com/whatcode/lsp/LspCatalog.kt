@@ -47,13 +47,20 @@ object LspCatalog {
     private val TS_MARKERS = listOf("tsconfig.json", "jsconfig.json", "package.json")
     private val VSCODE_PKG = InstallSource(InstallKind.NPM, listOf("vscode-langservers-extracted"))
 
+    /**
+     * TypeScript 7 is the native build and has no `lib/tsserver.js`, which the JavaScript servers below start, so they
+     * answer `initialize` with "Could not find a valid TypeScript installation". They get TypeScript 6, the last
+     * release that has it. A name with `@` and a range is a pin: [InstallScripts] never moves it to `latest`.
+     */
+    const val TYPESCRIPT_PIN = "typescript@6"
+
     val all: List<ServerDef> = listOf(
         ServerDef(
             ServerSpec("typescript", "TypeScript language server", WEB, TS_MARKERS, priority = 0),
             binary = "typescript-language-server", launch = listOf("typescript-language-server", "--stdio"),
             sources = mapOf(
-                B to listOf(InstallSource(InstallKind.NPM, listOf("typescript-language-server", "typescript"))),
-                T to listOf(InstallSource(InstallKind.NPM, listOf("typescript-language-server", "typescript"))),
+                B to listOf(InstallSource(InstallKind.NPM, listOf("typescript-language-server", TYPESCRIPT_PIN))),
+                T to listOf(InstallSource(InstallKind.NPM, listOf("typescript-language-server", TYPESCRIPT_PIN))),
             ),
             description = "JavaScript and TypeScript.",
         ),
@@ -61,8 +68,8 @@ object LspCatalog {
             ServerSpec("vtsls", "VTSLS (TypeScript)", WEB, TS_MARKERS, priority = 1),
             binary = "vtsls", launch = listOf("vtsls", "--stdio"),
             sources = mapOf(
-                B to listOf(InstallSource(InstallKind.NPM, listOf("@vtsls/language-server", "typescript"))),
-                T to listOf(InstallSource(InstallKind.NPM, listOf("@vtsls/language-server", "typescript"))),
+                B to listOf(InstallSource(InstallKind.NPM, listOf("@vtsls/language-server", TYPESCRIPT_PIN))),
+                T to listOf(InstallSource(InstallKind.NPM, listOf("@vtsls/language-server", TYPESCRIPT_PIN))),
             ),
             description = "Another TypeScript server; use it instead of the one above, not with it.",
             defaultEnabled = false,

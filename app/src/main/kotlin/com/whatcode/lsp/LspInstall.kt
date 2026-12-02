@@ -17,6 +17,12 @@ object InstallScripts {
 
     private fun join(packages: List<String>) = packages.joinToString(" ") { quote(it) }
 
+    /** True for a name with a version range, such as `typescript@6` (a scoped name's first `@` is not one). */
+    private fun pinned(name: String) = name.lastIndexOf('@') > 0
+
+    /** The package name without its version range. */
+    private fun bare(name: String) = if (pinned(name)) name.substring(0, name.lastIndexOf('@')) else name
+
     /** Where programs from a GitHub release are put. */
     private fun binDir(backend: TerminalSettings.Backend) =
         if (backend == TerminalSettings.Backend.TERMUX) "\"\$PREFIX/bin\"" else "/usr/local/bin"
@@ -49,8 +55,8 @@ object InstallScripts {
                 else -> "DEBIAN_FRONTEND=noninteractive pkg install -y $pk\n"
             }
             InstallKind.NPM -> when (op) {
-                InstallOp.UNINSTALL -> "npm uninstall -g --no-audit --no-fund --no-update-notifier $pk\n"
-                InstallOp.UPDATE -> "npm install -g --no-audit --no-fund --no-update-notifier --loglevel=http " + join(source.packages.map { "$it@latest" }) + "\n"
+                InstallOp.UNINSTALL -> "npm uninstall -g --no-audit --no-fund --no-update-notifier " + join(source.packages.map { bare(it) }) + "\n"
+                InstallOp.UPDATE -> "npm install -g --no-audit --no-fund --no-update-notifier --loglevel=http " + join(source.packages.map { if (pinned(it)) it else "$it@latest" }) + "\n"
                 else -> "npm install -g --no-audit --no-fund --no-update-notifier --loglevel=http $pk\n"
             }
             InstallKind.PIP -> when (op) {
@@ -84,7 +90,15 @@ object InstallScripts {
         return when (source.kind) {
             InstallKind.APK -> "if apk version -q -l '<' $pk 2>/dev/null | grep -q .; then echo '@@outdated yes'; else echo '@@outdated no'; fi\n"
             InstallKind.PKG -> "if apt list --upgradable 2>/dev/null | grep -q ${quote("^" + source.packages.first() + "/")}; then echo '@@outdated yes'; else echo '@@outdated no'; fi\n"
-            InstallKind.NPM -> "if [ -n \"\$(npm outdated -g --parseable $pk 2>/dev/null)\" ]; then echo '@@outdated yes'; else echo '@@outdated no'; fi\n"
+            InstallKind.NPM -> {
+                // A pinned package is "outdated" when what is installed is outside its range (a TypeScript 7 left by an
+                // older install), never because a newer major exists.
+                val free = source.packages.filter { !pinned(it) }
+                val sb = StringBuilder("OUT=no\n")
+                if (free.isNotEmpty()) sb.append("if [ -n \"\$(npm outdated -g --parseable ${join(free)} 2>/dev/null)\" ]; then OUT=yes; fi\n")
+                for (name in source.packages.filter { pinned(it) }) sb.append("npm ls -g --depth=0 ${quote(name)} >/dev/null 2>&1 || OUT=yes\n")
+                sb.append("echo \"@@outdated \$OUT\"\n").toString()
+            }
             InstallKind.PIP -> "if pip list --outdated --no-input --disable-pip-version-check 2>/dev/null | grep -qi ${quote(source.packages.first())}; then echo '@@outdated yes'; else echo '@@outdated no'; fi\n"
             InstallKind.GITHUB_RELEASE -> "echo '@@outdated no'\n"
         }
