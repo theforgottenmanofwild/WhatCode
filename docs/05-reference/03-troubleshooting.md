@@ -110,9 +110,17 @@ A tab is left out when its file could not be read, and a message names the file 
 
 ## Language servers
 
+### A server on this phone does not install or start
+
+Open the server's page under **Settings > Language servers**. A failed install shows a short reason and **Copy log**, which copies what the installer printed. If every install fails, open **Settings > Tools > Terminal > Environment check**: it tests, step by step, whether the built-in Linux can run its programs, **apk**, Node.js with **npm** and Python with **pip**, and the result can be copied. A server marked as not confirmed may have no build for your phone's processor.
+
+An installed server starts only when a file of its languages is on screen, the file has a path on the phone, and, for servers that need a project, a folder above the file holds the project's marker, such as `go.mod` or `package.json`. The status in the editor says when it is waiting because **Max servers running at once** is reached, and **Settings > Processes** shows what is running, with **View log** for a server and **Restart**. Check that the server is **Enabled** on its page.
+
+**Could not find a valid TypeScript installation** (or, in the editor, that TypeScript 7 has no tsserver) means a server was installed with TypeScript 7. Open the server's page, tap **Check for update**, then **Update**; it installs TypeScript 6.
+
 ### Language servers do not connect
 
-Open **Settings > Language servers**, switch the language on, check the `host:port` and tap **Test connection**; the page says why a connection failed. The phone and the computer must be on the same network or reach each other some other way, and the computer's firewall must let the port through. The address is the computer's address, not `localhost`, unless the server runs on the phone. A server that only speaks over stdin and stdout needs a tool such as `socat` to put it on a port. After a failure, **⋮ > Reconnect language server** tries again. See [Language servers](../02-editing/07-language-servers.md).
+This is about a remote server, one you gave an address. Open **Settings > Language servers**, switch the language on, check the `host:port` and tap **Test connection**; the page says why a connection failed. The phone and the computer must be on the same network or reach each other some other way, and the computer's firewall must let the port through. The address is the computer's address, not `localhost`, unless the server runs on the phone. A server that only speaks over stdin and stdout needs a tool such as `socat` to put it on a port. After a failure, **⋮ > Reconnect language server** tries again. See [Language servers](../02-editing/07-language-servers.md).
 
 ### Errors or suggestions do not show
 

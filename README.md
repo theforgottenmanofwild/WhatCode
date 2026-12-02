@@ -3,7 +3,7 @@
 A lightweight dev tool app for Android with a file explorer, a code editor and a terminal, written in Kotlin.
 
 - **File explorer**: browse your phone's folders; bookmarks, recent files, instant Trash with Undo, progress boxes with Hide, archives (zip, 7z, tar and more) you can make with levels, passwords and volumes and open with a password, extract that asks only when a name clashes, file templates, per-folder sorting, and customizable settings.
-- **Code editor**: tabs, split view, syntax highlighting for more than 30 languages, code folding, multi-cursor, word completion, language servers (errors, suggestions, hover, go to definition, format and rename), snippets, Emmet abbreviations (nesting, grouping, numbering, lorem, JSX, CSS shortcuts), encoding switcher, crash recovery, diff view, live Markdown/HTML/SVG preview, and customizable key rows.
+- **Code editor**: tabs, split view, syntax highlighting for more than 30 languages, code folding, multi-cursor, word completion, language servers that the app installs and runs itself, or connects to (errors, suggestions, hover, go to definition, format and rename), snippets, Emmet abbreviations (nesting, grouping, numbering, lorem, JSX, CSS shortcuts), encoding switcher, crash recovery, diff view, live Markdown/HTML/SVG preview, and customizable key rows.
 - **Run and web view**: run a file or project and see its page in a built-in web view, with a console that shows the page's messages and runs JavaScript you type, results that open when tapped, and a history of your lines.
 - **Terminal**: a built-in Alpine Linux terminal right inside WhatCode (downloaded on first use, no Termux required), as a screen and as a quick panel under the editor, with tabs and a native emulator (colors, mouse, full-screen programs). Termux remains available as an optional backend in Settings.
 - **Remote files**: browse, edit and save files on FTP, FTPS and SFTP servers, upload, download, rename and delete, any server folder opened as the editor's folder with its files in the sidebar tree, their tabs brought back after a restart, an SSH shell in the terminal screen, and saved connections with SSH keys made or imported in the app, passwords and keys locked with the Android Keystore and left out of backups.
@@ -70,7 +70,8 @@ app/src/main/kotlin/com/whatcode/
     TrimWhitespace.kt    trims the ends of lines when saving, keeping every line ending (plain logic, unit tested)
     WhitespaceMarks.kt   which spaces and tabs get a mark (plain logic, unit tested)
     FindBar.kt           find and replace
-  lsp/                 language servers: the client for the protocol (JSON, messages, a plain TCP connection, the client and the manager that keeps one connection for each server), the saved switches and addresses, the problem marks, and the editor's side of it (LspEditor); plain logic is unit tested
+  lsp/                 language servers: the client for the protocol (JSON, messages, a connection over a TCP socket or over pipes, the client and the manager that keeps one connection for each server), the catalog of servers and how each is installed and started, the installer, the scheduler that starts a server only when a file and a project need it within a limit, the saved choices, the problem marks, and the editor's side of it (LspEditor); plain logic is unit tested
+  processes/           the list of what the app runs, with the rules for stopping each (plain logic, unit tested)
   keys/                the extra keys above the keyboard
     KeyBar.kt            the key rows
     KeyEditor.kt         the saved key layout and the quick key dialogs
@@ -125,7 +126,10 @@ app/src/main/kotlin/com/whatcode/
     explorer/            Settings > Tools > File explorer and its pages (View, Sorting, Start and navigation, Taps, Safety, Row menu, APK)
     AppearanceActivity.kt, SyntaxColorsActivity.kt, TypingActivity.kt, NavigationActivity.kt, TabsActivity.kt, TextToolsActivity.kt, CompletionActivity.kt, MultiCursorActivity.kt, SnippetsActivity.kt (and SnippetEditDialog.kt), AutosaveActivity.kt, LargeFilesActivity.kt
     RemoteActivity.kt    Settings > Tools > Remote connections: add, edit, test and delete connections, and the SSH keys
-    LspActivity.kt       Settings > Tools > Language servers: a switch and an address for each language, and a Test button
+    LspActivity.kt       Settings > Tools > Language servers: the servers on this phone, the limits, custom servers, and a switch and an address for each remote language
+    LspServerActivity.kt one server's page: install, update and remove with a progress bar, startup timeout, initialization options and feature switches
+    ProcessesActivity.kt Settings > Tools > Processes: everything the app runs, with stop, restart and logs
+    EnvCheckActivity.kt  Settings > Tools > Terminal > Environment check: whether the built-in Linux can run its programs
     TerminalActivity.kt  Settings > Tools > Terminal, with TerminalSettings.kt (the saved choices, plain logic, unit tested)
     BackupActivity.kt    the Import and export page
     SettingsBackup.kt    what a settings backup holds and how it is read and checked (plain logic, unit tested)
@@ -143,7 +147,7 @@ app/src/main/kotlin/com/whatcode/
     Accents.kt, Contrast.kt   accent colors and the readability checks
     Icons.kt             the drawn icons
 app/src/test/            unit tests, in the same folders as the code they test
-terminal-server/       the small Go server that runs inside Termux and serves the shells, the file view and git (built by scripts/build-terminal-server.sh into the app's assets)
+terminal-server/       the small Go server that runs in the built-in Linux or in Termux and serves the shells, the file view, git, and the jobs (language servers and installs run without a terminal) (built by scripts/build-terminal-server.sh into the app's assets)
 docs/                  user documentation, shown on the website and readable here
 site/                  React website (Vite): downloads, docs, Forums and Source
 .github/               workflows: nightly.yml (every push to main), release.yml (stable, manual),

@@ -16,9 +16,13 @@ A server being **Enabled** only means it is allowed to run. It starts when a fil
 - **Stop idle servers after** stops a server some time after its last file is closed.
 - Each server's page has its startup timeout, initialization options as JSON, and switches for hover, completion, diagnostics and formatting.
 
+The two TypeScript servers (TypeScript language server and VTSLS) are installed with TypeScript 6, because TypeScript 7 has no `tsserver` for them to start. Update keeps it at 6.
+
 Some servers could not be confirmed to work on every phone. Their page says so.
 
 ## Remote servers: switching a language on
+
+Use this when a server runs on another computer. A server on this phone needs no address.
 
 1. Open **Settings** and tap **Language servers** (under **Tools**).
 2. Find the language in the list and switch it on. The list holds every language the editor colors, except plain text.
@@ -29,7 +33,7 @@ Each language has its own address, so you can use a different server for each on
 
 ## A server that only speaks over stdin and stdout
 
-WhatCode connects over a plain TCP socket. Many servers talk through their standard input and output instead. A tool such as `socat` can put such a server on a port:
+To reach a remote server, WhatCode uses a plain TCP socket. Many servers talk through their standard input and output instead. A tool such as `socat` can put such a server on a port on the computer that runs it. A server you install on the phone does not need this, because WhatCode talks to it through pipes:
 
 ```
 socat TCP-LISTEN:2087,reuseaddr,fork EXEC:"your-server --stdio"
@@ -37,13 +41,13 @@ socat TCP-LISTEN:2087,reuseaddr,fork EXEC:"your-server --stdio"
 
 Then use that computer's address and port 2087 in WhatCode.
 
-## The connection is not encrypted
+## A remote connection is not encrypted
 
-The text of the file is sent to the server as it is, and what the server answers comes back the same way. Use a network you trust, a VPN, or an SSH tunnel, and do not point a language at a server you do not trust. See [Permissions and privacy](../05-reference/02-permissions-and-privacy.md#what-goes-over-the-network).
+A server on this phone gets the text of your files through pipes that never leave the phone. The text sent to a remote server goes as it is, and what the server answers comes back the same way. Use a network you trust, a VPN, or an SSH tunnel, and do not point a language at a server you do not trust. See [Permissions and privacy](../05-reference/02-permissions-and-privacy.md#what-goes-over-the-network).
 
 ## What you get
 
-The editor connects the first time you show a file whose language is switched on. It tells the server about the file, sends your changes a moment after you stop typing, and tells it when you save. Files that are not on screen but still open in a tab stay known to the server, and a file is let go when its tab is closed. A text longer than 3,000,000 characters is not sent.
+A server on this phone is started when you show a file it serves, as described above. For a remote server, the editor connects the first time you show a file whose language is switched on. It tells the server about the file, sends your changes a moment after you stop typing, and tells it when you save. Files that are not on screen but still open in a tab stay known to the server, and a file is let go when its tab is closed. A text longer than 3,000,000 characters is not sent.
 
 ### Errors and warnings
 
@@ -69,7 +73,7 @@ Format and rename are left out when the file is read-only. An entry the server c
 
 ## Saving your choices
 
-The switches and addresses are part of [Import and export](../04-the-app/04-import-and-export.md), as the **Language servers** choices.
+The choices for the servers on this phone, the limits and the remote addresses are part of [Import and export](../04-the-app/04-import-and-export.md), as the **Language servers** choices. What is installed is not.
 
 ## Seeing and stopping the servers
 

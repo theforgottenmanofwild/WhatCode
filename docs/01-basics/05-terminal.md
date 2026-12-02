@@ -45,6 +45,7 @@ Switching between the terminal screen, the quick panel and the editor never clos
 - **Input** turns the extra-keys row on or off and chooses its keys, mouse reporting, bracketed paste, haptic feedback and what the terminal bell does (nothing, vibrate or flash).
 - **Quick panel** sets the height it opens with, and whether it opens again where you left it.
 - **Run** says how many projects and files have a remembered run command, and **Forget the remembered commands** clears them, so Run asks again. See [Run](../03-running-code/01-run.md#changing-the-command).
+- **Environment check** tests whether the built-in Linux can run its programs on this phone: starting them, **apk**, Node.js with **npm** and Python with **pip**. It shows each step as it finishes, and the result can be copied. Language servers are installed and started in this environment; see [Language servers](../02-editing/07-language-servers.md).
 - **Reset terminal settings** puts these choices back after asking. It does not touch Termux or the installed server.
 
 The terminal settings are part of **Import and export**.
