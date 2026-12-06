@@ -146,6 +146,55 @@ class LspUiSettingsTest {
     }
 
     @Test
+    fun codeLensIsOnForReferencesAndCommandsWithALimitForBigFiles() {
+        assertTrue(s.codeLens)
+        assertEquals(LspUiSettings.LensKinds.ALL, s.lensKinds)
+        assertEquals(LspUiSettings.DEFAULT_LENS_MAX, s.lensMax)
+        s.codeLens = false
+        assertFalse(s.codeLens)
+        assertEquals(false, store.get(LspUiSettings.LENS))
+        s.lensKinds = LspUiSettings.LensKinds.COMMANDS
+        assertEquals(LspUiSettings.LensKinds.COMMANDS, s.lensKinds)
+        store.put(LspUiSettings.LENS_KINDS, "gone")
+        assertEquals(LspUiSettings.LensKinds.ALL, s.lensKinds)
+        s.lensMax = 5
+        assertEquals(LspUiSettings.LENS_MAX_RANGE.first, s.lensMax)
+        s.lensMax = 99_000_000
+        assertEquals(3_000_000, s.lensMax)
+        store.put(LspUiSettings.LENS_MAX, 7)
+        assertEquals(LspUiSettings.DEFAULT_LENS_MAX, s.lensMax)
+    }
+
+    @Test
+    fun theKindsOfLensSayWhichLensesAreWritten() {
+        val show = LspCommand("3 references", CodeLenses.SHOW_REFERENCES, emptyList())
+        val run = LspCommand("Run test", "test.run", emptyList())
+        assertTrue(LspUiSettings.LensKinds.ALL.allows(show) && LspUiSettings.LensKinds.ALL.allows(run))
+        assertTrue(LspUiSettings.LensKinds.REFERENCES.allows(show))
+        assertFalse(LspUiSettings.LensKinds.REFERENCES.allows(run))
+        assertTrue(LspUiSettings.LensKinds.COMMANDS.allows(run))
+        assertFalse(LspUiSettings.LensKinds.COMMANDS.allows(show))
+        // A lens the server has not filled in has no command to judge it by yet, so it is let through.
+        for (k in LspUiSettings.LensKinds.values()) assertTrue(k.allows(null))
+    }
+
+    @Test
+    fun codeLensIsBackedUpAndReturnsToItsDefault() {
+        assertEquals(LspUiSettings.KeyInfo.Type.FLAG, LspUiSettings.kindOf(LspUiSettings.LENS)?.type)
+        assertEquals(LspUiSettings.KeyInfo.Type.WHOLE, LspUiSettings.kindOf(LspUiSettings.LENS_MAX)?.type)
+        assertEquals(LspUiSettings.LENS_MAX_RANGE, LspUiSettings.kindOf(LspUiSettings.LENS_MAX)?.range)
+        assertEquals(LspUiSettings.LensKinds.values().map { it.key }.toSet(), LspUiSettings.kindOf(LspUiSettings.LENS_KINDS)?.options)
+        s.codeLens = false
+        s.lensKinds = LspUiSettings.LensKinds.REFERENCES
+        s.lensMax = 100_000
+        s.reset()
+        assertTrue(s.codeLens)
+        assertEquals(LspUiSettings.LensKinds.ALL, s.lensKinds)
+        assertEquals(LspUiSettings.DEFAULT_LENS_MAX, s.lensMax)
+        assertTrue(store.m.isEmpty())
+    }
+
+    @Test
     fun resetPutsEverythingBack() {
         s.tap = LspUiSettings.Tap.OFF
         s.popupSeconds = 0
@@ -186,5 +235,7 @@ class LspUiSettingsTest {
         assertTrue(LspUiSettings.DEFAULT_SEMANTIC_MAX in LspUiSettings.SEMANTIC_MAX_PRESETS)
         assertTrue(LspUiSettings.INLAY_MAX_PRESETS.all { it in LspUiSettings.INLAY_MAX_RANGE })
         assertTrue(LspUiSettings.DEFAULT_INLAY_MAX in LspUiSettings.INLAY_MAX_PRESETS)
+        assertTrue(LspUiSettings.LENS_MAX_PRESETS.all { it in LspUiSettings.LENS_MAX_RANGE })
+        assertTrue(LspUiSettings.DEFAULT_LENS_MAX in LspUiSettings.LENS_MAX_PRESETS)
     }
 }

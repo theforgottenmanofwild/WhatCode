@@ -30,6 +30,17 @@ class LspServerSettingsTest {
         // Inlay hints and semantic colours are on wherever a server can do them.
         assertTrue(s.feature("gopls", LspServerSettings.Feature.INLAY_HINTS))
         assertTrue(s.feature("gopls", LspServerSettings.Feature.SEMANTIC_TOKENS))
+        assertTrue(s.feature("gopls", LspServerSettings.Feature.CODE_LENS))
+    }
+
+    @Test
+    fun codeLensCanBeSwitchedOffForOneServerOnlyAndIsBackedUp() {
+        s.setFeature("gopls", LspServerSettings.Feature.CODE_LENS, false)
+        assertFalse(s.feature("gopls", LspServerSettings.Feature.CODE_LENS))
+        assertTrue(s.feature("typescript", LspServerSettings.Feature.CODE_LENS))
+        assertEquals(LspServerSettings.KeyKind.FLAG, LspServerSettings.kindOf("server.gopls.codelens"))
+        s.setFeature("gopls", LspServerSettings.Feature.CODE_LENS, true)
+        assertTrue(s.feature("gopls", LspServerSettings.Feature.CODE_LENS))
     }
 
     @Test

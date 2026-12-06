@@ -25,4 +25,15 @@ internal interface LspLink {
         work: (LspClient) -> T,
         done: (T?, String?) -> Unit,
     )
+
+    /**
+     * Like [ask], but every server of the file that can do it is asked, and what they list is joined into one list (code
+     * lens comes from the language server and from the linter alike). A link that has no better way asks the first only.
+     */
+    fun <T> askAll(
+        feature: LspServerSettings.Feature,
+        supports: (LspClient.Capabilities) -> Boolean,
+        work: (LspClient) -> List<T>,
+        done: (List<T>?, String?) -> Unit,
+    ) = ask(feature, supports, work, done)
 }

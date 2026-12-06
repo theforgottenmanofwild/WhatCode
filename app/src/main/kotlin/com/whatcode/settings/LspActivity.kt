@@ -223,8 +223,9 @@ class LspActivity : SettingsPage("Language servers") {
         ) { look.inlayHints = it }
         pickRow("Which hints", LspUiSettings.InlayKinds.values(), look.inlayKinds) { look.inlayKinds = it }
         flagRow(
-            "Hide hints on the line you type on", look.inlayHideTyping,
-            "They come back when the cursor moves to another line.", enabled = look.inlayHints,
+            "Hide hints and lenses on the line you type on", look.inlayHideTyping,
+            "The hints and the code lens of that line come back when the cursor moves to another line.",
+            enabled = look.inlayHints || look.codeLens,
         ) { look.inlayHideTyping = it }
         numberRow(
             "Biggest file for hints", look.inlayMax, LspUiSettings.INLAY_MAX_PRESETS,
@@ -232,6 +233,17 @@ class LspActivity : SettingsPage("Language servers") {
             show = { "${it / 1000}k characters" }, enabled = look.inlayHints,
             note = "Longer files get no hints. A file longer than 30k is asked about a screenful at a time.",
         ) { look.inlayMax = it }
+        flagRow(
+            "Code lens", look.codeLens,
+            "Small tappable lines at the end of a line of code, such as 3 references or Run test.",
+        ) { look.codeLens = it }
+        pickRow("Which lenses", LspUiSettings.LensKinds.values(), look.lensKinds) { look.lensKinds = it }
+        numberRow(
+            "Biggest file for code lens", look.lensMax, LspUiSettings.LENS_MAX_PRESETS,
+            LspUiSettings.LENS_MAX_RANGE.first, LspUiSettings.LENS_MAX_RANGE.last,
+            show = { "${it / 1000}k characters" }, enabled = look.codeLens,
+            note = "Longer files get no code lens.",
+        ) { look.lensMax = it }
     }
 
     private fun runningChoices() {

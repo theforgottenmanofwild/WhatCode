@@ -231,6 +231,8 @@ class ManagedServers(
                     settings().startTimeoutSeconds(key.serverId) * 1000L, Lsp.fileUri(key.root),
                     ServerQuirks.initOptions(key.serverId, options),
                 )
+                // Some servers read a few settings from the client only after they started (code lens, for TypeScript).
+                ServerQuirks.pushedSettings(key.serverId)?.let { client.changeConfiguration(it) }
                 session.client = client
                 synchronized(lock) {
                     if (session.stopped) return@execute
@@ -328,6 +330,8 @@ class ManagedServers(
                 semanticRange = any(LspServerSettings.Feature.SEMANTIC_TOKENS) { it.semanticRange },
                 inlayHint = any(LspServerSettings.Feature.INLAY_HINTS) { it.inlayHint },
                 inlayHintResolve = any(LspServerSettings.Feature.INLAY_HINTS) { it.inlayHintResolve },
+                codeLens = any(LspServerSettings.Feature.CODE_LENS) { it.codeLens },
+                codeLensResolve = any(LspServerSettings.Feature.CODE_LENS) { it.codeLensResolve },
             )
             val names = all.filter { s -> clients.any { it.first == s.key.serverId } }.joinToString { it.name }
             return LspManager.State(LspManager.Phase.READY, null, names, caps)

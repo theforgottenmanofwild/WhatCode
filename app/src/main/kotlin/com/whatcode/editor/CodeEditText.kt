@@ -330,8 +330,9 @@ class CodeEditText(context: Context) : EditText(context) {
         if (l != null) drawNameUses(canvas, l)
         if (l != null) drawTagged(canvas, l)
         if (l != null) drawProblems(canvas, l)
-        // The hints go first: the words of a problem start after them.
+        // The hints go first, then the lenses: the words of a problem start after both.
         if (l != null) inlay.draw(canvas, l)
+        if (l != null) lens.draw(canvas, l)
         if (l != null) drawProblemWords(canvas, l)
         if (l != null) drawProblemEdge(canvas, l)
         if (l != null) drawBookmarks(canvas, l)
@@ -986,6 +987,9 @@ class CodeEditText(context: Context) : EditText(context) {
     /** The types and parameter names a language server gives, drawn after the end of their lines (see [InlayLayer]). */
     val inlay = InlayLayer(this)
 
+    /** The small tappable lines a language server gives for a place (`3 references`, `Run test`), drawn after the hints (see [LensLayer]). */
+    val lens = LensLayer(this)
+
     private var tapValid = false
     private var tapDownX = 0f
     private var tapDownY = 0f
@@ -1035,6 +1039,16 @@ class CodeEditText(context: Context) : EditText(context) {
                 }
                 if (chip != null) {
                     h.tappedHint(chip.second)
+                    return
+                }
+                // A code lens: the same, with targets of at least 44dp that are tried after the hints'.
+                val tapped = lens.hits.filter { it.first.contains(px, py) }.minByOrNull {
+                    val dx = it.first.centerX() - px
+                    val dy = it.first.centerY() - py
+                    dx * dx + dy * dy
+                }
+                if (tapped != null) {
+                    h.tappedLens(tapped.second)
                     return
                 }
                 val offset = textOffsetAt(event.x, event.y)
@@ -1511,7 +1525,7 @@ class CodeEditText(context: Context) : EditText(context) {
             best = null
             val row = l.getLineForOffset(bestEnd.coerceIn(0, t.length))
             if (row < firstRow || row > lastRow) return
-            val hintEnd = inlay.endOfRow(row)
+            val hintEnd = maxOf(inlay.endOfRow(row), lens.endOfRow(row))
             val x = maxOf(
                 l.getLineRight(row) + totalPaddingLeft + gap, scrollX + compoundPaddingLeft + gap,
                 if (hintEnd >= 0f) hintEnd + gap else 0f,
@@ -1718,6 +1732,7 @@ class CodeEditText(context: Context) : EditText(context) {
                 if (taggedMarks.isNotEmpty()) taggedMarks = Problems.shift(taggedMarks, start, count, after)
                 if (nameUses.isNotEmpty()) nameUses = emptyList()
                 inlay.edited(start, count, after)
+                lens.edited(start, count, after)
                 navigation.edited(start, count, after)
                 guideStepCache = 0
                 pendingRemoved = if (replaying) "" else s.subSequence(start, start + count).toString()

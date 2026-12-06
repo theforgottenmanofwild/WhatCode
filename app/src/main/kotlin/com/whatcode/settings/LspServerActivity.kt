@@ -87,6 +87,7 @@ class LspServerActivity : SettingsPage("Language server") {
             LspServerSettings.Feature.DIAGNOSTICS, LspServerSettings.Feature.CODE_ACTIONS,
             LspServerSettings.Feature.NAVIGATION, LspServerSettings.Feature.FORMATTING,
             LspServerSettings.Feature.SEMANTIC_TOKENS, LspServerSettings.Feature.INLAY_HINTS,
+            LspServerSettings.Feature.CODE_LENS,
         )) {
             switchRow(f.label, settings.feature(d.id, f)) { settings.setFeature(d.id, f, it) }
         }

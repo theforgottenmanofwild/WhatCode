@@ -27,6 +27,17 @@ object ServerQuirks {
         "includeInlayEnumMemberValueHints" to true,
     )
 
+    /**
+     * The TypeScript server's code lens, found by asking the real server: it sends none until it is told these, and it
+     * is told by a `workspace/didChangeConfiguration` after it started (it never asks for them). References are shown
+     * on classes, interfaces, methods and properties but not on every function, which would fill a phone screen.
+     * (Declared before the maps that use it: an object's values are made in the order they are written.)
+     */
+    private val TYPESCRIPT_LENSES: Map<String, Any?> = mapOf(
+        "implementationsCodeLens" to mapOf("enabled" to true),
+        "referencesCodeLens" to mapOf("enabled" to true, "showOnAllFunctions" to false),
+    )
+
     /** The same choices under the names the VS Code settings of `typescript` and `javascript` give them, for the servers that read those (VTSLS and the native TypeScript). */
     private val VSCODE_TYPESCRIPT_HINTS: Map<String, Any?> = mapOf(
         "inlayHints" to mapOf(
@@ -37,7 +48,16 @@ object ServerQuirks {
             "functionLikeReturnTypes" to mapOf("enabled" to true),
             "enumMemberValues" to mapOf("enabled" to true),
         ),
-    )
+    ) + TYPESCRIPT_LENSES
+
+    /**
+     * The settings a server has to be sent after it started, because it reads them from the client's
+     * `workspace/didChangeConfiguration` and not from its start options; null when it needs none.
+     */
+    fun pushedSettings(id: String): Any? = when (id) {
+        "typescript" -> mapOf("typescript" to TYPESCRIPT_LENSES, "javascript" to TYPESCRIPT_LENSES)
+        else -> null
+    }
 
     /** gopls writes none until its `hints` are switched on. Composite literal names and types are left off: they fill a line. */
     private val GO_HINTS: Map<String, Any?> = mapOf(

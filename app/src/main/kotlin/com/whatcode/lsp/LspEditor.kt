@@ -149,10 +149,20 @@ internal class LspEditor(
             val cur = current
             if (cur == null) done(null, "No file") else this@LspEditor.ask(cur, feature, supports, work, done, firstOnly = true)
         }
+
+        override fun <T> askAll(
+            feature: LspServerSettings.Feature, supports: (LspClient.Capabilities) -> Boolean,
+            work: (LspClient) -> List<T>, done: (List<T>?, String?) -> Unit,
+        ) {
+            val cur = current
+            // Every server's list is kept: the default would take only the first one that has something.
+            if (cur == null) done(null, "No file") else this@LspEditor.ask(cur, feature, supports, work, done, combine = { it.flatten() })
+        }
     }
 
     private val semantic = LspSemantic(editor, handler, ui, link)
     private val inlay = LspInlay(editor, handler, ui, link)
+    private val lens = LspLens(editor, handler, ui, link)
 
     init {
         manager.listener = this
@@ -175,6 +185,7 @@ internal class LspEditor(
         if (!ui.highlightUses) editor.nameUses = emptyList()
         semantic.settingsChanged()
         inlay.settingsChanged()
+        lens.settingsChanged()
     }
 
     /** Draws what the server said about the text on screen: the underlines, and the unused and deprecated stretches. */
@@ -211,6 +222,7 @@ internal class LspEditor(
         if (before?.uri != now?.uri || (redo && !force)) {
             semantic.fileChanged()
             inlay.fileChanged()
+            lens.fileChanged()
         }
         problems.keys.retainAll(open)
         editor.nameUses = emptyList()
@@ -274,6 +286,7 @@ internal class LspEditor(
         if (!watching) return
         semantic.textChanged()
         inlay.textChanged()
+        lens.textChanged()
         pending = true
         handler.removeCallbacks(sendTask)
         handler.postDelayed(sendTask, SEND_DELAY_MS)
@@ -322,6 +335,7 @@ internal class LspEditor(
         handler.removeCallbacks(tickTask)
         semantic.stop()
         inlay.stop()
+        lens.stop()
         editor.hooks = null
         manager.shutdown()
         managed.shutdown()
@@ -354,6 +368,7 @@ internal class LspEditor(
         when (kind) {
             "semanticTokens" -> semantic.serverRefresh()
             "inlayHint" -> inlay.serverRefresh()
+            "codeLens" -> lens.serverRefresh()
         }
     }
 
@@ -365,6 +380,7 @@ internal class LspEditor(
         val busy = (if (remote(cur.language)) manager.busy(cur.language) else managed.busy(cur.uri)) != null
         semantic.serverState(s.phase == LspManager.Phase.READY, busy)
         inlay.serverState(s.phase == LspManager.Phase.READY, busy)
+        lens.serverState(s.phase == LspManager.Phase.READY, busy)
         when (s.phase) {
             LspManager.Phase.FAILED -> {
                 val key = "${s.address}|${s.message}"
@@ -626,6 +642,43 @@ internal class LspEditor(
         toast("Written into the text")
     }
 
+    /** A tap on a code lens: a list of places opens as a list, anything else is run by the server that sent the lens. A `+2` chip lists the lenses it stands for. */
+    override fun tappedLens(chip: LensChip) {
+        if (current == null || !watching) return
+        if (chip.rest.isNotEmpty()) {
+            val shown = chip.rest.take(MAX_LISTED)
+            choose("Code lens on this line", shown.map { CodeLenses.title(it.lens) }) { runLens(shown[it].lens) }
+            return
+        }
+        runLens(chip.placed.lens)
+    }
+
+    private fun runLens(lens: CodeLens) {
+        val command = lens.command ?: return
+        when (val action = CodeLenses.actionOf(command)) {
+            is CodeLenses.Action.ShowReferences -> when (action.places.size) {
+                0 -> toast("Nothing to show")
+                1 -> openPlace(action.places[0])
+                else -> choosePlace(CodeLenses.title(lens).ifEmpty { "Places" }, action.places)
+            }
+            is CodeLenses.Action.Run -> runLensCommand(lens, action.command)
+            CodeLenses.Action.None -> {}
+        }
+    }
+
+    /** Has the server that sent [lens] run [command], such as `Run test`, and says how it went. What it changes it asks for itself (see `onApplyEdit`). */
+    private fun runLensCommand(lens: CodeLens, command: LspCommand) {
+        val cur = current ?: return
+        flush()
+        val words = CodeLenses.title(lens).ifEmpty { command.command }
+        toast("Running: $words".take(80))
+        ask(cur, LspServerSettings.Feature.CODE_LENS, { it.codeLens }, { c -> (lens.owner ?: c).executeCommand(command) }, { _, problem ->
+            toast(problem ?: "Done: $words".take(80))
+            // A command may change what the lenses say (a test that ran, a count).
+            this.lens.serverRefresh()
+        }, firstOnly = true)
+    }
+
     override fun hovered(offset: Int) {
         hoverTask?.let { handler.removeCallbacks(it) }
         if (current == null || !watching || offset < 0 || ui.tap == LspUiSettings.Tap.OFF) return
@@ -645,6 +698,7 @@ internal class LspEditor(
         signaturePopup.dismiss()
         semantic.scrolled()
         inlay.scrolled()
+        lens.scrolled()
     }
 
     override fun cursorMoved() {
@@ -889,6 +943,13 @@ internal class LspEditor(
                 ui.inlayHints = !ui.inlayHints
                 inlay.settingsChanged()
                 toast(if (ui.inlayHints) "Inlay hints on" else "Inlay hints off (Settings > Language servers > Editing)")
+            })
+        }
+        if (caps.codeLens) {
+            items.add((if (ui.codeLens) "Hide code lens" else "Show code lens") to {
+                ui.codeLens = !ui.codeLens
+                lens.settingsChanged()
+                toast(if (ui.codeLens) "Code lens on" else "Code lens off (Settings > Language servers > Editing)")
             })
         }
         if (editor.problemMarks.isNotEmpty()) items.add("Previous problem" to { gotoProblem(backwards = true) })

@@ -15,6 +15,7 @@ class LspServerSettings(private val store: ValueStore) {
         SIGNATURE("signature", "Signature help", true),
         DIAGNOSTICS("diagnostics", "Diagnostics", true),
         INLAY_HINTS("inlay", "Inlay hints", true),
+        CODE_LENS("codelens", "Code lens", true),
         SEMANTIC_TOKENS("semantic", "Semantic colors", true),
         FORMATTING("formatting", "Formatting", true),
         CODE_ACTIONS("codeactions", "Quick fixes and code actions", true),

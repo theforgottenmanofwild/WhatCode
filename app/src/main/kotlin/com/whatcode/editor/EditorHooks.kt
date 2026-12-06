@@ -1,6 +1,7 @@
 package com.whatcode.editor
 
 import com.whatcode.lsp.InlayChip
+import com.whatcode.lsp.LensChip
 import com.whatcode.lsp.ProblemMark
 
 /**
@@ -19,6 +20,9 @@ internal interface EditorHooks {
 
     /** The touch was on an inlay hint written after the end of a line (or on the `+3` chip that stands for several). */
     fun tappedHint(chip: InlayChip) {}
+
+    /** The touch was on a code lens written after the end of a line (or on the `+2` chip that stands for several). */
+    fun tappedLens(chip: LensChip) {}
 
     /** A mouse or a pen is over [offset] (-1 when it is not over text, or has gone). */
     fun hovered(offset: Int) {}

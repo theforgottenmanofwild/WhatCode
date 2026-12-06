@@ -76,6 +76,38 @@ class ServerQuirksTest {
     }
 
     @Test
+    fun theTypeScriptServerIsToldAfterItStartedToSendReferencesAndImplementationsButNotOnEveryFunction() {
+        val pushed = ServerQuirks.pushedSettings("typescript").map()
+        for (language in listOf("typescript", "javascript")) {
+            val lens = pushed[language].map()
+            assertEquals(true, lens["implementationsCodeLens"].map()["enabled"])
+            assertEquals(true, lens["referencesCodeLens"].map()["enabled"])
+            // A count on every function would fill a phone screen.
+            assertEquals(false, lens["referencesCodeLens"].map()["showOnAllFunctions"])
+        }
+    }
+
+    @Test
+    fun aServerThatReadsItsLensChoicesFromItsStartOptionsOrItsSectionsIsNotToldAgainAfterItStarted() {
+        assertNull(ServerQuirks.pushedSettings("gopls"))
+        assertNull(ServerQuirks.pushedSettings("vtsls"))
+        assertNull(ServerQuirks.pushedSettings("unknown"))
+    }
+
+    @Test
+    fun theServersThatAskForTheirSectionsGetTheLensChoicesInTheSameAnswerAsTheHints() {
+        for (id in listOf("vtsls", "tsgo")) {
+            for (section in listOf("typescript", "javascript")) {
+                val answer = ServerQuirks.configuration(id, "/p", section).map()
+                assertEquals(true, answer["referencesCodeLens"].map()["enabled"])
+                assertEquals(false, answer["referencesCodeLens"].map()["showOnAllFunctions"])
+                assertEquals(true, answer["implementationsCodeLens"].map()["enabled"])
+                assertTrue(answer.containsKey("inlayHints"))
+            }
+        }
+    }
+
+    @Test
     fun aServerWithNoSettingsOfItsOwnAnswersEverySectionWithItsDefaults() {
         assertEquals(emptyMap<String, Any?>(), ServerQuirks.configuration("css", "/p", "css"))
         assertEquals(emptyMap<String, Any?>(), ServerQuirks.configuration("gopls", "/p"))

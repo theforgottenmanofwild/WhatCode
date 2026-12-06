@@ -48,6 +48,9 @@ class LspClient(private val connection: LspConnection) : Closeable {
         /** The server can say what to write beside the code (types, parameter names), and fill in a hint's explanation when asked for the one tapped. */
         val inlayHint: Boolean = false,
         val inlayHintResolve: Boolean = false,
+        /** The server has small lines of words to put by the code (`3 references`, `Run test`), and fills in a lens's words when asked for it. */
+        val codeLens: Boolean = false,
+        val codeLensResolve: Boolean = false,
     ) {
         /** True when the server can colour names by what they are, in any of the three ways. */
         val semanticTokens: Boolean get() = semanticFull || semanticRange
@@ -212,6 +215,7 @@ class LspClient(private val connection: LspConnection) : Closeable {
                         "multilineTokenSupport" to false,
                         "augmentsSyntaxTokens" to true,
                     ),
+                    "codeLens" to mapOf("dynamicRegistration" to false),
                     // The label may come in parts, which is how a parameter name leads to where it is declared.
                     "inlayHint" to mapOf(
                         "dynamicRegistration" to false,
@@ -224,6 +228,7 @@ class LspClient(private val connection: LspConnection) : Closeable {
                     "executeCommand" to mapOf("dynamicRegistration" to false),
                     "semanticTokens" to mapOf("refreshSupport" to true),
                     "inlayHint" to mapOf("refreshSupport" to true),
+                    "codeLens" to mapOf("refreshSupport" to true),
                 ),
                 "window" to mapOf("workDoneProgress" to true),
             ),
@@ -268,6 +273,8 @@ class LspClient(private val connection: LspConnection) : Closeable {
             },
             inlayHint = has("inlayHintProvider"),
             inlayHintResolve = (caps["inlayHintProvider"] as? Map<String, Any?>)?.get("resolveProvider") == true,
+            codeLens = has("codeLensProvider"),
+            codeLensResolve = (caps["codeLensProvider"] as? Map<String, Any?>)?.get("resolveProvider") == true,
         )
         connection.notify("initialized", emptyMap<String, Any?>())
         return capabilities
@@ -410,6 +417,31 @@ class LspClient(private val connection: LspConnection) : Closeable {
         val resolved = Lsp.inlayHints(listOf(connection.request("inlayHint/resolve", raw, 5_000))).firstOrNull() ?: return hint
         resolved.owner = this
         return resolved
+    }
+
+    /**
+     * The lenses the server has for [uri]; those it did not fill in are asked for again with [resolveCodeLens]. Empty
+     * when the server has none; a server that refuses or is too slow throws.
+     */
+    fun codeLenses(uri: String): List<CodeLens> {
+        if (!capabilities.codeLens) return emptyList()
+        val lenses = Lsp.codeLenses(connection.request("textDocument/codeLens", mapOf("textDocument" to mapOf("uri" to uri)), 15_000))
+        for (l in lenses) l.owner = this
+        return lenses
+    }
+
+    /** Asks the server to fill in the words and the command of [lens], when it has none and the server can; otherwise [lens] itself. */
+    fun resolveCodeLens(lens: CodeLens): CodeLens {
+        val raw = lens.raw
+        if (raw == null || lens.command != null && !lens.stale || !capabilities.codeLensResolve) return lens
+        val resolved = Lsp.codeLenses(listOf(connection.request("codeLens/resolve", raw, 10_000))).firstOrNull() ?: return lens
+        resolved.owner = this
+        return resolved
+    }
+
+    /** Tells the server settings it reads from the client (see [ServerQuirks.pushedSettings]); it does not answer. */
+    fun changeConfiguration(settings: Any?) {
+        connection.notify("workspace/didChangeConfiguration", mapOf("settings" to settings))
     }
 
     /** Asks for the problems of [uri], for a server that does not send them by itself; null when nothing changed. */

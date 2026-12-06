@@ -14,7 +14,7 @@ A server being **Enabled** only means it is allowed to run. It starts when a fil
 
 - **Max servers running at once** is 2 unless you change it. When it is reached, the server used longest ago with no open file is stopped; if all are in use, the new one waits.
 - **Stop idle servers after** stops a server some time after its last file is closed.
-- Each server's page has its startup timeout, initialization options as JSON, and switches for hover, completion, signature help, diagnostics, quick fixes, definitions and references, formatting, semantic colors and inlay hints.
+- Each server's page has its startup timeout, initialization options as JSON, and switches for hover, completion, signature help, diagnostics, quick fixes, definitions and references, formatting, semantic colors, inlay hints and code lens.
 
 The two TypeScript servers (TypeScript language server and VTSLS) are installed with TypeScript 6, because TypeScript 7 has no `tsserver` for them to start. Update keeps it at 6.
 
@@ -122,7 +122,7 @@ A server knows things the text does not say: the type of `let count = 1`, or whi
 - A parameter name is written with the start of its argument: `host: "host"`, `port: 80`.
 - A chip longer than 36 characters is cut with `…`. When a line has more hints than fit, the rest become one chip such as `+3`; tap it to pick one from a list.
 
-The hints are drawn after the line rather than put between the letters, so your text, the cursor, the selection, folds, find and undo are never touched, and a hint cannot be copied or saved by accident. While you type, the hints after your change move with the text; the ones your change touched go, and the server is asked again a moment after you stop. A line you are typing on shows no hints while the cursor stays on it (**Hide hints on the line you type on**), so nothing moves under your typing. The words of an error at the end of a line start after the hints.
+The hints are drawn after the line rather than put between the letters, so your text, the cursor, the selection, folds, find and undo are never touched, and a hint cannot be copied or saved by accident. While you type, the hints after your change move with the text; the ones your change touched go, and the server is asked again a moment after you stop. A line you are typing on shows no hints while the cursor stays on it (**Hide hints and lenses on the line you type on**), so nothing moves under your typing. The words of an error at the end of a line start after the hints.
 
 **Tap a hint** to open a card with its full words, in a fixed-width font, and the server's explanation when it has one. The buttons are only the ones that fit:
 
@@ -138,6 +138,24 @@ A text longer than 30,000 characters is asked about a screenful at a time, and o
 
 Inlay hints are on by default, and only for servers that can do them. **Which hints** chooses **Types and parameter names**, **Types only** or **Parameter names only**. Switch hints off for all servers with **Inlay hints** under **Settings > Language servers > Editing**, for one server with **Inlay hints** on that server's page, or for now with **Hide inlay hints** in the **⋮** menu.
 
+### Code lens
+
+A server can leave small lines of words by a declaration: `3 references` by a function, `2 implementations` by an interface, or `Run test` by a test. **Code lens** writes them at the end of the line they belong to, after the inlay hints, in smaller underlined letters. Tap one:
+
+- A lens that lists places, such as `3 references`, opens the list of those places, with a filter box when it is long; tap a place to go there. With a single place it goes there at once.
+- A lens that runs something, such as `Run test`, asks the server that gave it to run it. A message says `Running: Run test` and then `Done` or the reason the server gives. If the server asks for changes to your open files while it works, they are made as for a quick fix.
+- When a line has more lenses than fit, the rest become one chip such as `+2`; tap it to pick one from a list.
+
+Like the hints, lenses are drawn after the line and not put in the text, so your text, the cursor, the selection, folds, find and undo are never touched. While you type, the lenses after your change move with the text; the ones your change touched go, and the servers are asked again a moment after you stop. Until the new answer comes, a lens shows its old words fainter and cannot be tapped. A line you are typing on shows no lenses while the cursor stays on it (**Hide hints and lenses on the line you type on**), and the words of an error at the end of a line start after the lenses. Every server of the file that can give lenses is asked, and what they list is joined.
+
+Many servers send a lens with no words and fill them in only for the lens that is asked about, because a count such as `3 references` takes a search of the project. The app asks for the lenses on and around the screen a few at a time, and for more as you scroll, so a count may appear a moment after the line is on screen. A lens the server cannot fill in is left out.
+
+For TypeScript and JavaScript the app tells the server to send references and implementations, on classes, interfaces, methods and properties but not on every function, which would fill a phone screen. Other servers that give lenses send them without being asked.
+
+A file longer than **Biggest file for code lens** (200,000 characters unless you change it; 100,000 and 500,000 are presets) gets no lenses. An error, a slow server or a server with nothing to say leaves the lenses as they were.
+
+Code lens is on by default, and only for servers that can do it. **Which lenses** chooses **References and commands**, **References and implementations only** or **Commands only**. Switch code lens off for all servers with **Code lens** under **Settings > Language servers > Editing**, for one server with **Code lens** on that server's page, or for now with **Hide code lens** in **More language server actions…**.
+
 ### Format on save
 
 **Format on save** lets the server format the file when you save it yourself (not on autosave). A server that does not answer within a few seconds is left out and the file is saved as it is.
@@ -152,8 +170,8 @@ When the language of the file on screen has a server working, the **⋮** menu h
 - **Rename symbol** asks for a new name and changes every place the server finds, in one step. Places in other open files are changed too, and those files are marked as unsaved. Files that are not open are not changed, and the message says how many were left out; open them and rename again. If you type in the file while the server works, nothing is changed and you can try again.
 - **Format document** lets the server tidy the whole file. Only the part that changes is replaced, so your folds and bookmarks stay and one **Undo** takes it back.
 - **Symbols in this file** lists the functions, classes and variables the server finds, indented by nesting, with a filter box.
-- **More language server actions…** has go to type definition, go to implementation, organize imports, fix all problems, format selection, previous problem and **Restart language server**.
-- **Hide inlay hints** or **Show inlay hints** switches the hints beside the code (see [Inlay hints](#inlay-hints)). It is the same switch as under **Settings**, and it shows only when the server can give hints.
+- **More language server actions…** has go to type definition, go to implementation, organize imports, fix all problems, format selection, **Hide inlay hints** or **Show inlay hints**, **Hide code lens** or **Show code lens**, previous problem and **Restart language server**.
+  - The hints entry switches the hints beside the code (see [Inlay hints](#inlay-hints)) and the lens entry switches the lenses (see [Code lens](#code-lens)). They are the same switches as under **Settings**, and each shows only when a server can do it.
 - **Next problem** goes to the next error or warning.
 - **Problems** lists the problems of the file on screen and of every other open file, worst first, with a filter box. Tap one to go there; a problem in another file opens that file.
 - **Reconnect language server** shows when the connection failed. The message about the failure is shown once.
@@ -162,7 +180,7 @@ Format and rename are left out when the file is read-only. An entry the server c
 
 ## The choices
 
-**Settings > Language servers** is in parts that open and close: **Servers on this phone**, **Errors and warnings**, **Tap popup**, **Suggestions and signatures**, **Editing** and **Running**, then **Remote servers**. Every number has a few presets and **Custom…**. **Tallest popup** is the share of the screen the card may take, 45% unless you change it; **Lines before More** is 3; **Close by itself** is Never, because a reason is often longer to read than any timeout. Under **Editing**, **Semantic colors** and **Biggest file** are the choices for the colors above, and **Inlay hints**, **Which hints**, **Hide hints on the line you type on** and **Biggest file for hints** the choices for the hints. **Return to default** at the bottom puts these choices back; installed servers and remote addresses stay.
+**Settings > Language servers** is in parts that open and close: **Servers on this phone**, **Errors and warnings**, **Tap popup**, **Suggestions and signatures**, **Editing** and **Running**, then **Remote servers**. Every number has a few presets and **Custom…**. **Tallest popup** is the share of the screen the card may take, 45% unless you change it; **Lines before More** is 3; **Close by itself** is Never, because a reason is often longer to read than any timeout. Under **Editing**, **Semantic colors** and **Biggest file** are the choices for the colors above, and **Inlay hints**, **Which hints**, **Hide hints and lenses on the line you type on** and **Biggest file for hints** the choices for the hints, and **Code lens**, **Which lenses** and **Biggest file for code lens** the choices for the lenses. **Return to default** at the bottom puts these choices back; installed servers and remote addresses stay.
 
 ## Saving your choices
 

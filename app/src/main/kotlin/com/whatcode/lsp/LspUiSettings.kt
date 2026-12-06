@@ -53,6 +53,22 @@ class LspUiSettings(private val store: ValueStore) {
         }
     }
 
+    /**
+     * Which code lenses are written by the code. [allows] says whether a lens with a command is (see [CodeLenses.isReference]);
+     * a lens the server has not filled in yet has no command to tell by, so it is let through and judged once it is.
+     */
+    enum class LensKinds(override val key: String, override val label: String) : Keyed {
+        ALL("all", "References and commands"),
+        REFERENCES("references", "References and implementations only"),
+        COMMANDS("commands", "Commands only");
+
+        fun allows(command: LspCommand?): Boolean = when {
+            command == null || this == ALL -> true
+            this == REFERENCES -> CodeLenses.isReference(command)
+            else -> !CodeLenses.isReference(command)
+        }
+    }
+
     // ------------------------------------------------------------------ the popup
 
     var tap: Tap
@@ -176,6 +192,22 @@ class LspUiSettings(private val store: ValueStore) {
         get() = flag(INLAY_HIDE_TYPING, true)
         set(v) = store.put(INLAY_HIDE_TYPING, v)
 
+    // ------------------------------------------------------------------ code lens
+
+    /** Write the small lines a server has for a place, such as `3 references` or `Run test`, at the end of that place's line. */
+    var codeLens: Boolean
+        get() = flag(LENS, true)
+        set(v) = store.put(LENS, v)
+
+    var lensKinds: LensKinds
+        get() = choice(LENS_KINDS, LensKinds.values(), LensKinds.ALL)
+        set(v) = store.put(LENS_KINDS, v.key)
+
+    /** Files longer than this many characters get no code lens. */
+    var lensMax: Int
+        get() = whole(LENS_MAX, DEFAULT_LENS_MAX, LENS_MAX_RANGE)
+        set(v) = store.put(LENS_MAX, v.coerceIn(LENS_MAX_RANGE))
+
     // ------------------------------------------------------------------ quick fixes
 
     /** Ask for fixes when a problem is tapped, so the popup can offer them at once. */
@@ -288,6 +320,9 @@ class LspUiSettings(private val store: ValueStore) {
         const val INLAY_KINDS = PREFIX + "inlay_kinds"
         const val INLAY_MAX = PREFIX + "inlay_max"
         const val INLAY_HIDE_TYPING = PREFIX + "inlay_hide_typing"
+        const val LENS = PREFIX + "code_lens"
+        const val LENS_KINDS = PREFIX + "lens_kinds"
+        const val LENS_MAX = PREFIX + "lens_max"
 
         const val DEFAULT_POPUP_LINES = 3
         const val DEFAULT_POPUP_HEIGHT = 45
@@ -298,6 +333,7 @@ class LspUiSettings(private val store: ValueStore) {
         const val DEFAULT_COMPLETION_ROWS = 6
         const val DEFAULT_SEMANTIC_MAX = 300_000
         const val DEFAULT_INLAY_MAX = 100_000
+        const val DEFAULT_LENS_MAX = 200_000
 
         val POPUP_LINES_RANGE = 1..30
         val POPUP_HEIGHT_RANGE = 20..80
@@ -307,6 +343,7 @@ class LspUiSettings(private val store: ValueStore) {
         val COMPLETION_ROWS_RANGE = 3..12
         val SEMANTIC_MAX_RANGE = 10_000..3_000_000
         val INLAY_MAX_RANGE = 10_000..3_000_000
+        val LENS_MAX_RANGE = 10_000..3_000_000
 
         val POPUP_LINES_PRESETS = listOf(2, 3, 5, 8)
         val POPUP_HEIGHT_PRESETS = listOf(30, 45, 60)
@@ -316,6 +353,7 @@ class LspUiSettings(private val store: ValueStore) {
         val COMPLETION_ROWS_PRESETS = listOf(4, 6, 8)
         val SEMANTIC_MAX_PRESETS = listOf(100_000, 300_000, 1_000_000)
         val INLAY_MAX_PRESETS = listOf(50_000, 100_000, 300_000)
+        val LENS_MAX_PRESETS = listOf(100_000, 200_000, 500_000)
 
         /** Every on/off choice, with what it is when nothing was chosen. */
         val FLAGS: Map<String, Boolean> = mapOf(
@@ -323,13 +361,13 @@ class LspUiSettings(private val store: ValueStore) {
             SIGNATURE_FOLLOWS to true, COMPLETION_DETAILS to true, COMPLETION_KINDS to true, COMPLETION_IMPORTS to true,
             COMPLETION_FUZZY to true, FORMAT_ON_SAVE to false, POPUP_EXPANDED to false, CHIP_HINTS to true,
             EASY_TAPS to true, STRIKE_DEPRECATED to true, FADE_UNUSED to true, HIGHLIGHT_USES to true, OFFER_SETUP to true,
-            SEMANTIC to true, INLAY to true, INLAY_HIDE_TYPING to true,
+            SEMANTIC to true, INLAY to true, INLAY_HIDE_TYPING to true, LENS to true,
         )
 
         val WHOLES: Map<String, IntRange> = mapOf(
             POPUP_LINES to POPUP_LINES_RANGE, POPUP_HEIGHT to POPUP_HEIGHT_RANGE, POPUP_SECONDS to POPUP_SECONDS_RANGE,
             HOVER_DELAY to HOVER_DELAY_RANGE, COMPLETION_MAX to COMPLETION_MAX_RANGE, COMPLETION_ROWS to COMPLETION_ROWS_RANGE,
-            SEMANTIC_MAX to SEMANTIC_MAX_RANGE, INLAY_MAX to INLAY_MAX_RANGE,
+            SEMANTIC_MAX to SEMANTIC_MAX_RANGE, INLAY_MAX to INLAY_MAX_RANGE, LENS_MAX to LENS_MAX_RANGE,
         )
 
         val CHOICES: Map<String, Set<String>> = mapOf(
@@ -337,6 +375,7 @@ class LspUiSettings(private val store: ValueStore) {
             SHOWN to Shown.values().map { it.key }.toSet(),
             INLINE to Inline.values().map { it.key }.toSet(),
             INLAY_KINDS to InlayKinds.values().map { it.key }.toSet(),
+            LENS_KINDS to LensKinds.values().map { it.key }.toSet(),
         )
 
         /** What a saved name of this class holds; null for any other name. */

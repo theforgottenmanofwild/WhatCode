@@ -375,6 +375,25 @@ object Lsp {
         return out
     }
 
+    /**
+     * The lenses of a `textDocument/codeLens` answer (or of one `codeLens/resolve` answer in a list). A lens whose
+     * command is missing is kept, because a server may fill it in when asked ([CodeLens.raw] is what it is handed back).
+     * Anything that is not a lens, with no range, is left out, and no more than [CodeLenses.MAX_LENSES] are read.
+     */
+    fun codeLenses(result: Any?): List<CodeLens> {
+        val out = ArrayList<CodeLens>()
+        for (item in result.list().orEmpty()) {
+            if (out.size >= CodeLenses.MAX_LENSES) break
+            val m = item.obj() ?: continue
+            val range = m["range"].obj() ?: continue
+            val start = range["start"].obj() ?: continue
+            val end = range["end"].obj() ?: start
+            val command = m["command"].obj()?.let { command(it) }
+            out.add(CodeLens(start["line"].int(), start["character"].int(), end["line"].int(), end["character"].int(), command, m))
+        }
+        return out
+    }
+
     /** A list of whole numbers, or null when it is not one (or, with a [limit], is longer than that). */
     private fun numbers(x: Any?, limit: Int = Int.MAX_VALUE): IntArray? {
         val l = x.list() ?: return null
