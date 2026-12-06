@@ -61,6 +61,9 @@ class LspClient(private val connection: LspConnection) : Closeable {
         val selectionRange: Boolean = false,
         /** The server can say which blocks of lines can be folded. */
         val foldingRange: Boolean = false,
+        /** The server finds links in the text (a path in an `import`, an address in a comment), and says where one leads when asked for the one tapped. */
+        val documentLink: Boolean = false,
+        val documentLinkResolve: Boolean = false,
     ) {
         /** True when the server can colour names by what they are, in any of the three ways. */
         val semanticTokens: Boolean get() = semanticFull || semanticRange
@@ -233,6 +236,8 @@ class LspClient(private val connection: LspConnection) : Closeable {
                     "callHierarchy" to mapOf("dynamicRegistration" to false),
                     "typeHierarchy" to mapOf("dynamicRegistration" to false),
                     "selectionRange" to mapOf("dynamicRegistration" to false),
+                    // A link may come without its target, and may have a few words of its own.
+                    "documentLink" to mapOf("dynamicRegistration" to false, "tooltipSupport" to true),
                     // Whole lines are folded, not stretches inside a line, and no more than the limit are read.
                     "foldingRange" to mapOf(
                         "dynamicRegistration" to false,
@@ -312,6 +317,8 @@ class LspClient(private val connection: LspConnection) : Closeable {
             typeHierarchy = has("typeHierarchyProvider"),
             selectionRange = has("selectionRangeProvider"),
             foldingRange = has("foldingRangeProvider"),
+            documentLink = has("documentLinkProvider"),
+            documentLinkResolve = (caps["documentLinkProvider"] as? Map<String, Any?>)?.get("resolveProvider") == true,
         )
         connection.notify("initialized", emptyMap<String, Any?>())
         return capabilities
@@ -555,6 +562,26 @@ class LspClient(private val connection: LspConnection) : Closeable {
     fun foldingRanges(uri: String): List<FoldSpan> {
         if (!capabilities.foldingRange) return emptyList()
         return Lsp.foldingSpans(connection.request("textDocument/foldingRange", mapOf("textDocument" to mapOf("uri" to uri)), 10_000))
+    }
+
+    /**
+     * The links the server finds in [uri]; one that has no target is asked for again with [resolveDocumentLink]. Empty
+     * when the server cannot do it or has none; a server that refuses or is too slow throws.
+     */
+    fun documentLinks(uri: String): List<DocLink> {
+        if (!capabilities.documentLink) return emptyList()
+        val links = Lsp.documentLinks(connection.request("textDocument/documentLink", mapOf("textDocument" to mapOf("uri" to uri)), 10_000))
+        for (l in links) l.owner = this
+        return links
+    }
+
+    /** Asks the server where [link] leads, when it has no target and the server can say; otherwise [link] itself. */
+    fun resolveDocumentLink(link: DocLink): DocLink {
+        val raw = link.raw
+        if (raw == null || link.target != null || !capabilities.documentLinkResolve) return link
+        val resolved = Lsp.documentLinks(listOf(connection.request("documentLink/resolve", raw, 5_000))).firstOrNull() ?: return link
+        resolved.owner = this
+        return resolved
     }
 
     /** Tells the server settings it reads from the client (see [ServerQuirks.pushedSettings]); it does not answer. */

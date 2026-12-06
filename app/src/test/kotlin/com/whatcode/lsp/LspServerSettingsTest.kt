@@ -135,4 +135,14 @@ class LspServerSettingsTest {
         assertEquals("server.vtsls.folding", LspServerSettings.key("vtsls", LspServerSettings.Feature.FOLDING.key))
         assertEquals(LspServerSettings.KeyKind.FLAG, LspServerSettings.kindOf("server.vtsls.folding"))
     }
+
+    @Test
+    fun theLinksSwitchIsOnForEveryServerUntilItIsChosenOtherwise() {
+        assertTrue(s.feature("html", LspServerSettings.Feature.LINKS))
+        s.setFeature("html", LspServerSettings.Feature.LINKS, false)
+        assertFalse(s.feature("html", LspServerSettings.Feature.LINKS))
+        assertTrue(s.feature("css", LspServerSettings.Feature.LINKS))
+        assertEquals("server.html.links", LspServerSettings.key("html", LspServerSettings.Feature.LINKS.key))
+        assertEquals(LspServerSettings.KeyKind.FLAG, LspServerSettings.kindOf("server.html.links"))
+    }
 }

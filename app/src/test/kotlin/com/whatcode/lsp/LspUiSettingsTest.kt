@@ -360,4 +360,22 @@ class LspUiSettingsTest {
         assertTrue(s.breadcrumbs)
         assertTrue(store.m.isEmpty())
     }
+
+    @Test
+    fun theLinksOfTheServersAreOnAndUnderlinedUntilChosenOtherwiseAndBackedUp() {
+        assertTrue(s.documentLinks)
+        assertTrue(s.linksMarked)
+        s.documentLinks = false
+        s.linksMarked = false
+        assertFalse(s.documentLinks)
+        assertFalse(s.linksMarked)
+        assertEquals(false, store.get(LspUiSettings.DOCUMENT_LINKS))
+        assertEquals(false, store.get(LspUiSettings.LINKS_MARKED))
+        assertEquals(LspUiSettings.KeyInfo.Type.FLAG, LspUiSettings.kindOf(LspUiSettings.DOCUMENT_LINKS)?.type)
+        assertEquals(LspUiSettings.KeyInfo.Type.FLAG, LspUiSettings.kindOf(LspUiSettings.LINKS_MARKED)?.type)
+        s.reset()
+        assertTrue(s.documentLinks)
+        assertTrue(s.linksMarked)
+        assertTrue(store.m.isEmpty())
+    }
 }

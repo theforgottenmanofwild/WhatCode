@@ -505,6 +505,29 @@ object Lsp {
         return out
     }
 
+    /**
+     * The links of a `textDocument/documentLink` answer (or of one `documentLink/resolve` answer in a list). A link with
+     * no target is kept, because a server may say where it leads when asked ([DocLink.raw] is what it is handed back);
+     * one with no range is left out, and no more than [DocumentLinks.MAX_READ] are read.
+     */
+    fun documentLinks(result: Any?): List<DocLink> {
+        val out = ArrayList<DocLink>()
+        for (item in result.list().orEmpty()) {
+            if (out.size >= DocumentLinks.MAX_READ) break
+            val m = item.obj() ?: continue
+            val range = m["range"].obj() ?: continue
+            val start = range["start"].obj() ?: continue
+            val end = range["end"].obj() ?: start
+            out.add(
+                DocLink(
+                    start["line"].int(), start["character"].int(), end["line"].int(), end["character"].int(),
+                    (m["target"] as? String)?.takeIf { it.isNotBlank() }, (m["tooltip"] as? String)?.takeIf { it.isNotBlank() }, m,
+                ),
+            )
+        }
+        return out
+    }
+
     /** A list of whole numbers, or null when it is not one (or, with a [limit], is longer than that). */
     private fun numbers(x: Any?, limit: Int = Int.MAX_VALUE): IntArray? {
         val l = x.list() ?: return null

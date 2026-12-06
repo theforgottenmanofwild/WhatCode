@@ -265,6 +265,18 @@ class LspUiSettings(private val store: ValueStore) {
         get() = flag(BREADCRUMBS, true)
         set(v) = store.put(BREADCRUMBS, v)
 
+    // ------------------------------------------------------------------ links
+
+    /** Let the language servers find links in the text (a path in an `import`, a `src` or `href`), opened from a card when one is tapped. */
+    var documentLinks: Boolean
+        get() = flag(DOCUMENT_LINKS, true)
+        set(v) = store.put(DOCUMENT_LINKS, v)
+
+    /** Underline the links a server found, faintly, so that it can be seen which text can be tapped. */
+    var linksMarked: Boolean
+        get() = flag(LINKS_MARKED, true)
+        set(v) = store.put(LINKS_MARKED, v)
+
     // ------------------------------------------------------------------ quick fixes
 
     /** Ask for fixes when a problem is tapped, so the popup can offer them at once. */
@@ -386,6 +398,8 @@ class LspUiSettings(private val store: ValueStore) {
         const val SELECTION_RANGES = PREFIX + "selection_ranges"
         const val FOLDING_RANGES = PREFIX + "folding_ranges"
         const val BREADCRUMBS = PREFIX + "breadcrumbs"
+        const val DOCUMENT_LINKS = PREFIX + "document_links"
+        const val LINKS_MARKED = PREFIX + "links_marked"
         const val HIERARCHY_DEPTH = PREFIX + "hierarchy_depth"
         const val HIERARCHY_MAX = PREFIX + "hierarchy_max"
 
@@ -434,7 +448,7 @@ class LspUiSettings(private val store: ValueStore) {
             COMPLETION_FUZZY to true, FORMAT_ON_SAVE to false, POPUP_EXPANDED to false, CHIP_HINTS to true,
             EASY_TAPS to true, STRIKE_DEPRECATED to true, FADE_UNUSED to true, HIGHLIGHT_USES to true, OFFER_SETUP to true,
             SEMANTIC to true, INLAY to true, INLAY_HIDE_TYPING to true, LENS to true, HIERARCHY to true, SELECTION_RANGES to true,
-            FOLDING_RANGES to true, BREADCRUMBS to true,
+            FOLDING_RANGES to true, BREADCRUMBS to true, DOCUMENT_LINKS to true, LINKS_MARKED to true,
         )
 
         val WHOLES: Map<String, IntRange> = mapOf(

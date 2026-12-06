@@ -338,6 +338,8 @@ class ManagedServers(
                 typeHierarchy = any(LspServerSettings.Feature.HIERARCHY) { it.typeHierarchy },
                 selectionRange = any(LspServerSettings.Feature.SELECTION_RANGES) { it.selectionRange },
                 foldingRange = any(LspServerSettings.Feature.FOLDING) { it.foldingRange },
+                documentLink = any(LspServerSettings.Feature.LINKS) { it.documentLink },
+                documentLinkResolve = any(LspServerSettings.Feature.LINKS) { it.documentLinkResolve },
             )
             val names = all.filter { s -> clients.any { it.first == s.key.serverId } }.joinToString { it.name }
             return LspManager.State(LspManager.Phase.READY, null, names, caps)

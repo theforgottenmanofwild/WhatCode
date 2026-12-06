@@ -661,4 +661,16 @@ class SettingsBackupTest {
         val bad = parsed("""{ "lsp": { "ui.breadcrumbs": "yes" } }""").backup!!
         assertEquals(1, bad.skipped)
     }
+
+    @Test
+    fun theLinkChoicesOfTheLanguageServersAreBackedUp() {
+        val back = parsed("""{ "lsp": { "ui.document_links": false, "ui.links_marked": false, "server.html.links": false } }""").backup!!
+        assertEquals(false, back.sections["lsp"]!!["ui.document_links"])
+        assertEquals(false, back.sections["lsp"]!!["ui.links_marked"])
+        assertEquals(false, back.sections["lsp"]!!["server.html.links"])
+        assertEquals(3, back.count)
+        assertEquals(0, back.skipped)
+        val bad = parsed("""{ "lsp": { "ui.document_links": 1, "ui.links_marked": "yes" } }""").backup!!
+        assertEquals(2, bad.skipped)
+    }
 }

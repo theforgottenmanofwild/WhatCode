@@ -17,6 +17,7 @@ import android.text.style.UnderlineSpan
 import android.widget.EditText
 import android.widget.Toast
 import com.whatcode.editor.CodeEditText
+import com.whatcode.editor.EditorDecorations
 import com.whatcode.editor.EditorHooks
 import com.whatcode.editor.SelectionExpander
 import com.whatcode.editor.TextEdit
@@ -176,6 +177,7 @@ internal class LspEditor(
     private val selection = LspSelection(editor, handler, ui, link)
     private val folding = LspFolding(editor, handler, ui, link)
     private val breadcrumbs = LspBreadcrumbs(editor, handler, ui, link) { host.scopeChanged() }
+    private val docLinks = LspDocumentLinks(editor, handler, ui, link)
 
     init {
         manager.listener = this
@@ -202,6 +204,7 @@ internal class LspEditor(
         selection.settingsChanged()
         folding.settingsChanged()
         breadcrumbs.settingsChanged()
+        docLinks.settingsChanged()
     }
 
     /** Draws what the server said about the text on screen: the underlines, and the unused and deprecated stretches. */
@@ -242,6 +245,7 @@ internal class LspEditor(
             selection.fileChanged()
             folding.fileChanged()
             breadcrumbs.fileChanged()
+            docLinks.fileChanged()
         }
         problems.keys.retainAll(open)
         editor.nameUses = emptyList()
@@ -309,6 +313,7 @@ internal class LspEditor(
         selection.textChanged()
         folding.textChanged()
         breadcrumbs.textChanged()
+        docLinks.textChanged()
         pending = true
         handler.removeCallbacks(sendTask)
         handler.postDelayed(sendTask, SEND_DELAY_MS)
@@ -361,6 +366,7 @@ internal class LspEditor(
         selection.stop()
         folding.stop()
         breadcrumbs.stop()
+        docLinks.stop()
         editor.hooks = null
         manager.shutdown()
         managed.shutdown()
@@ -413,6 +419,7 @@ internal class LspEditor(
         lens.serverState(s.phase == LspManager.Phase.READY, busy)
         folding.serverState(s.phase == LspManager.Phase.READY, busy)
         breadcrumbs.serverState(s.phase == LspManager.Phase.READY, busy)
+        docLinks.serverState(s.phase == LspManager.Phase.READY, busy)
         if (s.phase == LspManager.Phase.READY) selection.cursorMoved()
         when (s.phase) {
             LspManager.Phase.FAILED -> {
@@ -591,11 +598,21 @@ internal class LspEditor(
     // ------------------------------------------------------------------ taps, a resting mouse, typing
 
     override fun tapped(offset: Int, again: Boolean) {
-        if (current == null || !watching || offset < 0 || ui.tap == LspUiSettings.Tap.OFF) {
+        if (current == null || !watching || offset < 0) {
             popup.dismiss()
             return
         }
-        val under = problemsAt(offset)
+        val under = if (ui.tap == LspUiSettings.Tap.OFF) emptyList() else problemsAt(offset)
+        // A problem on the same text comes first. A link does not depend on what opens the popup for names.
+        val onLink = if (under.isEmpty() && ui.documentLinks) DocumentLinks.at(editor.docLinks, offset) else null
+        if (onLink != null) {
+            showLink(offset, onLink)
+            return
+        }
+        if (ui.tap == LspUiSettings.Tap.OFF) {
+            popup.dismiss()
+            return
+        }
         val words = wordBounds(editor.text, offset)
         val onName = words.first < words.second
         when {
@@ -673,6 +690,52 @@ internal class LspEditor(
         }
         applyChanges(cur, editor.text.toString(), mapOf(cur.uri to hint.edits))
         toast("Written into the text")
+    }
+
+    /**
+     * A tap on a link a server found: a card with where it leads and a button that follows it. A server that says where a
+     * link leads only when asked for the one tapped is asked now, and the card is filled in when it answers. A plain
+     * address that the editor itself opens with a second tap (see Clickable links) is left to it.
+     */
+    private fun showLink(offset: Int, placed: PlacedLink) {
+        val cur = current ?: return
+        if (editor.clickableLinks && EditorDecorations.urlAt(editor.text, offset) != null) {
+            popup.dismiss()
+            return
+        }
+        val token = ++popupToken
+        val link = placed.link
+        presentLink(placed, link)
+        val owner = link.owner
+        if (owner != null && link.target == null && link.raw != null && stateOf(cur).capabilities?.documentLinkResolve == true) {
+            ask(cur, LspServerSettings.Feature.LINKS, { it.documentLinkResolve }, { _ -> owner.resolveDocumentLink(link) }, { resolved, _ ->
+                if (token == popupToken && resolved != null && resolved !== link) presentLink(placed, resolved)
+            }, firstOnly = true)
+        }
+    }
+
+    private fun presentLink(placed: PlacedLink, link: DocLink) {
+        val p = AppTheme.palette(context)
+        val text = editor.text
+        val words = text.subSequence(placed.start.coerceIn(0, text.length), placed.end.coerceIn(0, text.length)).toString()
+        val target = DocumentLinks.targetOf(link)
+        val body = SpannableStringBuilder(DocumentLinks.shown(target, words))
+        body.setSpan(TypefaceSpan("monospace"), 0, body.length, Spannable.SPAN_EXCLUSIVE_EXCLUSIVE)
+        val extra = link.tooltip?.takeIf { it != words }?.let { LspPopup.styled(Markdown.parse(it), editor) }
+        val actions = ArrayList<LspPopup.Action>()
+        if (DocumentLinks.opens(target)) actions.add(LspPopup.Action("Open", primary = true) { followLink(target) })
+        actions.add(LspPopup.Action("Copy") { copy(DocumentLinks.copied(target).ifEmpty { words }) })
+        popup.show(placed.start, placed.start, placed.end, listOf(LspPopup.Card(p.accent, DocumentLinks.heading(target), body, extra)), actions)
+    }
+
+    /** Goes where a link leads: a file opens in the editor (at its line when the address has one), a page in the browser. */
+    private fun followLink(target: DocumentLinks.Target) {
+        popup.dismiss()
+        when (target) {
+            is DocumentLinks.Target.File -> if (!host.open(target.uri, target.line, target.character)) toast("Cannot open ${label(target.uri)}")
+            is DocumentLinks.Target.Web -> browse(target.url)
+            else -> {}
+        }
     }
 
     /** A tap on a code lens: a list of places opens as a list, anything else is run by the server that sent the lens. A `+2` chip lists the lenses it stands for. */

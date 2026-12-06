@@ -158,6 +158,10 @@ A server's blocks are used only when a server of the file can give them, so firs
 
 The path is the server's only when a server of the file can give an outline, so first look at the status bar: the server has to be working (see **Errors or suggestions do not show**). Check that **Breadcrumbs from servers** is on under **Settings > Language servers > Editing**, **Definitions, references and symbols** on the server's own page, and **Show the current scope** under **Settings > Tools > Code editor > Navigation**. The server is asked a moment after you stop typing, so wait a little. Until it answers, or when it has nothing, the path is the one found from the indentation. A file over 200,000 characters shows none. See [Breadcrumbs](../02-editing/07-language-servers.md#breadcrumbs).
 
+### A link in the text does not open a card
+
+Links come from a server of the file, so first look at the status bar: the server has to be working (see **Errors or suggestions do not show**), and not every server finds links. Check that **Links from servers** is on under **Settings > Language servers > Editing**, and **Links in the text** on the server's own page. A faint dotted line under the text shows that a link was found; **Underline links** switches it off, though a tap still works. The server is asked a moment after you stop typing, so wait a little. A plain `http://` address opens with a second tap through clickable links, not through a card. A file over 200,000 characters has no links. See [Links in the text](../02-editing/07-language-servers.md#links-in-the-text).
+
 ### Tapping an error opens nothing
 
 **What opens it** under **Settings > Language servers > Tap popup** may be set to nothing. The underline has to be of a kind that **Underline** marks; hints are left out unless you choose everything. Tap the wavy line or the words after the end of its line.

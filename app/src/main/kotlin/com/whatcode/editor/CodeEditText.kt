@@ -38,7 +38,9 @@ import com.whatcode.git.GitUi
 import com.whatcode.git.MarkKind
 import com.whatcode.lsp.Breadcrumbs
 import com.whatcode.lsp.Diagnostic
+import com.whatcode.lsp.DocumentLinks
 import com.whatcode.lsp.FoldingRanges
+import com.whatcode.lsp.PlacedLink
 import com.whatcode.lsp.ProblemMark
 import com.whatcode.lsp.Problems
 import com.whatcode.lsp.ScopeTree
@@ -332,6 +334,7 @@ class CodeEditText(context: Context) : EditText(context) {
         if (l != null) drawChanges(canvas, l)
         if (l != null) drawNameUses(canvas, l)
         if (l != null) drawTagged(canvas, l)
+        if (l != null) drawLinks(canvas, l)
         if (l != null) drawProblems(canvas, l)
         // The hints go first, then the lenses: the words of a problem start after both.
         if (l != null) inlay.draw(canvas, l)
@@ -1459,6 +1462,48 @@ class CodeEditText(context: Context) : EditText(context) {
         }
     }
 
+    /**
+     * The links a language server found in the text, as places in the text on screen (see [com.whatcode.lsp.DocumentLinks]).
+     * They move with the typing until the server is asked again. A tap on one is told to [hooks] as a plain tap, which
+     * looks for the link there.
+     */
+    var docLinks: List<PlacedLink> = emptyList()
+        set(v) {
+            if (field.isNotEmpty() || v.isNotEmpty()) {
+                field = v
+                invalidate()
+            }
+        }
+
+    /** Draw a faint dotted line under each link of [docLinks]. */
+    var linksMarked = true
+        set(v) {
+            if (field != v) {
+                field = v
+                invalidate()
+            }
+        }
+
+    private val linkPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE }
+
+    /** A faint dotted line under the bottom of each link on screen: the text itself keeps its colours, and nothing is changed. */
+    private fun drawLinks(canvas: android.graphics.Canvas, l: android.text.Layout) {
+        if (docLinks.isEmpty() || !linksMarked || longLines) return
+        val (from, to) = onScreen(canvas, l) ?: return
+        val dp = resources.displayMetrics.density
+        linkPaint.color = (textColors.defaultColor and 0x00FFFFFF) or 0x80000000.toInt()
+        linkPaint.strokeWidth = maxOf(1f, dp)
+        linkPaint.pathEffect = android.graphics.DashPathEffect(floatArrayOf(2f * dp, 2f * dp), 0f)
+        for (p in docLinks) {
+            if (p.end < from) continue
+            if (p.start > to) break
+            forRows(l, p.start, p.end) { left, _, right, bottom ->
+                val y = bottom - 2f * dp
+                canvas.drawLine(left, y, right, y, linkPaint)
+            }
+        }
+    }
+
     private val problemPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE }
     private val problemClip = Rect()
     private val problemPath = android.graphics.Path()
@@ -1756,6 +1801,7 @@ class CodeEditText(context: Context) : EditText(context) {
                 foldRegions = FoldRegions.shifted(foldRegions, start, count, after)
                 if (serverFolds.isNotEmpty()) serverFolds = FoldRegions.shifted(serverFolds, start, count, after)
                 scopeTree?.let { scopeTree = Breadcrumbs.shifted(it, start, count, after) }
+                if (docLinks.isNotEmpty()) docLinks = DocumentLinks.shift(docLinks, start, count, after)
                 if (problemMarks.isNotEmpty()) problemMarks = Problems.shift(problemMarks, start, count, after)
                 if (taggedMarks.isNotEmpty()) taggedMarks = Problems.shift(taggedMarks, start, count, after)
                 if (nameUses.isNotEmpty()) nameUses = emptyList()
@@ -1852,6 +1898,7 @@ class CodeEditText(context: Context) : EditText(context) {
         foldRegions = emptyList()
         serverFolds = emptyList()
         scopeTree = null
+        docLinks = emptyList()
         foldPills.clear()
         markersMayHaveChanged()
         replaying = true
