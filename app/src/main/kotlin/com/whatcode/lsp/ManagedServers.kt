@@ -219,7 +219,7 @@ class ManagedServers(
                 client.onProgress = { if (!session.stopped) tellState() }
                 client.onRefresh = { kind -> if (!session.stopped) listener?.let { main(Runnable { it.refresh(kind) }) } }
                 client.onApplyEdit = { changes -> applyEdit(changes) }
-                connection.onConfiguration = { ServerQuirks.configuration(key.serverId, key.root) }
+                connection.onConfiguration = { section -> ServerQuirks.configuration(key.serverId, key.root, section) }
                 connection.onClosed = { why ->
                     if (!session.stopped) {
                         drop(session)
@@ -326,6 +326,8 @@ class ManagedServers(
                 semanticFull = any(LspServerSettings.Feature.SEMANTIC_TOKENS) { it.semanticFull },
                 semanticDelta = any(LspServerSettings.Feature.SEMANTIC_TOKENS) { it.semanticDelta },
                 semanticRange = any(LspServerSettings.Feature.SEMANTIC_TOKENS) { it.semanticRange },
+                inlayHint = any(LspServerSettings.Feature.INLAY_HINTS) { it.inlayHint },
+                inlayHintResolve = any(LspServerSettings.Feature.INLAY_HINTS) { it.inlayHintResolve },
             )
             val names = all.filter { s -> clients.any { it.first == s.key.serverId } }.joinToString { it.name }
             return LspManager.State(LspManager.Phase.READY, null, names, caps)

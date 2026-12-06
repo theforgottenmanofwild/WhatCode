@@ -335,6 +335,46 @@ object Lsp {
         TextSpan(r[0], r[1], r[2], r[3])
     }
 
+    /**
+     * The hints of a `textDocument/inlayHint` answer (or of one `inlayHint/resolve` answer in a list). A label that is a
+     * list of parts is joined; the first part that says where it leads gives [InlayHint.place], and the first words of
+     * explanation, from the hint or from a part, are its tooltip. Anything that is not a hint is left out, and no more
+     * than [InlayHints.MAX_HINTS] are read.
+     */
+    fun inlayHints(result: Any?): List<InlayHint> {
+        val out = ArrayList<InlayHint>()
+        for (item in result.list().orEmpty()) {
+            if (out.size >= InlayHints.MAX_HINTS) break
+            val m = item.obj() ?: continue
+            val at = m["position"].obj() ?: continue
+            var place: Location? = null
+            var partTip: String? = null
+            val label = when (val l = m["label"]) {
+                is String -> l
+                is List<*> -> {
+                    val b = StringBuilder()
+                    for (part in l) {
+                        val pm = part.obj() ?: continue
+                        b.append(pm["value"] as? String ?: "")
+                        if (place == null) place = pm["location"]?.let { locations(it).firstOrNull() }
+                        if (partTip == null) partTip = markup(pm["tooltip"])
+                    }
+                    b.toString()
+                }
+                else -> continue
+            }
+            if (label.isBlank()) continue
+            out.add(
+                InlayHint(
+                    at["line"].int(), at["character"].int(), label, (m["kind"] as? Number)?.toInt() ?: 0,
+                    markup(m["tooltip"]) ?: partTip, place,
+                    m["textEdits"].list().orEmpty().mapNotNull { edit(it) }, m,
+                ),
+            )
+        }
+        return out
+    }
+
     /** A list of whole numbers, or null when it is not one (or, with a [limit], is longer than that). */
     private fun numbers(x: Any?, limit: Int = Int.MAX_VALUE): IntArray? {
         val l = x.list() ?: return null

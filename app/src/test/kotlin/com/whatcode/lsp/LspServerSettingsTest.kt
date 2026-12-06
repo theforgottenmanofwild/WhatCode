@@ -33,6 +33,16 @@ class LspServerSettingsTest {
     }
 
     @Test
+    fun inlayHintsCanBeSwitchedOffForOneServerOnlyAndAreBackedUp() {
+        s.setFeature("gopls", LspServerSettings.Feature.INLAY_HINTS, false)
+        assertFalse(s.feature("gopls", LspServerSettings.Feature.INLAY_HINTS))
+        assertTrue(s.feature("typescript", LspServerSettings.Feature.INLAY_HINTS))
+        assertEquals(LspServerSettings.KeyKind.FLAG, LspServerSettings.kindOf("server.gopls.inlay"))
+        s.setFeature("gopls", LspServerSettings.Feature.INLAY_HINTS, true)
+        assertTrue(s.feature("gopls", LspServerSettings.Feature.INLAY_HINTS))
+    }
+
+    @Test
     fun semanticColoursCanBeSwitchedOffForOneServerOnly() {
         s.setFeature("pyright", LspServerSettings.Feature.SEMANTIC_TOKENS, false)
         assertFalse(s.feature("pyright", LspServerSettings.Feature.SEMANTIC_TOKENS))

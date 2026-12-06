@@ -1,6 +1,6 @@
 # Language servers
 
-A language server is a program that understands one programming language. When the editor is connected to one, you get errors and warnings marked in your text with the reason one tap away, quick fixes, suggestions that know the language, the signature of the call you are typing, names colored by what they are, information about the name under the cursor, go to definition and references, format document and rename symbol. WhatCode can install servers and run them on your phone in the terminal's environment, or connect to a server that runs somewhere else.
+A language server is a program that understands one programming language. When the editor is connected to one, you get errors and warnings marked in your text with the reason one tap away, quick fixes, suggestions that know the language, the signature of the call you are typing, names colored by what they are, the types and parameter names written faintly beside the code, information about the name under the cursor, go to definition and references, format document and rename symbol. WhatCode can install servers and run them on your phone in the terminal's environment, or connect to a server that runs somewhere else.
 
 ## Servers on this phone
 
@@ -14,7 +14,7 @@ A server being **Enabled** only means it is allowed to run. It starts when a fil
 
 - **Max servers running at once** is 2 unless you change it. When it is reached, the server used longest ago with no open file is stopped; if all are in use, the new one waits.
 - **Stop idle servers after** stops a server some time after its last file is closed.
-- Each server's page has its startup timeout, initialization options as JSON, and switches for hover, completion, signature help, diagnostics, quick fixes, definitions and references, formatting and semantic colors.
+- Each server's page has its startup timeout, initialization options as JSON, and switches for hover, completion, signature help, diagnostics, quick fixes, definitions and references, formatting, semantic colors and inlay hints.
 
 The two TypeScript servers (TypeScript language server and VTSLS) are installed with TypeScript 6, because TypeScript 7 has no `tsserver` for them to start. Update keeps it at 6.
 
@@ -114,6 +114,30 @@ Keywords, strings, numbers and comments keep the color the built-in highlighter 
 
 Semantic colors are on by default, and only for servers that can do them. Switch them off for all servers with **Semantic colors** under **Settings > Language servers > Editing**, or for one server with **Semantic colors** on that server's page.
 
+### Inlay hints
+
+A server knows things the text does not say: the type of `let count = 1`, or which parameter a literal argument fills in `connect("host", 80)`. **Inlay hints** writes these faintly at the end of the line they belong to, in smaller letters on a soft background:
+
+- A type is written with the name it belongs to: `count: number`. A return type, which follows no name, starts with an arrow: `→ string`.
+- A parameter name is written with the start of its argument: `host: "host"`, `port: 80`.
+- A chip longer than 36 characters is cut with `…`. When a line has more hints than fit, the rest become one chip such as `+3`; tap it to pick one from a list.
+
+The hints are drawn after the line rather than put between the letters, so your text, the cursor, the selection, folds, find and undo are never touched, and a hint cannot be copied or saved by accident. While you type, the hints after your change move with the text; the ones your change touched go, and the server is asked again a moment after you stop. A line you are typing on shows no hints while the cursor stays on it (**Hide hints on the line you type on**), so nothing moves under your typing. The words of an error at the end of a line start after the hints.
+
+**Tap a hint** to open a card with its full words, in a fixed-width font, and the server's explanation when it has one. The buttons are only the ones that fit:
+
+- **Go to type** or **Go to** opens the place the hint leads to, such as the declaration of a type or a parameter. It shows when the server says where.
+- **Write into text** puts the hint into your code (`: string` after the name) as one change you can undo. It shows when the server offers the change and the file is not read-only. If you typed since the hints were asked for, it asks you to try again in a moment instead of changing anything.
+- **Copy** copies the words.
+
+Some servers send the explanation and the place only when you tap; the card fills in when the answer arrives.
+
+Servers such as the TypeScript and Go ones send no hints until they are told to, so the app tells them. For TypeScript and JavaScript you get the types of variables, parameters, properties and return values, enum values, and parameter names for literal arguments only, which keeps a phone screen readable. To get every parameter name, add `{"preferences": {"includeInlayParameterNameHints": "all"}}` to that server's **Initialization options** on its page; what you type there wins over the app's choice. For Go you get variable types, parameter names, constant values and the type parameters of calls, without the names and types of composite literals (they fill a line). The Lua and Luau servers get parameter names and types in the same spirit. Other servers that can give hints send them without being asked.
+
+A text longer than 30,000 characters is asked about a screenful at a time, and one longer than **Biggest file for hints** (100,000 characters unless you change it; 50,000 and 300,000 are presets) gets no hints at all. An error, a slow server or a server with nothing to say leaves the hints as they were.
+
+Inlay hints are on by default, and only for servers that can do them. **Which hints** chooses **Types and parameter names**, **Types only** or **Parameter names only**. Switch hints off for all servers with **Inlay hints** under **Settings > Language servers > Editing**, for one server with **Inlay hints** on that server's page, or for now with **Hide inlay hints** in the **⋮** menu.
+
 ### Format on save
 
 **Format on save** lets the server format the file when you save it yourself (not on autosave). A server that does not answer within a few seconds is left out and the file is saved as it is.
@@ -129,6 +153,7 @@ When the language of the file on screen has a server working, the **⋮** menu h
 - **Format document** lets the server tidy the whole file. Only the part that changes is replaced, so your folds and bookmarks stay and one **Undo** takes it back.
 - **Symbols in this file** lists the functions, classes and variables the server finds, indented by nesting, with a filter box.
 - **More language server actions…** has go to type definition, go to implementation, organize imports, fix all problems, format selection, previous problem and **Restart language server**.
+- **Hide inlay hints** or **Show inlay hints** switches the hints beside the code (see [Inlay hints](#inlay-hints)). It is the same switch as under **Settings**, and it shows only when the server can give hints.
 - **Next problem** goes to the next error or warning.
 - **Problems** lists the problems of the file on screen and of every other open file, worst first, with a filter box. Tap one to go there; a problem in another file opens that file.
 - **Reconnect language server** shows when the connection failed. The message about the failure is shown once.
@@ -137,7 +162,7 @@ Format and rename are left out when the file is read-only. An entry the server c
 
 ## The choices
 
-**Settings > Language servers** is in parts that open and close: **Servers on this phone**, **Errors and warnings**, **Tap popup**, **Suggestions and signatures**, **Editing** and **Running**, then **Remote servers**. Every number has a few presets and **Custom…**. **Tallest popup** is the share of the screen the card may take, 45% unless you change it; **Lines before More** is 3; **Close by itself** is Never, because a reason is often longer to read than any timeout. Under **Editing**, **Semantic colors** and **Biggest file** are the choices for the colors above. **Return to default** at the bottom puts these choices back; installed servers and remote addresses stay.
+**Settings > Language servers** is in parts that open and close: **Servers on this phone**, **Errors and warnings**, **Tap popup**, **Suggestions and signatures**, **Editing** and **Running**, then **Remote servers**. Every number has a few presets and **Custom…**. **Tallest popup** is the share of the screen the card may take, 45% unless you change it; **Lines before More** is 3; **Close by itself** is Never, because a reason is often longer to read than any timeout. Under **Editing**, **Semantic colors** and **Biggest file** are the choices for the colors above, and **Inlay hints**, **Which hints**, **Hide hints on the line you type on** and **Biggest file for hints** the choices for the hints. **Return to default** at the bottom puts these choices back; installed servers and remote addresses stay.
 
 ## Saving your choices
 

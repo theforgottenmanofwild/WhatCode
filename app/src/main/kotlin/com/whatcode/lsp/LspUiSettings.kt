@@ -40,6 +40,19 @@ class LspUiSettings(private val store: ValueStore) {
         ALL("all", "Everything underlined", Diagnostic.HINT),
     }
 
+    /** Which inlay hints are written beside the code. [allows] says whether a hint of a kind (see [InlayHints.TYPE]) is. */
+    enum class InlayKinds(override val key: String, override val label: String) : Keyed {
+        ALL("all", "Types and parameter names"),
+        TYPES("types", "Types only"),
+        PARAMETERS("parameters", "Parameter names only");
+
+        fun allows(kind: Int): Boolean = when (this) {
+            ALL -> true
+            TYPES -> kind != InlayHints.PARAMETER
+            PARAMETERS -> kind == InlayHints.PARAMETER
+        }
+    }
+
     // ------------------------------------------------------------------ the popup
 
     var tap: Tap
@@ -141,6 +154,27 @@ class LspUiSettings(private val store: ValueStore) {
     var semanticMax: Int
         get() = whole(SEMANTIC_MAX, DEFAULT_SEMANTIC_MAX, SEMANTIC_MAX_RANGE)
         set(v) = store.put(SEMANTIC_MAX, v.coerceIn(SEMANTIC_MAX_RANGE))
+
+    // ------------------------------------------------------------------ inlay hints
+
+    /** Write the types and parameter names a server knows faintly at the end of the line they belong to. */
+    var inlayHints: Boolean
+        get() = flag(INLAY, true)
+        set(v) = store.put(INLAY, v)
+
+    var inlayKinds: InlayKinds
+        get() = choice(INLAY_KINDS, InlayKinds.values(), InlayKinds.ALL)
+        set(v) = store.put(INLAY_KINDS, v.key)
+
+    /** Files longer than this many characters get no hints; a file longer than [InlayHints.WHOLE_BELOW] is asked about a screenful at a time. */
+    var inlayMax: Int
+        get() = whole(INLAY_MAX, DEFAULT_INLAY_MAX, INLAY_MAX_RANGE)
+        set(v) = store.put(INLAY_MAX, v.coerceIn(INLAY_MAX_RANGE))
+
+    /** Leave the hints off the line the cursor is on while text is typed there, so they do not move under the typing. */
+    var inlayHideTyping: Boolean
+        get() = flag(INLAY_HIDE_TYPING, true)
+        set(v) = store.put(INLAY_HIDE_TYPING, v)
 
     // ------------------------------------------------------------------ quick fixes
 
@@ -250,6 +284,10 @@ class LspUiSettings(private val store: ValueStore) {
         const val HIGHLIGHT_USES = PREFIX + "highlight_uses"
         const val SEMANTIC = PREFIX + "semantic_colors"
         const val SEMANTIC_MAX = PREFIX + "semantic_max"
+        const val INLAY = PREFIX + "inlay_hints"
+        const val INLAY_KINDS = PREFIX + "inlay_kinds"
+        const val INLAY_MAX = PREFIX + "inlay_max"
+        const val INLAY_HIDE_TYPING = PREFIX + "inlay_hide_typing"
 
         const val DEFAULT_POPUP_LINES = 3
         const val DEFAULT_POPUP_HEIGHT = 45
@@ -259,6 +297,7 @@ class LspUiSettings(private val store: ValueStore) {
         const val DEFAULT_COMPLETION_MAX = 40
         const val DEFAULT_COMPLETION_ROWS = 6
         const val DEFAULT_SEMANTIC_MAX = 300_000
+        const val DEFAULT_INLAY_MAX = 100_000
 
         val POPUP_LINES_RANGE = 1..30
         val POPUP_HEIGHT_RANGE = 20..80
@@ -267,6 +306,7 @@ class LspUiSettings(private val store: ValueStore) {
         val COMPLETION_MAX_RANGE = 5..200
         val COMPLETION_ROWS_RANGE = 3..12
         val SEMANTIC_MAX_RANGE = 10_000..3_000_000
+        val INLAY_MAX_RANGE = 10_000..3_000_000
 
         val POPUP_LINES_PRESETS = listOf(2, 3, 5, 8)
         val POPUP_HEIGHT_PRESETS = listOf(30, 45, 60)
@@ -275,6 +315,7 @@ class LspUiSettings(private val store: ValueStore) {
         val COMPLETION_MAX_PRESETS = listOf(20, 40, 80)
         val COMPLETION_ROWS_PRESETS = listOf(4, 6, 8)
         val SEMANTIC_MAX_PRESETS = listOf(100_000, 300_000, 1_000_000)
+        val INLAY_MAX_PRESETS = listOf(50_000, 100_000, 300_000)
 
         /** Every on/off choice, with what it is when nothing was chosen. */
         val FLAGS: Map<String, Boolean> = mapOf(
@@ -282,19 +323,20 @@ class LspUiSettings(private val store: ValueStore) {
             SIGNATURE_FOLLOWS to true, COMPLETION_DETAILS to true, COMPLETION_KINDS to true, COMPLETION_IMPORTS to true,
             COMPLETION_FUZZY to true, FORMAT_ON_SAVE to false, POPUP_EXPANDED to false, CHIP_HINTS to true,
             EASY_TAPS to true, STRIKE_DEPRECATED to true, FADE_UNUSED to true, HIGHLIGHT_USES to true, OFFER_SETUP to true,
-            SEMANTIC to true,
+            SEMANTIC to true, INLAY to true, INLAY_HIDE_TYPING to true,
         )
 
         val WHOLES: Map<String, IntRange> = mapOf(
             POPUP_LINES to POPUP_LINES_RANGE, POPUP_HEIGHT to POPUP_HEIGHT_RANGE, POPUP_SECONDS to POPUP_SECONDS_RANGE,
             HOVER_DELAY to HOVER_DELAY_RANGE, COMPLETION_MAX to COMPLETION_MAX_RANGE, COMPLETION_ROWS to COMPLETION_ROWS_RANGE,
-            SEMANTIC_MAX to SEMANTIC_MAX_RANGE,
+            SEMANTIC_MAX to SEMANTIC_MAX_RANGE, INLAY_MAX to INLAY_MAX_RANGE,
         )
 
         val CHOICES: Map<String, Set<String>> = mapOf(
             TAP to Tap.values().map { it.key }.toSet(),
             SHOWN to Shown.values().map { it.key }.toSet(),
             INLINE to Inline.values().map { it.key }.toSet(),
+            INLAY_KINDS to InlayKinds.values().map { it.key }.toSet(),
         )
 
         /** What a saved name of this class holds; null for any other name. */

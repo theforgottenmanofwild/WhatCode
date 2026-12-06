@@ -242,6 +242,7 @@ class LspManager(
             "quick fixes".takeIf { c.codeAction },
             "signatures".takeIf { c.signatureHelp },
             "references".takeIf { c.references },
+            "inlay hints".takeIf { c.inlayHint },
         )
         val name = c.serverName?.let { "$it: " } ?: ""
         return name + if (has.isEmpty()) "diagnostics only" else "diagnostics, " + has.joinToString(", ")

@@ -96,6 +96,56 @@ class LspUiSettingsTest {
     }
 
     @Test
+    fun inlayHintsAreOnForTypesAndParameterNamesWithALimitForBigFiles() {
+        assertTrue(s.inlayHints)
+        assertTrue(s.inlayHideTyping)
+        assertEquals(LspUiSettings.InlayKinds.ALL, s.inlayKinds)
+        assertEquals(LspUiSettings.DEFAULT_INLAY_MAX, s.inlayMax)
+        s.inlayHints = false
+        assertFalse(s.inlayHints)
+        assertEquals(false, store.get(LspUiSettings.INLAY))
+        s.inlayKinds = LspUiSettings.InlayKinds.TYPES
+        assertEquals(LspUiSettings.InlayKinds.TYPES, s.inlayKinds)
+        store.put(LspUiSettings.INLAY_KINDS, "gone")
+        assertEquals(LspUiSettings.InlayKinds.ALL, s.inlayKinds)
+        s.inlayMax = 5
+        assertEquals(LspUiSettings.INLAY_MAX_RANGE.first, s.inlayMax)
+        s.inlayMax = 99_000_000
+        assertEquals(3_000_000, s.inlayMax)
+        store.put(LspUiSettings.INLAY_MAX, 7)
+        assertEquals(LspUiSettings.DEFAULT_INLAY_MAX, s.inlayMax)
+    }
+
+    @Test
+    fun theKindsOfHintSayWhichHintsTheyLetThrough() {
+        val type = InlayHints.TYPE; val parameter = InlayHints.PARAMETER
+        assertTrue(LspUiSettings.InlayKinds.ALL.allows(type) && LspUiSettings.InlayKinds.ALL.allows(parameter) && LspUiSettings.InlayKinds.ALL.allows(0))
+        assertTrue(LspUiSettings.InlayKinds.TYPES.allows(type) && LspUiSettings.InlayKinds.TYPES.allows(0))
+        assertFalse(LspUiSettings.InlayKinds.TYPES.allows(parameter))
+        assertTrue(LspUiSettings.InlayKinds.PARAMETERS.allows(parameter))
+        assertFalse(LspUiSettings.InlayKinds.PARAMETERS.allows(type) || LspUiSettings.InlayKinds.PARAMETERS.allows(0))
+    }
+
+    @Test
+    fun inlayHintsAreBackedUpAndReturnToTheirDefault() {
+        assertEquals(LspUiSettings.KeyInfo.Type.FLAG, LspUiSettings.kindOf(LspUiSettings.INLAY)?.type)
+        assertEquals(LspUiSettings.KeyInfo.Type.FLAG, LspUiSettings.kindOf(LspUiSettings.INLAY_HIDE_TYPING)?.type)
+        assertEquals(LspUiSettings.KeyInfo.Type.WHOLE, LspUiSettings.kindOf(LspUiSettings.INLAY_MAX)?.type)
+        assertEquals(LspUiSettings.INLAY_MAX_RANGE, LspUiSettings.kindOf(LspUiSettings.INLAY_MAX)?.range)
+        assertEquals(LspUiSettings.InlayKinds.values().map { it.key }.toSet(), LspUiSettings.kindOf(LspUiSettings.INLAY_KINDS)?.options)
+        s.inlayHints = false
+        s.inlayHideTyping = false
+        s.inlayKinds = LspUiSettings.InlayKinds.PARAMETERS
+        s.inlayMax = 50_000
+        s.reset()
+        assertTrue(s.inlayHints)
+        assertTrue(s.inlayHideTyping)
+        assertEquals(LspUiSettings.InlayKinds.ALL, s.inlayKinds)
+        assertEquals(LspUiSettings.DEFAULT_INLAY_MAX, s.inlayMax)
+        assertTrue(store.m.isEmpty())
+    }
+
+    @Test
     fun resetPutsEverythingBack() {
         s.tap = LspUiSettings.Tap.OFF
         s.popupSeconds = 0
@@ -134,5 +184,7 @@ class LspUiSettingsTest {
         assertTrue(LspUiSettings.COMPLETION_ROWS_PRESETS.all { it in LspUiSettings.COMPLETION_ROWS_RANGE })
         assertTrue(LspUiSettings.SEMANTIC_MAX_PRESETS.all { it in LspUiSettings.SEMANTIC_MAX_RANGE })
         assertTrue(LspUiSettings.DEFAULT_SEMANTIC_MAX in LspUiSettings.SEMANTIC_MAX_PRESETS)
+        assertTrue(LspUiSettings.INLAY_MAX_PRESETS.all { it in LspUiSettings.INLAY_MAX_RANGE })
+        assertTrue(LspUiSettings.DEFAULT_INLAY_MAX in LspUiSettings.INLAY_MAX_PRESETS)
     }
 }

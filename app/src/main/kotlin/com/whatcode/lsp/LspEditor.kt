@@ -152,6 +152,7 @@ internal class LspEditor(
     }
 
     private val semantic = LspSemantic(editor, handler, ui, link)
+    private val inlay = LspInlay(editor, handler, ui, link)
 
     init {
         manager.listener = this
@@ -173,6 +174,7 @@ internal class LspEditor(
         editor.strikeDeprecated = ui.strikeDeprecated
         if (!ui.highlightUses) editor.nameUses = emptyList()
         semantic.settingsChanged()
+        inlay.settingsChanged()
     }
 
     /** Draws what the server said about the text on screen: the underlines, and the unused and deprecated stretches. */
@@ -206,7 +208,10 @@ internal class LspEditor(
         current = now
         if (redo) managed.settingsChanged()
         watching = now != null && (remote(now.language) || managed.handles(now.language))
-        if (before?.uri != now?.uri || (redo && !force)) semantic.fileChanged()
+        if (before?.uri != now?.uri || (redo && !force)) {
+            semantic.fileChanged()
+            inlay.fileChanged()
+        }
         problems.keys.retainAll(open)
         editor.nameUses = emptyList()
         mark(if (now == null || !watching) emptyList() else problems[now.uri].orEmpty())
@@ -268,6 +273,7 @@ internal class LspEditor(
         }
         if (!watching) return
         semantic.textChanged()
+        inlay.textChanged()
         pending = true
         handler.removeCallbacks(sendTask)
         handler.postDelayed(sendTask, SEND_DELAY_MS)
@@ -315,6 +321,7 @@ internal class LspEditor(
         handler.removeCallbacks(sendTask)
         handler.removeCallbacks(tickTask)
         semantic.stop()
+        inlay.stop()
         editor.hooks = null
         manager.shutdown()
         managed.shutdown()
@@ -344,7 +351,10 @@ internal class LspEditor(
     }
 
     override fun refresh(kind: String) {
-        if (kind == "semanticTokens") semantic.serverRefresh()
+        when (kind) {
+            "semanticTokens" -> semantic.serverRefresh()
+            "inlayHint" -> inlay.serverRefresh()
+        }
     }
 
     override fun stateChanged() {
@@ -354,6 +364,7 @@ internal class LspEditor(
         val s = stateOf(cur)
         val busy = (if (remote(cur.language)) manager.busy(cur.language) else managed.busy(cur.uri)) != null
         semantic.serverState(s.phase == LspManager.Phase.READY, busy)
+        inlay.serverState(s.phase == LspManager.Phase.READY, busy)
         when (s.phase) {
             LspManager.Phase.FAILED -> {
                 val key = "${s.address}|${s.message}"
@@ -554,6 +565,67 @@ internal class LspEditor(
         showProblems(mark.start, listOf(mark))
     }
 
+    /** A tap on a hint: what it says in full, where it leads, and a way to write it into the text. A `+3` chip lists the hints it stands for. */
+    override fun tappedHint(chip: InlayChip) {
+        if (current == null || !watching) return
+        if (chip.rest.isNotEmpty()) {
+            val shown = chip.rest.take(MAX_LISTED)
+            val text = editor.text
+            choose("Hints on this line", shown.map { InlayHints.chipText(text, it.offset, it.hint) }) { showHint(shown[it]) }
+            return
+        }
+        showHint(chip.placed)
+    }
+
+    private fun showHint(placed: PlacedHint) {
+        val cur = current ?: return
+        val token = ++popupToken
+        val hint = placed.hint
+        presentHint(placed, hint)
+        val owner = hint.owner
+        val caps = stateOf(cur).capabilities
+        // Some servers send the explanation and the place a hint leads to only when asked again for the one tapped.
+        if (owner != null && caps?.inlayHintResolve == true && hint.tooltip == null && hint.place == null && hint.raw != null) {
+            ask(cur, LspServerSettings.Feature.INLAY_HINTS, { it.inlayHintResolve }, { _ -> owner.resolveInlayHint(hint) }, { resolved, _ ->
+                if (token == popupToken && resolved != null && resolved !== hint) presentHint(placed, resolved)
+            }, firstOnly = true)
+        }
+    }
+
+    private fun presentHint(placed: PlacedHint, hint: InlayHint) {
+        val p = AppTheme.palette(context)
+        val words = SpannableStringBuilder(hint.label.trim())
+        words.setSpan(TypefaceSpan("monospace"), 0, words.length, Spannable.SPAN_EXCLUSIVE_EXCLUSIVE)
+        val extra = hint.tooltip?.let { LspPopup.styled(Markdown.parse(it), editor) }
+        val actions = ArrayList<LspPopup.Action>()
+        hint.place?.let { place ->
+            actions.add(LspPopup.Action(if (hint.kind == InlayHints.TYPE) "Go to type" else "Go to", primary = true) {
+                popup.dismiss()
+                openPlace(place)
+            })
+        }
+        if (hint.edits.isNotEmpty() && !host.readOnly()) actions.add(LspPopup.Action("Write into text") { insertHint(hint) })
+        actions.add(LspPopup.Action("Copy") { copy(hint.label.trim()) })
+        // The tap put the cursor at the end of the line, so the popup counts that whole line as where it belongs.
+        val text = editor.text
+        popup.show(
+            placed.offset, InlayHints.lineStart(text, placed.offset), InlayHints.lineEnd(text, placed.offset),
+            listOf(LspPopup.Card(p.accent, InlayHints.heading(hint), words, extra)), actions,
+        )
+    }
+
+    /** Makes the changes that write [hint] into the text (`: string` after a name), when the text is as the server saw it. */
+    private fun insertHint(hint: InlayHint) {
+        val cur = current ?: return
+        popup.dismiss()
+        if (!inlay.current()) {
+            toast("The text changed. Try again in a moment.")
+            return
+        }
+        applyChanges(cur, editor.text.toString(), mapOf(cur.uri to hint.edits))
+        toast("Written into the text")
+    }
+
     override fun hovered(offset: Int) {
         hoverTask?.let { handler.removeCallbacks(it) }
         if (current == null || !watching || offset < 0 || ui.tap == LspUiSettings.Tap.OFF) return
@@ -572,6 +644,7 @@ internal class LspEditor(
         if (popup.showing && popup.age() < SETTLE_MS) handler.post { popup.reposition() } else popup.dismiss()
         signaturePopup.dismiss()
         semantic.scrolled()
+        inlay.scrolled()
     }
 
     override fun cursorMoved() {
@@ -811,6 +884,13 @@ internal class LspEditor(
             items.add("Fix all problems" to { sourceAction("source.fixAll", "Nothing to fix") })
         }
         if (caps.rangeFormatting && !host.readOnly() && editor.selectionStart != editor.selectionEnd) items.add("Format selection" to { formatSelection() })
+        if (caps.inlayHint) {
+            items.add((if (ui.inlayHints) "Hide inlay hints" else "Show inlay hints") to {
+                ui.inlayHints = !ui.inlayHints
+                inlay.settingsChanged()
+                toast(if (ui.inlayHints) "Inlay hints on" else "Inlay hints off (Settings > Language servers > Editing)")
+            })
+        }
         if (editor.problemMarks.isNotEmpty()) items.add("Previous problem" to { gotoProblem(backwards = true) })
         items.add("Restart language server" to {
             val cur = current

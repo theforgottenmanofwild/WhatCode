@@ -43,7 +43,9 @@ class LspBehaviourTest {
     fun theFormattingServersAreAskedToFormat() {
         assertEquals(mapOf("provideFormatter" to true), ServerQuirks.initOptions("css", null))
         assertEquals(mapOf("provideFormatter" to false, "x" to 1), ServerQuirks.initOptions("json", mapOf("provideFormatter" to false, "x" to 1)))
-        assertNull(ServerQuirks.initOptions("gopls", null))
+        // A server with nothing to be told gets exactly what the person typed, which may be nothing.
+        assertNull(ServerQuirks.initOptions("pyright", null))
+        assertEquals(mapOf("a" to 1), ServerQuirks.initOptions("pyright", mapOf("a" to 1)))
         assertEquals(emptyMap<String, Any?>(), ServerQuirks.configuration("css", "/p"))
         assertEquals("on", (ServerQuirks.configuration("eslint", "/p") as Map<*, *>)["validate"])
     }

@@ -45,6 +45,9 @@ class LspClient(private val connection: LspConnection) : Closeable {
         val semanticRange: Boolean = false,
         /** What the numbers in the server's semantic tokens stand for; only a single server's answer can be read with it. */
         val semanticLegend: SemanticLegend? = null,
+        /** The server can say what to write beside the code (types, parameter names), and fill in a hint's explanation when asked for the one tapped. */
+        val inlayHint: Boolean = false,
+        val inlayHintResolve: Boolean = false,
     ) {
         /** True when the server can colour names by what they are, in any of the three ways. */
         val semanticTokens: Boolean get() = semanticFull || semanticRange
@@ -209,12 +212,18 @@ class LspClient(private val connection: LspConnection) : Closeable {
                         "multilineTokenSupport" to false,
                         "augmentsSyntaxTokens" to true,
                     ),
+                    // The label may come in parts, which is how a parameter name leads to where it is declared.
+                    "inlayHint" to mapOf(
+                        "dynamicRegistration" to false,
+                        "resolveSupport" to mapOf("properties" to listOf("tooltip", "textEdits", "label.tooltip", "label.location", "label.command")),
+                    ),
                 ),
                 "workspace" to mapOf(
                     "configuration" to true, "workspaceFolders" to false, "applyEdit" to true,
                     "workspaceEdit" to mapOf("documentChanges" to true),
                     "executeCommand" to mapOf("dynamicRegistration" to false),
                     "semanticTokens" to mapOf("refreshSupport" to true),
+                    "inlayHint" to mapOf("refreshSupport" to true),
                 ),
                 "window" to mapOf("workDoneProgress" to true),
             ),
@@ -257,6 +266,8 @@ class LspClient(private val connection: LspConnection) : Closeable {
                     (tokensLegend?.get("tokenModifiers") as? List<*>)?.filterIsInstance<String>().orEmpty(),
                 )
             },
+            inlayHint = has("inlayHintProvider"),
+            inlayHintResolve = (caps["inlayHintProvider"] as? Map<String, Any?>)?.get("resolveProvider") == true,
         )
         connection.notify("initialized", emptyMap<String, Any?>())
         return capabilities
@@ -378,6 +389,27 @@ class LspClient(private val connection: LspConnection) : Closeable {
         if (!caps.semanticRange) return null
         val params = mapOf("textDocument" to mapOf("uri" to uri), "range" to range(startLine, startChar, endLine, endChar))
         return Lsp.semanticData(connection.request("textDocument/semanticTokens/range", params, 30_000))?.let { SemanticResult(it.data, legend) }
+    }
+
+    /**
+     * The hints (types, parameter names) the server has for the stretch from ([startLine], [startChar]) to ([endLine],
+     * [endChar]) of [uri]. Empty when the server cannot give hints or has none; a server that refuses or is too slow throws.
+     */
+    fun inlayHints(uri: String, startLine: Int, startChar: Int, endLine: Int, endChar: Int): List<InlayHint> {
+        if (!capabilities.inlayHint) return emptyList()
+        val params = mapOf("textDocument" to mapOf("uri" to uri), "range" to range(startLine, startChar, endLine, endChar))
+        val hints = Lsp.inlayHints(connection.request("textDocument/inlayHint", params, 15_000))
+        for (h in hints) h.owner = this
+        return hints
+    }
+
+    /** Asks the server to fill in the explanation, the place it leads to and the changes of [hint], when it can; otherwise [hint] itself. */
+    fun resolveInlayHint(hint: InlayHint): InlayHint {
+        val raw = hint.raw
+        if (raw == null || !capabilities.inlayHintResolve) return hint
+        val resolved = Lsp.inlayHints(listOf(connection.request("inlayHint/resolve", raw, 5_000))).firstOrNull() ?: return hint
+        resolved.owner = this
+        return resolved
     }
 
     /** Asks for the problems of [uri], for a server that does not send them by itself; null when nothing changed. */

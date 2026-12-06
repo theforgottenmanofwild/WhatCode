@@ -217,6 +217,21 @@ class LspActivity : SettingsPage("Language servers") {
             show = { "${it / 1000}k characters" }, enabled = look.semanticColors,
             note = "Longer files get no semantic colors. A file longer than 60k is asked about a screenful at a time.",
         ) { look.semanticMax = it }
+        flagRow(
+            "Inlay hints", look.inlayHints,
+            "Types and parameter names the server knows, written faintly at the end of the line. Tap one to read it in full.",
+        ) { look.inlayHints = it }
+        pickRow("Which hints", LspUiSettings.InlayKinds.values(), look.inlayKinds) { look.inlayKinds = it }
+        flagRow(
+            "Hide hints on the line you type on", look.inlayHideTyping,
+            "They come back when the cursor moves to another line.", enabled = look.inlayHints,
+        ) { look.inlayHideTyping = it }
+        numberRow(
+            "Biggest file for hints", look.inlayMax, LspUiSettings.INLAY_MAX_PRESETS,
+            LspUiSettings.INLAY_MAX_RANGE.first, LspUiSettings.INLAY_MAX_RANGE.last,
+            show = { "${it / 1000}k characters" }, enabled = look.inlayHints,
+            note = "Longer files get no hints. A file longer than 30k is asked about a screenful at a time.",
+        ) { look.inlayMax = it }
     }
 
     private fun runningChoices() {
