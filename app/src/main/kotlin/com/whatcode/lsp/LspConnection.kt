@@ -19,8 +19,8 @@ class LspException(message: String, val code: Int = 0) : IOException(message)
 /**
  * One connection to a language server over a pair of streams (a plain TCP socket, or the pipes of a server the app
  * started itself): messages go out framed, a thread reads what comes back, an answer wakes the request that waits for
- * it, and everything else (notifications) goes to [onNotification]. The server's own requests (such as asking for
- * configuration) get an empty answer, so a server that waits for one does not hang.
+ * it, and everything else (notifications) goes to [onNotification]. The server's own requests get an answer (a question
+ * about configuration is answered by [onConfiguration]), so a server that waits for one does not hang.
  * No Android here (unit tested with a socket and with pipes on the computer).
  */
 class LspConnection private constructor(
@@ -43,6 +43,15 @@ class LspConnection private constructor(
 
     /** Called on the reading thread for each notification: its method and its parameters. */
     @Volatile var onNotification: (String, Any?) -> Unit = { _, _ -> }
+
+    /**
+     * Called on the reading thread for each request of the server (other than the question about configuration): its
+     * method and parameters. What it returns is the answer; null is an empty one.
+     */
+    @Volatile var onRequest: (String, Any?) -> Any? = { _, _ -> null }
+
+    /** The answer to one item of `workspace/configuration`, by its section. An empty object means the server's defaults. */
+    @Volatile var onConfiguration: (String?) -> Any? = { emptyMap<String, Any?>() }
 
     /** Called once, on the reading thread, when the connection has ended. [reason] is null when it was closed on purpose. */
     @Volatile var onClosed: (String?) -> Unit = {}
@@ -102,13 +111,23 @@ class LspConnection private constructor(
         }
     }
 
-    /** A request from the server: the answer is empty, or a list of empty answers for a configuration question. */
+    /** A request from the server: a configuration question is answered item by item, anything else by [onRequest]. */
     private fun answerServer(id: Any, method: String, params: Any?) {
         val result: Any? = if (method == "workspace/configuration") {
             val items = (params as? Map<*, *>)?.get("items") as? List<*>
-            List(items?.size ?: 0) { null }
+            items.orEmpty().map { item ->
+                try {
+                    onConfiguration((item as? Map<*, *>)?.get("section") as? String)
+                } catch (_: Exception) {
+                    null
+                }
+            }
         } else {
-            null
+            try {
+                onRequest(method, params)
+            } catch (_: Exception) {
+                null
+            }
         }
         try {
             send(mapOf("jsonrpc" to "2.0", "id" to id, "result" to result))

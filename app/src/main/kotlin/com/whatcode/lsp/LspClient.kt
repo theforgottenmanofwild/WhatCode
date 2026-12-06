@@ -1,11 +1,13 @@
 package com.whatcode.lsp
 
 import java.io.Closeable
+import java.util.concurrent.ConcurrentHashMap
 
 /**
  * The part of the protocol the editor uses, on one [LspConnection]: the handshake, telling the server which files are
- * open and what is in them (always the whole text, which every server accepts), and the five questions the editor
- * asks (suggestions, information, definition, formatting and renaming). No Android here (unit tested).
+ * open and what is in them (always the whole text, which every server accepts), and the questions the editor asks
+ * (suggestions, information, signatures, definitions, references, fixes, outline, formatting and renaming). No
+ * Android here (unit tested).
  *
  * A server at an address may be on another machine, so no folder of this phone is offered to it as the project: files
  * are opened by name and text alone. A server the app starts itself is told its project folder in [initialize].
@@ -21,6 +23,22 @@ class LspClient(private val connection: LspConnection) : Closeable {
         val rename: Boolean,
         val triggers: Set<Char>,
         val serverName: String?,
+        val codeAction: Boolean = false,
+        /** The server fills in the changes of a code action when it is asked again for the one chosen. */
+        val codeActionResolve: Boolean = false,
+        val signatureHelp: Boolean = false,
+        val signatureTriggers: Set<Char> = emptySet(),
+        val signatureRetriggers: Set<Char> = emptySet(),
+        val references: Boolean = false,
+        val typeDefinition: Boolean = false,
+        val implementation: Boolean = false,
+        val documentSymbol: Boolean = false,
+        val rangeFormatting: Boolean = false,
+        val commands: Set<String> = emptySet(),
+        /** The server fills in a suggestion's extra changes (an import line) when it is asked again for the one chosen. */
+        val completionResolve: Boolean = false,
+        /** The server can say where else in the file the name at a place is used. */
+        val documentHighlight: Boolean = false,
     )
 
     var capabilities: Capabilities = Capabilities(false, false, false, false, false, emptySet(), null)
@@ -30,13 +48,73 @@ class LspClient(private val connection: LspConnection) : Closeable {
 
     @Volatile var onDiagnostics: (String, List<Diagnostic>) -> Unit = { _, _ -> }
 
+    /** Called (on the reading thread) when the server's long jobs, such as indexing, begin, move on or end. */
+    @Volatile var onProgress: () -> Unit = {}
+
+    /**
+     * Called (on the reading thread) when the server asks for changes to files, as a fix may do while it runs. Returns
+     * whether they were made. A client with no answer for it refuses.
+     */
+    @Volatile var onApplyEdit: (Map<String, List<RangeEdit>>) -> Boolean = { false }
+
+    private class Job(var title: String, var message: String?, var percentage: Int?, val order: Long)
+
+    private val jobs = ConcurrentHashMap<String, Job>()
+    private var jobCounter = 0L
+
     init {
         connection.onNotification = { method, params ->
-            if (method == "textDocument/publishDiagnostics") Lsp.diagnostics(params)?.let { (uri, list) -> onDiagnostics(uri, list) }
+            when (method) {
+                "textDocument/publishDiagnostics" -> Lsp.diagnostics(params)?.let { (uri, list) -> onDiagnostics(uri, list) }
+                "\$/progress" -> progress(params)
+            }
         }
+        connection.onRequest = { method, params -> serverAsks(method, params) }
     }
 
     val alive: Boolean get() = connection.alive
+
+    // ------------------------------------------------------------------ what the server asks of us
+
+    @Suppress("UNCHECKED_CAST")
+    private fun serverAsks(method: String, params: Any?): Any? = when (method) {
+        "workspace/applyEdit" -> {
+            val edit = (params as? Map<String, Any?>)?.get("edit")
+            val changes = Lsp.workspaceEdit(edit)
+            val applied = changes.isNotEmpty() && onApplyEdit(changes)
+            mapOf("applied" to applied)
+        }
+        else -> null
+    }
+
+    @Suppress("UNCHECKED_CAST")
+    private fun progress(params: Any?) {
+        val p = params as? Map<String, Any?> ?: return
+        val token = p["token"]?.toString() ?: return
+        val value = p["value"] as? Map<String, Any?> ?: return
+        when (value["kind"]) {
+            "begin" -> synchronized(this) {
+                jobs[token] = Job(value["title"] as? String ?: "", value["message"] as? String, (value["percentage"] as? Number)?.toInt(), ++jobCounter)
+            }
+            "report" -> jobs[token]?.let {
+                (value["message"] as? String)?.let { m -> it.message = m }
+                (value["percentage"] as? Number)?.let { n -> it.percentage = n.toInt() }
+            }
+            "end" -> jobs.remove(token)
+            else -> return
+        }
+        onProgress()
+    }
+
+    /** What the server is busy with, such as `Indexing 40%`, or null when it is idle. The most recent job is the one told. */
+    fun progressText(): String? {
+        val job = jobs.values.maxByOrNull { it.order } ?: return null
+        val words = listOfNotNull(job.title.takeIf { it.isNotBlank() }, job.message?.takeIf { it.isNotBlank() }).joinToString(": ")
+        val percent = job.percentage?.let { "$it%" }
+        return listOfNotNull(words.takeIf { it.isNotEmpty() } ?: "Working", percent).joinToString(" ").take(60)
+    }
+
+    // ------------------------------------------------------------------ the handshake
 
     @Suppress("UNCHECKED_CAST")
     fun initialize(timeoutMs: Long = 15_000, rootUri: String? = null, options: Any? = null): Capabilities {
@@ -50,31 +128,79 @@ class LspClient(private val connection: LspConnection) : Closeable {
                 "general" to mapOf("positionEncodings" to listOf("utf-16")),
                 "textDocument" to mapOf(
                     "synchronization" to mapOf("didSave" to true, "dynamicRegistration" to false),
-                    "publishDiagnostics" to mapOf("relatedInformation" to false),
-                    "completion" to mapOf(
-                        "completionItem" to mapOf("snippetSupport" to false, "documentationFormat" to listOf("plaintext")),
+                    "publishDiagnostics" to mapOf(
+                        "relatedInformation" to true, "tagSupport" to mapOf("valueSet" to listOf(1, 2)),
+                        "codeDescriptionSupport" to true, "dataSupport" to true,
                     ),
-                    "hover" to mapOf("contentFormat" to listOf("plaintext", "markdown")),
+                    "completion" to mapOf(
+                        "completionItem" to mapOf(
+                            // The CSS, HTML and JSON servers offer no suggestions at all to a client without snippets.
+                            "snippetSupport" to true, "documentationFormat" to listOf("markdown", "plaintext"),
+                            "deprecatedSupport" to true, "tagSupport" to mapOf("valueSet" to listOf(1)), "labelDetailsSupport" to true,
+                        ),
+                    ),
+                    "hover" to mapOf("contentFormat" to listOf("markdown", "plaintext")),
+                    "signatureHelp" to mapOf(
+                        "signatureInformation" to mapOf(
+                            "documentationFormat" to listOf("markdown", "plaintext"),
+                            "parameterInformation" to mapOf("labelOffsetSupport" to true),
+                            "activeParameterSupport" to true,
+                        ),
+                        "contextSupport" to true,
+                    ),
                     "definition" to mapOf("linkSupport" to true),
+                    "typeDefinition" to mapOf("linkSupport" to true),
+                    "implementation" to mapOf("linkSupport" to true),
+                    "references" to emptyMap<String, Any?>(),
+                    "documentSymbol" to mapOf("hierarchicalDocumentSymbolSupport" to true),
+                    "documentHighlight" to emptyMap<String, Any?>(),
+                    "codeAction" to mapOf(
+                        "isPreferredSupport" to true, "disabledSupport" to true, "dataSupport" to true,
+                        "resolveSupport" to mapOf("properties" to listOf("edit")),
+                        "codeActionLiteralSupport" to mapOf(
+                            "codeActionKind" to mapOf(
+                                "valueSet" to listOf("quickfix", "refactor", "refactor.extract", "refactor.inline", "refactor.rewrite", "source", "source.organizeImports", "source.fixAll"),
+                            ),
+                        ),
+                    ),
                     "formatting" to mapOf("dynamicRegistration" to false),
+                    "rangeFormatting" to mapOf("dynamicRegistration" to false),
                     "rename" to mapOf("prepareSupport" to false),
                 ),
-                "workspace" to mapOf("configuration" to true, "workspaceFolders" to false),
+                "workspace" to mapOf(
+                    "configuration" to true, "workspaceFolders" to false, "applyEdit" to true,
+                    "workspaceEdit" to mapOf("documentChanges" to true),
+                    "executeCommand" to mapOf("dynamicRegistration" to false),
+                ),
+                "window" to mapOf("workDoneProgress" to true),
             ),
         )
         val result = connection.request("initialize", params, timeoutMs) as? Map<String, Any?>
         val caps = result?.get("capabilities") as? Map<String, Any?> ?: emptyMap()
         fun has(key: String): Boolean = caps[key].let { it != null && it != false }
-        val triggers = ((caps["completionProvider"] as? Map<String, Any?>)?.get("triggerCharacters") as? List<*>)
-            ?.mapNotNull { (it as? String)?.singleOrNull() }?.toSet() ?: emptySet()
+        fun chars(of: Any?): Set<Char> = (of as? List<*>)?.mapNotNull { (it as? String)?.singleOrNull() }?.toSet() ?: emptySet()
+        val signature = caps["signatureHelpProvider"] as? Map<String, Any?>
         capabilities = Capabilities(
             completion = has("completionProvider"),
             hover = has("hoverProvider"),
             definition = has("definitionProvider"),
             formatting = has("documentFormattingProvider"),
             rename = has("renameProvider"),
-            triggers = triggers,
+            triggers = chars((caps["completionProvider"] as? Map<String, Any?>)?.get("triggerCharacters")),
             serverName = (result?.get("serverInfo") as? Map<String, Any?>)?.get("name") as? String,
+            codeAction = has("codeActionProvider"),
+            codeActionResolve = (caps["codeActionProvider"] as? Map<String, Any?>)?.get("resolveProvider") == true,
+            signatureHelp = has("signatureHelpProvider"),
+            signatureTriggers = chars(signature?.get("triggerCharacters")),
+            signatureRetriggers = chars(signature?.get("retriggerCharacters")),
+            references = has("referencesProvider"),
+            typeDefinition = has("typeDefinitionProvider"),
+            implementation = has("implementationProvider"),
+            documentSymbol = has("documentSymbolProvider"),
+            rangeFormatting = has("documentRangeFormattingProvider"),
+            commands = ((caps["executeCommandProvider"] as? Map<String, Any?>)?.get("commands") as? List<*>)?.filterIsInstance<String>()?.toSet() ?: emptySet(),
+            completionResolve = (caps["completionProvider"] as? Map<String, Any?>)?.get("resolveProvider") == true,
+            documentHighlight = has("documentHighlightProvider"),
         )
         connection.notify("initialized", emptyMap<String, Any?>())
         return capabilities
@@ -112,21 +238,135 @@ class LspClient(private val connection: LspConnection) : Closeable {
     private fun at(uri: String, line: Int, character: Int) =
         mapOf("textDocument" to mapOf("uri" to uri), "position" to mapOf("line" to line, "character" to character))
 
+    private fun range(startLine: Int, startChar: Int, endLine: Int, endChar: Int) = mapOf(
+        "start" to mapOf("line" to startLine, "character" to startChar),
+        "end" to mapOf("line" to endLine, "character" to endChar),
+    )
+
     fun completion(uri: String, line: Int, character: Int, triggerCharacter: Char? = null): List<CompletionEntry> {
         val params = at(uri, line, character).toMutableMap<String, Any?>()
         params["context"] = if (triggerCharacter != null) mapOf("triggerKind" to 2, "triggerCharacter" to triggerCharacter.toString()) else mapOf("triggerKind" to 1)
-        return Lsp.completions(connection.request("textDocument/completion", params))
+        val entries = Lsp.completions(connection.request("textDocument/completion", params))
+        for (e in entries) e.owner = this
+        return entries
     }
 
+    /**
+     * The changes elsewhere in the file that [entry] asks for, such as the line of an import. Some servers send them
+     * with the suggestion, others only when they are asked again for the one chosen.
+     */
+    fun completionExtras(entry: CompletionEntry): List<RangeEdit> {
+        if (entry.additional.isNotEmpty()) return entry.additional
+        val raw = entry.raw ?: return emptyList()
+        if (!capabilities.completionResolve) return emptyList()
+        val answer = connection.request("completionItem/resolve", raw, 5_000)
+        return Lsp.completions(listOf(answer)).firstOrNull()?.additional.orEmpty()
+    }
+
+    /** The words about the name at the place, as plain text with the code blocks taken out of the Markdown. */
     fun hover(uri: String, line: Int, character: Int): String? = Lsp.hover(connection.request("textDocument/hover", at(uri, line, character)))
+
+    /** The words about the name at the place as the server wrote them, in Markdown. */
+    fun hoverMarkdown(uri: String, line: Int, character: Int): String? = Lsp.hoverMarkdown(connection.request("textDocument/hover", at(uri, line, character)))
+
+    /** The ways to call the function the cursor is in, or null when it is in no call. */
+    fun signatureHelp(uri: String, line: Int, character: Int, triggerCharacter: Char? = null, retrigger: Boolean = false): SignatureHelp? {
+        val params = at(uri, line, character).toMutableMap<String, Any?>()
+        val context = mutableMapOf<String, Any?>(
+            "triggerKind" to if (triggerCharacter != null) 2 else 1,
+            "isRetrigger" to retrigger,
+        )
+        if (triggerCharacter != null) context["triggerCharacter"] = triggerCharacter.toString()
+        params["context"] = context
+        return Lsp.signatureHelp(connection.request("textDocument/signatureHelp", params))
+    }
+
+    /** The places in the file where the name at the place is used. */
+    fun documentHighlights(uri: String, line: Int, character: Int): List<TextSpan> =
+        Lsp.highlights(connection.request("textDocument/documentHighlight", at(uri, line, character), 5_000))
+
+    /** Asks for the problems of [uri], for a server that does not send them by itself; null when nothing changed. */
+    fun pullDiagnostics(uri: String): List<Diagnostic>? =
+        Lsp.diagnosticReport(uri, connection.request("textDocument/diagnostic", mapOf("textDocument" to mapOf("uri" to uri)), 30_000))
 
     fun definition(uri: String, line: Int, character: Int): List<Location> =
         Lsp.locations(connection.request("textDocument/definition", at(uri, line, character)))
+
+    fun typeDefinition(uri: String, line: Int, character: Int): List<Location> =
+        Lsp.locations(connection.request("textDocument/typeDefinition", at(uri, line, character)))
+
+    fun implementation(uri: String, line: Int, character: Int): List<Location> =
+        Lsp.locations(connection.request("textDocument/implementation", at(uri, line, character)))
+
+    fun references(uri: String, line: Int, character: Int, includeDeclaration: Boolean = true): List<Location> {
+        val params = at(uri, line, character).toMutableMap<String, Any?>()
+        params["context"] = mapOf("includeDeclaration" to includeDeclaration)
+        return Lsp.locations(connection.request("textDocument/references", params, 30_000))
+    }
+
+    fun documentSymbols(uri: String): List<DocSymbol> =
+        Lsp.documentSymbols(connection.request("textDocument/documentSymbol", mapOf("textDocument" to mapOf("uri" to uri)), 15_000), uri)
+
+    /**
+     * What the server offers to do about the stretch from ([startLine], [startChar]) to ([endLine], [endChar]). The
+     * [problems] there are handed over as the server sent them. [only] limits the kinds, such as `quickfix`.
+     */
+    fun codeActions(
+        uri: String, startLine: Int, startChar: Int, endLine: Int, endChar: Int,
+        problems: List<Diagnostic>, only: List<String>? = null,
+    ): List<CodeAction> {
+        val context = mutableMapOf<String, Any?>("diagnostics" to problems.map { sent(it) }, "triggerKind" to 1)
+        if (only != null) context["only"] = only
+        val params = mapOf(
+            "textDocument" to mapOf("uri" to uri),
+            "range" to range(startLine, startChar, endLine, endChar),
+            "context" to context,
+        )
+        val actions = Lsp.codeActions(connection.request("textDocument/codeAction", params, 15_000))
+        for (a in actions) a.owner = this
+        return actions
+    }
+
+    /** A problem as it goes back to the server: the object it sent, or one made from what is known of it. */
+    private fun sent(d: Diagnostic): Map<String, Any?> = d.raw ?: buildMap {
+        put("range", range(d.startLine, d.startChar, d.endLine, d.endChar))
+        put("severity", d.severity)
+        put("message", d.message)
+        d.source?.let { put("source", it) }
+        d.code?.let { put("code", it) }
+    }
+
+    /** Asks the server to fill in the changes of [action], when it has none and the server can; otherwise [action] itself. */
+    fun resolveAction(action: CodeAction): CodeAction {
+        val raw = action.raw
+        if (action.edit != null || action.command != null || raw == null || !capabilities.codeActionResolve) return action
+        val resolved = Lsp.codeActions(listOf(connection.request("codeAction/resolve", raw, 15_000))).firstOrNull() ?: return action
+        resolved.owner = this
+        return resolved
+    }
+
+    /** Runs a server command (the server may ask for changes to files while it does, see [onApplyEdit]). */
+    fun executeCommand(command: LspCommand) {
+        connection.request("workspace/executeCommand", mapOf("command" to command.command, "arguments" to command.arguments), 30_000)
+    }
 
     fun formatting(uri: String, tabSize: Int, insertSpaces: Boolean): List<RangeEdit> = Lsp.edits(
         connection.request(
             "textDocument/formatting",
             mapOf("textDocument" to mapOf("uri" to uri), "options" to mapOf("tabSize" to tabSize, "insertSpaces" to insertSpaces)),
+            30_000,
+        ),
+    )
+
+    fun rangeFormatting(
+        uri: String, startLine: Int, startChar: Int, endLine: Int, endChar: Int, tabSize: Int, insertSpaces: Boolean,
+    ): List<RangeEdit> = Lsp.edits(
+        connection.request(
+            "textDocument/rangeFormatting",
+            mapOf(
+                "textDocument" to mapOf("uri" to uri), "range" to range(startLine, startChar, endLine, endChar),
+                "options" to mapOf("tabSize" to tabSize, "insertSpaces" to insertSpaces),
+            ),
             30_000,
         ),
     )

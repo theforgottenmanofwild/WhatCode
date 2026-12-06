@@ -20,11 +20,17 @@ class ManagedServers(
 ) {
     @Volatile var listener: LspManager.Listener? = null
 
+    /** Makes the changes a server asks for (a fix that edits files while it runs); returns whether they were made. Called on a reading thread. */
+    @Volatile var applyEdit: (Map<String, List<RangeEdit>>) -> Boolean = { false }
+
     private class Doc(val language: String, val path: String, var text: String)
 
     private class Running(val key: LspScheduler.Key, val client: LspClient) {
         val opened = HashSet<String>()
     }
+
+    /** For each server and file, how many times its problems were asked for, so only the latest answer is used. */
+    private val pulls = java.util.concurrent.ConcurrentHashMap<String, Int>()
 
     // Never held while the scheduler is called: the scheduler calls back into this class while it holds its own lock.
     private val lock = Any()
@@ -44,9 +50,13 @@ class ManagedServers(
         limits = { settings().limits() },
         startTimeoutMs = { settings().startTimeoutSeconds(it) * 1000L },
         now = now,
+        loose = { settings().looseFiles },
     ).also { it.onChange = { tellState() } }
 
     private fun def(id: String) = defs().firstOrNull { it.id == id }
+
+    /** Whether the server's program was installed by the app. */
+    fun isInstalled(id: String): Boolean = installed(id)
 
     private fun usable(id: String): Boolean {
         val d = def(id) ?: return false
@@ -72,7 +82,10 @@ class ManagedServers(
                 different = true
             }
         }
-        if (different) sendToOpened(uri) { it.change(uri, text) }
+        if (different) {
+            sendToOpened(uri) { it.change(uri, text) }
+            pullFor(uri)
+        }
         val keys = scheduler.fileShown(uri, path, language)
         synchronized(lock) { for (k in keys) running[k]?.let { openOn(it, uri) } }
     }
@@ -80,11 +93,13 @@ class ManagedServers(
     fun changed(uri: String, text: String) {
         synchronized(lock) { (docs[uri] ?: return).text = text }
         sendToOpened(uri) { it.change(uri, text) }
+        pullFor(uri)
     }
 
     fun saved(uri: String, text: String) {
         synchronized(lock) { (docs[uri] ?: return).text = text }
         sendToOpened(uri) { it.save(uri, text) }
+        pullFor(uri)
     }
 
     fun fileClosed(uri: String) {
@@ -149,6 +164,26 @@ class ManagedServers(
         if (!r.opened.add(uri)) return
         val text = d.text
         send { r.client.open(uri, LspSettings.languageId(d.language), text) }
+        pull(r, uri)
+    }
+
+    private fun pullFor(uri: String) {
+        synchronized(lock) { for (r in running.values) if (uri in r.opened) pull(r, uri) }
+    }
+
+    /** Asks a server that says nothing by itself for the problems of [uri], after what was sent to it before. */
+    private fun pull(r: Running, uri: String) {
+        val id = r.key.serverId
+        if (!ServerQuirks.pullsDiagnostics(id)) return
+        val ticket = "$id $uri"
+        val mine = pulls.merge(ticket, 1) { a, b -> a + b } ?: 1
+        send {
+            if (worker.isShutdown) return@send
+            worker.execute {
+                val list = runCatching { r.client.pullDiagnostics(uri) }.getOrNull() ?: return@execute
+                if (pulls[ticket] == mine) found(id, uri, list)
+            }
+        }
     }
 
     // ------------------------------------------------------------------ one server
@@ -181,6 +216,9 @@ class ManagedServers(
                 }
                 val client = LspClient(connection)
                 client.onDiagnostics = { uri, list -> if (!session.stopped) found(key.serverId, uri, list) }
+                client.onProgress = { if (!session.stopped) tellState() }
+                client.onApplyEdit = { changes -> applyEdit(changes) }
+                connection.onConfiguration = { ServerQuirks.configuration(key.serverId, key.root) }
                 connection.onClosed = { why ->
                     if (!session.stopped) {
                         drop(session)
@@ -188,7 +226,10 @@ class ManagedServers(
                     }
                 }
                 val options = settings().initOptions(key.serverId).takeIf { it.isNotEmpty() }?.let { Json.parse(it) }
-                client.initialize(settings().startTimeoutSeconds(key.serverId) * 1000L, Lsp.fileUri(key.root), options)
+                client.initialize(
+                    settings().startTimeoutSeconds(key.serverId) * 1000L, Lsp.fileUri(key.root),
+                    ServerQuirks.initOptions(key.serverId, options),
+                )
                 session.client = client
                 synchronized(lock) {
                     if (session.stopped) return@execute
@@ -267,6 +308,20 @@ class ManagedServers(
                 triggers = clients.filter { settings().feature(it.first, LspServerSettings.Feature.COMPLETION) }
                     .flatMap { it.second.capabilities.triggers }.toSet(),
                 serverName = null,
+                codeAction = any(LspServerSettings.Feature.CODE_ACTIONS) { it.codeAction },
+                codeActionResolve = any(LspServerSettings.Feature.CODE_ACTIONS) { it.codeActionResolve },
+                signatureHelp = any(LspServerSettings.Feature.SIGNATURE) { it.signatureHelp },
+                signatureTriggers = clients.filter { settings().feature(it.first, LspServerSettings.Feature.SIGNATURE) }
+                    .flatMap { it.second.capabilities.signatureTriggers }.toSet(),
+                signatureRetriggers = clients.filter { settings().feature(it.first, LspServerSettings.Feature.SIGNATURE) }
+                    .flatMap { it.second.capabilities.signatureRetriggers }.toSet(),
+                references = any(LspServerSettings.Feature.NAVIGATION) { it.references },
+                typeDefinition = any(LspServerSettings.Feature.NAVIGATION) { it.typeDefinition },
+                implementation = any(LspServerSettings.Feature.NAVIGATION) { it.implementation },
+                documentSymbol = any(LspServerSettings.Feature.NAVIGATION) { it.documentSymbol },
+                rangeFormatting = any(LspServerSettings.Feature.FORMATTING) { it.rangeFormatting },
+                commands = clients.flatMap { it.second.capabilities.commands }.toSet(),
+                documentHighlight = any(LspServerSettings.Feature.NAVIGATION) { it.documentHighlight },
             )
             val names = all.filter { s -> clients.any { it.first == s.key.serverId } }.joinToString { it.name }
             return LspManager.State(LspManager.Phase.READY, null, names, caps)
@@ -276,6 +331,9 @@ class ManagedServers(
         val failed = all.firstOrNull { it.phase == LspScheduler.Phase.FAILED } ?: all.first()
         return LspManager.State(LspManager.Phase.FAILED, failed.message ?: "It is not running.", failed.name, null)
     }
+
+    /** What the running servers of [uri] are busy with (such as `Indexing 40%`), or null when they are idle. */
+    fun busy(uri: String): String? = clientsFor(uri).firstNotNullOfOrNull { it.second.progressText() }
 
     /**
      * Asks every running server of [uri] that [supports] the question and has [feature] switched on, in order of

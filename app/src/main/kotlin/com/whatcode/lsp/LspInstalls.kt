@@ -43,8 +43,9 @@ object LspInstalls {
                         ensureTerminalServer()
                         if (pending.stopped) sink.exited(null) else pending.set(jobs.start(job, script, sink))
                     } catch (e: Exception) {
-                        sink.output((e.message ?: "Could not start") + "\n")
-                        sink.exited(null)
+                        val why = e.message ?: "Could not start"
+                        sink.output(why + "\n")
+                        sink.failed(why)
                     }
                 }
                 return pending

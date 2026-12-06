@@ -127,11 +127,11 @@ class JobInstallRunner(
             }
             val rows = runCatching { client.list() }
             if (rows.isFailure) {
-                if (++failures >= MAX_FAILURES) { stop.ended = true; sink.exited(null); return }
+                if (++failures >= MAX_FAILURES) { stop.ended = true; sink.failed("Lost contact with the terminal server: " + (rows.exceptionOrNull()?.message ?: "no answer") + "."); return }
             } else {
                 failures = 0
                 val row = rows.getOrThrow().firstOrNull { it.id == id }
-                if (row == null) { stop.ended = true; sink.exited(null); return }
+                if (row == null) { stop.ended = true; sink.failed("The terminal server no longer lists this install, so it ended before it could finish."); return }
                 if (row.status != "running") {
                     // What was printed last is read before the end is told.
                     val rest = runCatching { client.log(id, offset, CHUNK) }.getOrNull()

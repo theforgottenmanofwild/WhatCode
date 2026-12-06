@@ -50,6 +50,9 @@ class LspInstaller(
 
         /** The script ended; null when it was ended by a stop or the server went away. */
         fun exited(code: Int?)
+
+        /** The script could not be started, or contact with it was lost: [message] is shown as the reason. */
+        fun failed(message: String) = exited(null)
     }
 
     interface Runner {
@@ -131,6 +134,8 @@ class LspInstaller(
             }
 
             override fun exited(code: Int?) = finish(next, code, null)
+
+            override fun failed(message: String) = finish(next, null, message)
         }
         try {
             val h = runner.start(next, script, sink)

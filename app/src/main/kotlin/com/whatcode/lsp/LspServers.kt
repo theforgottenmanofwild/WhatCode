@@ -9,10 +9,12 @@ class ServerSpec(
     val name: String,
     /** The editor's language names this server is used for. */
     val languages: Set<String>,
-    /** A server with markers starts only in a project that has one of them; with none it starts in the open folder. */
+    /** A server with markers looks for a project that has one of them; with none it starts in the open folder. */
     val rootMarkers: List<String> = emptyList(),
     /** Lower comes first when several servers answer the same question. */
     val priority: Int = 0,
+    /** The server is of use for a file in no project too, and then starts in the open folder or the file's own. */
+    val looseFiles: Boolean = false,
 )
 
 /**

@@ -56,7 +56,7 @@ object LspCatalog {
 
     val all: List<ServerDef> = listOf(
         ServerDef(
-            ServerSpec("typescript", "TypeScript language server", WEB, TS_MARKERS, priority = 0),
+            ServerSpec("typescript", "TypeScript language server", WEB, TS_MARKERS, priority = 0, looseFiles = true),
             binary = "typescript-language-server", launch = listOf("typescript-language-server", "--stdio"),
             sources = mapOf(
                 B to listOf(InstallSource(InstallKind.NPM, listOf("typescript-language-server", TYPESCRIPT_PIN))),
@@ -65,7 +65,7 @@ object LspCatalog {
             description = "JavaScript and TypeScript.",
         ),
         ServerDef(
-            ServerSpec("vtsls", "VTSLS (TypeScript)", WEB, TS_MARKERS, priority = 1),
+            ServerSpec("vtsls", "VTSLS (TypeScript)", WEB, TS_MARKERS, priority = 1, looseFiles = true),
             binary = "vtsls", launch = listOf("vtsls", "--stdio"),
             sources = mapOf(
                 B to listOf(InstallSource(InstallKind.NPM, listOf("@vtsls/language-server", TYPESCRIPT_PIN))),
@@ -75,7 +75,7 @@ object LspCatalog {
             defaultEnabled = false,
         ),
         ServerDef(
-            ServerSpec("tsgo", "TypeScript 7 (native preview)", WEB, TS_MARKERS, priority = 1),
+            ServerSpec("tsgo", "TypeScript 7 (native preview)", WEB, TS_MARKERS, priority = 1, looseFiles = true),
             binary = "tsgo", launch = listOf("tsgo", "--lsp", "--stdio"),
             sources = mapOf(
                 B to listOf(InstallSource(InstallKind.NPM, listOf("@typescript/native-preview"), verified = false, note = "Needs a native build for this device; not confirmed for Linux on ARM.")),
@@ -117,7 +117,7 @@ object LspCatalog {
             description = "Class name completion and colours for Tailwind projects.",
         ),
         ServerDef(
-            ServerSpec("gopls", "gopls", setOf("Go", "Go module"), listOf("go.mod", "go.work"), priority = 0),
+            ServerSpec("gopls", "gopls", setOf("Go", "Go module"), listOf("go.mod", "go.work"), priority = 0, looseFiles = true),
             binary = "gopls", launch = listOf("gopls"),
             sources = mapOf(
                 B to listOf(InstallSource(InstallKind.APK, listOf("gopls"))),
@@ -135,7 +135,7 @@ object LspCatalog {
             description = "Rust. Needs the Rust toolchain for most features.",
         ),
         ServerDef(
-            ServerSpec("clangd", "clangd", setOf("C", "C++"), listOf("compile_commands.json", "compile_flags.txt", ".clangd"), priority = 0),
+            ServerSpec("clangd", "clangd", setOf("C", "C++"), listOf("compile_commands.json", "compile_flags.txt", ".clangd"), priority = 0, looseFiles = true),
             binary = "clangd", launch = listOf("clangd", "--background-index=false"),
             sources = mapOf(
                 B to listOf(InstallSource(InstallKind.APK, listOf("clang-extra-tools"), verified = false, note = "Package not confirmed for ARM 64 on Alpine 3.24.")),
@@ -153,7 +153,7 @@ object LspCatalog {
             description = "Lua.",
         ),
         ServerDef(
-            ServerSpec("luau-lsp", "Luau language server", setOf("Luau"), listOf("*.project.json", ".luaurc", "default.project.json"), priority = 0),
+            ServerSpec("luau-lsp", "Luau language server", setOf("Luau"), listOf("*.project.json", ".luaurc", "default.project.json"), priority = 0, looseFiles = true),
             binary = "luau-lsp", launch = listOf("luau-lsp", "lsp"),
             sources = mapOf(
                 B to listOf(InstallSource(InstallKind.GITHUB_RELEASE, listOf("JohnnyMorganz/luau-lsp"), asset = "luau-lsp-linux-{arch}.zip", verified = false, note = "Builds for Linux on ARM 64 not confirmed.")),
@@ -162,7 +162,7 @@ object LspCatalog {
             description = "Luau (Roblox).",
         ),
         ServerDef(
-            ServerSpec("pylsp", "Python (pylsp)", setOf("Python"), listOf("pyproject.toml", "setup.py", "setup.cfg", "requirements.txt"), priority = 0),
+            ServerSpec("pylsp", "Python (pylsp)", setOf("Python"), listOf("pyproject.toml", "setup.py", "setup.cfg", "requirements.txt"), priority = 0, looseFiles = true),
             binary = "pylsp", launch = listOf("pylsp"),
             sources = mapOf(
                 B to listOf(InstallSource(InstallKind.PIP, listOf("python-lsp-server"))),
@@ -171,7 +171,7 @@ object LspCatalog {
             description = "Python.",
         ),
         ServerDef(
-            ServerSpec("ty", "ty (Python)", setOf("Python"), listOf("pyproject.toml", "ty.toml"), priority = 1),
+            ServerSpec("ty", "ty (Python)", setOf("Python"), listOf("pyproject.toml", "ty.toml"), priority = 1, looseFiles = true),
             binary = "ty", launch = listOf("ty", "server"),
             sources = mapOf(
                 B to listOf(InstallSource(InstallKind.PIP, listOf("ty"), verified = false, note = "Needs a build for Linux on ARM 64 with musl; not confirmed.")),

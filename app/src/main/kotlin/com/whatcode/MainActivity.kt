@@ -478,6 +478,7 @@ class MainActivity : Activity() {
 
     override fun onPause() {
         super.onPause()
+        lsp?.dismissPopups()
         // Leaving the app (or opening another screen of it): save now if autosave is set to. Not after the person
         // chose Discard in the "Unsaved changes" question, or the changes they threw away would be written anyway.
         if (autosave.enabled && autosave.saveOnLeave && !discardingOnExit) autosaveAll()
@@ -966,6 +967,7 @@ class MainActivity : Activity() {
         }
         colouring.configure(largeFiles.longLineLimit, largeFiles.highlightMargin)
         status.onTap = { if (largePlan.active) showLargeFileInfo() }
+        status.onServerTap = { lsp?.showStatus() }
         status.onLineEndingTap = {
             if (editorSettings.textTools) {
                 TextToolRunner.menu(
@@ -1228,6 +1230,10 @@ class MainActivity : Activity() {
             val unit = editor.indentUnitNow()
             return if (unit.startsWith("\t")) editorSettings.tabWidth to false else unit.length.coerceIn(1, 16) to true
         }
+
+        override fun statusChanged() {
+            status.server = lsp?.statusText().orEmpty()
+        }
     }
 
     /** Shows the file [uri] a language server named, with the cursor at [line] and [character] (from 0). */
@@ -1319,8 +1325,8 @@ class MainActivity : Activity() {
                 override fun run() {
                     if (isFinishing || isDestroyed) return
                     when {
-                        !modified && !writing && busy == null -> then()
-                        (writing || busy != null) && waits++ < 600 -> handler.postDelayed(this, 100)
+                        !modified && !writing && busy == null && !formattingForSave -> then()
+                        (writing || busy != null || formattingForSave) && waits++ < 600 -> handler.postDelayed(this, 100)
                         // The save failed or is waiting for an answer: Run is tapped again after that.
                     }
                 }
@@ -2838,7 +2844,27 @@ class MainActivity : Activity() {
         }.start()
     }
 
+    /** True while a save waits for the language server to format the file. */
+    private var formattingForSave = false
+
+    /** The save the person asked for, formatted first when that is chosen and the file's server can. */
     private fun save() {
+        if (formattingForSave) return
+        val server = lsp
+        if (server == null || readOnly || !server.formatsOnSave()) {
+            saveNow()
+            return
+        }
+        formattingForSave = true
+        val tab = tabs.getOrNull(activeTab)
+        server.formatThen {
+            formattingForSave = false
+            if (isFinishing || isDestroyed) return@formatThen
+            if (tabs.getOrNull(activeTab) === tab) saveNow() else toast("Not saved: another file was opened while it was formatted")
+        }
+    }
+
+    private fun saveNow() {
         val u = fileUri
         if (u == null && termuxRef != null && !readOnly) {
             tabs.getOrNull(activeTab)?.let { saveTermux(it) }

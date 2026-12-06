@@ -14,23 +14,106 @@ class Diagnostic(
     val severity: Int,
     val message: String,
     val source: String?,
+    /** The server's own name for the problem, such as `2322` or `no-unused-vars`. */
+    val code: String? = null,
+    /** Other places the problem points at, such as where a name was first declared. */
+    val related: List<RelatedInfo> = emptyList(),
+    /** 1 means the code is not used (it can be shown faded), 2 means it is deprecated. */
+    val tags: Set<Int> = emptySet(),
+    /** A page that explains the problem, when the server gives one. */
+    val docUrl: String? = null,
+    /** What the server sent, as it sent it: a request for fixes has to hand it back unchanged. */
+    val raw: Map<String, Any?>? = null,
 ) {
     companion object {
         const val ERROR = 1
         const val WARNING = 2
         const val INFO = 3
         const val HINT = 4
+        const val UNNECESSARY = 1
+        const val DEPRECATED = 2
     }
 }
 
-/** One suggestion: what is shown ([label]), what is put in the text ([insert]) and a short note ([detail]). */
-class CompletionEntry(val label: String, val insert: String, val detail: String?)
+/** A place a problem points at, with a few words about why. */
+class RelatedInfo(val uri: String, val line: Int, val character: Int, val message: String)
+
+/**
+ * One suggestion: what is shown ([label]), what is put in the text ([insert]) and a short note ([detail]). The rest is
+ * what a server may add: the [kind] (the numbers of the protocol), words of [documentation], the words that [sortText]
+ * and [filterText] put it in order and match it by, and [additional] changes to make elsewhere in the file, such as
+ * the line of an import.
+ */
+class CompletionEntry(
+    val label: String,
+    val insert: String,
+    val detail: String?,
+    val kind: Int = 0,
+    val documentation: String? = null,
+    val sortText: String? = null,
+    val filterText: String? = null,
+    val additional: List<RangeEdit> = emptyList(),
+    val deprecated: Boolean = false,
+    /** What the server sent, as it sent it: a request to fill in the rest (see [LspClient.completionExtras]) has to hand it back. */
+    val raw: Map<String, Any?>? = null,
+    /** Where the cursor goes inside [insert] (the first stop of a snippet); null for its end. */
+    val insertCursor: Int? = null,
+    /** Where the stretch the server wants replaced begins (line and character), or -1 to replace the typed word. */
+    val replaceLine: Int = -1,
+    val replaceChar: Int = -1,
+) {
+    /** The client that offered it, so the same server is asked again. */
+    @Volatile var owner: LspClient? = null
+}
 
 /** A place in a file named by the server: its [uri], and the line and character where it begins. */
 class Location(val uri: String, val line: Int, val character: Int)
 
+/** A stretch of a file by line and character. */
+class TextSpan(val startLine: Int, val startChar: Int, val endLine: Int, val endChar: Int)
+
 /** One change a server asks for: replace the stretch from the start to the end with [newText]. */
 class RangeEdit(val startLine: Int, val startChar: Int, val endLine: Int, val endChar: Int, val newText: String)
+
+/** A command a server runs for a fix, with the arguments it wants handed back. */
+class LspCommand(val title: String, val command: String, val arguments: List<Any?>)
+
+/**
+ * One thing a server offers to do about a place in the text: a quick fix, a refactoring or a source action such as
+ * organizing imports. It has [edit] changes to make, a [command] to run, or neither when the server wants it asked
+ * again ([data], see [LspClient.resolveAction]). [owner] is the client that offered it, so that it is asked again, and
+ * its command run, by the same server.
+ */
+class CodeAction(
+    val title: String,
+    val kind: String?,
+    val preferred: Boolean,
+    /** Why the server does not allow it now, or null when it does. */
+    val disabled: String?,
+    val edit: Map<String, List<RangeEdit>>?,
+    val command: LspCommand?,
+    val raw: Map<String, Any?>?,
+) {
+    @Volatile var owner: LspClient? = null
+
+    val isQuickFix: Boolean get() = kind == null || kind.startsWith("quickfix")
+}
+
+/** One way to call a function: its text ([label]), the stretches of it that are its parameters, and words about it. */
+class SignatureInfo(
+    val label: String,
+    val documentation: String?,
+    /** For each parameter, where it begins and ends in [label]. */
+    val parameters: List<IntRange>,
+    val parameterDocs: List<String?>,
+    val activeParameter: Int?,
+)
+
+/** What `textDocument/signatureHelp` answers: the ways to call the function and which one and which parameter is in use. */
+class SignatureHelp(val signatures: List<SignatureInfo>, val activeSignature: Int, val activeParameter: Int)
+
+/** One entry of the outline a server gives: a name, what it is, and where it is (the start of its name). */
+class DocSymbol(val name: String, val detail: String?, val kind: Int, val line: Int, val character: Int, val depth: Int)
 
 /**
  * The Language Server Protocol as the editor needs it: the framing of messages, the numbering of positions, and the
@@ -239,6 +322,19 @@ object Lsp {
     }
 
     /** The file and the problems of a `textDocument/publishDiagnostics` message. */
+    /** The answer to a request for the problems of [uri]; null when it says they are as they were, or is no report. */
+    fun diagnosticReport(uri: String, result: Any?): List<Diagnostic>? {
+        val r = result.obj() ?: return null
+        if (r["kind"] != "full") return null
+        return diagnostics(mapOf("uri" to uri, "diagnostics" to r["items"]))?.second
+    }
+
+    /** The answer to `textDocument/documentHighlight`. */
+    fun highlights(result: Any?): List<TextSpan> = result.list().orEmpty().mapNotNull { item ->
+        val r = item.obj()?.range() ?: return@mapNotNull null
+        TextSpan(r[0], r[1], r[2], r[3])
+    }
+
     fun diagnostics(params: Any?): Pair<String, List<Diagnostic>>? {
         val p = params.obj() ?: return null
         val uri = p["uri"] as? String ?: return null
@@ -246,9 +342,31 @@ object Lsp {
         for (d in p["diagnostics"].list().orEmpty()) {
             val m = d.obj() ?: continue
             val r = m.range() ?: continue
-            out.add(Diagnostic(r[0], r[1], r[2], r[3], (m["severity"] as? Number)?.toInt() ?: Diagnostic.ERROR, m["message"] as? String ?: "", m["source"] as? String))
+            out.add(diagnostic(m, r))
         }
         return uri to out
+    }
+
+    /** One problem from its JSON object [m] whose range is already read as [r]. */
+    private fun diagnostic(m: Map<String, Any?>, r: IntArray): Diagnostic {
+        val code = when (val c = m["code"]) {
+            is String -> c.takeIf { it.isNotEmpty() }
+            is Number -> if (c.toDouble() == c.toLong().toDouble()) c.toLong().toString() else c.toString()
+            else -> null
+        }
+        val related = ArrayList<RelatedInfo>()
+        for (x in m["relatedInformation"].list().orEmpty()) {
+            val info = x.obj() ?: continue
+            val loc = info["location"].obj() ?: continue
+            val uri = loc["uri"] as? String ?: continue
+            val start = loc["range"].obj()?.get("start").obj() ?: continue
+            related.add(RelatedInfo(uri, start["line"].int(), start["character"].int(), info["message"] as? String ?: ""))
+        }
+        val tags = m["tags"].list().orEmpty().mapNotNull { (it as? Number)?.toInt() }.toSet()
+        return Diagnostic(
+            r[0], r[1], r[2], r[3], (m["severity"] as? Number)?.toInt() ?: Diagnostic.ERROR, m["message"] as? String ?: "",
+            m["source"] as? String, code, related, tags, m["codeDescription"].obj()?.get("href") as? String, m,
+        )
     }
 
     /** The suggestions of a `textDocument/completion` answer (a list, or an object with `items`). */
@@ -258,12 +376,73 @@ object Lsp {
         for (i in items) {
             val m = i.obj() ?: continue
             val label = m["label"] as? String ?: continue
-            val snippet = (m["insertTextFormat"] as? Number)?.toInt() == 2
-            var text = m["textEdit"].obj()?.get("newText") as? String ?: m["insertText"] as? String ?: label
-            if (snippet) text = plainSnippet(text)
-            out.add(CompletionEntry(label, text, m["detail"] as? String))
+            val isSnippet = (m["insertTextFormat"] as? Number)?.toInt() == 2
+            val textEdit = m["textEdit"].obj()
+            var text = textEdit?.get("newText") as? String ?: m["insertText"] as? String ?: label
+            var stop: Int? = null
+            if (isSnippet) {
+                val parsed = snippet(text)
+                text = parsed.first
+                stop = parsed.second
+            }
+            // A plain edit has a range; one that offers to insert or replace has both, and inserting is what is done.
+            val from = (textEdit?.get("range") ?: textEdit?.get("insert")).obj()?.get("start").obj()
+            val extra = ArrayList<RangeEdit>()
+            for (e in m["additionalTextEdits"].list().orEmpty()) edit(e)?.let { extra.add(it) }
+            val tags = m["tags"].list().orEmpty().mapNotNull { (it as? Number)?.toInt() }
+            out.add(
+                CompletionEntry(
+                    label, text, m["detail"] as? String ?: m["labelDetails"].obj()?.get("detail") as? String,
+                    kind = (m["kind"] as? Number)?.toInt() ?: 0,
+                    documentation = markup(m["documentation"]),
+                    sortText = m["sortText"] as? String,
+                    filterText = m["filterText"] as? String,
+                    additional = extra,
+                    deprecated = m["deprecated"] == true || 1 in tags,
+                    raw = m,
+                    insertCursor = stop,
+                    replaceLine = (from?.get("line") as? Number)?.toInt() ?: -1,
+                    replaceChar = (from?.get("character") as? Number)?.toInt() ?: -1,
+                ),
+            )
         }
         return out
+    }
+
+    /** The words of a `MarkupContent`, a plain string or a list of those, or null when there are none. */
+    fun markup(x: Any?): String? {
+        val parts = ArrayList<String>()
+        fun add(v: Any?) {
+            when (v) {
+                is String -> parts.add(v)
+                is Map<*, *> -> (v["value"] as? String)?.let { parts.add(it) }
+                is List<*> -> v.forEach { add(it) }
+            }
+        }
+        add(x)
+        val text = parts.joinToString("\n\n").trim()
+        return text.ifEmpty { null }
+    }
+
+    /** The words of a `textDocument/hover` answer as the server wrote them (Markdown with its code blocks), or null. */
+    fun hoverMarkdown(result: Any?): String? {
+        val contents = result.obj()?.get("contents") ?: return null
+        val parts = ArrayList<String>()
+        fun add(x: Any?) {
+            when (x) {
+                is String -> parts.add(x)
+                is Map<*, *> -> {
+                    val value = x["value"] as? String ?: return
+                    // The old form, a language and a piece of code, is written as a code block.
+                    val language = x["language"] as? String
+                    parts.add(if (language != null) "```$language\n$value\n```" else value)
+                }
+                is List<*> -> x.forEach { add(it) }
+            }
+        }
+        add(contents)
+        val text = parts.joinToString("\n\n---\n\n").trim()
+        return text.ifEmpty { null }
     }
 
     /** The words of a `textDocument/hover` answer, or null when it has none. */
@@ -296,6 +475,88 @@ object Lsp {
             val start = r["start"].obj() ?: continue
             out.add(Location(uri, start["line"].int(), start["character"].int()))
         }
+        return out
+    }
+
+    /**
+     * The things a server offers in answer to `textDocument/codeAction`: each item is a code action, or an old style
+     * command (which has a `command` that is a text). The edits are read as for a rename.
+     */
+    fun codeActions(result: Any?): List<CodeAction> {
+        val out = ArrayList<CodeAction>()
+        for (i in result.list().orEmpty()) {
+            val m = i.obj() ?: continue
+            val title = m["title"] as? String ?: continue
+            val bare = m["command"] is String
+            val command = if (bare) command(m) else m["command"].obj()?.let { command(it) }
+            val edit = m["edit"].obj()?.let { workspaceEdit(it) }
+            out.add(
+                CodeAction(
+                    title, m["kind"] as? String, m["isPreferred"] == true, m["disabled"].obj()?.get("reason") as? String ?: if (m["disabled"] != null) "" else null,
+                    edit?.takeIf { it.isNotEmpty() }, command, if (bare) null else m,
+                ),
+            )
+        }
+        return out
+    }
+
+    private fun command(m: Map<String, Any?>): LspCommand? {
+        val name = m["command"] as? String ?: return null
+        return LspCommand(m["title"] as? String ?: name, name, m["arguments"].list().orEmpty())
+    }
+
+    /** The answer of `textDocument/signatureHelp`, or null when the cursor is in no call. */
+    fun signatureHelp(result: Any?): SignatureHelp? {
+        val m = result.obj() ?: return null
+        val signatures = ArrayList<SignatureInfo>()
+        for (s in m["signatures"].list().orEmpty()) {
+            val sm = s.obj() ?: continue
+            val label = sm["label"] as? String ?: continue
+            val ranges = ArrayList<IntRange>()
+            val docs = ArrayList<String?>()
+            for (p in sm["parameters"].list().orEmpty()) {
+                val pm = p.obj() ?: continue
+                val l = pm["label"]
+                val range = when (l) {
+                    is String -> label.indexOf(l).takeIf { it >= 0 && l.isNotEmpty() }?.let { it until it + l.length }
+                    is List<*> -> {
+                        val a = (l.getOrNull(0) as? Number)?.toInt()
+                        val b = (l.getOrNull(1) as? Number)?.toInt()
+                        if (a != null && b != null && a in 0..b && b <= label.length) a until b else null
+                    }
+                    else -> null
+                }
+                ranges.add(range ?: IntRange.EMPTY)
+                docs.add(markup(pm["documentation"]))
+            }
+            signatures.add(SignatureInfo(label, markup(sm["documentation"]), ranges, docs, (sm["activeParameter"] as? Number)?.toInt()))
+        }
+        if (signatures.isEmpty()) return null
+        val active = ((m["activeSignature"] as? Number)?.toInt() ?: 0).coerceIn(0, signatures.size - 1)
+        return SignatureHelp(signatures, active, (m["activeParameter"] as? Number)?.toInt() ?: 0)
+    }
+
+    /**
+     * The outline in answer to `textDocument/documentSymbol`, as one list in the order of the file with each entry's
+     * depth. Both forms are read: a tree of symbols, and a flat list that says where each one is.
+     */
+    fun documentSymbols(result: Any?, uri: String? = null): List<DocSymbol> {
+        val out = ArrayList<DocSymbol>()
+        fun walk(items: List<Any?>, depth: Int) {
+            for (i in items) {
+                val m = i.obj() ?: continue
+                val name = m["name"] as? String ?: continue
+                val kind = (m["kind"] as? Number)?.toInt() ?: 0
+                val at = (m["selectionRange"] ?: m["range"]).obj()?.get("start").obj()
+                    ?: m["location"].obj()?.let { loc ->
+                        if (uri != null && loc["uri"] != uri) null else loc["range"].obj()?.get("start").obj()
+                    }
+                    ?: continue
+                out.add(DocSymbol(name, m["detail"] as? String ?: m["containerName"] as? String, kind, at["line"].int(), at["character"].int(), depth))
+                walk(m["children"].list().orEmpty(), depth + 1)
+            }
+        }
+        walk(result.list().orEmpty(), 0)
         return out
     }
 
@@ -357,8 +618,18 @@ object Lsp {
     }
 
     /** A snippet as plain text: tab stops go, placeholders keep their words, a choice keeps its first word. */
-    fun plainSnippet(s: String): String {
-        val b = StringBuilder()
+    fun plainSnippet(s: String): String = snippet(s).first
+
+    /** [plainSnippet] of [s], with where its first stop is (`$1`, else `$0`) in that text; null when it has none. */
+    fun snippet(s: String): Pair<String, Int?> {
+        val out = StringBuilder()
+        val stops = HashMap<Int, Int>()
+        readSnippet(s, out, stops)
+        val first = stops.keys.filter { it > 0 }.minOrNull() ?: 0
+        return out.toString() to stops[first]
+    }
+
+    private fun readSnippet(s: String, b: StringBuilder, stops: HashMap<Int, Int>) {
         var i = 0
         while (i < s.length) {
             val c = s[i]
@@ -367,26 +638,26 @@ object Lsp {
                 i += 2
             } else if (c == '$' && i + 1 < s.length && s[i + 1].isDigit()) {
                 i++
-                while (i < s.length && s[i].isDigit()) i++
+                var n = 0
+                while (i < s.length && s[i].isDigit()) n = minOf(10_000, n * 10 + (s[i++] - '0'))
+                stops.putIfAbsent(n, b.length)
             } else if (c == '$' && i + 1 < s.length && s[i + 1] == '{') {
                 val close = closing(s, i + 1)
                 val inner = s.substring(i + 2, if (close < 0) s.length else close)
                 val colon = inner.indexOf(':')
                 val bar = inner.indexOf('|')
-                b.append(
-                    when {
-                        colon >= 0 && inner.substring(0, colon).all { it.isDigit() } -> plainSnippet(inner.substring(colon + 1))
-                        bar >= 0 && inner.substring(0, bar).all { it.isDigit() } -> inner.substring(bar + 1).trimEnd('|').substringBefore(',')
-                        else -> ""
-                    },
-                )
+                val number = inner.takeWhile { it.isDigit() }.toIntOrNull()
+                if (number != null) stops.putIfAbsent(number, b.length)
+                when {
+                    colon >= 0 && inner.substring(0, colon).all { it.isDigit() } -> readSnippet(inner.substring(colon + 1), b, stops)
+                    bar >= 0 && inner.substring(0, bar).all { it.isDigit() } -> b.append(inner.substring(bar + 1).trimEnd('|').substringBefore(','))
+                }
                 i = if (close < 0) s.length else close + 1
             } else {
                 b.append(c)
                 i++
             }
         }
-        return b.toString()
     }
 
     /** The index of the `}` that closes the `{` at [open], or -1. */

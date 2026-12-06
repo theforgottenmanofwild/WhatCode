@@ -10,6 +10,7 @@ import com.whatcode.editor.snippets.SnippetFile
 import com.whatcode.keys.KeyLayout
 import com.whatcode.lsp.LspServerSettings
 import com.whatcode.lsp.LspSettings
+import com.whatcode.lsp.LspUiSettings
 import com.whatcode.ui.AccentColor
 import com.whatcode.ui.ThemeMode
 
@@ -45,6 +46,17 @@ object SettingsBackup {
         LspServerSettings.KeyKind.TIMEOUT -> Kind.Whole(LspServerSettings.TIMEOUT_RANGE.first, LspServerSettings.TIMEOUT_RANGE.last)
         LspServerSettings.KeyKind.OPTIONS -> Kind.Checked { LspServerSettings.isInitOptions(it) }
         null -> null
+    }
+
+    /** The choices about what the editor does with the answers of any server: popups, problems, fixes and suggestions. */
+    private fun lspUiKind(key: String): Kind? {
+        val info = LspUiSettings.kindOf(key) ?: return null
+        val range = info.range
+        return when (info.type) {
+            LspUiSettings.KeyInfo.Type.FLAG -> Kind.Flag
+            LspUiSettings.KeyInfo.Type.WHOLE -> if (range == null) null else Kind.Whole(range.first, range.last)
+            LspUiSettings.KeyInfo.Type.CHOICE -> Kind.Choice(info.options)
+        }
     }
 
     // ------------------------------------------------------------------ what each setting holds
@@ -292,7 +304,7 @@ object SettingsBackup {
             when {
                 LspSettings.isOn(key) -> Kind.Flag
                 LspSettings.isAddressKey(key) -> Kind.Checked { it.isEmpty() || LspSettings.parse(it) != null }
-                else -> lspServerKind(key)
+                else -> lspServerKind(key) ?: lspUiKind(key)
             }
         },
         // Only the connections and the public halves of keys. Passwords, private keys and trusted servers are in another

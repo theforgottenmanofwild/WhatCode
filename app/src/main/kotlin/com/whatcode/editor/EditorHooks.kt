@@ -1,0 +1,30 @@
+package com.whatcode.editor
+
+import com.whatcode.lsp.ProblemMark
+
+/**
+ * What the editor tells a screen that reacts to the text as a language server would: a tap on the text, a mouse resting
+ * on it, the text scrolling, the cursor moving and a character being typed. Every call is made on the main thread.
+ */
+internal interface EditorHooks {
+    /**
+     * The finger lifted after a short touch. [offset] is the place in the text, or -1 when the touch was beside the
+     * text (past the end of a line, or on the line numbers). [again] is true for the second tap of a double tap.
+     */
+    fun tapped(offset: Int, again: Boolean) {}
+
+    /** The touch was on the words a problem shows at the end of its line. */
+    fun tappedProblem(mark: ProblemMark) {}
+
+    /** A mouse or a pen is over [offset] (-1 when it is not over text, or has gone). */
+    fun hovered(offset: Int) {}
+
+    /** The text scrolled. */
+    fun scrolled() {}
+
+    /** The cursor or the selection moved. */
+    fun cursorMoved() {}
+
+    /** [typed] was put in the text (a backspace is the character `\b`). */
+    fun typed(typed: Char) {}
+}

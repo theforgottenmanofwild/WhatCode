@@ -284,6 +284,18 @@ class LspInstallTest {
     }
 
     @Test
+    fun aFailureWithAReasonShowsTheReasonNotJustStopped() {
+        val r = FakeRunner()
+        val store = MapStore()
+        val i = installer(r, store)
+        val a = i.enqueue(def("gopls"), InstallOp.INSTALL, builtin)!!
+        r.sinks[a.id]!!.failed("Switch the terminal on in Settings to run language servers.")
+        assertEquals(LspInstaller.Phase.FAILED, a.phase)
+        assertEquals("Switch the terminal on in Settings to run language servers.", a.error)
+        assertNull(InstallState(store).record("gopls"))
+    }
+
+    @Test
     fun cancellingARunningInstallStopsItAndLeavesNoRecord() {
         val r = FakeRunner()
         val store = MapStore()

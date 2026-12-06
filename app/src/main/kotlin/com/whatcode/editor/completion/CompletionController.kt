@@ -6,7 +6,10 @@ import android.text.TextUtils
 import android.widget.Toast
 import com.whatcode.editor.CodeEditText
 import com.whatcode.editor.TextEdit
+import com.whatcode.lsp.CompletionEdits
 import com.whatcode.lsp.CompletionEntry
+import com.whatcode.lsp.CompletionRank
+import com.whatcode.lsp.RangeEdit
 import com.whatcode.settings.EditorSettings
 import java.util.concurrent.Executors
 
@@ -20,6 +23,21 @@ internal interface RemoteWords {
 
     /** Asks for the suggestions at [cursor]; [done] is called on the main thread, with null when there is no answer. */
     fun suggest(cursor: Int, trigger: Char?, done: (List<CompletionEntry>?) -> Unit)
+
+    /** What the person chose about the list; read each time a list is made. */
+    class Options(
+        val fuzzy: Boolean = true,
+        val max: Int = 40,
+        val details: Boolean = true,
+        val kinds: Boolean = true,
+        val rows: Int = 6,
+        val imports: Boolean = true,
+    )
+
+    val options: Options get() = Options()
+
+    /** The changes elsewhere that choosing [entry] asks for (an import line); [done] is called on the main thread. */
+    fun extras(entry: CompletionEntry, done: (List<RangeEdit>) -> Unit) = done(entry.additional)
 }
 
 /**
@@ -27,8 +45,9 @@ internal interface RemoteWords {
  * [WordCompletion.suggest]), shows them in a [CompletionPopup] and puts the chosen one in as one undo step. Only a
  * stretch of the text around the cursor is copied, so it takes the same time in a small file and in a huge one.
  *
- * When [remote] is there, its suggestions come first and the words fill what is left, and a trigger character such
- * as `.` brings the list up before any letter is typed.
+ * When [remote] is there, its suggestions come first (those that fit the typed letters best at the top, see
+ * [CompletionRank]) and the words fill what is left, and a trigger character such as `.` brings the list up before any
+ * letter is typed. A suggestion that asks for an import line makes it in the same undo step.
  */
 internal class CompletionController(private val editor: CodeEditText) {
 
@@ -54,8 +73,8 @@ internal class CompletionController(private val editor: CodeEditText) {
     private var manual = false
     private var triggerChar: Char? = null
 
-    // What a suggestion of the server puts in, when that is not the words that are shown.
-    private val insertFor = HashMap<String, String>()
+    // The lines of the list on screen, in the order shown.
+    private var shown: List<Suggestion> = emptyList()
 
     private val look = Runnable { start() }
 
@@ -118,19 +137,49 @@ internal class CompletionController(private val editor: CodeEditText) {
     /** The text scrolled, so the list would be in the wrong place: it goes, and the next letter brings it back. */
     fun scrolled() = popup.dismiss()
 
-    /** Puts [word], or the chosen one, in place of the letters typed so far. Returns false when there is nothing to put in. */
-    fun accept(word: String? = null): Boolean {
-        val chosen = word ?: popup.selectedWord ?: return false
-        val insert = insertFor[chosen] ?: chosen
+    /**
+     * Puts the line at [index] of the list, or the chosen one, in place of the letters typed so far. Returns false when
+     * there is nothing to put in.
+     */
+    fun accept(index: Int? = null): Boolean {
+        val chosen = (if (index != null) shown.getOrNull(index) else popup.selectedItem) ?: return false
+        val insert = chosen.insert
         val cursor = editor.selectionStart
+        val entry = chosen.entry
         val from = if (cursor == editor.selectionEnd) {
-            WordCompletion.prefixStart(editor.text, cursor).takeIf { it >= 0 } ?: if (shownStart == cursor) cursor else -1
+            val word = WordCompletion.prefixStart(editor.text, cursor).takeIf { it >= 0 } ?: if (shownStart == cursor) cursor else -1
+            // A server may replace more than the word, such as `back-` of a CSS property or the `<` of a tag.
+            if (entry == null) word else CompletionEdits.start(editor.text, cursor, word, entry.replaceLine, entry.replaceChar)
         } else {
             -1
         }
+        val remote = server()
+        val inner = entry?.insertCursor
+        val end = from + (inner?.coerceIn(0, insert.length) ?: insert.length)
         cancel()
         if (from < 0) return false
-        editor.applyStep(TextEdit(from, cursor, insert, from + insert.length))
+        if (entry == null || remote == null || !remote.options.imports) {
+            editor.applyStep(TextEdit(from, cursor, insert, end))
+            return true
+        }
+        val before = editor.text.toString()
+        if (entry.additional.isNotEmpty()) {
+            // The server sent the other changes with the suggestion: all of them are one undo step.
+            val plan = CompletionEdits.plan(before, from, cursor, insert, entry.additional, inner)
+            editor.applyJoined(plan.spans, plan.cursor)
+            return true
+        }
+        editor.applyStep(TextEdit(from, cursor, insert, end))
+        val after = editor.text.toString()
+        remote.extras(entry) { extras ->
+            if (extras.isEmpty() || editor.text.toString() != after) return@extras
+            val spans = CompletionEdits.afterwards(before, from, cursor, insert, extras)
+            if (spans.isEmpty()) return@extras
+            val at = editor.selectionStart
+            var moved = at
+            for ((a, b, with) in spans) if (b <= at) moved += with.length - (b - a)
+            editor.applyJoined(spans, moved)
+        }
         return true
     }
 
@@ -172,41 +221,45 @@ internal class CompletionController(private val editor: CodeEditText) {
         if (stale(mine, cursor)) return
         val remote = server()
         if (remote == null) {
-            insertFor.clear()
-            show(words, cursor, begin, length, wasManual)
+            show(words.map { Suggestion(it, it) }, cursor, begin, length, wasManual, Look(details = false, kinds = false))
             return
         }
         val prefix = editor.text.subSequence(begin, cursor).toString()
         remote.suggest(cursor, trigger) { entries ->
             if (stale(mine, cursor)) return@suggest
-            insertFor.clear()
-            val labels = ArrayList<String>()
-            val wanted = (entries ?: emptyList()).filter { it.label.startsWith(prefix, ignoreCase = true) && it.insert != prefix }
-            // The ones with the capitals as typed come first; the server's own order is kept within each group.
-            for (e in wanted.sortedBy { !it.label.startsWith(prefix) }) {
-                if (labels.size >= WordCompletion.DEFAULT_LIMIT) break
-                if (insertFor.containsKey(e.label)) continue
-                insertFor[e.label] = e.insert
-                labels.add(e.label)
+            val o = remote.options
+            val list = ArrayList<Suggestion>()
+            val seen = HashSet<String>()
+            for (e in CompletionRank.order(entries ?: emptyList(), prefix, o.fuzzy)) {
+                if (list.size >= o.max) break
+                // The same name from two places (two packages) is two lines, told apart by their notes.
+                if (!seen.add(e.label + "\u0000" + e.detail.orEmpty())) continue
+                list.add(Suggestion(e.label, e.insert, e.detail, e.kind, e.deprecated, e, e.label.startsWith(prefix, ignoreCase = true)))
             }
+            val labels = list.map { it.label }.toHashSet()
+            var more = WordCompletion.DEFAULT_LIMIT
             for (w in words) {
-                if (labels.size >= WordCompletion.DEFAULT_LIMIT) break
-                if (w !in insertFor) labels.add(w)
+                if (list.size >= o.max || more <= 0) break
+                if (w !in labels) {
+                    list.add(Suggestion(w, w))
+                    more--
+                }
             }
-            show(labels, cursor, begin, length, wasManual)
+            show(list, cursor, begin, length, wasManual, Look(o.details, o.kinds, o.rows))
         }
     }
 
     private fun stale(mine: Int, cursor: Int): Boolean =
         mine != generation || editor.selectionStart != cursor || editor.selectionEnd != cursor
 
-    private fun show(list: List<String>, cursor: Int, begin: Int, length: Int, wasManual: Boolean) {
+    private fun show(list: List<Suggestion>, cursor: Int, begin: Int, length: Int, wasManual: Boolean, look: Look) {
         shownStart = begin
         shownLength = length
+        shown = list
         if (list.isEmpty() && wasManual) {
             Toast.makeText(editor.context, "No words to suggest", Toast.LENGTH_SHORT).show()
         }
-        popup.show(list, length, cursor)
+        popup.show(list, length, cursor, look)
     }
 
     private companion object {

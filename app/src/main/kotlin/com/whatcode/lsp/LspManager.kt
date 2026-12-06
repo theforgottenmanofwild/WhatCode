@@ -26,6 +26,9 @@ class LspManager(
 
     @Volatile var listener: Listener? = null
 
+    /** Makes the changes a server asks for (a fix that edits files while it runs); returns whether they were made. Called on a reading thread. */
+    @Volatile var applyEdit: (Map<String, List<RangeEdit>>) -> Boolean = { false }
+
     private class Doc(val uri: String, val language: String, @Volatile var text: String) {
         var opened = false
     }
@@ -168,6 +171,8 @@ class LspManager(
             val connection = LspConnection.open(s.address.host, s.address.port)
             val client = LspClient(connection)
             client.onDiagnostics = { uri, list -> listener?.let { l -> main(Runnable { l.diagnostics(uri, list) }) } }
+            client.onProgress = { listener?.let { l -> main(Runnable { l.stateChanged() }) } }
+            client.onApplyEdit = { changes -> applyEdit(changes) }
             connection.onClosed = { why -> closed(s, client, why) }
             try {
                 client.initialize()
@@ -230,6 +235,9 @@ class LspManager(
             "go to definition".takeIf { c.definition },
             "formatting".takeIf { c.formatting },
             "renaming".takeIf { c.rename },
+            "quick fixes".takeIf { c.codeAction },
+            "signatures".takeIf { c.signatureHelp },
+            "references".takeIf { c.references },
         )
         val name = c.serverName?.let { "$it: " } ?: ""
         return name + if (has.isEmpty()) "diagnostics only" else "diagnostics, " + has.joinToString(", ")
@@ -242,6 +250,12 @@ class LspManager(
             val s = servers[address] ?: return State(Phase.CONNECTING, null, address.toString(), null)
             return State(s.phase, s.message, address.toString(), s.client?.capabilities)
         }
+    }
+
+    /** What the server of [language] is busy with (such as `Indexing 40%`), or null when it is idle or not connected. */
+    fun busy(language: String): String? {
+        val address = settings().server(language) ?: return null
+        return synchronized(lock) { servers[address]?.client?.progressText() }
     }
 
     // ------------------------------------------------------------------ questions

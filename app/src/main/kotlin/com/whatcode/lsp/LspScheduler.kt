@@ -16,6 +16,8 @@ class LspScheduler(
     private val limits: () -> Limits,
     private val startTimeoutMs: (String) -> Long,
     private val now: () -> Long,
+    /** Whether a server that can work on a lone file starts for one that is in no project. */
+    private val loose: () -> Boolean = { true },
 ) {
     /** [max] servers at once; [idleMs] the time a server with no files is kept (0 stops it at once, -1 never); [lazy] false keeps servers until they are switched off or pushed out. */
     class Limits(val max: Int, val idleMs: Long, val lazy: Boolean)
@@ -80,7 +82,9 @@ class LspScheduler(
         val keys = ArrayList<Key>()
         for (spec in servers()) {
             if (language !in spec.languages || !enabled(spec.id)) continue
-            val root = roots.rootFor(path, spec.rootMarkers) ?: continue
+            val root = roots.rootFor(path, spec.rootMarkers)
+                ?: (if (spec.looseFiles && loose()) roots.rootFor(path, emptyList()) else null)
+                ?: continue
             val key = Key(spec.id, root)
             val inst = instances.getOrPut(key) { Instance(key, spec) }
             inst.files.add(uri)

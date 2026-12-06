@@ -2,6 +2,7 @@ package com.whatcode.settings
 
 import android.app.AlertDialog
 import android.content.Intent
+import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
 import android.text.InputType
@@ -18,54 +19,53 @@ import com.whatcode.lsp.LspCatalog
 import com.whatcode.lsp.LspInstalls
 import com.whatcode.lsp.LspManager
 import com.whatcode.lsp.LspServerSettings
+import com.whatcode.lsp.LspUiSettings
 import com.whatcode.lsp.lspStore
 import com.whatcode.terminal.TerminalHub
 import com.whatcode.lsp.LspSettings
 import com.whatcode.lsp.lspSettings
 import com.whatcode.ui.AppTheme
 import com.whatcode.ui.SettingsPage
+import com.whatcode.ui.ThemedPopup
 
 /**
- * The "Language servers" page, opened from Settings > Tools: the limits and the list of servers the app runs itself,
- * then one switch for each language the editor colours, and for a language that is switched on the address
- * (`host:port`) of a remote server and a Test button. The editor reads the choices when a file is shown.
+ * The "Language servers" page, opened from Settings > Tools. It is long, so it is in parts that open and close: the
+ * servers the app runs itself, what is drawn for errors and warnings, the card that a tap opens, suggestions, editing,
+ * the limits on running servers, and the addresses of remote servers. The editor reads the choices when it comes back.
  */
 class LspActivity : SettingsPage("Language servers") {
 
+    private enum class Part(val title: String) {
+        SERVERS("Servers on this phone"),
+        PROBLEMS("Errors and warnings"),
+        POPUP("Tap popup"),
+        SUGGEST("Suggestions and signatures"),
+        EDITING("Editing"),
+        RUNNING("Running"),
+        REMOTE("Remote servers"),
+    }
+
     private val settings by lazy { lspSettings(this) }
+    private val look by lazy { LspUiSettings(lspStore(this)) }
     private val ui = Handler(Looper.getMainLooper())
     private val manager by lazy { LspManager({ settings }, { ui.post(it) }) }
+    private val opened = HashSet<Part>().apply { add(Part.SERVERS) }
+
+    override fun onSaveInstanceState(outState: Bundle) {
+        super.onSaveInstanceState(outState)
+        outState.putStringArray(OPENED, opened.map { it.name }.toTypedArray())
+    }
+
+    override fun onRestoreInstanceState(savedInstanceState: Bundle) {
+        super.onRestoreInstanceState(savedInstanceState)
+        val names = savedInstanceState.getStringArray(OPENED) ?: return
+        opened.clear()
+        opened.addAll(Part.values().filter { it.name in names })
+    }
 
     override fun onDestroy() {
         super.onDestroy()
         manager.shutdown()
-    }
-
-    override fun render() {
-        content.removeAllViews()
-        serversOnThisPhone()
-        content.addView(sectionTitle("REMOTE SERVER (HOST:PORT)"))
-        content.addView(
-            muted(
-                "Connect the editor to language servers that run on another computer. Switch a language on, then type " +
-                    "the address of its server as host:port, for example 192.168.1.20:2087. You get errors and warnings " +
-                    "marked in the text, suggestions, hover information, go to definition, format document and rename " +
-                    "symbol in the \u22EE menu of the editor.",
-            ),
-        )
-        content.addView(
-            muted(
-                "The connection is a plain TCP socket and is not encrypted: the text of the file is sent as it is, so " +
-                    "use a network you trust, a VPN, or an SSH tunnel. A server that only speaks over stdin and stdout " +
-                    "can be put on a port with socat, for example: socat TCP-LISTEN:2087,reuseaddr,fork EXEC:\"server --stdio\"",
-            ).apply { setPadding(0, dp(8), 0, 0) },
-        )
-
-        content.addView(sectionTitle("LANGUAGES"))
-        for (lang in Highlighter.languages) {
-            if (lang.family == Family.PLAIN) continue
-            content.addView(languageCard(lang.name))
-        }
     }
 
     override fun onStart() {
@@ -73,11 +73,148 @@ class LspActivity : SettingsPage("Language servers") {
         render()
     }
 
-    /** The limits, then the servers the app can install and start itself, each with a page of its own. */
-    private fun serversOnThisPhone() {
-        TerminalHub.init(this)
+    override fun render() {
+        content.removeAllViews()
+        content.addView(
+            muted(
+                "Install a server for your language, then open a file: errors are underlined, tap one to read why. " +
+                    "The status bar says LSP and what is going on; tap it for help.",
+            ),
+        )
+        part(Part.SERVERS) { serversOnThisPhone() }
+        part(Part.PROBLEMS) { problemChoices() }
+        part(Part.POPUP) { popupChoices() }
+        part(Part.SUGGEST) { suggestionChoices() }
+        part(Part.EDITING) { editingChoices() }
+        part(Part.RUNNING) { runningChoices() }
+        part(Part.REMOTE) { remoteServers() }
+        defaultsSection(
+            "Put the choices for errors, popups, suggestions, editing and running back to how they were? " +
+                "Installed servers and remote addresses stay.",
+            "Language server choices returned to default",
+        ) {
+            look.reset()
+            val store = lspStore(this)
+            for (key in listOf(LspServerSettings.MAX, LspServerSettings.IDLE, LspServerSettings.LAZY, LspServerSettings.LOOSE)) {
+                store.put(key, null)
+            }
+        }
+    }
+
+    /** A heading that opens and closes the rows [body] adds under it. */
+    private fun part(part: Part, body: () -> Unit) {
+        val open = part in opened
+        val head = wide((if (open) "\u25BE  " else "\u25B8  ") + part.title) {
+            cancelReset()
+            if (!opened.remove(part)) opened.add(part)
+            render()
+        }
+        head.setTextColor(colorAccent)
+        head.background = AppTheme.pressable(this, palette.surface, palette.ripple, 12f, palette.outline)
+        content.addView(
+            head,
+            LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(52)).apply { setMargins(0, dp(10), 0, dp(4)) },
+        )
+        if (open) body()
+    }
+
+    private fun flagRow(label: String, on: Boolean, note: String? = null, enabled: Boolean = true, set: (Boolean) -> Unit) {
+        switchRow(label, on, note, enabled) {
+            set(it)
+            // Some rows are dimmed by others, so the page is drawn again.
+            ui.post { render() }
+        }
+    }
+
+    /** A row that shows the chosen one of a short list, which a tap opens. */
+    private fun <E : LspUiSettings.Keyed> pickRow(label: String, all: Array<E>, chosen: E, note: String? = null, pick: (E) -> Unit) {
+        val row = wide("$label\n${chosen.label}  \u25BE") {}
+        row.textSize = 14f
+        row.setOnClickListener {
+            cancelReset()
+            val popup = ThemedPopup(this, row)
+            all.forEachIndexed { i, v -> popup.menu.add(0, i, i, v.label).apply { isCheckable = true; isChecked = v == chosen } }
+            popup.setOnMenuItemClickListener { item ->
+                pick(all[item.itemId])
+                render()
+                true
+            }
+            popup.show()
+        }
+        row.background = AppTheme.pressable(this, palette.surface, palette.ripple, 12f, palette.outline)
+        content.addView(row, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(62)).apply { setMargins(0, dp(4), 0, dp(4)) })
+        if (note != null) content.addView(muted(note))
+    }
+
+    private fun problemChoices() {
+        pickRow("Underline", LspUiSettings.Shown.values(), look.shown) { look.shown = it }
+        pickRow("Words at the end of the line", LspUiSettings.Inline.values(), look.inline) { look.inline = it }
+        flagRow("Marks at the right edge", look.edgeMarks) { look.edgeMarks = it }
+        flagRow("Easy taps", look.easyTaps, "A tap just beside a short error counts as a tap on it.") { look.easyTaps = it }
+        flagRow("Fade unused code", look.fadeUnused) { look.fadeUnused = it }
+        flagRow("Strike through deprecated names", look.strikeDeprecated) { look.strikeDeprecated = it }
+        flagRow("State and counts in the status bar", look.statusChip) { look.statusChip = it }
+        flagRow(
+            "Say why nothing works", look.chipHints, "Such as set up, switched off or no project, in the status bar.",
+            enabled = look.statusChip,
+        ) { look.chipHints = it }
+    }
+
+    private fun popupChoices() {
+        pickRow("What opens it", LspUiSettings.Tap.values(), look.tap) { look.tap = it }
+        flagRow("Show the whole reason at once", look.popupExpanded, "When off, a long reason has a More button.") { look.popupExpanded = it }
+        numberRow(
+            "Lines before More", look.popupLines, LspUiSettings.POPUP_LINES_PRESETS,
+            LspUiSettings.POPUP_LINES_RANGE.first, LspUiSettings.POPUP_LINES_RANGE.last,
+        ) { look.popupLines = it }
+        numberRow(
+            "Tallest popup", look.popupHeight, LspUiSettings.POPUP_HEIGHT_PRESETS,
+            LspUiSettings.POPUP_HEIGHT_RANGE.first, LspUiSettings.POPUP_HEIGHT_RANGE.last, show = { "$it% of the screen" },
+        ) { look.popupHeight = it }
+        numberRow(
+            "Close by itself", look.popupSeconds, LspUiSettings.POPUP_SECONDS_PRESETS,
+            LspUiSettings.POPUP_SECONDS_RANGE.first, LspUiSettings.POPUP_SECONDS_RANGE.last,
+            show = { if (it == 0) "Never" else "After $it seconds" },
+        ) { look.popupSeconds = it }
+        flagRow("Buttons", look.popupActions, "Quick fix, definition, references and copy.") { look.popupActions = it }
+        flagRow("Offer quick fixes", look.fixesInPopup, enabled = look.popupActions) { look.fixesInPopup = it }
+        flagRow("Styled text", look.markdown, "Code and headings in the information about a name.") { look.markdown = it }
+        numberRow(
+            "Mouse or pen rest", look.hoverDelay, LspUiSettings.HOVER_DELAY_PRESETS,
+            LspUiSettings.HOVER_DELAY_RANGE.first, LspUiSettings.HOVER_DELAY_RANGE.last,
+            show = { if (it == 0) "Off" else "$it ms" }, note = "How long a resting pointer takes to open the popup.",
+        ) { look.hoverDelay = it }
+    }
+
+    private fun suggestionChoices() {
+        content.addView(muted("Word suggestions themselves are in Settings > Tools > Code editor."))
+        flagRow("Types and notes beside suggestions", look.completionDetails) { look.completionDetails = it }
+        flagRow("Kind marks", look.completionKinds, "Whether it is a function, a class, a variable and so on.") { look.completionKinds = it }
+        flagRow("Add imports", look.completionImports) { look.completionImports = it }
+        flagRow("Match letters anywhere", look.completionFuzzy, "gEBI finds getElementById.") { look.completionFuzzy = it }
+        numberRow(
+            "Most suggestions", look.completionMax, LspUiSettings.COMPLETION_MAX_PRESETS,
+            LspUiSettings.COMPLETION_MAX_RANGE.first, LspUiSettings.COMPLETION_MAX_RANGE.last,
+        ) { look.completionMax = it }
+        numberRow(
+            "Rows in view", look.completionRows, LspUiSettings.COMPLETION_ROWS_PRESETS,
+            LspUiSettings.COMPLETION_ROWS_RANGE.first, LspUiSettings.COMPLETION_ROWS_RANGE.last,
+        ) { look.completionRows = it }
+        flagRow("Signature help", look.signature, "The parameters of the call you are typing.") { look.signature = it }
+        flagRow("Follow the parameter", look.signatureFollows, enabled = look.signature) { look.signatureFollows = it }
+    }
+
+    private fun editingChoices() {
+        flagRow("Format on save", look.formatOnSave, "Only when you save yourself, not on autosave.") { look.formatOnSave = it }
+        flagRow("Highlight other uses", look.highlightUses, "Of the name the cursor is on.") { look.highlightUses = it }
+    }
+
+    private fun runningChoices() {
         val choices = LspServerSettings(lspStore(this))
-        content.addView(sectionTitle("RUNNING"))
+        flagRow(
+            "Work on files outside a project", choices.looseFiles,
+            "A single file with no package.json, pyproject.toml and so on still gets errors and suggestions.",
+        ) { choices.looseFiles = it }
         numberRow(
             "Max servers running at once", choices.maxRunning, LspServerSettings.MAX_PRESETS,
             LspServerSettings.MAX_RANGE.first, LspServerSettings.MAX_RANGE.last,
@@ -87,14 +224,19 @@ class LspActivity : SettingsPage("Language servers") {
             LspServerSettings.IDLE_RANGE.first, LspServerSettings.IDLE_RANGE.last,
             show = { if (it == LspServerSettings.NEVER) "Never" else "$it seconds" },
         ) { choices.idleSeconds = it }
-        switchRow("Start servers only when needed", choices.onlyWhenNeeded, "When off, a started server is kept until the limit pushes it out.") {
+        flagRow("Start servers only when needed", choices.onlyWhenNeeded, "When off, a started server is kept until the limit pushes it out.") {
             choices.onlyWhenNeeded = it
         }
-        content.addView(sectionTitle("SERVERS ON THIS PHONE"))
+    }
+
+    /** The servers the app can install and start itself, each with a page of its own. */
+    private fun serversOnThisPhone() {
+        TerminalHub.init(this)
+        val choices = LspServerSettings(lspStore(this))
         content.addView(
             muted(
                 "Installed into the terminal's environment and started when a file needs them. " +
-                    "A language with a remote server switched on below uses that one instead.",
+                    "Tap one to install it or change its features.",
             ),
         )
         val backend = TerminalHub.settings.backend
@@ -102,7 +244,7 @@ class LspActivity : SettingsPage("Language servers") {
             val state = when (LspInstalls.state(this, def.id)) {
                 InstallState.State.NOT_INSTALLED -> "Not installed"
                 InstallState.State.INSTALLING -> "Installing\u2026"
-                InstallState.State.INSTALLED -> "Installed"
+                InstallState.State.INSTALLED -> if (choices.enabled(def.id, def.defaultEnabled)) "\u2713 Installed" else "Installed, off"
                 InstallState.State.UPDATE_AVAILABLE -> "Update available"
             }
             val source = def.sourcesFor(backend).firstOrNull()?.kind?.name?.lowercase()?.replace('_', ' ') ?: "not available"
@@ -114,6 +256,27 @@ class LspActivity : SettingsPage("Language servers") {
                 row,
                 LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(62)).apply { setMargins(0, dp(4), 0, dp(4)) },
             )
+        }
+    }
+
+    private fun remoteServers() {
+        content.addView(
+            muted(
+                "Connect the editor to language servers that run on another computer. Switch a language on, then type " +
+                    "the address of its server as host:port, for example 192.168.1.20:2087. A language switched on here " +
+                    "uses that server instead of one on this phone.",
+            ),
+        )
+        content.addView(
+            muted(
+                "The connection is a plain TCP socket and is not encrypted: the text of the file is sent as it is, so " +
+                    "use a network you trust, a VPN, or an SSH tunnel. A server that only speaks over stdin and stdout " +
+                    "can be put on a port with socat, for example: socat TCP-LISTEN:2087,reuseaddr,fork EXEC:\"server --stdio\"",
+            ).apply { setPadding(0, dp(8), 0, 0) },
+        )
+        for (lang in Highlighter.languages) {
+            if (lang.family == Family.PLAIN) continue
+            content.addView(languageCard(lang.name))
         }
     }
 
@@ -186,6 +349,10 @@ class LspActivity : SettingsPage("Language servers") {
             refreshAddress(language, details)
             dialog.dismiss()
         }
+    }
+
+    private companion object {
+        const val OPENED = "opened"
     }
 
     private fun test(language: String, status: TextView) {

@@ -5,6 +5,9 @@ import android.content.ClipboardManager
 import android.content.Context
 import android.graphics.Paint
 import android.graphics.Rect
+import android.graphics.RectF
+import android.text.TextPaint
+import android.text.TextUtils
 import android.os.SystemClock
 import android.text.Editable
 import android.text.InputFilter
@@ -324,7 +327,11 @@ class CodeEditText(context: Context) : EditText(context) {
         }
         if (l != null && codeFolding && !longLines && navigation.folds.count > 0) drawFoldPills(canvas, l) else foldPills.clear()
         if (l != null) drawChanges(canvas, l)
+        if (l != null) drawNameUses(canvas, l)
+        if (l != null) drawTagged(canvas, l)
         if (l != null) drawProblems(canvas, l)
+        if (l != null) drawProblemWords(canvas, l)
+        if (l != null) drawProblemEdge(canvas, l)
         if (l != null) drawBookmarks(canvas, l)
         if (l != null && !longLines && (colorSwatches || clickableLinks)) drawInlineDecorations(canvas, l)
         if (l != null) multiField?.draw(canvas, l)
@@ -961,6 +968,66 @@ class CodeEditText(context: Context) : EditText(context) {
     }
 
     override fun onTouchEvent(event: MotionEvent): Boolean {
+        val handled = handleTouch(event)
+        watchTap(event)
+        return handled
+    }
+
+    // ------------------------------------------------------------------ taps and a resting mouse, for the language servers
+
+    /** What reacts to taps on the text, a resting mouse, scrolling, the cursor and typing; see [EditorHooks]. */
+    internal var hooks: EditorHooks? = null
+
+    private var tapValid = false
+    private var tapDownX = 0f
+    private var tapDownY = 0f
+    private var lastTapTime = 0L
+    private var lastTapOffset = -10
+
+    /** The place in the text under ([x], [y]) of the view, or -1 when the point is beside the text. */
+    private fun textOffsetAt(x: Float, y: Float): Int {
+        val l = layout ?: return -1
+        if (text.isEmpty()) return -1
+        if (gutter.inGutter(x, super.getCompoundPaddingLeft(), showLineNumbers, true)) return -1
+        val row = l.getLineForVertical((y + scrollY - totalPaddingTop).toInt().coerceAtLeast(0))
+        val right = l.getLineRight(row) + totalPaddingLeft - scrollX
+        if (x > right + 4f * resources.displayMetrics.density) return -1
+        return getOffsetForPosition(x, y)
+    }
+
+    private fun watchTap(event: MotionEvent) {
+        when (event.actionMasked) {
+            MotionEvent.ACTION_DOWN -> {
+                tapValid = true
+                tapDownX = event.x
+                tapDownY = event.y
+            }
+            MotionEvent.ACTION_POINTER_DOWN, MotionEvent.ACTION_CANCEL -> tapValid = false
+            MotionEvent.ACTION_MOVE -> if (tapValid) {
+                val slop = android.view.ViewConfiguration.get(context).scaledTouchSlop
+                if (Math.abs(event.x - tapDownX) > slop || Math.abs(event.y - tapDownY) > slop) tapValid = false
+            }
+            MotionEvent.ACTION_UP -> {
+                if (!tapValid) return
+                tapValid = false
+                val h = hooks ?: return
+                if (event.eventTime - event.downTime >= android.view.ViewConfiguration.getLongPressTimeout()) return
+                val hit = inlineHits.firstOrNull { it.first.contains(event.x + scrollX, event.y + scrollY) }
+                if (hit != null) {
+                    h.tappedProblem(hit.second)
+                    return
+                }
+                val offset = textOffsetAt(event.x, event.y)
+                val again = offset >= 0 && Math.abs(offset - lastTapOffset) <= 3 &&
+                    event.eventTime - lastTapTime < android.view.ViewConfiguration.getDoubleTapTimeout()
+                lastTapTime = event.eventTime
+                lastTapOffset = offset
+                h.tapped(offset, again)
+            }
+        }
+    }
+
+    private fun handleTouch(event: MotionEvent): Boolean {
         if (pinchZoom) {
             scaleDetector.onTouchEvent(event)
             if (scaleDetector.isInProgress) return true
@@ -1224,16 +1291,119 @@ class CodeEditText(context: Context) : EditText(context) {
             }
         }
 
+    /** Which problems also show their words at the end of their line: those of this severity number or lower; 0 shows none. */
+    var problemWordsWorst: Int = Diagnostic.ERROR
+        set(v) {
+            if (field != v) {
+                field = v
+                invalidate()
+            }
+        }
+
+    /** Small marks at the right edge, as far down as each problem is in the text. */
+    var problemEdgeMarks: Boolean = true
+        set(v) {
+            if (field != v) {
+                field = v
+                invalidate()
+            }
+        }
+
+    /** Stretches the server says are unused or deprecated, whether or not they are underlined. */
+    var taggedMarks: List<ProblemMark> = emptyList()
+        set(v) {
+            if (field.isNotEmpty() || v.isNotEmpty()) {
+                field = v
+                invalidate()
+            }
+        }
+
+    /** Draw unused code faded, and a line through deprecated names (see [taggedMarks]). */
+    var fadeUnused = true
+        set(v) {
+            field = v
+            invalidate()
+        }
+    var strikeDeprecated = true
+        set(v) {
+            field = v
+            invalidate()
+        }
+
+    /** The places (from, to) where the name at the cursor is used, each given a soft background. */
+    var nameUses: List<Pair<Int, Int>> = emptyList()
+        set(v) {
+            if (field.isNotEmpty() || v.isNotEmpty()) {
+                field = v
+                invalidate()
+            }
+        }
+
+    private val tagPaint = Paint(Paint.ANTI_ALIAS_FLAG)
+    private val usePaint = Paint()
+    
+    /** Fills or strikes the screen rows of [from] to [to]; [draw] gets the left, top, right and bottom of each. */
+    private fun forRows(l: android.text.Layout, from: Int, to: Int, draw: (Float, Float, Float, Float) -> Unit) {
+        val n = text.length
+        val a = from.coerceIn(0, n)
+        val b = to.coerceIn(a, n)
+        if (a == b) return
+        for (row in l.getLineForOffset(a)..l.getLineForOffset(b)) {
+            val start = maxOf(a, l.getLineStart(row))
+            val end = minOf(b, l.getLineVisibleEnd(row))
+            if (end <= start) continue
+            val left = l.getPrimaryHorizontal(start) + totalPaddingLeft
+            val right = if (end >= l.getLineVisibleEnd(row)) l.getLineRight(row) + totalPaddingLeft else l.getPrimaryHorizontal(end) + totalPaddingLeft
+            draw(minOf(left, right), (l.getLineTop(row) + totalPaddingTop).toFloat(), maxOf(left, right), (l.getLineBottom(row) + totalPaddingTop).toFloat())
+        }
+    }
+
+    /** The first and last offsets of the text that is on the screen. */
+    private fun onScreen(canvas: android.graphics.Canvas, l: android.text.Layout): Pair<Int, Int>? {
+        if (!canvas.getClipBounds(problemClip) || text.isEmpty()) return null
+        val first = l.getLineForVertical((problemClip.top - totalPaddingTop).coerceAtLeast(0))
+        val last = l.getLineForVertical((problemClip.bottom - totalPaddingTop).coerceAtLeast(0))
+        return l.getLineStart(first) to l.getLineEnd(last)
+    }
+
+    private fun drawNameUses(canvas: android.graphics.Canvas, l: android.text.Layout) {
+        if (nameUses.isEmpty() || longLines) return
+        val (from, to) = onScreen(canvas, l) ?: return
+        usePaint.color = (textColors.defaultColor and 0x00FFFFFF) or 0x24000000
+        for ((a, b) in nameUses) {
+            if (b < from || a > to) continue
+            forRows(l, a, b) { left, top, right, bottom -> canvas.drawRect(left, top, right, bottom, usePaint) }
+        }
+    }
+
+    private fun drawTagged(canvas: android.graphics.Canvas, l: android.text.Layout) {
+        if (taggedMarks.isEmpty() || longLines) return
+        val (from, to) = onScreen(canvas, l) ?: return
+        val back = (background as? android.graphics.drawable.ColorDrawable)?.color
+        for (m in taggedMarks) {
+            if (m.end < from) continue
+            if (m.start > to) break
+            // A veil of the background colour over the text is what fades it, so the syntax colours stay as they are.
+            if (fadeUnused && m.unnecessary && back != null) {
+                tagPaint.color = (back and 0x00FFFFFF) or 0x80000000.toInt()
+                forRows(l, m.start, m.end) { left, top, right, bottom -> canvas.drawRect(left, top, right, bottom, tagPaint) }
+            }
+            if (strikeDeprecated && m.deprecated) {
+                tagPaint.color = textColors.defaultColor
+                val thick = maxOf(1f, resources.displayMetrics.density)
+                forRows(l, m.start, m.end) { left, top, right, bottom ->
+                    val middle = top + (bottom - top) * 0.52f
+                    canvas.drawRect(left, middle, right, middle + thick, tagPaint)
+                }
+            }
+        }
+    }
+
     private val problemPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE }
     private val problemClip = Rect()
     private val problemPath = android.graphics.Path()
 
-    private fun problemColor(severity: Int): Int = when (severity) {
-        Diagnostic.ERROR -> 0xFFE5534B.toInt()
-        Diagnostic.WARNING -> 0xFFD9A441.toInt()
-        Diagnostic.INFO -> 0xFF4C9BE8.toInt()
-        else -> 0xFF8A8F98.toInt()
-    }
+    private fun problemColor(severity: Int): Int = Problems.color(severity)
 
     /** Draws a wavy line under each problem, on every screen row the problem covers. */
     private fun drawProblems(canvas: android.graphics.Canvas, l: android.text.Layout) {
@@ -1286,6 +1456,106 @@ class CodeEditText(context: Context) : EditText(context) {
         canvas.restore()
     }
 
+    private val wordsPaint = TextPaint(Paint.ANTI_ALIAS_FLAG)
+    private val wordsBack = Paint(Paint.ANTI_ALIAS_FLAG)
+    private val wordsRect = RectF()
+
+    /** Where the words of problems were drawn last (in the text's own coordinates), so a tap on them can be told. */
+    private val inlineHits = ArrayList<Pair<RectF, ProblemMark>>()
+
+    /**
+     * Draws the words of a problem after the end of its line, in the colour of its severity, for the worst problem of
+     * each line that is on the screen. Words that have no room are cut with `…`, and a line with no room draws none.
+     */
+    private fun drawProblemWords(canvas: android.graphics.Canvas, l: android.text.Layout) {
+        inlineHits.clear()
+        val worst = problemWordsWorst
+        val marks = problemMarks
+        if (worst <= 0 || marks.isEmpty() || longLines || !canvas.getClipBounds(problemClip)) return
+        val t = text
+        if (t.isEmpty()) return
+        val firstRow = l.getLineForVertical((problemClip.top - totalPaddingTop).coerceAtLeast(0))
+        val lastRow = l.getLineForVertical((problemClip.bottom - totalPaddingTop).coerceAtLeast(0))
+        val from = l.getLineStart(firstRow).coerceIn(0, t.length)
+        val to = l.getLineEnd(lastRow).coerceIn(from, t.length)
+        val density = resources.displayMetrics.density
+        wordsPaint.typeface = typeface
+        wordsPaint.textSize = paint.textSize * 0.85f
+        val gap = 12f * density
+        val pad = 4f * density
+        val right = (scrollX + width - compoundPaddingRight).toFloat()
+        var best: ProblemMark? = null
+        var bestEnd = -1
+        fun flush() {
+            val m = best ?: return
+            best = null
+            val row = l.getLineForOffset(bestEnd.coerceIn(0, t.length))
+            if (row < firstRow || row > lastRow) return
+            val x = maxOf(l.getLineRight(row) + totalPaddingLeft + gap, scrollX + compoundPaddingLeft + gap)
+            val room = right - x - 2 * pad
+            if (room < 56f * density) return
+            val words = Problems.oneLine(m.message, 240)
+            if (words.isEmpty()) return
+            val shown = TextUtils.ellipsize(words, wordsPaint, room, TextUtils.TruncateAt.END).toString()
+            val w = wordsPaint.measureText(shown)
+            val top = l.getLineTop(row) + totalPaddingTop.toFloat()
+            val bottom = l.getLineBottom(row) + totalPaddingTop.toFloat()
+            wordsRect.set(x - pad, top + 1f * density, x + w + pad, bottom - 1f * density)
+            val color = problemColor(m.severity)
+            wordsBack.color = (color and 0x00FFFFFF) or 0x26000000
+            canvas.drawRoundRect(wordsRect, 4f * density, 4f * density, wordsBack)
+            wordsPaint.color = (color and 0x00FFFFFF) or 0xE6000000.toInt()
+            val base = top + (bottom - top - (wordsPaint.descent() - wordsPaint.ascent())) / 2f - wordsPaint.ascent()
+            canvas.drawText(shown, x, base, wordsPaint)
+            inlineHits.add(RectF(wordsRect) to m)
+        }
+        for (m in marks) {
+            if (m.end <= from) continue
+            if (m.start >= to) break
+            if (m.severity > worst) continue
+            var lineEnd = t.indexOf('\n', m.start.coerceIn(0, t.length))
+            if (lineEnd < 0) lineEnd = t.length
+            if (best != null && lineEnd != bestEnd) flush()
+            if (best == null || m.severity < best!!.severity) {
+                best = m
+                bestEnd = lineEnd
+            }
+        }
+        flush()
+    }
+
+    private val edgePaint = Paint()
+    private val edgeSeverity = IntArray(512)
+
+    /** Draws a small mark at the right edge for each problem, as far down as it is in the text, the worst of those that share a place. */
+    private fun drawProblemEdge(canvas: android.graphics.Canvas, l: android.text.Layout) {
+        val marks = problemMarks
+        if (!problemEdgeMarks || marks.isEmpty() || longLines) return
+        val total = (l.height + totalPaddingTop + totalPaddingBottom).toFloat()
+        val viewHeight = height.toFloat()
+        // A text that fits on the screen has no use for marks that say where to scroll.
+        if (total <= viewHeight * 1.1f || viewHeight <= 0f) return
+        val density = resources.displayMetrics.density
+        val tick = 3f * density
+        val slots = minOf(edgeSeverity.size, maxOf(1, (viewHeight / tick).toInt()))
+        java.util.Arrays.fill(edgeSeverity, 0, slots, 0)
+        val t = text
+        for (m in marks) {
+            val row = l.getLineForOffset(m.start.coerceIn(0, t.length))
+            val slot = ((l.getLineTop(row) + totalPaddingTop) / total * slots).toInt().coerceIn(0, slots - 1)
+            val s = edgeSeverity[slot]
+            if (s == 0 || m.severity < s) edgeSeverity[slot] = m.severity
+        }
+        val x = scrollX + width - 4f * density
+        for (i in 0 until slots) {
+            val s = edgeSeverity[i]
+            if (s == 0) continue
+            edgePaint.color = problemColor(s)
+            val y = scrollY + i * viewHeight / slots
+            canvas.drawRect(x, y, x + 3f * density, y + tick, edgePaint)
+        }
+    }
+
     private val bookmarkPaint = android.graphics.Paint()
     private val bookmarkClip = android.graphics.Rect()
 
@@ -1333,10 +1603,18 @@ class CodeEditText(context: Context) : EditText(context) {
     private var hoverPos = -1
 
     override fun onHoverEvent(event: MotionEvent): Boolean {
-        val at = if (event.actionMasked == MotionEvent.ACTION_HOVER_EXIT) -1 else getOffsetForPosition(event.x, event.y)
+        val exit = event.actionMasked == MotionEvent.ACTION_HOVER_EXIT
+        val at = if (exit) -1 else getOffsetForPosition(event.x, event.y)
         if (at != hoverPos) {
             hoverPos = at
             if (marking) refreshBracketMatch()
+        }
+        val h = hooks
+        if (h != null) {
+            when (event.actionMasked) {
+                MotionEvent.ACTION_HOVER_ENTER, MotionEvent.ACTION_HOVER_MOVE -> h.hovered(textOffsetAt(event.x, event.y))
+                MotionEvent.ACTION_HOVER_EXIT -> h.hovered(-1)
+            }
         }
         return super.onHoverEvent(event)
     }
@@ -1353,6 +1631,7 @@ class CodeEditText(context: Context) : EditText(context) {
         super.onScrollChanged(horiz, vert, oldHoriz, oldVert)
         completionField?.scrolled()
         if (hintField != null) abbreviationHint.scrolled()
+        hooks?.scrolled()
     }
 
     override fun onDetachedFromWindow() {
@@ -1368,6 +1647,7 @@ class CodeEditText(context: Context) : EditText(context) {
         if (marking) refreshBracketMatch()
         multiField?.selectionMoved()
         completionField?.cursorMoved()
+        hooks?.cursorMoved()
         if (abbreviationsOn) abbreviationHint.changed() else hintField?.cancel()
         onCursorMoved?.invoke()
     }
@@ -1411,6 +1691,8 @@ class CodeEditText(context: Context) : EditText(context) {
                 if (navigation.folds.openTouched(start, start + count).isNotEmpty()) foldsNeedSync = true
                 foldRegions = FoldRegions.shifted(foldRegions, start, count, after)
                 if (problemMarks.isNotEmpty()) problemMarks = Problems.shift(problemMarks, start, count, after)
+                if (taggedMarks.isNotEmpty()) taggedMarks = Problems.shift(taggedMarks, start, count, after)
+                if (nameUses.isNotEmpty()) nameUses = emptyList()
                 navigation.edited(start, count, after)
                 guideStepCache = 0
                 pendingRemoved = if (replaying) "" else s.subSequence(start, start + count).toString()
@@ -1426,18 +1708,22 @@ class CodeEditText(context: Context) : EditText(context) {
                     return
                 }
                 val letter = count == 1 && before == 0 && WordCompletion.isWordChar(s[start])
+                val quiet = renamingPartner || batch
                 if (multiField?.active == true) completionField?.cancel()
                 else completion.changed(
-                    !renamingPartner && (letter || (count == 0 && before == 1)),
-                    if (!renamingPartner && count == 1 && before == 0) s[start] else null,
+                    !quiet && (letter || (count == 0 && before == 1)),
+                    if (!quiet && count == 1 && before == 0) s[start] else null,
                 )
+                if (!quiet && !(multiField?.active == true)) {
+                    if (count == 1 && before == 0) hooks?.typed(s[start]) else if (count == 0 && before == 1) hooks?.typed('\b')
+                }
                 val added = s.subSequence(start, start + count).toString()
-                if (renamingPartner) {
+                if (renamingPartner || joining) {
                     // The partner tag renamed along with the one being edited is one step with that edit.
                     history.recordJoined(start, pendingRemoved, added, SystemClock.uptimeMillis())
                 } else {
                     history.record(start, pendingRemoved, added, SystemClock.uptimeMillis())
-                    if (renameTags) renameCheck = Triple(start, pendingRemoved, added)
+                    if (renameTags && !batch) renameCheck = Triple(start, pendingRemoved, added)
                 }
                 onHistoryChanged?.invoke()
             }
@@ -1459,6 +1745,9 @@ class CodeEditText(context: Context) : EditText(context) {
     private var renameCheck: Triple<Int, String, String>? = null
     private var renamingPartner = false
 
+    /** True while [applyJoined] makes its changes; the ones after the first join the step of the first. */
+    private var batch = false
+    private var joining = false
     /**
      * An edit of [added] over [removed] at [start] was made. If it was in the name of a tag, the other tag of the pair
      * gets the same name (see [TagMatch.renameEdit]), as part of the same undo step, and the cursor stays where it was.
@@ -1579,6 +1868,36 @@ class CodeEditText(context: Context) : EditText(context) {
     fun applyStep(edit: TextEdit) {
         history.seal()
         applyEdit(edit)
+        history.seal()
+    }
+
+    /**
+     * Several changes made together as one undo step: [spans] (from, to, new text) are stretches of the text as it is
+     * now, in text order, none touching another, as [Lsp.resolve] gives them. The selection goes to [selStart] and
+     * [selEnd], which are places in the text after the changes.
+     */
+    fun applyJoined(spans: List<Triple<Int, Int, String>>, selStart: Int, selEnd: Int = selStart) {
+        if (readOnly || spans.isEmpty()) return
+        history.seal()
+        batch = true
+        var first = true
+        // From the end of the text back, so the places of the others stay right.
+        try {
+            for ((from, to, with) in spans.asReversed()) {
+                joining = !first
+                try {
+                    replaceRaw(from, to, with)
+                } finally {
+                    joining = false
+                }
+                first = false
+            }
+        } finally {
+            batch = false
+        }
+        completionField?.cancel()
+        val n = text.length
+        setSelection(selStart.coerceIn(0, n), selEnd.coerceIn(0, n))
         history.seal()
     }
 

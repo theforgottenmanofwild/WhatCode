@@ -16,6 +16,8 @@ class LspServerSettings(private val store: ValueStore) {
         DIAGNOSTICS("diagnostics", "Diagnostics", true),
         INLAY_HINTS("inlay", "Inlay hints", false),
         FORMATTING("formatting", "Formatting", true),
+        CODE_ACTIONS("codeactions", "Quick fixes and code actions", true),
+        NAVIGATION("navigation", "Definitions, references and symbols", true),
     }
 
     /** Switched on for this server; a server the person has not decided about is as [fallback] says. */
@@ -60,6 +62,11 @@ class LspServerSettings(private val store: ValueStore) {
         get() = store.get(LAZY) as? Boolean ?: true
         set(v) = store.put(LAZY, v)
 
+    /** Start a server for a file that is in no project (no package.json, pyproject.toml and so on). */
+    var looseFiles: Boolean
+        get() = store.get(LOOSE) as? Boolean ?: true
+        set(v) = store.put(LOOSE, v)
+
     /** The global choices as the scheduler takes them. */
     fun limits(): LspScheduler.Limits {
         val idle = idleSeconds
@@ -82,6 +89,7 @@ class LspServerSettings(private val store: ValueStore) {
         const val MAX = "global.max"
         const val IDLE = "global.idle"
         const val LAZY = "global.lazy"
+        const val LOOSE = "global.loose"
         private const val PREFIX = "server."
         private const val ON = "on"
         private const val TIMEOUT = "timeout"
@@ -103,7 +111,7 @@ class LspServerSettings(private val store: ValueStore) {
             when (key) {
                 MAX -> return KeyKind.MAX
                 IDLE -> return KeyKind.IDLE
-                LAZY -> return KeyKind.FLAG
+                LAZY, LOOSE -> return KeyKind.FLAG
             }
             if (!key.startsWith(PREFIX)) return null
             val rest = key.removePrefix(PREFIX)

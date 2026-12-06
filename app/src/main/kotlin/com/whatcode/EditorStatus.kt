@@ -44,6 +44,18 @@ internal class EditorStatus(
     /** True while the tab is read-only (e.g. an archive entry or locked tab). */
     var readOnly = false
 
+    /** What the language server of the file says (see LspEditor.statusText); shown first, so a narrow screen has it. */
+    var server = ""
+        set(v) {
+            if (field == v) return
+            field = v
+            refresh()
+        }
+
+    /** Called when [server] in the bar is tapped. */
+    var onServerTap: (() -> Unit)? = null
+    private var serverSpot = IntRange.EMPTY
+
     /** Short name of the tab's active character encoding (tappable). */
     var encodingLabel = "UTF-8"
 
@@ -123,6 +135,7 @@ internal class EditorStatus(
             val at = tappedAt
             tappedAt = -1
             when {
+                at in serverSpot -> onServerTap?.invoke()
                 at in endingSpot && onLineEndingTap?.invoke() == true -> Unit
                 at in encodingSpot && onEncodingTap?.invoke() == true -> Unit
                 else -> onTap?.invoke()
@@ -140,7 +153,9 @@ internal class EditorStatus(
         val long = if (!longLines) "" else if (lang().family == Family.PLAIN) "  \u00B7  Long lines: not wrapped" else "  \u00B7  Long lines: not coloured or wrapped"
         val big = if (largeMode) "  \u00B7  ${LargeFileText.STATUS}" else ""
         val scope = scopeText(text, pos)
-        val head = "Ln ${at.line}, Col ${at.column}  \u00B7  ${text.length} chars  \u00B7  ${lang().name}"
+        val first = if (server.isEmpty()) "" else "$server  \u00B7  "
+        serverSpot = if (server.isEmpty()) IntRange.EMPTY else 0..(server.length + 1)
+        val head = "${first}Ln ${at.line}, Col ${at.column}  \u00B7  ${text.length} chars  \u00B7  ${lang().name}"
         endingSpot = if (ending.isEmpty()) IntRange.EMPTY else (head.length + 2)..(head.length + ending.length + 1)
         val encStart = head.length + ending.length
         encodingSpot = (encStart + 2)..(encStart + enc.length + 1)
