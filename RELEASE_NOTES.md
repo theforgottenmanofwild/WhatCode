@@ -66,6 +66,10 @@
 - A file that cannot be reopened is left out, and a message names it ([`4e932f4`](https://github.com/theforgottenmanofwild/WhatCode/commit/4e932f41f3248956f0caf67eda3187f54baf5875))
 - **Semantic colors** from language servers: classes, functions, properties and constants are colored by what they are, over the built-in colors, without changing your text ([`330236c`](https://github.com/theforgottenmanofwild/WhatCode/commit/330236cce2d766f722c65f6e152da8ad48a87510))
 - **Semantic colors** and **Biggest file** under **Settings > Language servers > Editing**, and a **Semantic colors** switch on each server's page; they are part of **Import and export** ([`330236c`](https://github.com/theforgottenmanofwild/WhatCode/commit/330236cce2d766f722c65f6e152da8ad48a87510))
+- **Inlay hints** from language servers: the types and parameter names a server knows are written faintly at the end of the line, such as `count: number` or `host: "host"`, without changing your text or moving your cursor ([`ebf4757`](https://github.com/theforgottenmanofwild/WhatCode/commit/ebf47579dd57740712892f5e375a6942388d6b00))
+- Tap a hint to read it in full, go to where it leads, write it into your code or copy it; a line with more hints than fit shows a `+3` chip that lists them ([`ebf4757`](https://github.com/theforgottenmanofwild/WhatCode/commit/ebf47579dd57740712892f5e375a6942388d6b00))
+- The TypeScript, Go, Lua and Luau servers are told to send hints, with parameter names for literal arguments only so a phone screen stays readable ([`ebf4757`](https://github.com/theforgottenmanofwild/WhatCode/commit/ebf47579dd57740712892f5e375a6942388d6b00))
+- **Inlay hints**, **Which hints**, **Hide hints on the line you type on** and **Biggest file for hints** under **Settings > Language servers > Editing**, an **Inlay hints** switch on each server's page (on by default), and **Hide inlay hints** in the **⋮** menu; they are part of **Import and export** ([`ebf4757`](https://github.com/theforgottenmanofwild/WhatCode/commit/ebf47579dd57740712892f5e375a6942388d6b00))
 
 ## 🚀 Improved
 
