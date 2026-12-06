@@ -72,6 +72,9 @@ internal class LspEditor(
 
         /** What the status bar says about the servers changed (see [LspEditor.statusText]). */
         fun statusChanged() {}
+
+        /** The path to the cursor that a server gave may be different (see [LspEditor.scopeNames]): the status bar is drawn again. */
+        fun scopeChanged() {}
     }
 
     /** One line of the ⋮ menu. */
@@ -172,6 +175,7 @@ internal class LspEditor(
     private val lens = LspLens(editor, handler, ui, link)
     private val selection = LspSelection(editor, handler, ui, link)
     private val folding = LspFolding(editor, handler, ui, link)
+    private val breadcrumbs = LspBreadcrumbs(editor, handler, ui, link) { host.scopeChanged() }
 
     init {
         manager.listener = this
@@ -197,6 +201,7 @@ internal class LspEditor(
         lens.settingsChanged()
         selection.settingsChanged()
         folding.settingsChanged()
+        breadcrumbs.settingsChanged()
     }
 
     /** Draws what the server said about the text on screen: the underlines, and the unused and deprecated stretches. */
@@ -236,6 +241,7 @@ internal class LspEditor(
             lens.fileChanged()
             selection.fileChanged()
             folding.fileChanged()
+            breadcrumbs.fileChanged()
         }
         problems.keys.retainAll(open)
         editor.nameUses = emptyList()
@@ -302,6 +308,7 @@ internal class LspEditor(
         lens.textChanged()
         selection.textChanged()
         folding.textChanged()
+        breadcrumbs.textChanged()
         pending = true
         handler.removeCallbacks(sendTask)
         handler.postDelayed(sendTask, SEND_DELAY_MS)
@@ -353,6 +360,7 @@ internal class LspEditor(
         lens.stop()
         selection.stop()
         folding.stop()
+        breadcrumbs.stop()
         editor.hooks = null
         manager.shutdown()
         managed.shutdown()
@@ -404,6 +412,7 @@ internal class LspEditor(
         inlay.serverState(s.phase == LspManager.Phase.READY, busy)
         lens.serverState(s.phase == LspManager.Phase.READY, busy)
         folding.serverState(s.phase == LspManager.Phase.READY, busy)
+        breadcrumbs.serverState(s.phase == LspManager.Phase.READY, busy)
         if (s.phase == LspManager.Phase.READY) selection.cursorMoved()
         when (s.phase) {
             LspManager.Phase.FAILED -> {
@@ -939,6 +948,9 @@ internal class LspEditor(
                 if (caps?.rename == true && !host.readOnly()) out.add(Entry("Rename symbol") { rename() })
                 if (caps?.formatting == true && !host.readOnly()) out.add(Entry("Format document") { format(quiet = false) })
                 if (caps?.documentSymbol == true) out.add(Entry("Symbols in this file") { showSymbols() })
+                if (caps?.documentSymbol == true && ui.breadcrumbs && !scopeNames(editor.selectionStart).isNullOrEmpty()) {
+                    out.add(Entry("Breadcrumbs\u2026") { showBreadcrumbs() })
+                }
                 if (caps?.workspaceSymbol == true) out.add(Entry("Symbols in the project\u2026") { showProjectSymbols() })
                 if (caps != null) out.add(Entry("More language server actions\u2026") { showMore(caps) })
             }
@@ -956,6 +968,46 @@ internal class LspEditor(
         }
         return out
     }
+
+    /**
+     * What holds [offset] according to the file's language server, the outermost first (a class, then its function), for
+     * the status bar; null when no server gave an outline for this text, so the bar finds the scope itself.
+     */
+    fun scopeNames(offset: Int): List<String>? = if (watching) breadcrumbs.names(offset) else null
+
+    /**
+     * Lists what holds the cursor, outermost first, each in a row of its own. A tap on one lists the entries beside it (the
+     * ones in the same class, say) with the one holding the cursor marked, and a tap on one of those goes to it. False when
+     * there is no path to list.
+     */
+    fun showBreadcrumbs(): Boolean {
+        val tree = editor.scopeTree?.takeIf { watching && ui.breadcrumbs && !it.isEmpty } ?: return false
+        val chain = tree.chain(editor.selectionStart)
+        if (chain.isEmpty()) return false
+        // A path of one name has nothing to choose between but its neighbours.
+        if (chain.size == 1) {
+            showLevel(tree, chain, 0)
+            return true
+        }
+        val labels = chain.mapIndexed { level, i -> crumbRow(tree.crumbs[i], "  ".repeat(minOf(level, 4))) }
+        choose("Where you are", labels) { showLevel(tree, chain, it) }
+        return true
+    }
+
+    /** The entries that share their parent with the [level]th of the [chain], the one in the chain marked. */
+    private fun showLevel(tree: ScopeTree, chain: List<Int>, level: Int) {
+        val here = chain[level]
+        val parent = tree.parents[here]
+        val ids = tree.children(parent)
+        val labels = ids.map { crumbRow(tree.crumbs[it], if (it == here) "\u25B8 " else "") }
+        val title = if (parent < 0) "Top of the file" else "In " + Breadcrumbs.shown(tree.crumbs[parent].name)
+        choose(title, labels) { which ->
+            editor.requestFocus()
+            editor.jumpTo(tree.crumbs[ids[which]].nameAt)
+        }
+    }
+
+    private fun crumbRow(c: Crumb, lead: String): String = lead + Breadcrumbs.shown(c.name) + (kindName(c.kind)?.let { "  \u00B7  $it" } ?: "")
 
     private fun showMore(caps: LspClient.Capabilities) {
         val items = ArrayList<Pair<String, () -> Unit>>()

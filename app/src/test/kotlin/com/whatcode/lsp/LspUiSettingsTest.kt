@@ -348,4 +348,16 @@ class LspUiSettingsTest {
         assertTrue(s.foldingRanges)
         assertTrue(store.m.isEmpty())
     }
+
+    @Test
+    fun theServersPathToTheCursorIsOnUntilChosenOtherwiseAndBackedUp() {
+        assertTrue(s.breadcrumbs)
+        s.breadcrumbs = false
+        assertFalse(s.breadcrumbs)
+        assertEquals(false, store.get(LspUiSettings.BREADCRUMBS))
+        assertEquals(LspUiSettings.KeyInfo.Type.FLAG, LspUiSettings.kindOf(LspUiSettings.BREADCRUMBS)?.type)
+        s.reset()
+        assertTrue(s.breadcrumbs)
+        assertTrue(store.m.isEmpty())
+    }
 }

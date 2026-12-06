@@ -258,6 +258,13 @@ class LspUiSettings(private val store: ValueStore) {
         get() = flag(FOLDING_RANGES, true)
         set(v) = store.put(FOLDING_RANGES, v)
 
+    // ------------------------------------------------------------------ breadcrumbs
+
+    /** Let the language servers say what holds the cursor (the class and the function), for the status bar and its list. */
+    var breadcrumbs: Boolean
+        get() = flag(BREADCRUMBS, true)
+        set(v) = store.put(BREADCRUMBS, v)
+
     // ------------------------------------------------------------------ quick fixes
 
     /** Ask for fixes when a problem is tapped, so the popup can offer them at once. */
@@ -378,6 +385,7 @@ class LspUiSettings(private val store: ValueStore) {
         const val HIERARCHY = PREFIX + "hierarchy"
         const val SELECTION_RANGES = PREFIX + "selection_ranges"
         const val FOLDING_RANGES = PREFIX + "folding_ranges"
+        const val BREADCRUMBS = PREFIX + "breadcrumbs"
         const val HIERARCHY_DEPTH = PREFIX + "hierarchy_depth"
         const val HIERARCHY_MAX = PREFIX + "hierarchy_max"
 
@@ -426,7 +434,7 @@ class LspUiSettings(private val store: ValueStore) {
             COMPLETION_FUZZY to true, FORMAT_ON_SAVE to false, POPUP_EXPANDED to false, CHIP_HINTS to true,
             EASY_TAPS to true, STRIKE_DEPRECATED to true, FADE_UNUSED to true, HIGHLIGHT_USES to true, OFFER_SETUP to true,
             SEMANTIC to true, INLAY to true, INLAY_HIDE_TYPING to true, LENS to true, HIERARCHY to true, SELECTION_RANGES to true,
-            FOLDING_RANGES to true,
+            FOLDING_RANGES to true, BREADCRUMBS to true,
         )
 
         val WHOLES: Map<String, IntRange> = mapOf(

@@ -98,9 +98,27 @@ internal class EditorStatus(
         refresh()
     }
 
+    /**
+     * What holds the cursor according to a language server, outermost first, for the offset it is given; null when no
+     * server has said, and then the scope is found by the indentation of the lines. See `LspEditor.scopeNames`.
+     */
+    var serverScope: ((Int) -> List<String>?)? = null
+
+    /** Called when the scope in the bar is tapped and it came from a language server. Returns false if it does nothing, so [onTap] runs instead. */
+    var onScopeTap: (() -> Boolean)? = null
+    private var scopeSpot = IntRange.EMPTY
+    private var scopeFromServer = false
+
     /** The scope of the cursor for the bar, with its leading separator; empty when there is none to show. */
     private fun scopeText(text: CharSequence, pos: Int): String {
+        scopeFromServer = false
         if (!scopeWanted()) return ""
+        val named = serverScope?.invoke(pos)
+        if (named != null) {
+            val path = Outline.labelOf(named)
+            scopeFromServer = path.isNotEmpty()
+            return if (path.isEmpty()) "" else "  \u00B7  $path"
+        }
         val found = symbols
         if (found == null || symbolsLang != lang().name) {
             if (!scopePending) scheduleScope(0)
@@ -138,6 +156,7 @@ internal class EditorStatus(
                 at in serverSpot -> onServerTap?.invoke()
                 at in endingSpot && onLineEndingTap?.invoke() == true -> Unit
                 at in encodingSpot && onEncodingTap?.invoke() == true -> Unit
+                at in scopeSpot && onScopeTap?.invoke() == true -> Unit
                 else -> onTap?.invoke()
             }
         }
@@ -159,6 +178,9 @@ internal class EditorStatus(
         endingSpot = if (ending.isEmpty()) IntRange.EMPTY else (head.length + 2)..(head.length + ending.length + 1)
         val encStart = head.length + ending.length
         encodingSpot = (encStart + 2)..(encStart + enc.length + 1)
+        // A little room on both sides, as for the line ending, for a finger.
+        val scopeStart = head.length + ending.length + enc.length + ro.length
+        scopeSpot = if (scopeFromServer && scope.isNotEmpty()) (scopeStart + 1)..(scopeStart + scope.length + 1) else IntRange.EMPTY
         view.text = "$head$ending$enc$ro$scope$long$big"
     }
 

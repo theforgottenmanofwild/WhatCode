@@ -968,6 +968,8 @@ class MainActivity : Activity() {
         colouring.configure(largeFiles.longLineLimit, largeFiles.highlightMargin)
         status.onTap = { if (largePlan.active) showLargeFileInfo() }
         status.onServerTap = { lsp?.showStatus() }
+        status.serverScope = { offset -> lsp?.scopeNames(offset) }
+        status.onScopeTap = { lsp?.showBreadcrumbs() == true }
         status.onLineEndingTap = {
             if (editorSettings.textTools) {
                 TextToolRunner.menu(
@@ -1233,6 +1235,10 @@ class MainActivity : Activity() {
 
         override fun statusChanged() {
             status.server = lsp?.statusText().orEmpty()
+        }
+
+        override fun scopeChanged() {
+            status.refresh()
         }
     }
 

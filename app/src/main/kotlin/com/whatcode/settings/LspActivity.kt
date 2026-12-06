@@ -277,6 +277,10 @@ class LspActivity : SettingsPage("Language servers") {
             "Folding from servers", look.foldingRanges,
             "The blocks a language server says can be folded are added to the ones the editor finds by brackets and indentation.",
         ) { look.foldingRanges = it }
+        flagRow(
+            "Breadcrumbs from servers", look.breadcrumbs,
+            "The status bar names what holds the cursor, such as a class and its function, from the outline a language server gives; tap it for the list.",
+        ) { look.breadcrumbs = it }
     }
 
     private fun runningChoices() {

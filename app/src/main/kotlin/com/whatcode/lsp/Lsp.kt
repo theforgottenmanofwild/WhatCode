@@ -116,6 +116,16 @@ class SignatureHelp(val signatures: List<SignatureInfo>, val activeSignature: In
 class DocSymbol(val name: String, val detail: String?, val kind: Int, val line: Int, val character: Int, val depth: Int)
 
 /**
+ * One entry of the outline a server gives, with the whole stretch it covers (not only where its name is): what
+ * breadcrumbs need to say which entries hold the cursor. Places are lines and characters from 0, as the protocol has them.
+ */
+class ScopeSymbol(
+    val name: String, val kind: Int,
+    val startLine: Int, val startCharacter: Int, val endLine: Int, val endCharacter: Int,
+    val nameLine: Int, val nameCharacter: Int,
+)
+
+/**
  * The Language Server Protocol as the editor needs it: the framing of messages, the numbering of positions, and the
  * reading of what a server answers. No Android here (unit tested).
  */
@@ -747,6 +757,40 @@ object Lsp {
             }
         }
         walk(result.list().orEmpty(), 0)
+        return out
+    }
+
+    /**
+     * The outline in answer to `textDocument/documentSymbol` with the stretch of every entry, for breadcrumbs: a tree of
+     * symbols (each with its `range` and the `selectionRange` of its name) or a flat list that says where each one is
+     * (its `location.range`, which then also stands for the name). An entry without a name or a place, one of another
+     * file, and every entry after the first [Breadcrumbs.MAX_READ] are left out. Nesting is not read from the answer but
+     * worked out from the stretches (see [ScopeTree]), so both forms come out the same.
+     */
+    fun scopeSymbols(result: Any?, uri: String? = null): List<ScopeSymbol> {
+        val out = ArrayList<ScopeSymbol>()
+        fun walk(items: List<Any?>) {
+            for (i in items) {
+                if (out.size >= Breadcrumbs.MAX_READ) return
+                val m = i.obj() ?: continue
+                val name = m["name"] as? String ?: continue
+                val kind = (m["kind"] as? Number)?.toInt() ?: 0
+                val loc = m["location"].obj()
+                if (loc != null && uri != null && loc["uri"] != uri) continue
+                val range = (m["range"] ?: loc?.get("range")).obj() ?: continue
+                val start = range["start"].obj() ?: continue
+                val end = range["end"].obj() ?: continue
+                val nameAt = m["selectionRange"].obj()?.get("start").obj() ?: start
+                out.add(
+                    ScopeSymbol(
+                        name, kind, start["line"].int(), start["character"].int(), end["line"].int(), end["character"].int(),
+                        nameAt["line"].int(), nameAt["character"].int(),
+                    ),
+                )
+                walk(m["children"].list().orEmpty())
+            }
+        }
+        walk(result.list().orEmpty())
         return out
     }
 

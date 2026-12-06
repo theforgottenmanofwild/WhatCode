@@ -651,4 +651,14 @@ class SettingsBackupTest {
         val bad = parsed("""{ "lsp": { "ui.folding_ranges": 3 } }""").backup!!
         assertEquals(1, bad.skipped)
     }
+
+    @Test
+    fun theBreadcrumbsChoiceOfTheLanguageServersIsBackedUp() {
+        val back = parsed("""{ "lsp": { "ui.breadcrumbs": false } }""").backup!!
+        assertEquals(false, back.sections["lsp"]!!["ui.breadcrumbs"])
+        assertEquals(1, back.count)
+        assertEquals(0, back.skipped)
+        val bad = parsed("""{ "lsp": { "ui.breadcrumbs": "yes" } }""").backup!!
+        assertEquals(1, bad.skipped)
+    }
 }

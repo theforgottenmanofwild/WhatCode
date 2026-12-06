@@ -585,6 +585,15 @@ class LspClient(private val connection: LspConnection) : Closeable {
         Lsp.documentSymbols(connection.request("textDocument/documentSymbol", mapOf("textDocument" to mapOf("uri" to uri)), 15_000), uri)
 
     /**
+     * The outline of a file with the stretch of each entry, for breadcrumbs. Empty when the server cannot give an outline
+     * or has none for the file; a server that refuses or is too slow throws.
+     */
+    fun scopeSymbols(uri: String): List<ScopeSymbol> {
+        if (!capabilities.documentSymbol) return emptyList()
+        return Lsp.scopeSymbols(connection.request("textDocument/documentSymbol", mapOf("textDocument" to mapOf("uri" to uri)), 10_000), uri)
+    }
+
+    /**
      * What the server offers to do about the stretch from ([startLine], [startChar]) to ([endLine], [endChar]). The
      * [problems] there are handed over as the server sent them. [only] limits the kinds, such as `quickfix`.
      */

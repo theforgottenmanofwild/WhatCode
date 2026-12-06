@@ -215,11 +215,14 @@ object Outline {
      * characters the outer ones are dropped and a `…` takes their place, so the innermost name is always there
      * (cut short with a `…` if it alone is too long). An empty scope gives an empty string.
      */
-    fun label(scope: List<Symbol>, max: Int = 40): String {
-        if (scope.isEmpty()) return ""
+    fun label(scope: List<Symbol>, max: Int = 40): String = labelOf(scope.map { it.name }, max)
+
+    /** [label] for names that are not entries of this outline (the path a language server gives). */
+    fun labelOf(names: List<String>, max: Int = 40): String {
+        if (names.isEmpty()) return ""
         var from = 0
-        fun join(i: Int) = (if (i > 0) "\u2026$SCOPE_JOIN" else "") + scope.subList(i, scope.size).joinToString(SCOPE_JOIN) { it.name }
-        while (from < scope.size - 1 && join(from).length > max) from++
+        fun join(i: Int) = (if (i > 0) "\u2026$SCOPE_JOIN" else "") + names.subList(i, names.size).joinToString(SCOPE_JOIN)
+        while (from < names.size - 1 && join(from).length > max) from++
         val out = join(from)
         return if (out.length > max && max > 1) out.substring(0, max - 1) + "\u2026" else out
     }

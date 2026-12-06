@@ -197,6 +197,14 @@ class OutlineTest {
     }
 
     @Test
+    fun theNamesOfAPathThatIsNotFromThisOutlineAreJoinedLikeASymbolsScope() {
+        assertEquals("", Outline.labelOf(emptyList()))
+        assertEquals("Foo \u203A run", Outline.labelOf(listOf("Foo", "run")))
+        assertEquals("\u2026 \u203A run", Outline.labelOf(listOf("Foo", "run"), max = 7))
+        assertEquals("\u2026 \u203A bar \u203A run", Outline.labelOf(listOf("Foo", "bar", "run"), max = 13))
+    }
+
+    @Test
     fun scopeLabelCutsAnInnermostNameThatAloneIsTooLong() {
         val out = Outline.label(listOf(sym("a".repeat(80))), max = 10)
         assertEquals(10, out.length)

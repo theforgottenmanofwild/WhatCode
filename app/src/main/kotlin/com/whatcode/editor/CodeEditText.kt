@@ -36,10 +36,12 @@ import com.whatcode.editor.snippets.SnippetSource
 import com.whatcode.git.GitMark
 import com.whatcode.git.GitUi
 import com.whatcode.git.MarkKind
+import com.whatcode.lsp.Breadcrumbs
 import com.whatcode.lsp.Diagnostic
 import com.whatcode.lsp.FoldingRanges
 import com.whatcode.lsp.ProblemMark
 import com.whatcode.lsp.Problems
+import com.whatcode.lsp.ScopeTree
 import com.whatcode.settings.EditorSettings
 
 /**
@@ -679,6 +681,12 @@ class CodeEditText(context: Context) : EditText(context) {
                 scheduleFoldRefresh()
             }
         }
+
+    /**
+     * The outline a language server gave, as a tree of stretches of the text on screen (see [ScopeTree]), for the path to
+     * the cursor. It moves with the typing until the server is asked again; null when none was given.
+     */
+    var scopeTree: ScopeTree? = null
 
     /** True when the text can be folded now (folding is on, no line is too long, and the text is not too big). */
     val canFold: Boolean get() = foldingActive
@@ -1747,6 +1755,7 @@ class CodeEditText(context: Context) : EditText(context) {
                 if (navigation.folds.openTouched(start, start + count).isNotEmpty()) foldsNeedSync = true
                 foldRegions = FoldRegions.shifted(foldRegions, start, count, after)
                 if (serverFolds.isNotEmpty()) serverFolds = FoldRegions.shifted(serverFolds, start, count, after)
+                scopeTree?.let { scopeTree = Breadcrumbs.shifted(it, start, count, after) }
                 if (problemMarks.isNotEmpty()) problemMarks = Problems.shift(problemMarks, start, count, after)
                 if (taggedMarks.isNotEmpty()) taggedMarks = Problems.shift(taggedMarks, start, count, after)
                 if (nameUses.isNotEmpty()) nameUses = emptyList()
@@ -1842,6 +1851,7 @@ class CodeEditText(context: Context) : EditText(context) {
         removeCallbacks(foldRefreshTask)
         foldRegions = emptyList()
         serverFolds = emptyList()
+        scopeTree = null
         foldPills.clear()
         markersMayHaveChanged()
         replaying = true
