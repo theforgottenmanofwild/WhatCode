@@ -394,6 +394,37 @@ object Lsp {
         return out
     }
 
+    /** The tag of a symbol that says it is deprecated (not the number a problem's tag of that meaning has). */
+    private const val SYMBOL_TAG_DEPRECATED = 1
+
+    /**
+     * The symbols of a `workspace/symbol` answer (or of one `workspaceSymbol/resolve` answer in a list). Both forms are
+     * read: a symbol that says where it is, and one whose location is only a file, which has [WorkspaceSymbol.line] -1
+     * until the server fills it in. Anything with no name or file is left out, and no more than
+     * [WorkspaceSymbols.MAX_READ] are read.
+     */
+    fun workspaceSymbols(result: Any?): List<WorkspaceSymbol> {
+        val out = ArrayList<WorkspaceSymbol>()
+        for (item in result.list().orEmpty()) {
+            if (out.size >= WorkspaceSymbols.MAX_READ) break
+            val m = item.obj() ?: continue
+            val name = m["name"] as? String ?: continue
+            if (name.isEmpty()) continue
+            val location = m["location"].obj() ?: continue
+            val uri = location["uri"] as? String ?: continue
+            val start = location["range"].obj()?.get("start").obj()
+            val tags = m["tags"].list().orEmpty().mapNotNull { (it as? Number)?.toInt() }
+            out.add(
+                WorkspaceSymbol(
+                    name, m["containerName"] as? String, (m["kind"] as? Number)?.toInt() ?: 0, uri,
+                    (start?.get("line") as? Number)?.toInt() ?: -1, (start?.get("character") as? Number)?.toInt() ?: 0,
+                    m["deprecated"] == true || SYMBOL_TAG_DEPRECATED in tags, m,
+                ),
+            )
+        }
+        return out
+    }
+
     /** A list of whole numbers, or null when it is not one (or, with a [limit], is longer than that). */
     private fun numbers(x: Any?, limit: Int = Int.MAX_VALUE): IntArray? {
         val l = x.list() ?: return null

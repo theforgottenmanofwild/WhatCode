@@ -69,6 +69,14 @@ class LspUiSettings(private val store: ValueStore) {
         }
     }
 
+    /** Which symbols the search of the whole project lists. [allows] says whether a symbol of a kind (see [WorkspaceSymbols.kindName]) is. */
+    enum class SymbolKinds(override val key: String, override val label: String) : Keyed {
+        ALL("all", "Everything"),
+        DECLARATIONS("declarations", "Types and functions only");
+
+        fun allows(kind: Int): Boolean = this == ALL || WorkspaceSymbols.isDeclaration(kind)
+    }
+
     // ------------------------------------------------------------------ the popup
 
     var tap: Tap
@@ -208,6 +216,17 @@ class LspUiSettings(private val store: ValueStore) {
         get() = whole(LENS_MAX, DEFAULT_LENS_MAX, LENS_MAX_RANGE)
         set(v) = store.put(LENS_MAX, v.coerceIn(LENS_MAX_RANGE))
 
+    // ------------------------------------------------------------------ symbols in the project
+
+    var symbolKinds: SymbolKinds
+        get() = choice(SYMBOL_KINDS, SymbolKinds.values(), SymbolKinds.ALL)
+        set(v) = store.put(SYMBOL_KINDS, v.key)
+
+    /** The most symbols the search of the whole project lists; the best fits are kept. */
+    var symbolMax: Int
+        get() = whole(SYMBOL_MAX, DEFAULT_SYMBOL_MAX, SYMBOL_MAX_RANGE)
+        set(v) = store.put(SYMBOL_MAX, v.coerceIn(SYMBOL_MAX_RANGE))
+
     // ------------------------------------------------------------------ quick fixes
 
     /** Ask for fixes when a problem is tapped, so the popup can offer them at once. */
@@ -323,6 +342,8 @@ class LspUiSettings(private val store: ValueStore) {
         const val LENS = PREFIX + "code_lens"
         const val LENS_KINDS = PREFIX + "lens_kinds"
         const val LENS_MAX = PREFIX + "lens_max"
+        const val SYMBOL_KINDS = PREFIX + "symbol_kinds"
+        const val SYMBOL_MAX = PREFIX + "symbol_max"
 
         const val DEFAULT_POPUP_LINES = 3
         const val DEFAULT_POPUP_HEIGHT = 45
@@ -334,6 +355,7 @@ class LspUiSettings(private val store: ValueStore) {
         const val DEFAULT_SEMANTIC_MAX = 300_000
         const val DEFAULT_INLAY_MAX = 100_000
         const val DEFAULT_LENS_MAX = 200_000
+        const val DEFAULT_SYMBOL_MAX = WorkspaceSymbols.DEFAULT_MAX
 
         val POPUP_LINES_RANGE = 1..30
         val POPUP_HEIGHT_RANGE = 20..80
@@ -344,6 +366,7 @@ class LspUiSettings(private val store: ValueStore) {
         val SEMANTIC_MAX_RANGE = 10_000..3_000_000
         val INLAY_MAX_RANGE = 10_000..3_000_000
         val LENS_MAX_RANGE = 10_000..3_000_000
+        val SYMBOL_MAX_RANGE = 10..1000
 
         val POPUP_LINES_PRESETS = listOf(2, 3, 5, 8)
         val POPUP_HEIGHT_PRESETS = listOf(30, 45, 60)
@@ -354,6 +377,7 @@ class LspUiSettings(private val store: ValueStore) {
         val SEMANTIC_MAX_PRESETS = listOf(100_000, 300_000, 1_000_000)
         val INLAY_MAX_PRESETS = listOf(50_000, 100_000, 300_000)
         val LENS_MAX_PRESETS = listOf(100_000, 200_000, 500_000)
+        val SYMBOL_MAX_PRESETS = listOf(30, 100, 300)
 
         /** Every on/off choice, with what it is when nothing was chosen. */
         val FLAGS: Map<String, Boolean> = mapOf(
@@ -368,6 +392,7 @@ class LspUiSettings(private val store: ValueStore) {
             POPUP_LINES to POPUP_LINES_RANGE, POPUP_HEIGHT to POPUP_HEIGHT_RANGE, POPUP_SECONDS to POPUP_SECONDS_RANGE,
             HOVER_DELAY to HOVER_DELAY_RANGE, COMPLETION_MAX to COMPLETION_MAX_RANGE, COMPLETION_ROWS to COMPLETION_ROWS_RANGE,
             SEMANTIC_MAX to SEMANTIC_MAX_RANGE, INLAY_MAX to INLAY_MAX_RANGE, LENS_MAX to LENS_MAX_RANGE,
+            SYMBOL_MAX to SYMBOL_MAX_RANGE,
         )
 
         val CHOICES: Map<String, Set<String>> = mapOf(
@@ -376,6 +401,7 @@ class LspUiSettings(private val store: ValueStore) {
             INLINE to Inline.values().map { it.key }.toSet(),
             INLAY_KINDS to InlayKinds.values().map { it.key }.toSet(),
             LENS_KINDS to LensKinds.values().map { it.key }.toSet(),
+            SYMBOL_KINDS to SymbolKinds.values().map { it.key }.toSet(),
         )
 
         /** What a saved name of this class holds; null for any other name. */

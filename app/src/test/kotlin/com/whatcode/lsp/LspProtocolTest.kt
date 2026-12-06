@@ -165,4 +165,16 @@ class LspProtocolTest {
         assertEquals(listOf("file:///b"), b.keys.toList())
         assertTrue(Lsp.workspaceEdit(null).isEmpty())
     }
+
+    @Test
+    fun projectSymbolsAreReadFromBothFormsOfTheAnswer() {
+        val info = """{"name":"Foo","kind":5,"containerName":"ns","location":{"uri":"file:///a","range":{"start":{"line":2,"character":6},"end":{"line":2,"character":9}}}}"""
+        val late = """{"name":"Bar","kind":12,"location":{"uri":"file:///b"},"tags":[1]}"""
+        val out = Lsp.workspaceSymbols(json("[$info,$late]"))
+        assertEquals(listOf("Foo", "Bar"), out.map { it.name })
+        assertEquals(listOf(2, -1), out.map { it.line })
+        assertEquals(listOf("ns", null), out.map { it.container })
+        assertEquals(listOf(false, true), out.map { it.deprecated })
+        assertTrue(Lsp.workspaceSymbols(null).isEmpty())
+    }
 }

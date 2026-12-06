@@ -332,6 +332,8 @@ class ManagedServers(
                 inlayHintResolve = any(LspServerSettings.Feature.INLAY_HINTS) { it.inlayHintResolve },
                 codeLens = any(LspServerSettings.Feature.CODE_LENS) { it.codeLens },
                 codeLensResolve = any(LspServerSettings.Feature.CODE_LENS) { it.codeLensResolve },
+                workspaceSymbol = any(LspServerSettings.Feature.NAVIGATION) { it.workspaceSymbol },
+                workspaceSymbolResolve = any(LspServerSettings.Feature.NAVIGATION) { it.workspaceSymbolResolve },
             )
             val names = all.filter { s -> clients.any { it.first == s.key.serverId } }.joinToString { it.name }
             return LspManager.State(LspManager.Phase.READY, null, names, caps)
@@ -358,13 +360,54 @@ class ManagedServers(
         work: (LspClient) -> T,
         combine: (List<T>) -> T?,
         done: (T?, String?) -> Unit,
+    ) = askClients({ clientsFor(uri) }, feature, supports, firstOnly, work, combine, done)
+
+    /**
+     * Like [ask], for a question about the whole project of [uri] and not about one file: every running server of the
+     * project is asked, those that serve [uri] first and then the others (a CSS server and a TypeScript server of one
+     * project each know their own symbols). The project is the root of each server that serves [uri], and every server
+     * running under the folder [workspace] that is open in the editor, when there is one.
+     */
+    fun <T> askProject(
+        uri: String,
+        workspace: String?,
+        feature: LspServerSettings.Feature?,
+        supports: (LspClient.Capabilities) -> Boolean,
+        work: (LspClient) -> T,
+        combine: (List<T>) -> T?,
+        done: (T?, String?) -> Unit,
+    ) = askClients({ projectClients(uri, workspace) }, feature, supports, false, work, combine, done)
+
+    /** The running servers of the project of [uri]: first those of the file itself in order of preference, then the other servers of the same roots or of the open folder. */
+    private fun projectClients(uri: String, workspace: String?): List<Pair<String, LspClient>> {
+        val own = scheduler.serversFor(uri).map { it.key }
+        val roots = own.map { it.root }.toSet()
+        val folder = workspace?.trimEnd('/')?.takeIf { it.isNotEmpty() }
+        return synchronized(lock) {
+            val first = own.mapNotNull { k -> running[k]?.let { Triple(k, k.serverId, it.client) } }
+            val others = running.entries
+                .filter { (k, _) -> own.none { it == k } && (k.root in roots || (folder != null && (k.root == folder || k.root.startsWith("$folder/")))) }
+                .sortedWith(compareBy({ it.key.root }, { it.key.serverId }))
+                .map { (k, r) -> Triple(k, k.serverId, r.client) }
+            (first + others).map { it.second to it.third }
+        }
+    }
+
+    private fun <T> askClients(
+        clients: () -> List<Pair<String, LspClient>>,
+        feature: LspServerSettings.Feature?,
+        supports: (LspClient.Capabilities) -> Boolean,
+        firstOnly: Boolean,
+        work: (LspClient) -> T,
+        combine: (List<T>) -> T?,
+        done: (T?, String?) -> Unit,
     ) {
         worker.execute {
             var result: T? = null
             var problem: String? = null
             try {
                 sender.submit(Runnable {}).get(5, TimeUnit.SECONDS)
-                var fit = clientsFor(uri).filter { (id, c) -> (feature == null || settings().feature(id, feature)) && supports(c.capabilities) }
+                var fit = clients().filter { (id, c) -> (feature == null || settings().feature(id, feature)) && supports(c.capabilities) }
                 if (firstOnly) fit = fit.take(1)
                 val answers = ArrayList<T>()
                 for ((_, client) in fit) {

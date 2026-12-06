@@ -244,6 +244,15 @@ class LspActivity : SettingsPage("Language servers") {
             show = { "${it / 1000}k characters" }, enabled = look.codeLens,
             note = "Longer files get no code lens.",
         ) { look.lensMax = it }
+        pickRow(
+            "Symbols in the project", LspUiSettings.SymbolKinds.values(), look.symbolKinds,
+            "Which symbols the project search in the \u22EE menu lists.",
+        ) { look.symbolKinds = it }
+        numberRow(
+            "Most symbols listed", look.symbolMax, LspUiSettings.SYMBOL_MAX_PRESETS,
+            LspUiSettings.SYMBOL_MAX_RANGE.first, LspUiSettings.SYMBOL_MAX_RANGE.last,
+            note = "The best fits of what the servers find are kept.",
+        ) { look.symbolMax = it }
     }
 
     private fun runningChoices() {

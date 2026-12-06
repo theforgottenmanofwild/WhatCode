@@ -51,6 +51,9 @@ class LspClient(private val connection: LspConnection) : Closeable {
         /** The server has small lines of words to put by the code (`3 references`, `Run test`), and fills in a lens's words when asked for it. */
         val codeLens: Boolean = false,
         val codeLensResolve: Boolean = false,
+        /** The server can list the symbols of the whole project that fit some letters, and fill in where one is when asked for the one chosen. */
+        val workspaceSymbol: Boolean = false,
+        val workspaceSymbolResolve: Boolean = false,
     ) {
         /** True when the server can colour names by what they are, in any of the three ways. */
         val semanticTokens: Boolean get() = semanticFull || semanticRange
@@ -229,6 +232,13 @@ class LspClient(private val connection: LspConnection) : Closeable {
                     "semanticTokens" to mapOf("refreshSupport" to true),
                     "inlayHint" to mapOf("refreshSupport" to true),
                     "codeLens" to mapOf("refreshSupport" to true),
+                    // Every kind of symbol is understood, the deprecated tag is shown, and a symbol may come without its place (asked for later).
+                    "symbol" to mapOf(
+                        "dynamicRegistration" to false,
+                        "symbolKind" to mapOf("valueSet" to (1..26).toList()),
+                        "tagSupport" to mapOf("valueSet" to listOf(1)),
+                        "resolveSupport" to mapOf("properties" to listOf("location.range")),
+                    ),
                 ),
                 "window" to mapOf("workDoneProgress" to true),
             ),
@@ -275,6 +285,8 @@ class LspClient(private val connection: LspConnection) : Closeable {
             inlayHintResolve = (caps["inlayHintProvider"] as? Map<String, Any?>)?.get("resolveProvider") == true,
             codeLens = has("codeLensProvider"),
             codeLensResolve = (caps["codeLensProvider"] as? Map<String, Any?>)?.get("resolveProvider") == true,
+            workspaceSymbol = has("workspaceSymbolProvider"),
+            workspaceSymbolResolve = (caps["workspaceSymbolProvider"] as? Map<String, Any?>)?.get("resolveProvider") == true,
         )
         connection.notify("initialized", emptyMap<String, Any?>())
         return capabilities
@@ -435,6 +447,27 @@ class LspClient(private val connection: LspConnection) : Closeable {
         val raw = lens.raw
         if (raw == null || lens.command != null && !lens.stale || !capabilities.codeLensResolve) return lens
         val resolved = Lsp.codeLenses(listOf(connection.request("codeLens/resolve", raw, 10_000))).firstOrNull() ?: return lens
+        resolved.owner = this
+        return resolved
+    }
+
+    /**
+     * The symbols of the whole project whose names fit [query], as the server matches them (the editor puts the answers of
+     * all servers in order, see [WorkspaceSymbols.rank]). Empty when the server cannot do it; a server that refuses or is
+     * too slow throws.
+     */
+    fun workspaceSymbols(query: String): List<WorkspaceSymbol> {
+        if (!capabilities.workspaceSymbol) return emptyList()
+        val symbols = Lsp.workspaceSymbols(connection.request("workspace/symbol", mapOf("query" to query), 15_000))
+        for (s in symbols) s.owner = this
+        return symbols
+    }
+
+    /** Asks the server to say where [symbol] is, when it sent only the file and the server can; otherwise [symbol] itself. */
+    fun resolveWorkspaceSymbol(symbol: WorkspaceSymbol): WorkspaceSymbol {
+        val raw = symbol.raw
+        if (symbol.placed || raw == null || !capabilities.workspaceSymbolResolve) return symbol
+        val resolved = Lsp.workspaceSymbols(listOf(connection.request("workspaceSymbol/resolve", raw, 10_000))).firstOrNull() ?: return symbol
         resolved.owner = this
         return resolved
     }

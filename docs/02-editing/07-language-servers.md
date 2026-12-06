@@ -1,6 +1,6 @@
 # Language servers
 
-A language server is a program that understands one programming language. When the editor is connected to one, you get errors and warnings marked in your text with the reason one tap away, quick fixes, suggestions that know the language, the signature of the call you are typing, names colored by what they are, the types and parameter names written faintly beside the code, information about the name under the cursor, go to definition and references, format document and rename symbol. WhatCode can install servers and run them on your phone in the terminal's environment, or connect to a server that runs somewhere else.
+A language server is a program that understands one programming language. When the editor is connected to one, you get errors and warnings marked in your text with the reason one tap away, quick fixes, suggestions that know the language, the signature of the call you are typing, names colored by what they are, the types and parameter names written faintly beside the code, information about the name under the cursor, go to definition and references, a search for a name anywhere in the project, format document and rename symbol. WhatCode can install servers and run them on your phone in the terminal's environment, or connect to a server that runs somewhere else.
 
 ## Servers on this phone
 
@@ -14,7 +14,7 @@ A server being **Enabled** only means it is allowed to run. It starts when a fil
 
 - **Max servers running at once** is 2 unless you change it. When it is reached, the server used longest ago with no open file is stopped; if all are in use, the new one waits.
 - **Stop idle servers after** stops a server some time after its last file is closed.
-- Each server's page has its startup timeout, initialization options as JSON, and switches for hover, completion, signature help, diagnostics, quick fixes, definitions and references, formatting, semantic colors, inlay hints and code lens.
+- Each server's page has its startup timeout, initialization options as JSON, and switches for hover, completion, signature help, diagnostics, quick fixes, definitions and references, formatting, semantic colors, inlay hints and code lens. The switch for definitions, references and symbols also covers the search for symbols in the project.
 
 The two TypeScript servers (TypeScript language server and VTSLS) are installed with TypeScript 6, because TypeScript 7 has no `tsserver` for them to start. Update keeps it at 6.
 
@@ -156,6 +156,20 @@ A file longer than **Biggest file for code lens** (200,000 characters unless you
 
 Code lens is on by default, and only for servers that can do it. **Which lenses** chooses **References and commands**, **References and implementations only** or **Commands only**. Switch code lens off for all servers with **Code lens** under **Settings > Language servers > Editing**, for one server with **Code lens** on that server's page, or for now with **Hide code lens** in **More language server actions…**.
 
+### Symbols in the project
+
+**⋮ > Symbols in the project…** finds a class, function, constant or other named thing in any file of the project, not only in the file on screen. It shows when a server of the file can do it.
+
+1. Tap the entry. A box opens with the keyboard up.
+2. Type part of a name. A moment after you stop typing, the servers are asked, and the best fits are listed with what each is (`class`, `method`, `constant`…), what it is in, and its file and line. The list you see stays until the next answer comes, so it does not blink. The search key on the keyboard asks at once.
+3. Tap a symbol. The file opens with the cursor on the name; a file that is not open is opened for you, if it can be reached.
+
+The servers do the searching, in their own way (some match the start of a name, some match letters in order), so the first words are not wasted: type `User` or `usr` or `User.save`. The last word is the name looked for, and words before it, separated by a space or a dot, name where it is: `User.save` lists `save` in `User` first, and `api main` lists `main` in the files under `api` first. Those words only move a symbol up the list and never take one away.
+
+Every running server of the project is asked, the ones of the file first and then any other, such as a CSS server beside a TypeScript one, and what they find is joined; a symbol that two servers both list is shown once. The list is in the order of how well the name fits (the same name first, then names that begin with what you typed, then names that contain it), then symbols that are not deprecated, then types before functions before variables and fields, then those in the file you are editing. A deprecated name has a line through it. The words under the box say how many were found, `Nothing found` or why there is no answer. A server that has not read the project yet says so; try again in a moment.
+
+Nothing is listed until you type something. **Symbols in the project** under **Settings > Language servers > Editing** chooses **Everything** (the default) or **Types and functions only**, which leaves out variables, constants and fields. **Most symbols listed** is 100 unless you change it (30 and 300 are presets); the best fits are kept. Nothing in your text is changed. Switch the search off for one server with **Definitions, references and symbols** on that server's page.
+
 ### Format on save
 
 **Format on save** lets the server format the file when you save it yourself (not on autosave). A server that does not answer within a few seconds is left out and the file is saved as it is.
@@ -170,6 +184,7 @@ When the language of the file on screen has a server working, the **⋮** menu h
 - **Rename symbol** asks for a new name and changes every place the server finds, in one step. Places in other open files are changed too, and those files are marked as unsaved. Files that are not open are not changed, and the message says how many were left out; open them and rename again. If you type in the file while the server works, nothing is changed and you can try again.
 - **Format document** lets the server tidy the whole file. Only the part that changes is replaced, so your folds and bookmarks stay and one **Undo** takes it back.
 - **Symbols in this file** lists the functions, classes and variables the server finds, indented by nesting, with a filter box.
+- **Symbols in the project…** searches for a name in every file of the project (see [Symbols in the project](#symbols-in-the-project)).
 - **More language server actions…** has go to type definition, go to implementation, organize imports, fix all problems, format selection, **Hide inlay hints** or **Show inlay hints**, **Hide code lens** or **Show code lens**, previous problem and **Restart language server**.
   - The hints entry switches the hints beside the code (see [Inlay hints](#inlay-hints)) and the lens entry switches the lenses (see [Code lens](#code-lens)). They are the same switches as under **Settings**, and each shows only when a server can do it.
 - **Next problem** goes to the next error or warning.
@@ -180,7 +195,7 @@ Format and rename are left out when the file is read-only. An entry the server c
 
 ## The choices
 
-**Settings > Language servers** is in parts that open and close: **Servers on this phone**, **Errors and warnings**, **Tap popup**, **Suggestions and signatures**, **Editing** and **Running**, then **Remote servers**. Every number has a few presets and **Custom…**. **Tallest popup** is the share of the screen the card may take, 45% unless you change it; **Lines before More** is 3; **Close by itself** is Never, because a reason is often longer to read than any timeout. Under **Editing**, **Semantic colors** and **Biggest file** are the choices for the colors above, and **Inlay hints**, **Which hints**, **Hide hints and lenses on the line you type on** and **Biggest file for hints** the choices for the hints, and **Code lens**, **Which lenses** and **Biggest file for code lens** the choices for the lenses. **Return to default** at the bottom puts these choices back; installed servers and remote addresses stay.
+**Settings > Language servers** is in parts that open and close: **Servers on this phone**, **Errors and warnings**, **Tap popup**, **Suggestions and signatures**, **Editing** and **Running**, then **Remote servers**. Every number has a few presets and **Custom…**. **Tallest popup** is the share of the screen the card may take, 45% unless you change it; **Lines before More** is 3; **Close by itself** is Never, because a reason is often longer to read than any timeout. Under **Editing**, **Semantic colors** and **Biggest file** are the choices for the colors above, and **Inlay hints**, **Which hints**, **Hide hints and lenses on the line you type on** and **Biggest file for hints** the choices for the hints, and **Code lens**, **Which lenses** and **Biggest file for code lens** the choices for the lenses, and **Symbols in the project** and **Most symbols listed** the choices for the project search. **Return to default** at the bottom puts these choices back; installed servers and remote addresses stay.
 
 ## Saving your choices
 

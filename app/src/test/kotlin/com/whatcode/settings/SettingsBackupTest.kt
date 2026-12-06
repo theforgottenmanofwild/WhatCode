@@ -291,6 +291,20 @@ class SettingsBackupTest {
     }
 
     @Test
+    fun theProjectSymbolChoicesOfTheLanguageServersAreBackedUpWithTheirLimits() {
+        val back = parsed("""{ "lsp": { "ui.symbol_kinds": "declarations", "ui.symbol_max": 300 } }""").backup!!
+        val lsp = back.sections["lsp"]!!
+        assertEquals("declarations", lsp["ui.symbol_kinds"])
+        assertEquals(300, lsp["ui.symbol_max"])
+        assertEquals(2, back.count)
+        assertEquals(0, back.skipped)
+        // A choice that does not exist and a number outside what the setting takes are left out, like for every other choice.
+        val bad = parsed("""{ "lsp": { "ui.symbol_kinds": "everything-else", "ui.symbol_max": 5000 } }""").backup!!
+        assertEquals(2, bad.skipped)
+        assertFalse(bad.sections["lsp"].orEmpty().containsKey("ui.symbol_max"))
+    }
+
+    @Test
     fun theApkSettingsAreBackedUp() {
         val back = parsed(
             """{ "explorer_apk": { "apk_tap": "BROWSE", "confirm_install": false, "after_install": "ALWAYS",

@@ -109,6 +109,9 @@ internal class LspEditor(
 
     private var current: Ident? = null
 
+    /** The search of the whole project, while its dialog is open. */
+    private var projectSymbols: ProjectSymbols? = null
+
     // Whether the language of the file on screen has a server switched on, so a keystroke in a file without one costs nothing.
     private var watching = false
     private var pending = false
@@ -352,6 +355,8 @@ internal class LspEditor(
         hoverTask?.let { handler.removeCallbacks(it) }
         popup.dismiss()
         signaturePopup.dismiss()
+        projectSymbols?.dismiss()
+        projectSymbols = null
     }
 
     // ------------------------------------------------------------------ what the servers say
@@ -912,6 +917,7 @@ internal class LspEditor(
                 if (caps?.rename == true && !host.readOnly()) out.add(Entry("Rename symbol") { rename() })
                 if (caps?.formatting == true && !host.readOnly()) out.add(Entry("Format document") { format(quiet = false) })
                 if (caps?.documentSymbol == true) out.add(Entry("Symbols in this file") { showSymbols() })
+                if (caps?.workspaceSymbol == true) out.add(Entry("Symbols in the project\u2026") { showProjectSymbols() })
                 if (caps != null) out.add(Entry("More language server actions\u2026") { showMore(caps) })
             }
             else -> {}
@@ -1036,6 +1042,25 @@ internal class LspEditor(
                 }
             }
         })
+    }
+
+    /** Opens the search for a symbol anywhere in the project (see [ProjectSymbols]); the servers are asked as the words are typed. */
+    private fun showProjectSymbols() {
+        val cur = current ?: return
+        flush()
+        projectSymbols?.dismiss()
+        val search = { query: String, done: (List<WorkspaceSymbol>?, String?) -> Unit ->
+            if (remote(cur.language)) manager.ask(cur.language, { c -> c.workspaceSymbols(query) }, done)
+            else managed.askProject(
+                cur.uri, host.workspacePath(), LspServerSettings.Feature.NAVIGATION, { it.workspaceSymbol },
+                { c -> c.workspaceSymbols(query) }, { WorkspaceSymbols.join(it) }, done,
+            )
+        }
+        val dialog = ProjectSymbols(context, handler, ui, search, { host.workspacePath() }, { current?.uri }) { symbol ->
+            if (!host.open(symbol.uri, maxOf(0, symbol.line), symbol.character)) toast("Cannot open ${label(symbol.uri)}")
+        }
+        projectSymbols = dialog
+        dialog.show()
     }
 
     private fun kindName(kind: Int): String? = when (kind) {

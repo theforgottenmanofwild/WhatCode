@@ -195,6 +195,47 @@ class LspUiSettingsTest {
     }
 
     @Test
+    fun projectSymbolsListEverythingUpToAHundredByDefault() {
+        assertEquals(LspUiSettings.SymbolKinds.ALL, s.symbolKinds)
+        assertEquals(LspUiSettings.DEFAULT_SYMBOL_MAX, s.symbolMax)
+        assertEquals(100, s.symbolMax)
+        s.symbolKinds = LspUiSettings.SymbolKinds.DECLARATIONS
+        assertEquals(LspUiSettings.SymbolKinds.DECLARATIONS, s.symbolKinds)
+        assertEquals("declarations", store.get(LspUiSettings.SYMBOL_KINDS))
+        store.put(LspUiSettings.SYMBOL_KINDS, "gone")
+        assertEquals(LspUiSettings.SymbolKinds.ALL, s.symbolKinds)
+        s.symbolMax = 1
+        assertEquals(LspUiSettings.SYMBOL_MAX_RANGE.first, s.symbolMax)
+        s.symbolMax = 5_000
+        assertEquals(LspUiSettings.SYMBOL_MAX_RANGE.last, s.symbolMax)
+        store.put(LspUiSettings.SYMBOL_MAX, 3)
+        assertEquals(LspUiSettings.DEFAULT_SYMBOL_MAX, s.symbolMax)
+    }
+
+    @Test
+    fun theKindsOfSymbolSaySoWhichAreListed() {
+        for (k in 1..26) assertTrue(LspUiSettings.SymbolKinds.ALL.allows(k))
+        assertTrue(LspUiSettings.SymbolKinds.DECLARATIONS.allows(5))
+        assertTrue(LspUiSettings.SymbolKinds.DECLARATIONS.allows(12))
+        assertFalse(LspUiSettings.SymbolKinds.DECLARATIONS.allows(13))
+        assertFalse(LspUiSettings.SymbolKinds.DECLARATIONS.allows(8))
+    }
+
+    @Test
+    fun projectSymbolsAreBackedUpAndReturnToTheirDefaults() {
+        assertEquals(LspUiSettings.KeyInfo.Type.WHOLE, LspUiSettings.kindOf(LspUiSettings.SYMBOL_MAX)?.type)
+        assertEquals(LspUiSettings.SYMBOL_MAX_RANGE, LspUiSettings.kindOf(LspUiSettings.SYMBOL_MAX)?.range)
+        assertEquals(LspUiSettings.KeyInfo.Type.CHOICE, LspUiSettings.kindOf(LspUiSettings.SYMBOL_KINDS)?.type)
+        assertEquals(LspUiSettings.SymbolKinds.values().map { it.key }.toSet(), LspUiSettings.kindOf(LspUiSettings.SYMBOL_KINDS)?.options)
+        s.symbolKinds = LspUiSettings.SymbolKinds.DECLARATIONS
+        s.symbolMax = 300
+        s.reset()
+        assertEquals(LspUiSettings.SymbolKinds.ALL, s.symbolKinds)
+        assertEquals(LspUiSettings.DEFAULT_SYMBOL_MAX, s.symbolMax)
+        assertTrue(store.m.isEmpty())
+    }
+
+    @Test
     fun resetPutsEverythingBack() {
         s.tap = LspUiSettings.Tap.OFF
         s.popupSeconds = 0
@@ -237,5 +278,7 @@ class LspUiSettingsTest {
         assertTrue(LspUiSettings.DEFAULT_INLAY_MAX in LspUiSettings.INLAY_MAX_PRESETS)
         assertTrue(LspUiSettings.LENS_MAX_PRESETS.all { it in LspUiSettings.LENS_MAX_RANGE })
         assertTrue(LspUiSettings.DEFAULT_LENS_MAX in LspUiSettings.LENS_MAX_PRESETS)
+        assertTrue(LspUiSettings.SYMBOL_MAX_PRESETS.all { it in LspUiSettings.SYMBOL_MAX_RANGE })
+        assertTrue(LspUiSettings.DEFAULT_SYMBOL_MAX in LspUiSettings.SYMBOL_MAX_PRESETS)
     }
 }
