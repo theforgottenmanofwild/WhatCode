@@ -336,4 +336,16 @@ class LspUiSettingsTest {
         assertTrue(s.selectionRanges)
         assertTrue(store.m.isEmpty())
     }
+
+    @Test
+    fun theServersBlocksForFoldingAreOnUntilChosenOtherwiseAndBackedUp() {
+        assertTrue(s.foldingRanges)
+        s.foldingRanges = false
+        assertFalse(s.foldingRanges)
+        assertEquals(false, store.get(LspUiSettings.FOLDING_RANGES))
+        assertEquals(LspUiSettings.KeyInfo.Type.FLAG, LspUiSettings.kindOf(LspUiSettings.FOLDING_RANGES)?.type)
+        s.reset()
+        assertTrue(s.foldingRanges)
+        assertTrue(store.m.isEmpty())
+    }
 }

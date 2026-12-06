@@ -248,6 +248,7 @@ class LspManager(
             "call hierarchy".takeIf { c.callHierarchy },
             "type hierarchy".takeIf { c.typeHierarchy },
             "smart selection".takeIf { c.selectionRange },
+            "folding".takeIf { c.foldingRange },
         )
         val name = c.serverName?.let { "$it: " } ?: ""
         return name + if (has.isEmpty()) "diagnostics only" else "diagnostics, " + has.joinToString(", ")

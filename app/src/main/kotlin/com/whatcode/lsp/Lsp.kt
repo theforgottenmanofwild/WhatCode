@@ -479,6 +479,22 @@ object Lsp {
         return out
     }
 
+    /**
+     * The answer to `textDocument/foldingRange`: the stretches of lines that can be folded. An entry without a start line
+     * and an end line is left out, and no more than [FoldingRanges.MAX_READ] are read.
+     */
+    fun foldingSpans(result: Any?): List<FoldSpan> {
+        val out = ArrayList<FoldSpan>()
+        for (x in result.list().orEmpty()) {
+            if (out.size >= FoldingRanges.MAX_READ) break
+            val m = x.obj() ?: continue
+            val start = (m["startLine"] as? Number)?.toInt() ?: continue
+            val end = (m["endLine"] as? Number)?.toInt() ?: continue
+            out.add(FoldSpan(start, end, m["kind"] as? String))
+        }
+        return out
+    }
+
     /** A list of whole numbers, or null when it is not one (or, with a [limit], is longer than that). */
     private fun numbers(x: Any?, limit: Int = Int.MAX_VALUE): IntArray? {
         val l = x.list() ?: return null

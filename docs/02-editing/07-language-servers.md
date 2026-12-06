@@ -14,7 +14,7 @@ A server being **Enabled** only means it is allowed to run. It starts when a fil
 
 - **Max servers running at once** is 2 unless you change it. When it is reached, the server used longest ago with no open file is stopped; if all are in use, the new one waits.
 - **Stop idle servers after** stops a server some time after its last file is closed.
-- Each server's page has its startup timeout, initialization options as JSON, and switches for hover, completion, signature help, diagnostics, quick fixes, definitions and references, call and type hierarchy, smarter expand selection, formatting, semantic colors, inlay hints and code lens. The switch for definitions, references and symbols also covers the search for symbols in the project, and **Call and type hierarchy** covers the two hierarchies.
+- Each server's page has its startup timeout, initialization options as JSON, and switches for hover, completion, signature help, diagnostics, quick fixes, definitions and references, call and type hierarchy, smarter expand selection, folding blocks, formatting, semantic colors, inlay hints and code lens. The switch for definitions, references and symbols also covers the search for symbols in the project, and **Call and type hierarchy** covers the two hierarchies.
 
 The two TypeScript servers (TypeScript language server and VTSLS) are installed with TypeScript 6, because TypeScript 7 has no `tsserver` for them to start. Update keeps it at 6.
 
@@ -198,6 +198,14 @@ A moment after the cursor rests with nothing selected, the first server of the f
 
 Switch it off for all servers with **Smarter expand selection** under **Settings > Language servers > Editing**, or for one server with **Smarter expand selection** on that server's page.
 
+### Folding blocks
+
+The editor finds the blocks that can be folded by brackets and indentation (see [Using the editor](../01-basics/02-using-the-editor.md#writing-code)). A server knows more of them: a function in a language without brackets, an `if` that ends where the language says, the elements of an HTML page, a long comment, the imports at the top. When one can say so, its blocks are added to the others, and where both have a block starting on the same line the server's is used. The **Fld** key, the arrows next to the line numbers, **Fld-** and **Fld+** work on them like on any other block. Nothing in your text is changed.
+
+As the protocol says, the first line of a block stays on show and the lines after it are hidden up to the line the server gives, so a closing bracket or tag the server leaves out stays on show too. A block still hides at least **Minimum hidden lines** lines (see **Settings > Tools > Code editor > Navigation**). The server is asked a moment after you stop typing, and the blocks it gave move with your typing until it answers again. A server that has none, cannot do it, is slow or fails leaves the editor with its own blocks, and nothing is shown as a failure. A file that is too big to fold (over 200,000 characters, or with a very long line) is not asked about.
+
+Switch it off for all servers with **Folding from servers** under **Settings > Language servers > Editing**, or for one server with **Folding blocks** on that server's page.
+
 ### Format on save
 
 **Format on save** lets the server format the file when you save it yourself (not on autosave). A server that does not answer within a few seconds is left out and the file is saved as it is.
@@ -223,7 +231,7 @@ Format and rename are left out when the file is read-only. An entry the server c
 
 ## The choices
 
-**Settings > Language servers** is in parts that open and close: **Servers on this phone**, **Errors and warnings**, **Tap popup**, **Suggestions and signatures**, **Editing** and **Running**, then **Remote servers**. Every number has a few presets and **Custom…**. **Tallest popup** is the share of the screen the card may take, 45% unless you change it; **Lines before More** is 3; **Close by itself** is Never, because a reason is often longer to read than any timeout. Under **Editing**, **Semantic colors** and **Biggest file** are the choices for the colors above, and **Inlay hints**, **Which hints**, **Hide hints and lenses on the line you type on** and **Biggest file for hints** the choices for the hints, and **Code lens**, **Which lenses** and **Biggest file for code lens** the choices for the lenses, and **Symbols in the project** and **Most symbols listed** the choices for the project search, and **Call and type hierarchy**, **Deepest hierarchy level** and **Most entries under one name** the choices for the two hierarchies. **Return to default** at the bottom puts these choices back; installed servers and remote addresses stay.
+**Settings > Language servers** is in parts that open and close: **Servers on this phone**, **Errors and warnings**, **Tap popup**, **Suggestions and signatures**, **Editing** and **Running**, then **Remote servers**. Every number has a few presets and **Custom…**. **Tallest popup** is the share of the screen the card may take, 45% unless you change it; **Lines before More** is 3; **Close by itself** is Never, because a reason is often longer to read than any timeout. Under **Editing**, **Semantic colors** and **Biggest file** are the choices for the colors above, and **Inlay hints**, **Which hints**, **Hide hints and lenses on the line you type on** and **Biggest file for hints** the choices for the hints, and **Code lens**, **Which lenses** and **Biggest file for code lens** the choices for the lenses, and **Symbols in the project** and **Most symbols listed** the choices for the project search, and **Call and type hierarchy**, **Deepest hierarchy level** and **Most entries under one name** the choices for the two hierarchies, **Smarter expand selection** the choice for the Expand selection key, and **Folding from servers** the choice for the folding blocks. **Return to default** at the bottom puts these choices back; installed servers and remote addresses stay.
 
 ## Saving your choices
 

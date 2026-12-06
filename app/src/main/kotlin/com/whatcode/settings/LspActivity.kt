@@ -273,6 +273,10 @@ class LspActivity : SettingsPage("Language servers") {
             "Smarter expand selection", look.selectionRanges,
             "The Expand selection key also takes the steps a language server knows: an expression, a statement, a block.",
         ) { look.selectionRanges = it }
+        flagRow(
+            "Folding from servers", look.foldingRanges,
+            "The blocks a language server says can be folded are added to the ones the editor finds by brackets and indentation.",
+        ) { look.foldingRanges = it }
     }
 
     private fun runningChoices() {

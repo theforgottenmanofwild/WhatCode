@@ -171,6 +171,7 @@ internal class LspEditor(
     private val inlay = LspInlay(editor, handler, ui, link)
     private val lens = LspLens(editor, handler, ui, link)
     private val selection = LspSelection(editor, handler, ui, link)
+    private val folding = LspFolding(editor, handler, ui, link)
 
     init {
         manager.listener = this
@@ -195,6 +196,7 @@ internal class LspEditor(
         inlay.settingsChanged()
         lens.settingsChanged()
         selection.settingsChanged()
+        folding.settingsChanged()
     }
 
     /** Draws what the server said about the text on screen: the underlines, and the unused and deprecated stretches. */
@@ -233,6 +235,7 @@ internal class LspEditor(
             inlay.fileChanged()
             lens.fileChanged()
             selection.fileChanged()
+            folding.fileChanged()
         }
         problems.keys.retainAll(open)
         editor.nameUses = emptyList()
@@ -298,6 +301,7 @@ internal class LspEditor(
         inlay.textChanged()
         lens.textChanged()
         selection.textChanged()
+        folding.textChanged()
         pending = true
         handler.removeCallbacks(sendTask)
         handler.postDelayed(sendTask, SEND_DELAY_MS)
@@ -348,6 +352,7 @@ internal class LspEditor(
         inlay.stop()
         lens.stop()
         selection.stop()
+        folding.stop()
         editor.hooks = null
         manager.shutdown()
         managed.shutdown()
@@ -385,6 +390,7 @@ internal class LspEditor(
             "semanticTokens" -> semantic.serverRefresh()
             "inlayHint" -> inlay.serverRefresh()
             "codeLens" -> lens.serverRefresh()
+            "foldingRange" -> folding.serverRefresh()
         }
     }
 
@@ -397,6 +403,7 @@ internal class LspEditor(
         semantic.serverState(s.phase == LspManager.Phase.READY, busy)
         inlay.serverState(s.phase == LspManager.Phase.READY, busy)
         lens.serverState(s.phase == LspManager.Phase.READY, busy)
+        folding.serverState(s.phase == LspManager.Phase.READY, busy)
         if (s.phase == LspManager.Phase.READY) selection.cursorMoved()
         when (s.phase) {
             LspManager.Phase.FAILED -> {

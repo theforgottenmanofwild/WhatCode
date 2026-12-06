@@ -59,6 +59,8 @@ class LspClient(private val connection: LspConnection) : Closeable {
         val typeHierarchy: Boolean = false,
         /** The server can say what the nested stretches of text around a place are (a word, an expression, a statement, a block), which is what "expand selection" grows through. */
         val selectionRange: Boolean = false,
+        /** The server can say which blocks of lines can be folded. */
+        val foldingRange: Boolean = false,
     ) {
         /** True when the server can colour names by what they are, in any of the three ways. */
         val semanticTokens: Boolean get() = semanticFull || semanticRange
@@ -128,6 +130,10 @@ class LspClient(private val connection: LspConnection) : Closeable {
         }
         "workspace/codeLens/refresh" -> {
             onRefresh("codeLens")
+            null
+        }
+        "workspace/foldingRange/refresh" -> {
+            onRefresh("foldingRange")
             null
         }
         else -> null
@@ -227,6 +233,12 @@ class LspClient(private val connection: LspConnection) : Closeable {
                     "callHierarchy" to mapOf("dynamicRegistration" to false),
                     "typeHierarchy" to mapOf("dynamicRegistration" to false),
                     "selectionRange" to mapOf("dynamicRegistration" to false),
+                    // Whole lines are folded, not stretches inside a line, and no more than the limit are read.
+                    "foldingRange" to mapOf(
+                        "dynamicRegistration" to false,
+                        "lineFoldingOnly" to true,
+                        "rangeLimit" to FoldingRanges.MAX_READ,
+                    ),
                     // The label may come in parts, which is how a parameter name leads to where it is declared.
                     "inlayHint" to mapOf(
                         "dynamicRegistration" to false,
@@ -240,6 +252,7 @@ class LspClient(private val connection: LspConnection) : Closeable {
                     "semanticTokens" to mapOf("refreshSupport" to true),
                     "inlayHint" to mapOf("refreshSupport" to true),
                     "codeLens" to mapOf("refreshSupport" to true),
+                    "foldingRange" to mapOf("refreshSupport" to true),
                     // Every kind of symbol is understood, the deprecated tag is shown, and a symbol may come without its place (asked for later).
                     "symbol" to mapOf(
                         "dynamicRegistration" to false,
@@ -298,6 +311,7 @@ class LspClient(private val connection: LspConnection) : Closeable {
             callHierarchy = has("callHierarchyProvider"),
             typeHierarchy = has("typeHierarchyProvider"),
             selectionRange = has("selectionRangeProvider"),
+            foldingRange = has("foldingRangeProvider"),
         )
         connection.notify("initialized", emptyMap<String, Any?>())
         return capabilities
@@ -532,6 +546,15 @@ class LspClient(private val connection: LspConnection) : Closeable {
         if (!capabilities.selectionRange) return emptyList()
         val params = mapOf("textDocument" to mapOf("uri" to uri), "positions" to listOf(mapOf("line" to line, "character" to character)))
         return Lsp.selectionChain(connection.request("textDocument/selectionRange", params, 5_000))
+    }
+
+    /**
+     * The blocks of lines of a file that can be folded. Empty when the server cannot do it or has none for the file; a
+     * server that refuses or is too slow throws.
+     */
+    fun foldingRanges(uri: String): List<FoldSpan> {
+        if (!capabilities.foldingRange) return emptyList()
+        return Lsp.foldingSpans(connection.request("textDocument/foldingRange", mapOf("textDocument" to mapOf("uri" to uri)), 10_000))
     }
 
     /** Tells the server settings it reads from the client (see [ServerQuirks.pushedSettings]); it does not answer. */

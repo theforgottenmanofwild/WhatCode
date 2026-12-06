@@ -639,4 +639,16 @@ class SettingsBackupTest {
         val bad = parsed("""{ "lsp": { "ui.selection_ranges": "yes" } }""").backup!!
         assertEquals(1, bad.skipped)
     }
+
+    @Test
+    fun theFoldingChoicesOfTheLanguageServersAreBackedUp() {
+        val back = parsed("""{ "lsp": { "ui.folding_ranges": false, "server.vtsls.folding": false } }""").backup!!
+        val lsp = back.sections["lsp"]!!
+        assertEquals(false, lsp["ui.folding_ranges"])
+        assertEquals(false, lsp["server.vtsls.folding"])
+        assertEquals(2, back.count)
+        assertEquals(0, back.skipped)
+        val bad = parsed("""{ "lsp": { "ui.folding_ranges": 3 } }""").backup!!
+        assertEquals(1, bad.skipped)
+    }
 }

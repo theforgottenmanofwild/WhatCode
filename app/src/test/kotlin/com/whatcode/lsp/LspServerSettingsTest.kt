@@ -125,4 +125,14 @@ class LspServerSettingsTest {
         assertEquals("server.vtsls.selection", LspServerSettings.key("vtsls", LspServerSettings.Feature.SELECTION_RANGES.key))
         assertEquals(LspServerSettings.KeyKind.FLAG, LspServerSettings.kindOf("server.vtsls.selection"))
     }
+
+    @Test
+    fun theFoldingSwitchIsOnForEveryServerUntilItIsChosenOtherwise() {
+        assertTrue(s.feature("vtsls", LspServerSettings.Feature.FOLDING))
+        s.setFeature("vtsls", LspServerSettings.Feature.FOLDING, false)
+        assertFalse(s.feature("vtsls", LspServerSettings.Feature.FOLDING))
+        assertTrue(s.feature("gopls", LspServerSettings.Feature.FOLDING))
+        assertEquals("server.vtsls.folding", LspServerSettings.key("vtsls", LspServerSettings.Feature.FOLDING.key))
+        assertEquals(LspServerSettings.KeyKind.FLAG, LspServerSettings.kindOf("server.vtsls.folding"))
+    }
 }

@@ -150,6 +150,10 @@ The entries are in **More language server actions…** in **⋮**, and show only
 
 A server's steps are used only when a server of the file can give them, so first look at the status bar: the server has to be working (see **Errors or suggestions do not show**). Check that **Smarter expand selection** is on under **Settings > Language servers > Editing** and on the server's own page. The server is asked a moment after the cursor rests with nothing selected, so press the key after the pause, and again after typing. A file of more than 1,000,000 characters gets none. Not every server has them. See [Expand selection](../02-editing/07-language-servers.md#expand-selection).
 
+### Folding shows only the usual blocks
+
+A server's blocks are used only when a server of the file can give them, so first look at the status bar: the server has to be working (see **Errors or suggestions do not show**). Check that **Folding from servers** is on under **Settings > Language servers > Editing** and **Folding blocks** on the server's own page, and that **Code folding** is on under **Settings > Tools > Code editor > Navigation**. The server is asked a moment after you stop typing, so wait a little. A block still has to hide at least **Minimum hidden lines**, and a file over 200,000 characters or with a very long line is not folded at all. Not every server has them. See [Folding blocks](../02-editing/07-language-servers.md#folding-blocks).
+
 ### Tapping an error opens nothing
 
 **What opens it** under **Settings > Language servers > Tap popup** may be set to nothing. The underline has to be of a kind that **Underline** marks; hints are left out unless you choose everything. Tap the wavy line or the words after the end of its line.

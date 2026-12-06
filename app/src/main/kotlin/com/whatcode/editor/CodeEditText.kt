@@ -37,6 +37,7 @@ import com.whatcode.git.GitMark
 import com.whatcode.git.GitUi
 import com.whatcode.git.MarkKind
 import com.whatcode.lsp.Diagnostic
+import com.whatcode.lsp.FoldingRanges
 import com.whatcode.lsp.ProblemMark
 import com.whatcode.lsp.Problems
 import com.whatcode.settings.EditorSettings
@@ -665,6 +666,23 @@ class CodeEditText(context: Context) : EditText(context) {
     private val foldTextPaint = Paint(Paint.ANTI_ALIAS_FLAG)
     private val foldRect = android.graphics.RectF()
     private var foldRegions: List<FoldRegion> = emptyList()
+
+    /**
+     * The blocks a language server says can be folded (see [com.whatcode.lsp.FoldingRanges]), as offsets in the text on
+     * screen. They are put beside the blocks the editor finds itself, and move with the typing until the server is asked
+     * again. Empty when no server gave any, and then folding is what the editor finds.
+     */
+    var serverFolds: List<FoldRegion> = emptyList()
+        set(v) {
+            if (field != v) {
+                field = v
+                scheduleFoldRefresh()
+            }
+        }
+
+    /** True when the text can be folded now (folding is on, no line is too long, and the text is not too big). */
+    val canFold: Boolean get() = foldingActive
+
     private var foldRegionsDirty = false
     private var foldsNeedSync = false
     private val foldRefreshTask = Runnable { refreshFoldRegionsNow() }
@@ -686,7 +704,7 @@ class CodeEditText(context: Context) : EditText(context) {
     private fun refreshFoldRegionsNow() {
         foldRegionsDirty = false
         foldRegions = if (foldingActive) {
-            FoldRegions.find(text, foldBy, guideStep(), foldMinLines, ::inLiteral)
+            FoldingRanges.merge(FoldRegions.find(text, foldBy, guideStep(), foldMinLines, ::inLiteral), serverFolds)
         } else {
             emptyList()
         }
@@ -1728,6 +1746,7 @@ class CodeEditText(context: Context) : EditText(context) {
                 gutter.beforeChange(s, start, count)
                 if (navigation.folds.openTouched(start, start + count).isNotEmpty()) foldsNeedSync = true
                 foldRegions = FoldRegions.shifted(foldRegions, start, count, after)
+                if (serverFolds.isNotEmpty()) serverFolds = FoldRegions.shifted(serverFolds, start, count, after)
                 if (problemMarks.isNotEmpty()) problemMarks = Problems.shift(problemMarks, start, count, after)
                 if (taggedMarks.isNotEmpty()) taggedMarks = Problems.shift(taggedMarks, start, count, after)
                 if (nameUses.isNotEmpty()) nameUses = emptyList()
@@ -1822,6 +1841,7 @@ class CodeEditText(context: Context) : EditText(context) {
         hintField?.cancel()
         removeCallbacks(foldRefreshTask)
         foldRegions = emptyList()
+        serverFolds = emptyList()
         foldPills.clear()
         markersMayHaveChanged()
         replaying = true
