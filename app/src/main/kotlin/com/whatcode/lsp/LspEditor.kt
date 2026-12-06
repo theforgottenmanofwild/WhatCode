@@ -22,6 +22,7 @@ import com.whatcode.editor.TextEdit
 import com.whatcode.editor.completion.RemoteWords
 import com.whatcode.settings.LspActivity
 import com.whatcode.settings.LspServerActivity
+import com.whatcode.settings.ProcessesActivity
 import com.whatcode.settings.TerminalActivity
 import com.whatcode.terminal.TerminalHub
 import com.whatcode.ui.AppTheme
@@ -191,6 +192,38 @@ internal class LspEditor(
         manager.retain(keep)
         managed.retain(keep)
         host.statusChanged()
+        offerSetup()
+    }
+
+    /**
+     * A file of a language that has servers, with none installed, is the moment a person has no idea any of this exists:
+     * a card says what a server gives and goes to the page that installs one. Once for each language each time the
+     * app starts, and not at all when the choice is off.
+     */
+    private fun offerSetup() {
+        val cur = current ?: return
+        if (!ui.offerSetup || !offered.add(cur.language)) return
+        val h = health()
+        val id = h.serverId
+        if (h.kind != LspHealth.Kind.SETUP || id == null) {
+            offered.remove(cur.language)
+            return
+        }
+        handler.postDelayed({
+            val screen = context as? android.app.Activity
+            if (screen != null && (screen.isFinishing || screen.isDestroyed)) return@postDelayed
+            if (current?.language != cur.language || !ui.offerSetup) return@postDelayed
+            AppTheme.dialogBuilder(context)
+                .setTitle("Errors and suggestions for ${cur.language}")
+                .setMessage(h.detail)
+                .setPositiveButton("Set up") { _, _ -> openServer(id) }
+                .setNegativeButton("Later", null)
+                .setNeutralButton("Never ask") { _, _ ->
+                    ui.offerSetup = false
+                    toast("You can switch this on again in Settings > Language servers")
+                }
+                .show().also { AppTheme.styleDialog(it, context) }
+        }, OFFER_DELAY_MS)
     }
 
     /** The text was changed by the person typing: the server is told after a short pause. */
@@ -347,7 +380,10 @@ internal class LspEditor(
             .setTitle("Language server")
             .setMessage(h.detail)
             .setNegativeButton("Close", null)
-            .setNeutralButton("Settings") { _, _ -> open(LspActivity::class.java) }
+            .setNeutralButton(if (h.kind == LspHealth.Kind.FAILED) "Log" else "Settings") { _, _ ->
+                // What a server that does not start printed is on the Processes page, which lists everything the app runs.
+                open(if (h.kind == LspHealth.Kind.FAILED) ProcessesActivity::class.java else LspActivity::class.java)
+            }
         val id = h.serverId
         when (h.kind) {
             LspHealth.Kind.SETUP -> if (id != null) dialog.setPositiveButton("Install") { _, _ -> openServer(id) }
@@ -718,10 +754,14 @@ internal class LspEditor(
             else -> {}
         }
         val marks = editor.problemMarks
-        if (marks.isNotEmpty()) {
-            val (errors, warnings) = Problems.counts(marks)
-            out.add(Entry("Next problem") { gotoProblem(backwards = false) })
-            out.add(Entry("Problems ($errors errors, $warnings warnings)") { showProblemList() })
+        val others = otherProblems()
+        if (marks.isNotEmpty()) out.add(Entry("Next problem") { gotoProblem(backwards = false) })
+        if (marks.isNotEmpty() || others.isNotEmpty()) {
+            val (here, there) = Problems.counts(marks)
+            val errors = here + others.count { it.severity == Diagnostic.ERROR }
+            val warnings = there + others.count { it.severity == Diagnostic.WARNING }
+            val files = others.map { it.uri }.distinct().size + if (marks.isNotEmpty()) 1 else 0
+            out.add(Entry(Problems.summary(errors, warnings, files)) { showProblemList() })
         }
         return out
     }
@@ -730,7 +770,10 @@ internal class LspEditor(
         val items = ArrayList<Pair<String, () -> Unit>>()
         if (caps.typeDefinition) items.add("Go to type definition" to { goToPlaces("Type definitions", NavKind.TYPE) })
         if (caps.implementation) items.add("Go to implementation" to { goToPlaces("Implementations", NavKind.IMPLEMENTATION) })
-        if (caps.codeAction && !host.readOnly()) items.add("Organize imports" to { organizeImports() })
+        if (caps.codeAction && !host.readOnly()) {
+            items.add("Organize imports" to { sourceAction("source.organizeImports", "Nothing to organize") })
+            items.add("Fix all problems" to { sourceAction("source.fixAll", "Nothing to fix") })
+        }
         if (caps.rangeFormatting && !host.readOnly() && editor.selectionStart != editor.selectionEnd) items.add("Format selection" to { formatSelection() })
         if (editor.problemMarks.isNotEmpty()) items.add("Previous problem" to { gotoProblem(backwards = true) })
         items.add("Restart language server" to {
@@ -887,29 +930,49 @@ internal class LspEditor(
         }, 120L)
     }
 
+    /** The problems of the open files other than the one on screen, of the kinds that are underlined. */
+    private fun otherProblems(): List<Problems.Listed> = Problems.otherFiles(problems, current?.uri, ui.shown.worst)
+
+    /** One line of the list of problems: where it is and who says it, then the words. */
+    private class Row(val uri: String, val line: Int, val character: Int, val severity: Int, val message: String, val origin: String)
+
+    /** Every problem of the open files in a list with a filter box; a tap goes to it, in another file too. */
     private fun showProblemList() {
         val marks = editor.problemMarks
-        if (marks.isEmpty()) {
+        val rows = ArrayList<Row>()
+        val here = current?.uri
+        if (here != null && marks.isNotEmpty()) {
+            val places = Problems.positions(editor.text, marks)
+            for ((i, m) in marks.withIndex()) rows.add(Row(here, places[i].first, places[i].second, m.severity, m.message, m.origin))
+        }
+        for (o in otherProblems()) rows.add(Row(o.uri, o.line, o.character, o.severity, o.message, o.origin))
+        if (rows.isEmpty()) {
             toast("No problems")
             return
         }
-        val places = Problems.positions(editor.text, marks)
-        val count = minOf(marks.size, MAX_LISTED)
-        val labels = Array(count) { i ->
-            val m = marks[i]
-            val from = m.origin.takeIf { it.isNotEmpty() }?.let { "  \u00B7  $it" } ?: ""
-            "${Problems.glyph(m.severity)}  Line ${places[i].first + 1}:${places[i].second + 1}$from\n${m.message.trim()}"
+        val shown = rows.take(MAX_LISTED)
+        val files = shown.map { it.uri }.distinct().size
+        val labels = shown.map { r ->
+            val file = if (files > 1) "${label(r.uri)}  " else ""
+            val from = r.origin.takeIf { it.isNotEmpty() }?.let { "  \u00B7  $it" } ?: ""
+            "${Problems.glyph(r.severity)}  $file${r.line + 1}:${r.character + 1}$from\n${r.message.trim()}"
         }
-        val title = if (marks.size > count) "Problems (first $count of ${marks.size})" else "Problems"
-        AppTheme.dialogBuilder(context)
-            .setTitle(title)
-            .setItems(labels) { _, which ->
-                val m = editor.problemMarks.getOrNull(which) ?: marks[which]
+        val title = when {
+            rows.size > shown.size -> "Problems (first ${shown.size} of ${rows.size})"
+            files > 1 -> "Problems in $files files"
+            else -> "Problems"
+        }
+        choose(title, labels) { i ->
+            val r = shown[i]
+            if (r.uri == current?.uri) {
+                // The marks moved with the typing, so the place is read from them while the text is the same.
+                val m = editor.problemMarks.getOrNull(i)?.takeIf { rows.size == shown.size && it.message == r.message }
                 editor.requestFocus()
-                editor.jumpTo(m.start)
+                editor.jumpTo(m?.start ?: Lsp.offset(editor.text, r.line, r.character))
+            } else {
+                openPlace(Location(r.uri, r.line, r.character))
             }
-            .setNegativeButton("Close", null)
-            .show().also { AppTheme.styleDialog(it, context) }
+        }
     }
 
     // ------------------------------------------------------------------ quick fixes and code actions
@@ -944,26 +1007,38 @@ internal class LspEditor(
         choose(title, shown.map { (if (it.preferred) "\u2605 " else "") + it.title }) { applyAction(shown[it]) }
     }
 
-    private fun organizeImports() {
+    /** Asks for the whole-file actions of [kind] (organizing imports, fixing everything that can be) and makes the first one. */
+    private fun sourceAction(kind: String, nothing: String) {
         val cur = current ?: return
         flush()
+        val end = Lsp.position(editor.text, editor.text.length)
         ask(
             cur, LspServerSettings.Feature.CODE_ACTIONS, { it.codeAction },
-            { c -> c.codeActions(cur.uri, 0, 0, 0, 0, emptyList(), listOf("source.organizeImports")) },
+            { c -> c.codeActions(cur.uri, 0, 0, end.first, end.second, emptyList(), listOf(kind)) },
             { actions, why ->
-                val first = actions.orEmpty().firstOrNull { it.disabled == null }
+                // Several servers offer the same kind (TypeScript and ESLint both fix all): the ones that already carry
+                // their changes come first, and the next is tried when one turns out to change nothing.
+                val usable = actions.orEmpty().filter { it.disabled == null }
+                    .sortedBy { if (it.edit != null) 0 else if (it.command != null) 1 else 2 }
                 when {
                     actions == null -> toast(why ?: "The server did not answer")
-                    first == null -> toast("Nothing to organize")
-                    else -> applyAction(first)
+                    usable.isEmpty() -> toast(nothing)
+                    else -> applyFirst(usable, 0, nothing)
                 }
             },
             combine = { lists -> lists.flatten() },
         )
     }
 
-    /** Makes what [action] does: asks the server for its changes when it has none yet, makes them, and runs its command. */
-    private fun applyAction(action: CodeAction) {
+    private fun applyFirst(list: List<CodeAction>, at: Int, nothing: String) {
+        applyAction(list[at]) { if (at + 1 < list.size) applyFirst(list, at + 1, nothing) else toast(nothing) }
+    }
+
+    /**
+     * Makes what [action] does: asks the server for its changes when it has none yet, makes them, and runs its command.
+     * [ifNothing] is called, in place of the message, when the action turned out to change nothing.
+     */
+    private fun applyAction(action: CodeAction, ifNothing: (() -> Unit)? = null) {
         val cur = current ?: return
         popup.dismiss()
         if (action.disabled != null) {
@@ -990,7 +1065,7 @@ internal class LspEditor(
                         applied != null && applied.skipped > 0 ->
                             toast("Done, but ${applied.skipped} file${if (applied.skipped == 1) "" else "s"} that are not open were not changed")
                         applied != null || command != null -> toast("Done: ${action.title}".take(80))
-                        else -> toast("The server had nothing to change")
+                        else -> ifNothing?.invoke() ?: toast("The server had nothing to change")
                     }
                 }
             }
@@ -1152,8 +1227,12 @@ internal class LspEditor(
 
     // ------------------------------------------------------------------ small helpers
 
-    /** A list in a dialog: [onPick] gets the place of the line tapped. */
+    /** A list in a dialog, with a filter box when it is long: [onPick] gets the place of the line tapped. */
     private fun choose(title: String, labels: List<String>, onPick: (Int) -> Unit) {
+        if (labels.size > FilterList.FILTER_ABOVE) {
+            FilterList.show(context, title, labels, onPick)
+            return
+        }
         AppTheme.dialogBuilder(context)
             .setTitle(title)
             .setItems(labels.toTypedArray()) { _, which -> onPick(which) }
@@ -1178,6 +1257,12 @@ internal class LspEditor(
     private fun toast(message: String) = Toast.makeText(context, message, Toast.LENGTH_SHORT).show()
 
     private companion object {
+        /** The languages a server was offered for since the app started. */
+        val offered = HashSet<String>()
+
+        /** A moment for the file to show and the keyboard to settle before the card comes up. */
+        const val OFFER_DELAY_MS = 1_200L
+
         /** A text longer than this is not sent to a server. */
         const val MAX_CHARS = 3_000_000
         const val SEND_DELAY_MS = 400L

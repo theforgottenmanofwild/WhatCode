@@ -32,6 +32,7 @@ class LspUiSettingsTest {
         assertTrue(s.statusChip)
         assertTrue(s.signature)
         assertTrue(s.completionImports)
+        assertTrue(s.offerSetup)
         assertFalse(s.formatOnSave)
     }
 
@@ -69,7 +70,9 @@ class LspUiSettingsTest {
         s.popupSeconds = 0
         s.markdown = false
         s.formatOnSave = true
+        s.offerSetup = false
         s.reset()
+        assertTrue(s.offerSetup)
         assertEquals(LspUiSettings.Tap.NAMES, s.tap)
         assertEquals(LspUiSettings.DEFAULT_POPUP_SECONDS, s.popupSeconds)
         assertTrue(s.markdown)

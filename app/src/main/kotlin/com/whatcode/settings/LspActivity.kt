@@ -233,6 +233,10 @@ class LspActivity : SettingsPage("Language servers") {
     private fun serversOnThisPhone() {
         TerminalHub.init(this)
         val choices = LspServerSettings(lspStore(this))
+        flagRow(
+            "Offer to set up a server", look.offerSetup,
+            "When a file is shown that has none installed, ask once for each language and each time the app starts.",
+        ) { look.offerSetup = it }
         content.addView(
             muted(
                 "Installed into the terminal's environment and started when a file needs them. " +

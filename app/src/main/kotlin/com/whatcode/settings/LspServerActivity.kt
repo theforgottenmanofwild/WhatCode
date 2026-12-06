@@ -108,7 +108,8 @@ class LspServerActivity : SettingsPage("Language server") {
         content.addView(muted("Into $where with ${source.kind.name.lowercase().replace('_', ' ')}: ${source.packages.joinToString()}"))
         if (!source.verified) content.addView(muted("Not confirmed to work here. ${source.note}"))
         if (!TerminalHub.settings.enabled) {
-            content.addView(muted("Switch the terminal on in Settings first."))
+            content.addView(muted("Servers run in the terminal's environment, which is switched off."))
+            add(wide("Terminal settings") { startActivity(android.content.Intent(this, TerminalActivity::class.java)) })
             return
         }
         val job = LspInstalls.jobFor(this, d.id)

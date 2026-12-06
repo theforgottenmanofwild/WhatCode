@@ -70,7 +70,7 @@ app/src/main/kotlin/com/whatcode/
     TrimWhitespace.kt    trims the ends of lines when saving, keeping every line ending (plain logic, unit tested)
     WhitespaceMarks.kt   which spaces and tabs get a mark (plain logic, unit tested)
     FindBar.kt           find and replace
-  lsp/                 language servers: the client for the protocol (JSON, messages, a connection over a TCP socket or over pipes, the client and the manager that keeps one connection for each server), the catalog of servers and how each is installed and started, the installer, the scheduler that starts a server only when a file and a project need it within a limit, the saved choices, the problem marks, and the editor's side of it (LspEditor); plain logic is unit tested
+  lsp/                 language servers: the client for the protocol (JSON, messages, a connection over a TCP socket or over pipes, the client and the manager that keeps one connection for each server), the catalog of servers and how each is installed and started, the installer, the scheduler that starts a server only when a file and a project need it within a limit, the saved choices, the problem marks, the filter box for long lists (FilterList, ListFilter), and the editor's side of it (LspEditor); plain logic is unit tested
   processes/           the list of what the app runs, with the rules for stopping each (plain logic, unit tested)
   keys/                the extra keys above the keyboard
     KeyBar.kt            the key rows

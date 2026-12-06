@@ -124,7 +124,11 @@ This is about a remote server, one you gave an address. Open **Settings > Langua
 
 ### Errors or suggestions do not show
 
-The server marks and suggests only for the language it was started for, and only while the connection is up. Check that the file's language, shown in the status bar, is the one you switched on, and that **⋮** has entries such as **Go to definition**; if it has none, the connection is not ready. A text longer than 3,000,000 characters is not sent to a server.
+Look at the first words of the status bar; they say why. **LSP: set up** means no server is installed for the language: tap the words, then **Install**. **LSP: off** means it is installed but switched off. **LSP: terminal off** means the terminal that runs servers is off. **LSP: no project** means the server wants a project: open the project's folder, or put the file it looks for (such as `package.json` or `go.mod`) next to the file. **LSP ✖** means it could not start; tap the words, then **Log**. Nothing at all means the language has no server. A server on this phone needs a file with a path on the phone, and a text longer than 3,000,000 characters is not sent to a server. For a remote server, check that the file's language, shown in the status bar, is the one you switched on, and that **⋮** has entries such as **Go to definition**; if it has none, the connection is not ready.
+
+### Tapping an error opens nothing
+
+**What opens it** under **Settings > Language servers > Tap popup** may be set to nothing. The underline has to be of a kind that **Underline** marks; hints are left out unless you choose everything. Tap the wavy line or the words after the end of its line.
 
 ## Problems with Git
 

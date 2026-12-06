@@ -17,13 +17,7 @@ class ProblemMark(
     val title: String get() = Problems.name(severity) + ": " + message.trim() + (source?.let { " ($it)" } ?: "")
 
     /** Who says it, with the server's own name for it: `ts(2322)`, `eslint`, or nothing. */
-    val origin: String
-        get() = when {
-            source != null && code != null -> "$source($code)"
-            source != null -> source
-            code != null -> code
-            else -> ""
-        }
+    val origin: String get() = Problems.origin(source, code)
 
     /** The same stretch somewhere else, after the text changed. */
     fun moved(by: Int): ProblemMark = ProblemMark(start + by, end + by, severity, message, source, code, diagnostic)
@@ -48,6 +42,40 @@ object Problems {
 
     /** The most that are kept; when a server sends more, the worst are. */
     const val MAX = 1000
+
+    /** Who says a problem, with the server's own name for it: `ts(2322)`, `eslint`, or nothing. */
+    fun origin(source: String?, code: String?): String = when {
+        source != null && code != null -> "$source($code)"
+        source != null -> source
+        code != null -> code
+        else -> ""
+    }
+
+    /** One problem of a file as the list of problems shows it; [line] and [character] count from 0. */
+    class Listed(val uri: String, val line: Int, val character: Int, val severity: Int, val message: String, val origin: String)
+
+    /**
+     * The problems of every file in [byFile] except [skip] (the one on screen, whose marks are more exact as they move
+     * with the typing), as a list: by file, then the worst first, then by place. Only those of [worst] or worse.
+     */
+    fun otherFiles(byFile: Map<String, List<Diagnostic>>, skip: String?, worst: Int): List<Listed> {
+        val out = ArrayList<Listed>()
+        for ((uri, list) in byFile) {
+            if (uri == skip) continue
+            for (d in list) {
+                if (d.severity <= worst) out.add(Listed(uri, d.startLine, d.startChar, d.severity, d.message, origin(d.source, d.code)))
+            }
+        }
+        out.sortWith(compareBy<Listed>({ it.uri }, { it.severity }, { it.line }, { it.character }))
+        return out
+    }
+
+    /** The words of the menu entry for the list of problems: `Problems (2 errors, 1 warning)`, and the files when there are several. */
+    fun summary(errors: Int, warnings: Int, files: Int): String {
+        val e = if (errors == 1) "1 error" else "$errors errors"
+        val w = if (warnings == 1) "1 warning" else "$warnings warnings"
+        return "Problems ($e, $w" + (if (files > 1) ", $files files" else "") + ")"
+    }
 
     fun name(severity: Int): String = when (severity) {
         Diagnostic.ERROR -> "Error"

@@ -100,6 +100,11 @@ class LspUiSettings(private val store: ValueStore) {
         get() = flag(CHIP, true)
         set(v) = store.put(CHIP, v)
 
+    /** Offer to install a server (once for each language, each time the app starts) when a file is shown that has none. */
+    var offerSetup: Boolean
+        get() = flag(OFFER_SETUP, true)
+        set(v) = store.put(OFFER_SETUP, v)
+
     /** When no server works for the file, say why in the status bar (not installed, switched off, no project), and what to do. */
     var chipHints: Boolean
         get() = flag(CHIP_HINTS, true)
@@ -216,6 +221,7 @@ class LspUiSettings(private val store: ValueStore) {
         const val EDGE = PREFIX + "edge_marks"
         const val CHIP = PREFIX + "status_chip"
         const val CHIP_HINTS = PREFIX + "chip_hints"
+        const val OFFER_SETUP = PREFIX + "offer_setup"
         const val EASY_TAPS = PREFIX + "easy_taps"
         const val STRIKE_DEPRECATED = PREFIX + "strike_deprecated"
         const val FIXES = PREFIX + "fixes_in_popup"
@@ -258,7 +264,7 @@ class LspUiSettings(private val store: ValueStore) {
             MARKDOWN to true, POPUP_ACTIONS to true, EDGE to true, CHIP to true, FIXES to true, SIGNATURE to true,
             SIGNATURE_FOLLOWS to true, COMPLETION_DETAILS to true, COMPLETION_KINDS to true, COMPLETION_IMPORTS to true,
             COMPLETION_FUZZY to true, FORMAT_ON_SAVE to false, POPUP_EXPANDED to false, CHIP_HINTS to true,
-            EASY_TAPS to true, STRIKE_DEPRECATED to true, FADE_UNUSED to true, HIGHLIGHT_USES to true,
+            EASY_TAPS to true, STRIKE_DEPRECATED to true, FADE_UNUSED to true, HIGHLIGHT_USES to true, OFFER_SETUP to true,
         )
 
         val WHOLES: Map<String, IntRange> = mapOf(

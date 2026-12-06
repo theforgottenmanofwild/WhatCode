@@ -1,20 +1,20 @@
 # Language servers
 
-A language server is a program that understands one programming language. When the editor is connected to one, you get errors and warnings marked in your text, suggestions that know the language, information about the name under the cursor, go to definition, format document and rename symbol. WhatCode can install servers and run them on your phone in the terminal's environment, or connect to a server that runs somewhere else.
+A language server is a program that understands one programming language. When the editor is connected to one, you get errors and warnings marked in your text with the reason one tap away, quick fixes, suggestions that know the language, the signature of the call you are typing, information about the name under the cursor, go to definition and references, format document and rename symbol. WhatCode can install servers and run them on your phone in the terminal's environment, or connect to a server that runs somewhere else.
 
 ## Servers on this phone
 
 The terminal has to be switched on (see **Settings > Tools > Terminal**). Servers are installed into the environment the terminal uses, the built-in Linux or Termux, and each environment keeps its own installs.
 
-1. Open **Settings > Language servers** and tap a server under **Servers on this phone**.
-2. Tap **Install**. A progress bar shows how far it is; **Cancel** stops it. If it fails, **Copy log** copies what the installer printed.
-3. Open a file of one of the server's languages in a project.
+1. Open **Settings > Language servers** and tap a server under **Servers on this phone**. When you open a file of a language that has servers and none is installed, a card offers this too: **Set up** goes to the server's page, **Later** closes it until the app is started again, **Never ask** switches the offer off (**Offer to set up a server** brings it back).
+2. Tap **Install**. A progress bar shows how far it is; **Cancel** stops it. If it fails, **Copy log** copies what the installer printed. If the terminal is off, the page has a button that opens its settings.
+3. Open a file of one of the server's languages.
 
-A server being **Enabled** only means it is allowed to run. It starts when a file of its languages is on screen and, for servers that need a project, when a folder above the file holds the project's marker, such as `go.mod`, `package.json` or `Cargo.toml`. One copy runs for each project, and several servers can serve one file. The file has to have a path on the phone.
+A server being **Enabled** only means it is allowed to run. It starts when a file of its languages is on screen and, for servers that need a project, when a folder above the file holds the project's marker, such as `go.mod`, `package.json` or `Cargo.toml`. A server that can work on a single file, such as the TypeScript, Go, C, Python and Luau servers, also starts for a file in no project, in the open folder or the file's own folder; **Work on files outside a project** turns that off. One copy runs for each project, and several servers can serve one file. The file has to have a path on the phone.
 
 - **Max servers running at once** is 2 unless you change it. When it is reached, the server used longest ago with no open file is stopped; if all are in use, the new one waits.
 - **Stop idle servers after** stops a server some time after its last file is closed.
-- Each server's page has its startup timeout, initialization options as JSON, and switches for hover, completion, diagnostics and formatting.
+- Each server's page has its startup timeout, initialization options as JSON, and switches for hover, completion, signature help, diagnostics, quick fixes, definitions and references, and formatting.
 
 The two TypeScript servers (TypeScript language server and VTSLS) are installed with TypeScript 6, because TypeScript 7 has no `tsserver` for them to start. Update keeps it at 6.
 
@@ -49,27 +49,81 @@ A server on this phone gets the text of your files through pipes that never leav
 
 A server on this phone is started when you show a file it serves, as described above. For a remote server, the editor connects the first time you show a file whose language is switched on. It tells the server about the file, sends your changes a moment after you stop typing, and tells it when you save. Files that are not on screen but still open in a tab stay known to the server, and a file is let go when its tab is closed. A text longer than 3,000,000 characters is not sent.
 
+### The status bar
+
+The first words of the status bar say how the server of the file on screen is doing. Tap them for a card that says more and has the button that helps.
+
+| Words | Meaning |
+| --- | --- |
+| **LSP …** | The server is starting. |
+| **LSP ✓** | It is working and has found nothing wrong. |
+| **✖2 ⚠1** | It is working, and found 2 errors and 1 warning. While it is busy, such as indexing, what it does shows first. |
+| **LSP ✖** | It could not start or stopped. The card has **Try again** and **Log**. |
+| **LSP: set up** | Servers exist for the language but none is installed. The card has **Install**. |
+| **LSP: off** | A server is installed but switched off. The card has **Switch on**. |
+| **LSP: terminal off** | The terminal that runs servers is off. |
+| **LSP: no project** | The server wants a project. Open the project's folder, or put the file it looks for next to the file. |
+| **LSP: no path** | The file has no path on the phone, so a server on the phone cannot be given it. |
+
+Nothing is shown for a language that has no server. **State and counts in the status bar** and **Say why nothing works** switch these words off.
+
 ### Errors and warnings
 
-What the server finds wrong is marked with a wavy line under the text: red for an error, and other colors for warnings, information and hints. The marks move as you type and are drawn again when the server sends its next answer. A problem that names no stretch of text is put on the word at that place. At most 1,000 problems are marked in a file, the most serious first.
+What the server finds wrong is marked with a wavy line under the text: red for an error, yellow for a warning, blue for information, grey for a hint. The marks move as you type and are drawn again when the server sends its next answer. A problem that names no stretch of text is put on the word at that place. At most 1,000 problems are marked in a file, the most serious first.
 
-**⋮ > Problems** lists them with their line and column. Tap one to go there. The entry shows how many errors and warnings there are.
+- **The words of an error** are also written after the end of its line, in the same color, cut with `…` when there is no room. Tap them to open the card. **Words at the end of the line** chooses which problems get them: off, errors (the default), errors and warnings, or everything underlined.
+- **Marks at the right edge** show, as far down as each problem is, where in a long file to scroll to. They are left out when the file fits the screen.
+- **Fade unused code** draws code the server says is never used in faded colors, and **Strike through deprecated names** draws a line through deprecated names.
+- **Underline** chooses which kinds are marked: errors only, errors and warnings, plus information (the default), or everything.
+
+**Tap a wavy line** to open a card next to it with the reason. A reason longer than three lines is cut, and **More** opens all of it, with any related places and a link to the server's page about the problem; **Less** closes it again. The card never takes the keyboard away, and it goes away when you type, scroll, or tap the text somewhere else, or with **Close**. Under the words are buttons: the server's first quick fix (filled), **More fixes** when there are others, **Copy**, **Docs** when the server has a page about the problem, and **All problems**. A tap just beside a short problem counts as a tap on it (**Easy taps**).
+
+Two or more problems in the same place are shown as several cards in the same popup.
+
+### Information about a name
+
+**Double tap a name** to open what the server knows about it: its type, and its documentation as formatted text. The buttons are **Definition**, **References** and **Copy**. **What opens it** chooses between a tap on a problem only, a tap on a problem or a double tap on a name (the default), a tap on a problem or on any name, and nothing. A mouse or a pen that rests on a name opens it after **Mouse or pen rest**, 600 milliseconds unless you change it.
+
+### Quick fixes
+
+When a card for a problem opens, the editor asks the server for fixes and puts the first under the words. Tap it, and the change is made in one step that **Undo** takes back. Fixes that add a line elsewhere in the file, such as an import, are one step too. **⋮ > Quick fix…** lists the fixes and refactorings at the cursor or in the selection. **⋮ > More language server actions…** has **Organize imports** and **Fix all problems** for the whole file.
+
+### Signature help
+
+When you type the opening bracket of a call, or a comma in it, the signature floats above the line with the parameter you are on in bold. When the server has several ways to call the function, the card says which one it shows. **Follow the parameter** keeps it up to date as you type, and the card goes away at the closing bracket.
 
 ### Suggestions
 
-While you type, the server's suggestions are put in the completion list ahead of the words found in your files. A character that the server names, such as `.`, brings the list up at once. See [Word completion](../01-basics/02-using-the-editor.md#word-completion) and its settings.
+While you type, the server's suggestions are put in the completion list ahead of the words found in your files. A character that the server names, such as `.`, brings the list up at once. The list shows what each suggestion is, with a one-letter mark and a note such as its type. With **Match letters anywhere** `gEBI` finds `getElementById`. A suggestion that needs an import adds the import line in the same undo step (**Add imports**). The settings give the most suggestions and how many rows are in view. See [Word completion](../01-basics/02-using-the-editor.md#word-completion) and its settings.
+
+### The other uses of a name
+
+When the cursor rests on a name, the other places in the file where it is used are given a soft background (**Highlight other uses**).
+
+### Format on save
+
+**Format on save** lets the server format the file when you save it yourself (not on autosave). A server that does not answer within a few seconds is left out and the file is saved as it is.
 
 ### The ⋮ menu
 
-When the language of the file on screen has a server switched on and connected, the **⋮** menu holds the entries the server can do:
+When the language of the file on screen has a server working, the **⋮** menu holds the entries the server can do:
 
 - **Go to definition** opens the place where the name under the cursor is defined, in the same file or another one, and puts the cursor there. When there are several places you pick one. A file that is not open is opened for you, if it can be reached.
-- **Show information** shows what the server knows about the name under the cursor, such as its type or its documentation, after any problems at the cursor.
-- **Format document** lets the server tidy the whole file. Only the part that changes is replaced, so your folds and bookmarks stay and one **Undo** takes it back.
+- **Find references** lists every place the name is used. A long list has a filter box.
+- **Quick fix…** and **Show information** are the same as the card above, for the cursor.
 - **Rename symbol** asks for a new name and changes every place the server finds, in one step. Places in other open files are changed too, and those files are marked as unsaved. Files that are not open are not changed, and the message says how many were left out; open them and rename again. If you type in the file while the server works, nothing is changed and you can try again.
+- **Format document** lets the server tidy the whole file. Only the part that changes is replaced, so your folds and bookmarks stay and one **Undo** takes it back.
+- **Symbols in this file** lists the functions, classes and variables the server finds, indented by nesting, with a filter box.
+- **More language server actions…** has go to type definition, go to implementation, organize imports, fix all problems, format selection, previous problem and **Restart language server**.
+- **Next problem** goes to the next error or warning.
+- **Problems** lists the problems of the file on screen and of every other open file, worst first, with a filter box. Tap one to go there; a problem in another file opens that file.
 - **Reconnect language server** shows when the connection failed. The message about the failure is shown once.
 
 Format and rename are left out when the file is read-only. An entry the server cannot do is not shown.
+
+## The choices
+
+**Settings > Language servers** is in parts that open and close: **Servers on this phone**, **Errors and warnings**, **Tap popup**, **Suggestions and signatures**, **Editing** and **Running**, then **Remote servers**. Every number has a few presets and **Custom…**. **Tallest popup** is the share of the screen the card may take, 45% unless you change it; **Lines before More** is 3; **Close by itself** is Never, because a reason is often longer to read than any timeout. **Return to default** at the bottom puts these choices back; installed servers and remote addresses stay.
 
 ## Saving your choices
 
