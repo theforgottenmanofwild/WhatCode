@@ -14,7 +14,8 @@ A server being **Enabled** only means it is allowed to run. It starts when a fil
 
 - **Max servers running at once** is 2 unless you change it. When it is reached, the server used longest ago with no open file is stopped; if all are in use, the new one waits.
 - **Stop idle servers after** stops a server some time after its last file is closed.
-- Each server's page has its startup timeout, initialization options as JSON, and switches for hover, completion, signature help, diagnostics, quick fixes, definitions and references, call and type hierarchy, smarter expand selection, folding blocks, formatting, semantic colors, inlay hints and code lens. The switch for definitions, references and symbols also covers the search for symbols in the project, and **Call and type hierarchy** covers the two hierarchies.
+- **Start servers only when needed** is on unless you change it. When it is off, **Stop idle servers after** does nothing and a started server stays until the limit pushes it out.
+- Each server's page has its startup timeout, initialization options as JSON, and switches for hover, completion, signature help, diagnostics, quick fixes, definitions and references, call and type hierarchy, smarter expand selection, folding blocks, formatting, semantic colors, inlay hints, code lens and links in the text. The switch for definitions, references and symbols also covers the search for symbols in the project, and **Call and type hierarchy** covers the two hierarchies.
 
 The two TypeScript servers (TypeScript language server and VTSLS) are installed with TypeScript 6, because TypeScript 7 has no `tsserver` for them to start. Update keeps it at 6.
 
@@ -22,11 +23,11 @@ Some servers could not be confirmed to work on every phone. Their page says so.
 
 ## Remote servers: switching a language on
 
-Use this when a server runs on another computer. A server on this phone needs no address.
+Use this when a server runs on another computer. A server on this phone needs no address. A language switched on here uses its remote server instead of one on this phone.
 
 1. Open **Settings** and tap **Language servers** (under **Tools**).
-2. Find the language in the list and switch it on. The list holds every language the editor colors, except plain text.
-3. Tap the address row and type where its server listens as `host:port`, for example `192.168.1.20:2087`. The port is a number from 1 to 65535.
+2. Open the **Remote servers** part, find the language in the list and switch it on. The list holds every language the editor colors, except plain text. If the language has no address yet, a box asks for it at once.
+3. Otherwise tap the address row and type where its server listens as `host:port`, for example `192.168.1.20:2087`. The port is a number from 1 to 65535.
 4. Tap **Test connection**. A server that answers shows **Connected** with what it can do. If it does not, the page says why.
 
 Each language has its own address, so you can use a different server for each one, or the same address for several languages. A language with its switch off is left alone: nothing is sent anywhere for its files.
@@ -57,11 +58,11 @@ The first words of the status bar say how the server of the file on screen is do
 | --- | --- |
 | **LSP …** | The server is starting. |
 | **LSP ✓** | It is working and has found nothing wrong. |
-| **✖2 ⚠1** | It is working, and found 2 errors and 1 warning. While it is busy, such as indexing, what it does shows first. |
+| **✖2 ⚠1** | It is working, and found 2 errors and 1 warning. While it is busy, the words start with `LSP` and what it does, such as `LSP Indexing 40%`, followed by the counts. |
 | **LSP ✖** | It could not start or stopped. The card has **Try again** and **Log**. |
 | **LSP: set up** | Servers exist for the language but none is installed. The card has **Install**. |
 | **LSP: off** | A server is installed but switched off. The card has **Switch on**. |
-| **LSP: terminal off** | The terminal that runs servers is off. |
+| **LSP: terminal off** | The terminal that runs servers is off. The card has **Terminal settings**. |
 | **LSP: no project** | The server wants a project. Open the project's folder, or put the file it looks for next to the file. |
 | **LSP: no path** | The file has no path on the phone, so a server on the phone cannot be given it. |
 
@@ -76,7 +77,7 @@ What the server finds wrong is marked with a wavy line under the text: red for a
 - **Fade unused code** draws code the server says is never used in faded colors, and **Strike through deprecated names** draws a line through deprecated names.
 - **Underline** chooses which kinds are marked: errors only, errors and warnings, plus information (the default), or everything.
 
-**Tap a wavy line** to open a card next to it with the reason. A reason longer than three lines is cut, and **More** opens all of it, with any related places and a link to the server's page about the problem; **Less** closes it again. The card never takes the keyboard away, and it goes away when you type, scroll, or tap the text somewhere else, or with **Close**. Under the words are buttons: the server's first quick fix (filled), **More fixes** when there are others, **Copy**, **Docs** when the server has a page about the problem, and **All problems**. A tap just beside a short problem counts as a tap on it (**Easy taps**).
+**Tap a wavy line** to open a card next to it with the reason. A reason longer than three lines is cut, and **More** opens all of it, with any related places and a link to the server's page about the problem; **Less** closes it again. The card never takes the keyboard away, and it goes away when you type, scroll, or tap the text somewhere else, or with **Close**. Under the words are buttons: the server's first quick fix (filled), **More fixes (2)** when there are others (the number is how many others), **Copy**, **Docs** when the server has a page about the problem, and **All problems** when the file has other problems besides these. A tap just beside a short problem counts as a tap on it (**Easy taps**).
 
 Two or more problems in the same place are shown as several cards in the same popup.
 
@@ -106,7 +107,7 @@ The built-in colors only look at the words, so a class and a variable called the
 
 - Classes, interfaces, enums, namespaces and type parameters get the **Type** color.
 - Functions, methods and decorators get the **Function** color.
-- Properties get the **Property** color, and enum members and read-only values get the **Constant** color.
+- Properties get the **Property or key** color, and enum members and read-only values get the **Constant** color.
 - Variables and parameters that can change get the ordinary text color.
 - A name the server says is deprecated gets a line through it, unless **Strike through deprecated names** is off.
 
@@ -132,18 +133,18 @@ The hints are drawn after the line rather than put between the letters, so your 
 
 Some servers send the explanation and the place only when you tap; the card fills in when the answer arrives.
 
-Servers such as the TypeScript and Go ones send no hints until they are told to, so the app tells them. For TypeScript and JavaScript you get the types of variables, parameters, properties and return values, enum values, and parameter names for literal arguments only, which keeps a phone screen readable. To get every parameter name, add `{"preferences": {"includeInlayParameterNameHints": "all"}}` to that server's **Initialization options** on its page; what you type there wins over the app's choice. For Go you get variable types, parameter names, constant values and the type parameters of calls, without the names and types of composite literals (they fill a line). The Lua and Luau servers get parameter names and types in the same spirit. Other servers that can give hints send them without being asked.
+Servers such as the TypeScript and Go ones send no hints until they are told to, so the app tells them. For TypeScript and JavaScript you get the types of variables, parameters, properties and return values, enum values, and parameter names for literal arguments only, which keeps a phone screen readable. To get every parameter name, add `{"preferences": {"includeInlayParameterNameHints": "all"}}` to that server's **Initialization options** on its page; what you type there wins over the app's choice. This works for the TypeScript language server; VTSLS and TypeScript 7 take their hint settings from the app. For Go you get variable types, parameter names, constant values and the type parameters of calls, without the names and types of composite literals (they fill a line). The Lua and Luau servers get parameter names and types in the same spirit. Other servers that can give hints send them without being asked.
 
 A text longer than 30,000 characters is asked about a screenful at a time, and one longer than **Biggest file for hints** (100,000 characters unless you change it; 50,000 and 300,000 are presets) gets no hints at all. An error, a slow server or a server with nothing to say leaves the hints as they were.
 
-Inlay hints are on by default, and only for servers that can do them. **Which hints** chooses **Types and parameter names**, **Types only** or **Parameter names only**. Switch hints off for all servers with **Inlay hints** under **Settings > Language servers > Editing**, for one server with **Inlay hints** on that server's page, or for now with **Hide inlay hints** in the **⋮** menu.
+Inlay hints are on by default, and only for servers that can do them. **Which hints** chooses **Types and parameter names**, **Types only** or **Parameter names only**. Switch hints off for all servers with **Inlay hints** under **Settings > Language servers > Editing**, for one server with **Inlay hints** on that server's page, or for now with **Hide inlay hints** in **⋮ > More language server actions…**.
 
 ### Code lens
 
 A server can leave small lines of words by a declaration: `3 references` by a function, `2 implementations` by an interface, or `Run test` by a test. **Code lens** writes them at the end of the line they belong to, after the inlay hints, in smaller underlined letters. Tap one:
 
 - A lens that lists places, such as `3 references`, opens the list of those places, with a filter box when it is long; tap a place to go there. With a single place it goes there at once.
-- A lens that runs something, such as `Run test`, asks the server that gave it to run it. A message says `Running: Run test` and then `Done` or the reason the server gives. If the server asks for changes to your open files while it works, they are made as for a quick fix.
+- A lens that runs something, such as `Run test`, asks the server that gave it to run it. A message says `Running: Run test` and then `Done: Run test` or the reason the server gives. If the server asks for changes to your open files while it works, they are made as for a quick fix.
 - When a line has more lenses than fit, the rest become one chip such as `+2`; tap it to pick one from a list.
 
 Like the hints, lenses are drawn after the line and not put in the text, so your text, the cursor, the selection, folds, find and undo are never touched. While you type, the lenses after your change move with the text; the ones your change touched go, and the servers are asked again a moment after you stop. Until the new answer comes, a lens shows its old words fainter and cannot be tapped. A line you are typing on shows no lenses while the cursor stays on it (**Hide hints and lenses on the line you type on**), and the words of an error at the end of a line start after the lenses. Every server of the file that can give lenses is asked, and what they list is joined.
@@ -179,7 +180,7 @@ Two trees that answer "who uses this?" and "what is this made of?", from **⋮ >
 
 Each entry shows only when a server of the file can do it. Not every server can: the TypeScript language server gives the call hierarchy but not the type hierarchy, and a server that cannot is simply not asked.
 
-1. Put the cursor on the name and tap the entry. If the server finds more than one thing there, you choose first. If it finds nothing, a message says to put the cursor on the name of a function or of a class.
+1. Put the cursor on the name and tap the entry. If the server finds more than one thing there, you choose first. If it finds nothing, a message says to put the cursor on the name of a function (call hierarchy) or of a class or an interface (type hierarchy).
 2. A tree opens with the thing you chose at the top. Tap a name to open what is below it; the server is asked the first time, and `…` shows while it works. Tap again to close it, which keeps what was opened.
 3. Tap **Open** at the end of a line to go to that name in the code. The tree closes.
 4. Tap **Callers** and **Calls** (or **Parents** and **Children**) above the tree to read it the other way. Each way keeps what you opened in it.
@@ -232,7 +233,7 @@ More than one server can serve a file, such as a language server and a linter, a
 
 ### Format on save
 
-**Format on save** lets the server format the file when you save it yourself (not on autosave). A server that does not answer within a few seconds is left out and the file is saved as it is.
+**Format on save** (under **Settings > Language servers > Editing**, off unless you switch it on) lets the server format the file when you save it yourself (not on autosave). A server that does not answer within a few seconds is left out and the file is saved as it is.
 
 ### The ⋮ menu
 
@@ -249,14 +250,14 @@ When the language of the file on screen has a server working, the **⋮** menu h
 - **More language server actions…** has go to type definition, go to implementation, **Call hierarchy**, **Type hierarchy**, organize imports, fix all problems, format selection, **Hide inlay hints** or **Show inlay hints**, **Hide code lens** or **Show code lens**, previous problem, **Servers of this file** (see [Servers of this file](#servers-of-this-file)) and **Restart language server**.
   - The hints entry switches the hints beside the code (see [Inlay hints](#inlay-hints)) and the lens entry switches the lenses (see [Code lens](#code-lens)). They are the same switches as under **Settings**, and each shows only when a server can do it.
 - **Next problem** goes to the next error or warning.
-- **Problems** lists the problems of the file on screen and of every other open file, worst first, with a filter box. Tap one to go there; a problem in another file opens that file.
+- **Problems (2 errors, 1 warning)** lists the problems of the file on screen, in the order they are in the text, and then those of every other open file, file by file with the worst first. Only the kinds chosen by **Underline** are listed, up to 300, with a filter box. Tap one to go there; a problem in another file opens that file. It and **Next problem** show whenever there are problems, even when no server is working.
 - **Reconnect language server** shows when the connection failed. The message about the failure is shown once.
 
-Format and rename are left out when the file is read-only. An entry the server cannot do is not shown.
+Format, rename, organize imports, fix all problems and format selection are left out when the file is read-only. **Format selection** shows only while something is selected. An entry the server cannot do is not shown.
 
 ## The choices
 
-**Settings > Language servers** is in parts that open and close: **Servers on this phone**, **Errors and warnings**, **Tap popup**, **Suggestions and signatures**, **Editing** and **Running**, then **Remote servers**. Every number has a few presets and **Custom…**. **Tallest popup** is the share of the screen the card may take, 45% unless you change it; **Lines before More** is 3; **Close by itself** is Never, because a reason is often longer to read than any timeout. Under **Editing**, **Semantic colors** and **Biggest file** are the choices for the colors above, and **Inlay hints**, **Which hints**, **Hide hints and lenses on the line you type on** and **Biggest file for hints** the choices for the hints, and **Code lens**, **Which lenses** and **Biggest file for code lens** the choices for the lenses, and **Symbols in the project** and **Most symbols listed** the choices for the project search, and **Call and type hierarchy**, **Deepest hierarchy level** and **Most entries under one name** the choices for the two hierarchies, **Smarter expand selection** the choice for the Expand selection key, and **Folding from servers** the choice for the folding blocks, and **Breadcrumbs from servers** the choice for the path in the status bar, and **Links from servers** and **Underline links** the choices for the links in the text. **Return to default** at the bottom puts these choices back; installed servers and remote addresses stay.
+**Settings > Language servers** is in parts that open and close: **Servers on this phone**, **Errors and warnings**, **Tap popup**, **Suggestions and signatures**, **Editing** and **Running**, then **Remote servers**. Every number has a few presets and **Custom…**. **Tallest popup** is the share of the screen the card may take, 45% unless you change it; **Lines before More** is 3; **Close by itself** is Never, because a reason is often longer to read than any timeout. **Show the whole reason at once** leaves out the **More** button, **Buttons** (with **Offer quick fixes** inside it) chooses whether the card has its buttons, and **Styled text** shows code and headings in the information about a name. Under **Editing**, **Semantic colors** and **Biggest file** are the choices for the colors above, and **Inlay hints**, **Which hints**, **Hide hints and lenses on the line you type on** and **Biggest file for hints** the choices for the hints, and **Code lens**, **Which lenses** and **Biggest file for code lens** the choices for the lenses, and **Symbols in the project** and **Most symbols listed** the choices for the project search, and **Call and type hierarchy**, **Deepest hierarchy level** and **Most entries under one name** the choices for the two hierarchies, **Smarter expand selection** the choice for the Expand selection key, and **Folding from servers** the choice for the folding blocks, and **Breadcrumbs from servers** the choice for the path in the status bar, and **Links from servers** and **Underline links** the choices for the links in the text. **Return to default** at the bottom puts these choices back; installed servers and remote addresses stay.
 
 ## Saving your choices
 
