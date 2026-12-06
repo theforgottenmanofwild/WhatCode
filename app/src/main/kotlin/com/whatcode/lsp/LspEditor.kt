@@ -1100,6 +1100,7 @@ internal class LspEditor(
             })
         }
         if (editor.problemMarks.isNotEmpty()) items.add("Previous problem" to { gotoProblem(backwards = true) })
+        items.add("Servers of this file" to { showServers() })
         items.add("Restart language server" to {
             val cur = current
             if (cur != null) {
@@ -1109,6 +1110,35 @@ internal class LspEditor(
             }
         })
         choose("Language server", items.map { it.first }) { items[it].second() }
+    }
+
+    /**
+     * A card that says which servers serve the file on screen and what each can do, with what is switched off on each
+     * server's page (see [ServerOverview]). It only reads; a long one scrolls, and it never takes the keyboard.
+     */
+    private fun showServers() {
+        val cur = current ?: return
+        AppTheme.dialogBuilder(context)
+            .setTitle("Servers of this file")
+            .setMessage(ServerOverview.text(serverEntries(cur)))
+            .setNegativeButton("Close", null)
+            .setNeutralButton("Settings") { _, _ -> open(LspActivity::class.java) }
+            .show().also { AppTheme.styleDialog(it, context) }
+    }
+
+    /** The servers of [file], one entry each: those the app runs, or the one remote server of its language. */
+    private fun serverEntries(file: Ident): List<ServerOverview.Entry> {
+        if (!remote(file.language)) return managed.overview(file.uri)
+        val state = manager.state(file.language)
+        val phase = when (state.phase) {
+            LspManager.Phase.READY -> LspScheduler.Phase.RUNNING
+            LspManager.Phase.CONNECTING -> LspScheduler.Phase.STARTING
+            LspManager.Phase.FAILED -> LspScheduler.Phase.FAILED
+            else -> return emptyList()
+        }
+        // A remote server has no switches of its own, so every ability it declared is on.
+        val name = state.capabilities?.serverName ?: state.address ?: "Remote server"
+        return listOf(ServerOverview.entry(name, phase, state.message, state.capabilities) { true })
     }
 
     // ------------------------------------------------------------------ places: definition, references, symbols

@@ -354,6 +354,19 @@ class ManagedServers(
     fun busy(uri: String): String? = clientsFor(uri).firstNotNullOfOrNull { it.second.progressText() }
 
     /**
+     * Each server of [uri], whether or not it runs, with what it can do and which of its switches are off, in order of
+     * preference (see [ServerOverview]). Where [clientsFor] only has the ones that run, this also lists one that is
+     * waiting for a place, starting or failed, so a person can see why a file has less than they expect.
+     */
+    fun overview(uri: String): List<ServerOverview.Entry> {
+        val choices = settings()
+        return scheduler.serversFor(uri).map { st ->
+            val client = synchronized(lock) { running[st.key]?.client }
+            ServerOverview.entry(st.name, st.phase, st.message, client?.capabilities) { choices.feature(st.key.serverId, it) }
+        }
+    }
+
+    /**
      * Asks every running server of [uri] that [supports] the question and has [feature] switched on, in order of
      * preference; only the first of them when [firstOnly] (formatting and renaming change the text). [combine] makes
      * one answer of theirs. [done] is called on the main thread.

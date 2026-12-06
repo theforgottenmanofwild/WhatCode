@@ -226,6 +226,10 @@ Every server of the file is asked, a moment after you stop typing, and what they
 
 Switch it off for all servers with **Links from servers** under **Settings > Language servers > Editing**, and the lines alone with **Underline links** (the links can still be tapped). For one server, use **Links in the text** on that server's page.
 
+### Servers of this file
+
+More than one server can serve a file, such as a language server and a linter, and what you get is what they can do together. To see who does what, choose **⋮ > More language server actions… > Servers of this file**. The card has a block for each server, in order of preference: its name and what it is doing (running, starting, waiting for a free place, stopped, or did not start and why), then **Can**, what it said it can do when it started, and **Switched off on its page**, what it can do but you switched off on that server's page. A server that is not running has no list yet. A remote server has one block and no switches. **Settings** on the card opens **Language servers**. The card only reads; nothing is changed by opening it.
+
 ### Format on save
 
 **Format on save** lets the server format the file when you save it yourself (not on autosave). A server that does not answer within a few seconds is left out and the file is saved as it is.
@@ -242,7 +246,7 @@ When the language of the file on screen has a server working, the **⋮** menu h
 - **Symbols in this file** lists the functions, classes and variables the server finds, indented by nesting, with a filter box.
 - **Breadcrumbs…** lists what holds the cursor (see [Breadcrumbs](#breadcrumbs)). It shows when a server gave an outline and the cursor is inside something.
 - **Symbols in the project…** searches for a name in every file of the project (see [Symbols in the project](#symbols-in-the-project)).
-- **More language server actions…** has go to type definition, go to implementation, **Call hierarchy**, **Type hierarchy**, organize imports, fix all problems, format selection, **Hide inlay hints** or **Show inlay hints**, **Hide code lens** or **Show code lens**, previous problem and **Restart language server**.
+- **More language server actions…** has go to type definition, go to implementation, **Call hierarchy**, **Type hierarchy**, organize imports, fix all problems, format selection, **Hide inlay hints** or **Show inlay hints**, **Hide code lens** or **Show code lens**, previous problem, **Servers of this file** (see [Servers of this file](#servers-of-this-file)) and **Restart language server**.
   - The hints entry switches the hints beside the code (see [Inlay hints](#inlay-hints)) and the lens entry switches the lenses (see [Code lens](#code-lens)). They are the same switches as under **Settings**, and each shows only when a server can do it.
 - **Next problem** goes to the next error or warning.
 - **Problems** lists the problems of the file on screen and of every other open file, worst first, with a filter box. Tap one to go there; a problem in another file opens that file.
