@@ -253,6 +253,22 @@ class LspActivity : SettingsPage("Language servers") {
             LspUiSettings.SYMBOL_MAX_RANGE.first, LspUiSettings.SYMBOL_MAX_RANGE.last,
             note = "The best fits of what the servers find are kept.",
         ) { look.symbolMax = it }
+        flagRow(
+            "Call and type hierarchy", look.hierarchy,
+            "Call hierarchy and Type hierarchy in More language server actions: who calls a function and what it calls, the parents and children of a class.",
+        ) { look.hierarchy = it }
+        numberRow(
+            "Deepest hierarchy level", look.hierarchyDepth, LspUiSettings.HIERARCHY_DEPTH_PRESETS,
+            LspUiSettings.HIERARCHY_DEPTH_RANGE.first, LspUiSettings.HIERARCHY_DEPTH_RANGE.last,
+            show = { "$it levels" }, enabled = look.hierarchy,
+            note = "An entry this many levels down is shown but not opened further.",
+        ) { look.hierarchyDepth = it }
+        numberRow(
+            "Most entries under one name", look.hierarchyMax, LspUiSettings.HIERARCHY_MAX_PRESETS,
+            LspUiSettings.HIERARCHY_MAX_RANGE.first, LspUiSettings.HIERARCHY_MAX_RANGE.last,
+            enabled = look.hierarchy,
+            note = "A name with more below it lists the first ones and counts the rest.",
+        ) { look.hierarchyMax = it }
     }
 
     private fun runningChoices() {

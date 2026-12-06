@@ -54,6 +54,9 @@ class LspClient(private val connection: LspConnection) : Closeable {
         /** The server can list the symbols of the whole project that fit some letters, and fill in where one is when asked for the one chosen. */
         val workspaceSymbol: Boolean = false,
         val workspaceSymbolResolve: Boolean = false,
+        /** The server can say what calls the function at a place and what it calls, and what the parents and the children of a type are. */
+        val callHierarchy: Boolean = false,
+        val typeHierarchy: Boolean = false,
     ) {
         /** True when the server can colour names by what they are, in any of the three ways. */
         val semanticTokens: Boolean get() = semanticFull || semanticRange
@@ -219,6 +222,8 @@ class LspClient(private val connection: LspConnection) : Closeable {
                         "augmentsSyntaxTokens" to true,
                     ),
                     "codeLens" to mapOf("dynamicRegistration" to false),
+                    "callHierarchy" to mapOf("dynamicRegistration" to false),
+                    "typeHierarchy" to mapOf("dynamicRegistration" to false),
                     // The label may come in parts, which is how a parameter name leads to where it is declared.
                     "inlayHint" to mapOf(
                         "dynamicRegistration" to false,
@@ -287,6 +292,8 @@ class LspClient(private val connection: LspConnection) : Closeable {
             codeLensResolve = (caps["codeLensProvider"] as? Map<String, Any?>)?.get("resolveProvider") == true,
             workspaceSymbol = has("workspaceSymbolProvider"),
             workspaceSymbolResolve = (caps["workspaceSymbolProvider"] as? Map<String, Any?>)?.get("resolveProvider") == true,
+            callHierarchy = has("callHierarchyProvider"),
+            typeHierarchy = has("typeHierarchyProvider"),
         )
         connection.notify("initialized", emptyMap<String, Any?>())
         return capabilities
@@ -470,6 +477,47 @@ class LspClient(private val connection: LspConnection) : Closeable {
         val resolved = Lsp.workspaceSymbols(listOf(connection.request("workspaceSymbol/resolve", raw, 10_000))).firstOrNull() ?: return symbol
         resolved.owner = this
         return resolved
+    }
+
+    /**
+     * What the cursor is on, as the starting point of a call hierarchy: usually one function, several when the server cannot
+     * tell which is meant, none when the cursor is not on one. Empty when the server cannot do it; a server that refuses or
+     * is too slow throws.
+     */
+    fun prepareCallHierarchy(uri: String, line: Int, character: Int): List<HierarchyItem> {
+        if (!capabilities.callHierarchy) return emptyList()
+        val items = Lsp.hierarchyItems(connection.request("textDocument/prepareCallHierarchy", at(uri, line, character), 15_000))
+        for (i in items) i.owner = this
+        return items
+    }
+
+    /** The same for the starting point of a type hierarchy (a class, an interface). */
+    fun prepareTypeHierarchy(uri: String, line: Int, character: Int): List<HierarchyItem> {
+        if (!capabilities.typeHierarchy) return emptyList()
+        val items = Lsp.hierarchyItems(connection.request("textDocument/prepareTypeHierarchy", at(uri, line, character), 15_000))
+        for (i in items) i.owner = this
+        return items
+    }
+
+    /**
+     * What calls [item] ([incoming]) or what it calls. The entry is handed back to the server as it was sent. A server that
+     * refuses or is too slow throws; an entry that did not come from a server has no answer.
+     */
+    fun calls(item: HierarchyItem, incoming: Boolean): List<HierarchyEdge> {
+        val raw = item.raw ?: return emptyList()
+        val method = if (incoming) "callHierarchy/incomingCalls" else "callHierarchy/outgoingCalls"
+        val edges = Lsp.callEdges(connection.request(method, mapOf("item" to raw), 30_000), incoming)
+        for (e in edges) e.item.owner = this
+        return edges
+    }
+
+    /** The parents ([supertypes]) or the children of the type [item]. */
+    fun types(item: HierarchyItem, supertypes: Boolean): List<HierarchyEdge> {
+        val raw = item.raw ?: return emptyList()
+        val method = if (supertypes) "typeHierarchy/supertypes" else "typeHierarchy/subtypes"
+        val items = Lsp.hierarchyItems(connection.request(method, mapOf("item" to raw), 30_000))
+        for (i in items) i.owner = this
+        return items.map { HierarchyEdge(it) }
     }
 
     /** Tells the server settings it reads from the client (see [ServerQuirks.pushedSettings]); it does not answer. */

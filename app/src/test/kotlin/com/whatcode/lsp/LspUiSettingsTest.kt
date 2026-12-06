@@ -236,6 +236,45 @@ class LspUiSettingsTest {
     }
 
     @Test
+    fun theHierarchiesAreOnWithEightLevelsAndAHundredEntriesByDefault() {
+        assertTrue(s.hierarchy)
+        assertEquals(8, s.hierarchyDepth)
+        assertEquals(100, s.hierarchyMax)
+        s.hierarchy = false
+        assertFalse(s.hierarchy)
+        assertEquals(false, store.get(LspUiSettings.HIERARCHY))
+        s.hierarchyDepth = 0
+        assertEquals(LspUiSettings.HIERARCHY_DEPTH_RANGE.first, s.hierarchyDepth)
+        s.hierarchyDepth = 99
+        assertEquals(LspUiSettings.HIERARCHY_DEPTH_RANGE.last, s.hierarchyDepth)
+        s.hierarchyMax = 1
+        assertEquals(LspUiSettings.HIERARCHY_MAX_RANGE.first, s.hierarchyMax)
+        s.hierarchyMax = 9_999
+        assertEquals(LspUiSettings.HIERARCHY_MAX_RANGE.last, s.hierarchyMax)
+        // A saved number outside what the setting takes is as if nothing was saved.
+        store.put(LspUiSettings.HIERARCHY_DEPTH, 500)
+        assertEquals(Hierarchies.DEFAULT_DEPTH, s.hierarchyDepth)
+        store.put(LspUiSettings.HIERARCHY_MAX, 3)
+        assertEquals(Hierarchies.DEFAULT_MAX, s.hierarchyMax)
+    }
+
+    @Test
+    fun theHierarchyChoicesAreBackedUpAndReturnToTheirDefaults() {
+        assertEquals(LspUiSettings.KeyInfo.Type.FLAG, LspUiSettings.kindOf(LspUiSettings.HIERARCHY)?.type)
+        assertEquals(LspUiSettings.KeyInfo.Type.WHOLE, LspUiSettings.kindOf(LspUiSettings.HIERARCHY_DEPTH)?.type)
+        assertEquals(LspUiSettings.HIERARCHY_DEPTH_RANGE, LspUiSettings.kindOf(LspUiSettings.HIERARCHY_DEPTH)?.range)
+        assertEquals(LspUiSettings.HIERARCHY_MAX_RANGE, LspUiSettings.kindOf(LspUiSettings.HIERARCHY_MAX)?.range)
+        s.hierarchy = false
+        s.hierarchyDepth = 12
+        s.hierarchyMax = 300
+        s.reset()
+        assertTrue(s.hierarchy)
+        assertEquals(Hierarchies.DEFAULT_DEPTH, s.hierarchyDepth)
+        assertEquals(Hierarchies.DEFAULT_MAX, s.hierarchyMax)
+        assertTrue(store.m.isEmpty())
+    }
+
+    @Test
     fun resetPutsEverythingBack() {
         s.tap = LspUiSettings.Tap.OFF
         s.popupSeconds = 0
@@ -280,5 +319,9 @@ class LspUiSettingsTest {
         assertTrue(LspUiSettings.DEFAULT_LENS_MAX in LspUiSettings.LENS_MAX_PRESETS)
         assertTrue(LspUiSettings.SYMBOL_MAX_PRESETS.all { it in LspUiSettings.SYMBOL_MAX_RANGE })
         assertTrue(LspUiSettings.DEFAULT_SYMBOL_MAX in LspUiSettings.SYMBOL_MAX_PRESETS)
+        assertTrue(LspUiSettings.HIERARCHY_DEPTH_PRESETS.all { it in LspUiSettings.HIERARCHY_DEPTH_RANGE })
+        assertTrue(Hierarchies.DEFAULT_DEPTH in LspUiSettings.HIERARCHY_DEPTH_PRESETS)
+        assertTrue(LspUiSettings.HIERARCHY_MAX_PRESETS.all { it in LspUiSettings.HIERARCHY_MAX_RANGE })
+        assertTrue(Hierarchies.DEFAULT_MAX in LspUiSettings.HIERARCHY_MAX_PRESETS)
     }
 }

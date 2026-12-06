@@ -1,6 +1,6 @@
 # Language servers
 
-A language server is a program that understands one programming language. When the editor is connected to one, you get errors and warnings marked in your text with the reason one tap away, quick fixes, suggestions that know the language, the signature of the call you are typing, names colored by what they are, the types and parameter names written faintly beside the code, information about the name under the cursor, go to definition and references, a search for a name anywhere in the project, format document and rename symbol. WhatCode can install servers and run them on your phone in the terminal's environment, or connect to a server that runs somewhere else.
+A language server is a program that understands one programming language. When the editor is connected to one, you get errors and warnings marked in your text with the reason one tap away, quick fixes, suggestions that know the language, the signature of the call you are typing, names colored by what they are, the types and parameter names written faintly beside the code, information about the name under the cursor, go to definition and references, a search for a name anywhere in the project, who calls a function and what it calls, the parents and children of a class, format document and rename symbol. WhatCode can install servers and run them on your phone in the terminal's environment, or connect to a server that runs somewhere else.
 
 ## Servers on this phone
 
@@ -14,7 +14,7 @@ A server being **Enabled** only means it is allowed to run. It starts when a fil
 
 - **Max servers running at once** is 2 unless you change it. When it is reached, the server used longest ago with no open file is stopped; if all are in use, the new one waits.
 - **Stop idle servers after** stops a server some time after its last file is closed.
-- Each server's page has its startup timeout, initialization options as JSON, and switches for hover, completion, signature help, diagnostics, quick fixes, definitions and references, formatting, semantic colors, inlay hints and code lens. The switch for definitions, references and symbols also covers the search for symbols in the project.
+- Each server's page has its startup timeout, initialization options as JSON, and switches for hover, completion, signature help, diagnostics, quick fixes, definitions and references, call and type hierarchy, formatting, semantic colors, inlay hints and code lens. The switch for definitions, references and symbols also covers the search for symbols in the project, and **Call and type hierarchy** covers the two hierarchies.
 
 The two TypeScript servers (TypeScript language server and VTSLS) are installed with TypeScript 6, because TypeScript 7 has no `tsserver` for them to start. Update keeps it at 6.
 
@@ -170,6 +170,26 @@ Every running server of the project is asked, the ones of the file first and the
 
 Nothing is listed until you type something. **Symbols in the project** under **Settings > Language servers > Editing** chooses **Everything** (the default) or **Types and functions only**, which leaves out variables, constants and fields. **Most symbols listed** is 100 unless you change it (30 and 300 are presets); the best fits are kept. Nothing in your text is changed. Switch the search off for one server with **Definitions, references and symbols** on that server's page.
 
+### Call and type hierarchy
+
+Two trees that answer "who uses this?" and "what is this made of?", from **⋮ > More language server actions…**:
+
+- **Call hierarchy** with the cursor on the name of a function or method. **Callers** lists what calls it, and **Calls** lists what it calls.
+- **Type hierarchy** with the cursor on the name of a class or interface. **Parents** lists what it extends or implements, and **Children** lists what extends or implements it.
+
+Each entry shows only when a server of the file can do it. Not every server can: the TypeScript language server gives the call hierarchy but not the type hierarchy, and a server that cannot is simply not asked.
+
+1. Put the cursor on the name and tap the entry. If the server finds more than one thing there, you choose first. If it finds nothing, a message says to put the cursor on the name of a function or of a class.
+2. A tree opens with the thing you chose at the top. Tap a name to open what is below it; the server is asked the first time, and `…` shows while it works. Tap again to close it, which keeps what was opened.
+3. Tap **Open** at the end of a line to go to that name in the code. The tree closes.
+4. Tap **Callers** and **Calls** (or **Parents** and **Children**) above the tree to read it the other way. Each way keeps what you opened in it.
+
+The mark before a name says what a tap does: `▸` opens it, `▾` is open, `•` has nothing below it, `…` is being asked, `!` failed (the line says why; tap to ask again), `↻` is the same function or class as one above it, so it is shown but not opened again, and `⋯` is as far down as the tree goes. A line also says what the name is, where it is (its file and line) and, for a caller or a call that happens in several places, how many (`3 calls`). Names that are deprecated have a line through them.
+
+The tree never grows without end. A name that comes back (a function that calls itself, or two that call each other) stops where it repeats. **Deepest hierarchy level** is 8 unless you change it (4 and 12 are presets); a name that far down is shown but not opened. **Most entries under one name** is 100 unless you change it (30 and 300 are presets); a name with more below it lists the first ones and a line counts the rest. Nothing in your text is changed.
+
+Switch it off for all servers with **Call and type hierarchy** under **Settings > Language servers > Editing**, or for one server with **Call and type hierarchy** on that server's page.
+
 ### Format on save
 
 **Format on save** lets the server format the file when you save it yourself (not on autosave). A server that does not answer within a few seconds is left out and the file is saved as it is.
@@ -185,7 +205,7 @@ When the language of the file on screen has a server working, the **⋮** menu h
 - **Format document** lets the server tidy the whole file. Only the part that changes is replaced, so your folds and bookmarks stay and one **Undo** takes it back.
 - **Symbols in this file** lists the functions, classes and variables the server finds, indented by nesting, with a filter box.
 - **Symbols in the project…** searches for a name in every file of the project (see [Symbols in the project](#symbols-in-the-project)).
-- **More language server actions…** has go to type definition, go to implementation, organize imports, fix all problems, format selection, **Hide inlay hints** or **Show inlay hints**, **Hide code lens** or **Show code lens**, previous problem and **Restart language server**.
+- **More language server actions…** has go to type definition, go to implementation, **Call hierarchy**, **Type hierarchy**, organize imports, fix all problems, format selection, **Hide inlay hints** or **Show inlay hints**, **Hide code lens** or **Show code lens**, previous problem and **Restart language server**.
   - The hints entry switches the hints beside the code (see [Inlay hints](#inlay-hints)) and the lens entry switches the lenses (see [Code lens](#code-lens)). They are the same switches as under **Settings**, and each shows only when a server can do it.
 - **Next problem** goes to the next error or warning.
 - **Problems** lists the problems of the file on screen and of every other open file, worst first, with a filter box. Tap one to go there; a problem in another file opens that file.
@@ -195,7 +215,7 @@ Format and rename are left out when the file is read-only. An entry the server c
 
 ## The choices
 
-**Settings > Language servers** is in parts that open and close: **Servers on this phone**, **Errors and warnings**, **Tap popup**, **Suggestions and signatures**, **Editing** and **Running**, then **Remote servers**. Every number has a few presets and **Custom…**. **Tallest popup** is the share of the screen the card may take, 45% unless you change it; **Lines before More** is 3; **Close by itself** is Never, because a reason is often longer to read than any timeout. Under **Editing**, **Semantic colors** and **Biggest file** are the choices for the colors above, and **Inlay hints**, **Which hints**, **Hide hints and lenses on the line you type on** and **Biggest file for hints** the choices for the hints, and **Code lens**, **Which lenses** and **Biggest file for code lens** the choices for the lenses, and **Symbols in the project** and **Most symbols listed** the choices for the project search. **Return to default** at the bottom puts these choices back; installed servers and remote addresses stay.
+**Settings > Language servers** is in parts that open and close: **Servers on this phone**, **Errors and warnings**, **Tap popup**, **Suggestions and signatures**, **Editing** and **Running**, then **Remote servers**. Every number has a few presets and **Custom…**. **Tallest popup** is the share of the screen the card may take, 45% unless you change it; **Lines before More** is 3; **Close by itself** is Never, because a reason is often longer to read than any timeout. Under **Editing**, **Semantic colors** and **Biggest file** are the choices for the colors above, and **Inlay hints**, **Which hints**, **Hide hints and lenses on the line you type on** and **Biggest file for hints** the choices for the hints, and **Code lens**, **Which lenses** and **Biggest file for code lens** the choices for the lenses, and **Symbols in the project** and **Most symbols listed** the choices for the project search, and **Call and type hierarchy**, **Deepest hierarchy level** and **Most entries under one name** the choices for the two hierarchies. **Return to default** at the bottom puts these choices back; installed servers and remote addresses stay.
 
 ## Saving your choices
 

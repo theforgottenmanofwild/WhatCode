@@ -425,6 +425,42 @@ object Lsp {
         return out
     }
 
+    /** One entry of a call or type hierarchy; null when it has no name or file. The name is where its selection range begins (its range when there is none). */
+    private fun hierarchyItem(x: Any?): HierarchyItem? {
+        val m = x.obj() ?: return null
+        val name = m["name"] as? String ?: return null
+        val uri = m["uri"] as? String ?: return null
+        if (name.isEmpty()) return null
+        val start = (m["selectionRange"].obj() ?: m["range"].obj())?.get("start").obj()
+        val tags = m["tags"].list().orEmpty().mapNotNull { (it as? Number)?.toInt() }
+        return HierarchyItem(
+            name, m["detail"] as? String, m["kind"].int(), uri, start?.get("line").int(), start?.get("character").int(),
+            SYMBOL_TAG_DEPRECATED in tags, m,
+        )
+    }
+
+    /**
+     * The entries of an answer to `textDocument/prepareCallHierarchy`, `textDocument/prepareTypeHierarchy`, or to a request
+     * for the parents or children of a type (a list of entries; null and anything that is not a list are no entries). No
+     * more than [Hierarchies.MAX_READ] are read.
+     */
+    fun hierarchyItems(result: Any?): List<HierarchyItem> = result.list().orEmpty().asSequence().take(Hierarchies.MAX_READ).mapNotNull { hierarchyItem(it) }.toList()
+
+    /**
+     * The steps of an answer to `callHierarchy/incomingCalls` (the entry is the caller, under `from`) or to
+     * `callHierarchy/outgoingCalls` (the entry is the one called, under `to`), each with how many places make the call.
+     */
+    fun callEdges(result: Any?, incoming: Boolean): List<HierarchyEdge> {
+        val out = ArrayList<HierarchyEdge>()
+        for (x in result.list().orEmpty()) {
+            if (out.size >= Hierarchies.MAX_READ) break
+            val m = x.obj() ?: continue
+            val item = hierarchyItem(m[if (incoming) "from" else "to"]) ?: continue
+            out.add(HierarchyEdge(item, m["fromRanges"].list()?.size ?: 0))
+        }
+        return out
+    }
+
     /** A list of whole numbers, or null when it is not one (or, with a [limit], is longer than that). */
     private fun numbers(x: Any?, limit: Int = Int.MAX_VALUE): IntArray? {
         val l = x.list() ?: return null

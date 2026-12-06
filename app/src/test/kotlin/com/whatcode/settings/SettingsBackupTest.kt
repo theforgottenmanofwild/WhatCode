@@ -305,6 +305,24 @@ class SettingsBackupTest {
     }
 
     @Test
+    fun theHierarchyChoicesOfTheLanguageServersAreBackedUpWithTheirLimits() {
+        val back = parsed(
+            """{ "lsp": { "ui.hierarchy": false, "ui.hierarchy_depth": 12, "ui.hierarchy_max": 300, "server.vtsls.hierarchy": false } }""",
+        ).backup!!
+        val lsp = back.sections["lsp"]!!
+        assertEquals(false, lsp["ui.hierarchy"])
+        assertEquals(12, lsp["ui.hierarchy_depth"])
+        assertEquals(300, lsp["ui.hierarchy_max"])
+        assertEquals(false, lsp["server.vtsls.hierarchy"])
+        assertEquals(4, back.count)
+        assertEquals(0, back.skipped)
+        // A number outside what the setting takes and a switch that is not on or off are left out, like for every other choice.
+        val bad = parsed("""{ "lsp": { "ui.hierarchy_depth": 99, "ui.hierarchy_max": 5, "ui.hierarchy": "yes" } }""").backup!!
+        assertEquals(3, bad.skipped)
+        assertFalse(bad.sections["lsp"].orEmpty().containsKey("ui.hierarchy_depth"))
+    }
+
+    @Test
     fun theApkSettingsAreBackedUp() {
         val back = parsed(
             """{ "explorer_apk": { "apk_tap": "BROWSE", "confirm_install": false, "after_install": "ALWAYS",

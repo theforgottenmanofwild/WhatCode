@@ -112,6 +112,9 @@ internal class LspEditor(
     /** The search of the whole project, while its dialog is open. */
     private var projectSymbols: ProjectSymbols? = null
 
+    /** The tree of a call or type hierarchy, while its dialog is open. */
+    private var hierarchyView: HierarchyView? = null
+
     // Whether the language of the file on screen has a server switched on, so a keystroke in a file without one costs nothing.
     private var watching = false
     private var pending = false
@@ -357,6 +360,8 @@ internal class LspEditor(
         signaturePopup.dismiss()
         projectSymbols?.dismiss()
         projectSymbols = null
+        hierarchyView?.dismiss()
+        hierarchyView = null
     }
 
     // ------------------------------------------------------------------ what the servers say
@@ -944,6 +949,10 @@ internal class LspEditor(
             items.add("Fix all problems" to { sourceAction("source.fixAll", "Nothing to fix") })
         }
         if (caps.rangeFormatting && !host.readOnly() && editor.selectionStart != editor.selectionEnd) items.add("Format selection" to { formatSelection() })
+        if (ui.hierarchy) {
+            if (caps.callHierarchy) items.add("Call hierarchy" to { showHierarchy(types = false) })
+            if (caps.typeHierarchy) items.add("Type hierarchy" to { showHierarchy(types = true) })
+        }
         if (caps.inlayHint) {
             items.add((if (ui.inlayHints) "Hide inlay hints" else "Show inlay hints") to {
                 ui.inlayHints = !ui.inlayHints
@@ -1042,6 +1051,39 @@ internal class LspEditor(
                 }
             }
         })
+    }
+
+    /**
+     * Opens the tree of what calls the function at the cursor and what it calls ([types] false), or of the parents and
+     * children of the class there ([types] true). The server first says what is at the cursor (see [HierarchyItem]); with
+     * more than one answer the person chooses, with none the cursor is not on a name that has a hierarchy. The tree then
+     * asks the server itself, entry by entry, as it is opened (see [HierarchyView]).
+     */
+    private fun showHierarchy(types: Boolean) {
+        val cur = current ?: return
+        flush()
+        val (line, character) = Lsp.position(editor.text, editor.selectionStart)
+        ask(
+            cur, LspServerSettings.Feature.HIERARCHY, { if (types) it.typeHierarchy else it.callHierarchy },
+            { c -> if (types) c.prepareTypeHierarchy(cur.uri, line, character) else c.prepareCallHierarchy(cur.uri, line, character) },
+            done = { items, why ->
+                when {
+                    items == null -> toast(why ?: "The server did not answer")
+                    items.isEmpty() -> toast(Hierarchies.nothingHere(types))
+                    items.size == 1 -> openHierarchy(items[0], types)
+                    else -> choose(if (types) "Type hierarchy of" else "Call hierarchy of", items.map { Hierarchies.title(it) }) { openHierarchy(items[it], types) }
+                }
+            },
+        )
+    }
+
+    private fun openHierarchy(item: HierarchyItem, types: Boolean) {
+        hierarchyView?.dismiss()
+        val view = HierarchyView(context, handler, ui, item, types, { host.workspacePath() }) { picked ->
+            if (!host.open(picked.uri, maxOf(0, picked.line), picked.character)) toast("Cannot open ${label(picked.uri)}")
+        }
+        hierarchyView = view
+        view.show()
     }
 
     /** Opens the search for a symbol anywhere in the project (see [ProjectSymbols]); the servers are asked as the words are typed. */

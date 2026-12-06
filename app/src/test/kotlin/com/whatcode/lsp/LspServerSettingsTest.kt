@@ -64,6 +64,16 @@ class LspServerSettingsTest {
     }
 
     @Test
+    fun theHierarchySwitchIsOnForEveryServerUntilItIsChosenOtherwise() {
+        assertTrue(s.feature("vtsls", LspServerSettings.Feature.HIERARCHY))
+        s.setFeature("vtsls", LspServerSettings.Feature.HIERARCHY, false)
+        assertFalse(s.feature("vtsls", LspServerSettings.Feature.HIERARCHY))
+        assertTrue(s.feature("gopls", LspServerSettings.Feature.HIERARCHY))
+        assertEquals("server.vtsls.hierarchy", LspServerSettings.key("vtsls", LspServerSettings.Feature.HIERARCHY.key))
+        assertEquals(LspServerSettings.KeyKind.FLAG, LspServerSettings.kindOf("server.vtsls.hierarchy"))
+    }
+
+    @Test
     fun everyFeatureSwitchHasItsOwnKeyInTheBackup() {
         val keys = LspServerSettings.Feature.values().map { it.key }
         assertEquals(keys.size, keys.toSet().size)
