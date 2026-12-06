@@ -81,6 +81,8 @@
 - **Call hierarchy** and **Type hierarchy** in **More language server actions…** in the **⋮** menu: a tree of what calls the function at the cursor and what it calls, or of the parents and children of a class, opened one name at a time ([`201d121`](https://github.com/theforgottenmanofwild/WhatCode/commit/201d121873afd0ea3b7f5d07e691172b1c385ce1))
 - Tap **Open** at the end of a line to go to that name; **Callers** and **Calls** (or **Parents** and **Children**) read the tree the other way and keep what you opened; a name that comes back is marked and not opened again ([`201d121`](https://github.com/theforgottenmanofwild/WhatCode/commit/201d121873afd0ea3b7f5d07e691172b1c385ce1))
 - **Call and type hierarchy**, **Deepest hierarchy level** and **Most entries under one name** under **Settings > Language servers > Editing**, and a **Call and type hierarchy** switch on each server's page (on by default); they are part of **Import and export** ([`201d121`](https://github.com/theforgottenmanofwild/WhatCode/commit/201d121873afd0ea3b7f5d07e691172b1c385ce1))
+- **Smarter expand selection**: a language server adds its own steps, such as a whole call, a statement or a block, to the **Expand selection** key, taken among the usual steps and undone with **SHFT** ([`daf9cb5`](https://github.com/theforgottenmanofwild/WhatCode/commit/daf9cb5a02fbc1455481a96a540a42b3c169d189))
+- **Smarter expand selection** under **Settings > Language servers > Editing**, and a switch on each server's page (on by default); they are part of **Import and export** ([`daf9cb5`](https://github.com/theforgottenmanofwild/WhatCode/commit/daf9cb5a02fbc1455481a96a540a42b3c169d189))
 
 ## 🚀 Improved
 
