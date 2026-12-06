@@ -244,6 +244,13 @@ class LspUiSettings(private val store: ValueStore) {
         get() = whole(HIERARCHY_MAX, Hierarchies.DEFAULT_MAX, HIERARCHY_MAX_RANGE)
         set(v) = store.put(HIERARCHY_MAX, v.coerceIn(HIERARCHY_MAX_RANGE))
 
+    // ------------------------------------------------------------------ expand selection
+
+    /** Let the language servers add their own steps to the "expand selection" key (an expression, a statement, a block). */
+    var selectionRanges: Boolean
+        get() = flag(SELECTION_RANGES, true)
+        set(v) = store.put(SELECTION_RANGES, v)
+
     // ------------------------------------------------------------------ quick fixes
 
     /** Ask for fixes when a problem is tapped, so the popup can offer them at once. */
@@ -362,6 +369,7 @@ class LspUiSettings(private val store: ValueStore) {
         const val SYMBOL_KINDS = PREFIX + "symbol_kinds"
         const val SYMBOL_MAX = PREFIX + "symbol_max"
         const val HIERARCHY = PREFIX + "hierarchy"
+        const val SELECTION_RANGES = PREFIX + "selection_ranges"
         const val HIERARCHY_DEPTH = PREFIX + "hierarchy_depth"
         const val HIERARCHY_MAX = PREFIX + "hierarchy_max"
 
@@ -409,7 +417,7 @@ class LspUiSettings(private val store: ValueStore) {
             SIGNATURE_FOLLOWS to true, COMPLETION_DETAILS to true, COMPLETION_KINDS to true, COMPLETION_IMPORTS to true,
             COMPLETION_FUZZY to true, FORMAT_ON_SAVE to false, POPUP_EXPANDED to false, CHIP_HINTS to true,
             EASY_TAPS to true, STRIKE_DEPRECATED to true, FADE_UNUSED to true, HIGHLIGHT_USES to true, OFFER_SETUP to true,
-            SEMANTIC to true, INLAY to true, INLAY_HIDE_TYPING to true, LENS to true, HIERARCHY to true,
+            SEMANTIC to true, INLAY to true, INLAY_HIDE_TYPING to true, LENS to true, HIERARCHY to true, SELECTION_RANGES to true,
         )
 
         val WHOLES: Map<String, IntRange> = mapOf(

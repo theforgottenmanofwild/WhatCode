@@ -269,6 +269,10 @@ class LspActivity : SettingsPage("Language servers") {
             enabled = look.hierarchy,
             note = "A name with more below it lists the first ones and counts the rest.",
         ) { look.hierarchyMax = it }
+        flagRow(
+            "Smarter expand selection", look.selectionRanges,
+            "The Expand selection key also takes the steps a language server knows: an expression, a statement, a block.",
+        ) { look.selectionRanges = it }
     }
 
     private fun runningChoices() {

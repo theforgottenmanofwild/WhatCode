@@ -18,6 +18,7 @@ import android.widget.EditText
 import android.widget.Toast
 import com.whatcode.editor.CodeEditText
 import com.whatcode.editor.EditorHooks
+import com.whatcode.editor.SelectionExpander
 import com.whatcode.editor.TextEdit
 import com.whatcode.editor.completion.RemoteWords
 import com.whatcode.settings.LspActivity
@@ -169,6 +170,7 @@ internal class LspEditor(
     private val semantic = LspSemantic(editor, handler, ui, link)
     private val inlay = LspInlay(editor, handler, ui, link)
     private val lens = LspLens(editor, handler, ui, link)
+    private val selection = LspSelection(editor, handler, ui, link)
 
     init {
         manager.listener = this
@@ -192,6 +194,7 @@ internal class LspEditor(
         semantic.settingsChanged()
         inlay.settingsChanged()
         lens.settingsChanged()
+        selection.settingsChanged()
     }
 
     /** Draws what the server said about the text on screen: the underlines, and the unused and deprecated stretches. */
@@ -229,6 +232,7 @@ internal class LspEditor(
             semantic.fileChanged()
             inlay.fileChanged()
             lens.fileChanged()
+            selection.fileChanged()
         }
         problems.keys.retainAll(open)
         editor.nameUses = emptyList()
@@ -293,6 +297,7 @@ internal class LspEditor(
         semantic.textChanged()
         inlay.textChanged()
         lens.textChanged()
+        selection.textChanged()
         pending = true
         handler.removeCallbacks(sendTask)
         handler.postDelayed(sendTask, SEND_DELAY_MS)
@@ -342,6 +347,7 @@ internal class LspEditor(
         semantic.stop()
         inlay.stop()
         lens.stop()
+        selection.stop()
         editor.hooks = null
         manager.shutdown()
         managed.shutdown()
@@ -391,6 +397,7 @@ internal class LspEditor(
         semantic.serverState(s.phase == LspManager.Phase.READY, busy)
         inlay.serverState(s.phase == LspManager.Phase.READY, busy)
         lens.serverState(s.phase == LspManager.Phase.READY, busy)
+        if (s.phase == LspManager.Phase.READY) selection.cursorMoved()
         when (s.phase) {
             LspManager.Phase.FAILED -> {
                 val key = "${s.address}|${s.message}"
@@ -715,7 +722,10 @@ internal class LspEditor(
         if (popup.showing && popup.age() > 250 && !popup.covers(editor.selectionStart)) popup.dismiss()
         if (signatureActive && ui.signatureFollows) askSignature(null, true)
         scheduleUses()
+        if (watching) selection.cursorMoved()
     }
+
+    override fun selectionRanges(): List<SelectionExpander.Range> = if (watching) selection.ranges() else emptyList()
 
     /** A moment after the cursor comes to rest on a name, the other places that use it are marked. */
     private fun scheduleUses() {

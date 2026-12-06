@@ -57,6 +57,8 @@ class LspClient(private val connection: LspConnection) : Closeable {
         /** The server can say what calls the function at a place and what it calls, and what the parents and the children of a type are. */
         val callHierarchy: Boolean = false,
         val typeHierarchy: Boolean = false,
+        /** The server can say what the nested stretches of text around a place are (a word, an expression, a statement, a block), which is what "expand selection" grows through. */
+        val selectionRange: Boolean = false,
     ) {
         /** True when the server can colour names by what they are, in any of the three ways. */
         val semanticTokens: Boolean get() = semanticFull || semanticRange
@@ -224,6 +226,7 @@ class LspClient(private val connection: LspConnection) : Closeable {
                     "codeLens" to mapOf("dynamicRegistration" to false),
                     "callHierarchy" to mapOf("dynamicRegistration" to false),
                     "typeHierarchy" to mapOf("dynamicRegistration" to false),
+                    "selectionRange" to mapOf("dynamicRegistration" to false),
                     // The label may come in parts, which is how a parameter name leads to where it is declared.
                     "inlayHint" to mapOf(
                         "dynamicRegistration" to false,
@@ -294,6 +297,7 @@ class LspClient(private val connection: LspConnection) : Closeable {
             workspaceSymbolResolve = (caps["workspaceSymbolProvider"] as? Map<String, Any?>)?.get("resolveProvider") == true,
             callHierarchy = has("callHierarchyProvider"),
             typeHierarchy = has("typeHierarchyProvider"),
+            selectionRange = has("selectionRangeProvider"),
         )
         connection.notify("initialized", emptyMap<String, Any?>())
         return capabilities
@@ -518,6 +522,16 @@ class LspClient(private val connection: LspConnection) : Closeable {
         val items = Lsp.hierarchyItems(connection.request(method, mapOf("item" to raw), 30_000))
         for (i in items) i.owner = this
         return items.map { HierarchyEdge(it) }
+    }
+
+    /**
+     * The stretches of text around a place, the smallest first, each inside the next. Empty when the server cannot do it
+     * or has nothing for the place; a server that refuses or is too slow throws.
+     */
+    fun selectionRanges(uri: String, line: Int, character: Int): List<TextSpan> {
+        if (!capabilities.selectionRange) return emptyList()
+        val params = mapOf("textDocument" to mapOf("uri" to uri), "positions" to listOf(mapOf("line" to line, "character" to character)))
+        return Lsp.selectionChain(connection.request("textDocument/selectionRange", params, 5_000))
     }
 
     /** Tells the server settings it reads from the client (see [ServerQuirks.pushedSettings]); it does not answer. */

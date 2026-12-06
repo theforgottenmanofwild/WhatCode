@@ -115,4 +115,14 @@ class LspServerSettingsTest {
         assertNull(LspServerSettings.kindOf("kotlin.on"))
         assertFalse(LspSettings.isOn("server.gopls.on"))
     }
+
+    @Test
+    fun theExpandSelectionSwitchIsOnForEveryServerUntilItIsChosenOtherwise() {
+        assertTrue(s.feature("vtsls", LspServerSettings.Feature.SELECTION_RANGES))
+        s.setFeature("vtsls", LspServerSettings.Feature.SELECTION_RANGES, false)
+        assertFalse(s.feature("vtsls", LspServerSettings.Feature.SELECTION_RANGES))
+        assertTrue(s.feature("gopls", LspServerSettings.Feature.SELECTION_RANGES))
+        assertEquals("server.vtsls.selection", LspServerSettings.key("vtsls", LspServerSettings.Feature.SELECTION_RANGES.key))
+        assertEquals(LspServerSettings.KeyKind.FLAG, LspServerSettings.kindOf("server.vtsls.selection"))
+    }
 }

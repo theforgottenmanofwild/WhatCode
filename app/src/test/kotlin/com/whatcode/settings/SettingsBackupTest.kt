@@ -626,4 +626,17 @@ class SettingsBackupTest {
         val bad = parsed("""{ "git": { "pull_mode": "sideways", "diff_layout": 7, "change_bars": true } }""")
         assertEquals(2, bad.backup!!.skipped)
     }
+
+    @Test
+    fun theExpandSelectionChoicesOfTheLanguageServersAreBackedUp() {
+        val back = parsed("""{ "lsp": { "ui.selection_ranges": false, "server.vtsls.selection": false } }""").backup!!
+        val lsp = back.sections["lsp"]!!
+        assertEquals(false, lsp["ui.selection_ranges"])
+        assertEquals(false, lsp["server.vtsls.selection"])
+        assertEquals(2, back.count)
+        assertEquals(0, back.skipped)
+        // A switch that is not on or off is left out, like for every other choice.
+        val bad = parsed("""{ "lsp": { "ui.selection_ranges": "yes" } }""").backup!!
+        assertEquals(1, bad.skipped)
+    }
 }

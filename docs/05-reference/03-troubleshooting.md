@@ -146,6 +146,10 @@ The entry in **⋮** shows only when a server of the file on screen can search t
 
 The entries are in **More language server actions…** in **⋮**, and show only when a server of the file can give them, so first look at the status bar: the server has to be working (see **Errors or suggestions do not show**). Check that **Call and type hierarchy** is on under **Settings > Language servers > Editing** and on the server's own page. Not every server has them. Put the cursor on the name itself, not on a blank place or a keyword; a message says when there is nothing there. A server that has not read the project yet answers late or with nothing, so wait for the status bar to stop showing its work and try again; a line marked `!` says why a name failed and a tap on it asks again. A name marked `↻` is the same as one above it and is not opened again, and one marked `⋯` is as far down as **Deepest hierarchy level** allows. See [Call and type hierarchy](../02-editing/07-language-servers.md#call-and-type-hierarchy).
 
+### Expand selection takes only the usual steps
+
+A server's steps are used only when a server of the file can give them, so first look at the status bar: the server has to be working (see **Errors or suggestions do not show**). Check that **Smarter expand selection** is on under **Settings > Language servers > Editing** and on the server's own page. The server is asked a moment after the cursor rests with nothing selected, so press the key after the pause, and again after typing. A file of more than 1,000,000 characters gets none. Not every server has them. See [Expand selection](../02-editing/07-language-servers.md#expand-selection).
+
 ### Tapping an error opens nothing
 
 **What opens it** under **Settings > Language servers > Tap popup** may be set to nothing. The underline has to be of a kind that **Underline** marks; hints are left out unless you choose everything. Tap the wavy line or the words after the end of its line.

@@ -336,6 +336,7 @@ class ManagedServers(
                 workspaceSymbolResolve = any(LspServerSettings.Feature.NAVIGATION) { it.workspaceSymbolResolve },
                 callHierarchy = any(LspServerSettings.Feature.HIERARCHY) { it.callHierarchy },
                 typeHierarchy = any(LspServerSettings.Feature.HIERARCHY) { it.typeHierarchy },
+                selectionRange = any(LspServerSettings.Feature.SELECTION_RANGES) { it.selectionRange },
             )
             val names = all.filter { s -> clients.any { it.first == s.key.serverId } }.joinToString { it.name }
             return LspManager.State(LspManager.Phase.READY, null, names, caps)

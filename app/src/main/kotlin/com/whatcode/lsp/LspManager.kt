@@ -247,6 +247,7 @@ class LspManager(
             "project symbols".takeIf { c.workspaceSymbol },
             "call hierarchy".takeIf { c.callHierarchy },
             "type hierarchy".takeIf { c.typeHierarchy },
+            "smart selection".takeIf { c.selectionRange },
         )
         val name = c.serverName?.let { "$it: " } ?: ""
         return name + if (has.isEmpty()) "diagnostics only" else "diagnostics, " + has.joinToString(", ")

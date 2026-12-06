@@ -3,8 +3,10 @@ package com.whatcode.editor
 /**
  * The "expand selection" key. Each [expand] grows the selection to the smallest of these that is bigger than it: the
  * word, the line, the inside of enclosing brackets, those brackets included, the inside of an enclosing tag, the whole
- * element, and at last the whole text. [shrink] goes back through exactly the steps that were taken. Like
- * [MatchJump] it only deals in text and numbers, and a bracket in a string or a comment does not count.
+ * element, and at last the whole text. A language server can add steps of its own (an expression, a statement, a
+ * block): they are offered beside the others and the smallest bigger one wins. [shrink] goes back through exactly the
+ * steps that were taken. Like [MatchJump] it only deals in text and numbers, and a bracket in a string or a comment does
+ * not count.
  */
 class SelectionExpander {
 
@@ -23,7 +25,8 @@ class SelectionExpander {
 
     /**
      * The next bigger selection for the one from [selStart] to [selEnd], or null if the whole text is selected.
-     * [skipped] says whether the character at a position is in a string, a comment or a regular expression.
+     * [skipped] says whether the character at a position is in a string, a comment or a regular expression. [server] are
+     * stretches of the same text that a language server knows; any that does not enclose the selection is left out.
      */
     fun expand(
         text: CharSequence,
@@ -31,9 +34,10 @@ class SelectionExpander {
         selEnd: Int,
         lang: Lang,
         skipped: (Int) -> Boolean = { false },
+        server: List<Range> = emptyList(),
     ): Range? {
         val now = ordered(selStart, selEnd, text.length)
-        val next = grow(text, now.start, now.end, lang, skipped) ?: return null
+        val next = grow(text, now.start, now.end, lang, skipped, server) ?: return null
         // A selection that was changed by hand since the last step starts a new set of steps.
         if (now != current) steps.clear()
         steps.add(now)
@@ -55,7 +59,7 @@ class SelectionExpander {
     private fun ordered(a: Int, b: Int, length: Int) =
         Range(minOf(a, b).coerceIn(0, length), maxOf(a, b).coerceIn(0, length))
 
-    private fun grow(text: CharSequence, a: Int, b: Int, lang: Lang, skipped: (Int) -> Boolean): Range? {
+    private fun grow(text: CharSequence, a: Int, b: Int, lang: Lang, skipped: (Int) -> Boolean, server: List<Range>): Range? {
         var best: Range? = null
         fun offer(start: Int, end: Int) {
             if (start > a || end < b || end - start <= b - a) return
@@ -71,6 +75,7 @@ class SelectionExpander {
             offer(e.innerStart, e.innerEnd)
             offer(e.start, e.end)
         }
+        for (r in server) if (r.start >= 0 && r.end <= text.length) offer(r.start, r.end)
         offer(0, text.length)
         return best
     }

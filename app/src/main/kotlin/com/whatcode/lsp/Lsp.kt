@@ -461,6 +461,24 @@ object Lsp {
         return out
     }
 
+    /**
+     * The answer to `textDocument/selectionRange` for one place: the ranges around it, the smallest first (each one's
+     * `parent` is the next bigger). Only the first place of the answer is read, because one was asked about. A range that
+     * has no start and end is where the chain stops, and no more than [SelectionRanges.MAX_LEVELS] are read.
+     */
+    fun selectionChain(result: Any?): List<TextSpan> {
+        var node = result.list()?.firstOrNull().obj()
+        val out = ArrayList<TextSpan>()
+        while (node != null && out.size < SelectionRanges.MAX_LEVELS) {
+            val r = node["range"].obj() ?: break
+            val s = r["start"].obj() ?: break
+            val e = r["end"].obj() ?: break
+            out.add(TextSpan(s["line"].int(), s["character"].int(), e["line"].int(), e["character"].int()))
+            node = node["parent"].obj()
+        }
+        return out
+    }
+
     /** A list of whole numbers, or null when it is not one (or, with a [limit], is longer than that). */
     private fun numbers(x: Any?, limit: Int = Int.MAX_VALUE): IntArray? {
         val l = x.list() ?: return null

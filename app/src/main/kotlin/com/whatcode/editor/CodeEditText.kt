@@ -1625,7 +1625,7 @@ class CodeEditText(context: Context) : EditText(context) {
         val to = if (shrink) {
             expander.shrink(selectionStart, selectionEnd)
         } else {
-            expander.expand(text, selectionStart, selectionEnd, lang, ::inLiteral)
+            expander.expand(text, selectionStart, selectionEnd, lang, ::inLiteral, hooks?.selectionRanges().orEmpty())
         } ?: return false
         setSelection(to.start, to.end)
         return true

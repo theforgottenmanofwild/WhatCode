@@ -324,4 +324,16 @@ class LspUiSettingsTest {
         assertTrue(LspUiSettings.HIERARCHY_MAX_PRESETS.all { it in LspUiSettings.HIERARCHY_MAX_RANGE })
         assertTrue(Hierarchies.DEFAULT_MAX in LspUiSettings.HIERARCHY_MAX_PRESETS)
     }
+
+    @Test
+    fun theServersStepsForExpandSelectionAreOnUntilChosenOtherwiseAndBackedUp() {
+        assertTrue(s.selectionRanges)
+        s.selectionRanges = false
+        assertFalse(s.selectionRanges)
+        assertEquals(false, store.get(LspUiSettings.SELECTION_RANGES))
+        assertEquals(LspUiSettings.KeyInfo.Type.FLAG, LspUiSettings.kindOf(LspUiSettings.SELECTION_RANGES)?.type)
+        s.reset()
+        assertTrue(s.selectionRanges)
+        assertTrue(store.m.isEmpty())
+    }
 }

@@ -21,6 +21,7 @@ class LspServerSettings(private val store: ValueStore) {
         CODE_ACTIONS("codeactions", "Quick fixes and code actions", true),
         NAVIGATION("navigation", "Definitions, references and symbols", true),
         HIERARCHY("hierarchy", "Call and type hierarchy", true),
+        SELECTION_RANGES("selection", "Smarter expand selection", true),
     }
 
     /** Switched on for this server; a server the person has not decided about is as [fallback] says. */

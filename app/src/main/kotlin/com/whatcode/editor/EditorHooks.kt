@@ -33,6 +33,12 @@ internal interface EditorHooks {
     /** The cursor or the selection moved. */
     fun cursorMoved() {}
 
+    /**
+     * The stretches of the text that a language server knows around the cursor, in any order (see
+     * [SelectionExpander.expand]); empty when there are none yet. It must answer at once, and never ask.
+     */
+    fun selectionRanges(): List<SelectionExpander.Range> = emptyList()
+
     /** [typed] was put in the text (a backspace is the character `\b`). */
     fun typed(typed: Char) {}
 }

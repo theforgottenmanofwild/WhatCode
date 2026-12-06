@@ -14,7 +14,7 @@ A server being **Enabled** only means it is allowed to run. It starts when a fil
 
 - **Max servers running at once** is 2 unless you change it. When it is reached, the server used longest ago with no open file is stopped; if all are in use, the new one waits.
 - **Stop idle servers after** stops a server some time after its last file is closed.
-- Each server's page has its startup timeout, initialization options as JSON, and switches for hover, completion, signature help, diagnostics, quick fixes, definitions and references, call and type hierarchy, formatting, semantic colors, inlay hints and code lens. The switch for definitions, references and symbols also covers the search for symbols in the project, and **Call and type hierarchy** covers the two hierarchies.
+- Each server's page has its startup timeout, initialization options as JSON, and switches for hover, completion, signature help, diagnostics, quick fixes, definitions and references, call and type hierarchy, smarter expand selection, formatting, semantic colors, inlay hints and code lens. The switch for definitions, references and symbols also covers the search for symbols in the project, and **Call and type hierarchy** covers the two hierarchies.
 
 The two TypeScript servers (TypeScript language server and VTSLS) are installed with TypeScript 6, because TypeScript 7 has no `tsserver` for them to start. Update keeps it at 6.
 
@@ -189,6 +189,14 @@ The mark before a name says what a tap does: `▸` opens it, `▾` is open, `•
 The tree never grows without end. A name that comes back (a function that calls itself, or two that call each other) stops where it repeats. **Deepest hierarchy level** is 8 unless you change it (4 and 12 are presets); a name that far down is shown but not opened. **Most entries under one name** is 100 unless you change it (30 and 300 are presets); a name with more below it lists the first ones and a line counts the rest. Nothing in your text is changed.
 
 Switch it off for all servers with **Call and type hierarchy** under **Settings > Language servers > Editing**, or for one server with **Call and type hierarchy** on that server's page.
+
+### Expand selection
+
+The **Expand selection** key (see [Using the editor](../01-basics/02-using-the-editor.md#writing-code)) knows the word, the line, brackets and tags. A server knows more: an expression, a call with its arguments, a statement, a block. When one can say so, its steps are taken among the others, and each press goes to the smallest one that is bigger than what is selected. **SHFT** goes back through them like through any other step.
+
+A moment after the cursor rests with nothing selected, the first server of the file that can do it is asked for the stretches around the cursor, so the key is answered at once and never waits. If the server has not answered yet, has nothing, or you edited the text since, the key takes its own steps as it always did. Nothing in your text is changed. A file longer than 1,000,000 characters gets no steps from a server.
+
+Switch it off for all servers with **Smarter expand selection** under **Settings > Language servers > Editing**, or for one server with **Smarter expand selection** on that server's page.
 
 ### Format on save
 
