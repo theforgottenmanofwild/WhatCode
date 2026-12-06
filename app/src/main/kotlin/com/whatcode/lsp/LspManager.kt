@@ -22,6 +22,9 @@ class LspManager(
     interface Listener {
         fun diagnostics(uri: String, list: List<Diagnostic>)
         fun stateChanged()
+
+        /** A server says what it answered for [kind] (`semanticTokens`, `inlayHint`, `codeLens`) is out of date. */
+        fun refresh(kind: String) {}
     }
 
     @Volatile var listener: Listener? = null
@@ -172,6 +175,7 @@ class LspManager(
             val client = LspClient(connection)
             client.onDiagnostics = { uri, list -> listener?.let { l -> main(Runnable { l.diagnostics(uri, list) }) } }
             client.onProgress = { listener?.let { l -> main(Runnable { l.stateChanged() }) } }
+            client.onRefresh = { kind -> listener?.let { l -> main(Runnable { l.refresh(kind) }) } }
             client.onApplyEdit = { changes -> applyEdit(changes) }
             connection.onClosed = { why -> closed(s, client, why) }
             try {

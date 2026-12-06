@@ -130,6 +130,18 @@ class LspUiSettings(private val store: ValueStore) {
         get() = flag(HIGHLIGHT_USES, true)
         set(v) = store.put(HIGHLIGHT_USES, v)
 
+    // ------------------------------------------------------------------ semantic colours
+
+    /** Colour names by what the server says they are (a class, a parameter, a constant) over the built-in highlighting. */
+    var semanticColors: Boolean
+        get() = flag(SEMANTIC, true)
+        set(v) = store.put(SEMANTIC, v)
+
+    /** Files longer than this many characters get no semantic colours; asking about all of a big file costs time and battery. */
+    var semanticMax: Int
+        get() = whole(SEMANTIC_MAX, DEFAULT_SEMANTIC_MAX, SEMANTIC_MAX_RANGE)
+        set(v) = store.put(SEMANTIC_MAX, v.coerceIn(SEMANTIC_MAX_RANGE))
+
     // ------------------------------------------------------------------ quick fixes
 
     /** Ask for fixes when a problem is tapped, so the popup can offer them at once. */
@@ -236,6 +248,8 @@ class LspUiSettings(private val store: ValueStore) {
         const val FORMAT_ON_SAVE = PREFIX + "format_on_save"
         const val FADE_UNUSED = PREFIX + "fade_unused"
         const val HIGHLIGHT_USES = PREFIX + "highlight_uses"
+        const val SEMANTIC = PREFIX + "semantic_colors"
+        const val SEMANTIC_MAX = PREFIX + "semantic_max"
 
         const val DEFAULT_POPUP_LINES = 3
         const val DEFAULT_POPUP_HEIGHT = 45
@@ -244,6 +258,7 @@ class LspUiSettings(private val store: ValueStore) {
         const val DEFAULT_HOVER_DELAY = 600
         const val DEFAULT_COMPLETION_MAX = 40
         const val DEFAULT_COMPLETION_ROWS = 6
+        const val DEFAULT_SEMANTIC_MAX = 300_000
 
         val POPUP_LINES_RANGE = 1..30
         val POPUP_HEIGHT_RANGE = 20..80
@@ -251,6 +266,7 @@ class LspUiSettings(private val store: ValueStore) {
         val HOVER_DELAY_RANGE = 0..5000
         val COMPLETION_MAX_RANGE = 5..200
         val COMPLETION_ROWS_RANGE = 3..12
+        val SEMANTIC_MAX_RANGE = 10_000..3_000_000
 
         val POPUP_LINES_PRESETS = listOf(2, 3, 5, 8)
         val POPUP_HEIGHT_PRESETS = listOf(30, 45, 60)
@@ -258,6 +274,7 @@ class LspUiSettings(private val store: ValueStore) {
         val HOVER_DELAY_PRESETS = listOf(0, 300, 600, 1000)
         val COMPLETION_MAX_PRESETS = listOf(20, 40, 80)
         val COMPLETION_ROWS_PRESETS = listOf(4, 6, 8)
+        val SEMANTIC_MAX_PRESETS = listOf(100_000, 300_000, 1_000_000)
 
         /** Every on/off choice, with what it is when nothing was chosen. */
         val FLAGS: Map<String, Boolean> = mapOf(
@@ -265,11 +282,13 @@ class LspUiSettings(private val store: ValueStore) {
             SIGNATURE_FOLLOWS to true, COMPLETION_DETAILS to true, COMPLETION_KINDS to true, COMPLETION_IMPORTS to true,
             COMPLETION_FUZZY to true, FORMAT_ON_SAVE to false, POPUP_EXPANDED to false, CHIP_HINTS to true,
             EASY_TAPS to true, STRIKE_DEPRECATED to true, FADE_UNUSED to true, HIGHLIGHT_USES to true, OFFER_SETUP to true,
+            SEMANTIC to true,
         )
 
         val WHOLES: Map<String, IntRange> = mapOf(
             POPUP_LINES to POPUP_LINES_RANGE, POPUP_HEIGHT to POPUP_HEIGHT_RANGE, POPUP_SECONDS to POPUP_SECONDS_RANGE,
             HOVER_DELAY to HOVER_DELAY_RANGE, COMPLETION_MAX to COMPLETION_MAX_RANGE, COMPLETION_ROWS to COMPLETION_ROWS_RANGE,
+            SEMANTIC_MAX to SEMANTIC_MAX_RANGE,
         )
 
         val CHOICES: Map<String, Set<String>> = mapOf(

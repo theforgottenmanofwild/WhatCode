@@ -126,6 +126,10 @@ This is about a remote server, one you gave an address. Open **Settings > Langua
 
 Look at the first words of the status bar; they say why. **LSP: set up** means no server is installed for the language: tap the words, then **Install**. **LSP: off** means it is installed but switched off. **LSP: terminal off** means the terminal that runs servers is off. **LSP: no project** means the server wants a project: open the project's folder, or put the file it looks for (such as `package.json` or `go.mod`) next to the file. **LSP ✖** means it could not start; tap the words, then **Log**. Nothing at all means the language has no server. A server on this phone needs a file with a path on the phone, and a text longer than 3,000,000 characters is not sent to a server. For a remote server, check that the file's language, shown in the status bar, is the one you switched on, and that **⋮** has entries such as **Go to definition**; if it has none, the connection is not ready.
 
+### Names are not colored by what they are
+
+Semantic colors need a server that can do them, so first look at the status bar: the server has to be working (see **Errors or suggestions do not show**). Then check that **Semantic colors** is on under **Settings > Language servers > Editing** and on the server's own page, and that the file is not longer than **Biggest file**. A server that is still reading the project sends the colors when it has finished. Only names get these colors: keywords, strings, numbers and comments keep the built-in colors, and a variable that can change is drawn in the ordinary text color. With **Syntax highlighting** off under **Settings > Appearance** the text keeps one color, and the server's colors are not drawn either; they come back when you switch it on. See [Semantic colors](../02-editing/07-language-servers.md#semantic-colors).
+
 ### Tapping an error opens nothing
 
 **What opens it** under **Settings > Language servers > Tap popup** may be set to nothing. The underline has to be of a kind that **Underline** marks; hints are left out unless you choose everything. Tap the wavy line or the words after the end of its line.

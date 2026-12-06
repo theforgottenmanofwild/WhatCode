@@ -128,6 +128,31 @@ internal class LspEditor(
     private var usesTask: Runnable? = null
     private var textVersion = 0
 
+    /** What the small controllers that draw over the text (see [LspLink]) use of this class. */
+    private val link = object : LspLink {
+        override fun file(): Ident? = current?.takeIf { watching }
+
+        override fun ready(): LspClient.Capabilities? {
+            val cur = current ?: return null
+            if (!watching) return null
+            return stateOf(cur).takeIf { it.phase == LspManager.Phase.READY }?.capabilities
+        }
+
+        override fun flush() = this@LspEditor.flush()
+
+        override fun version(): Int = textVersion
+
+        override fun <T> ask(
+            feature: LspServerSettings.Feature, supports: (LspClient.Capabilities) -> Boolean,
+            work: (LspClient) -> T, done: (T?, String?) -> Unit,
+        ) {
+            val cur = current
+            if (cur == null) done(null, "No file") else this@LspEditor.ask(cur, feature, supports, work, done, firstOnly = true)
+        }
+    }
+
+    private val semantic = LspSemantic(editor, handler, ui, link)
+
     init {
         manager.listener = this
         managed.listener = this
@@ -147,6 +172,7 @@ internal class LspEditor(
         editor.fadeUnused = ui.fadeUnused
         editor.strikeDeprecated = ui.strikeDeprecated
         if (!ui.highlightUses) editor.nameUses = emptyList()
+        semantic.settingsChanged()
     }
 
     /** Draws what the server said about the text on screen: the underlines, and the unused and deprecated stretches. */
@@ -180,6 +206,7 @@ internal class LspEditor(
         current = now
         if (redo) managed.settingsChanged()
         watching = now != null && (remote(now.language) || managed.handles(now.language))
+        if (before?.uri != now?.uri || (redo && !force)) semantic.fileChanged()
         problems.keys.retainAll(open)
         editor.nameUses = emptyList()
         mark(if (now == null || !watching) emptyList() else problems[now.uri].orEmpty())
@@ -240,6 +267,7 @@ internal class LspEditor(
             return
         }
         if (!watching) return
+        semantic.textChanged()
         pending = true
         handler.removeCallbacks(sendTask)
         handler.postDelayed(sendTask, SEND_DELAY_MS)
@@ -286,6 +314,7 @@ internal class LspEditor(
         usesTask?.let { handler.removeCallbacks(it) }
         handler.removeCallbacks(sendTask)
         handler.removeCallbacks(tickTask)
+        semantic.stop()
         editor.hooks = null
         manager.shutdown()
         managed.shutdown()
@@ -314,11 +343,17 @@ internal class LspEditor(
         host.statusChanged()
     }
 
+    override fun refresh(kind: String) {
+        if (kind == "semanticTokens") semantic.serverRefresh()
+    }
+
     override fun stateChanged() {
         host.statusChanged()
         val cur = current ?: return
         if (!watching) return
         val s = stateOf(cur)
+        val busy = (if (remote(cur.language)) manager.busy(cur.language) else managed.busy(cur.uri)) != null
+        semantic.serverState(s.phase == LspManager.Phase.READY, busy)
         when (s.phase) {
             LspManager.Phase.FAILED -> {
                 val key = "${s.address}|${s.message}"
@@ -536,6 +571,7 @@ internal class LspEditor(
         // The tap that opens a card also brings up the keyboard, which scrolls the line into view: the card goes along.
         if (popup.showing && popup.age() < SETTLE_MS) handler.post { popup.reposition() } else popup.dismiss()
         signaturePopup.dismiss()
+        semantic.scrolled()
     }
 
     override fun cursorMoved() {

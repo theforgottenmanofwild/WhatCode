@@ -207,6 +207,16 @@ class LspActivity : SettingsPage("Language servers") {
     private fun editingChoices() {
         flagRow("Format on save", look.formatOnSave, "Only when you save yourself, not on autosave.") { look.formatOnSave = it }
         flagRow("Highlight other uses", look.highlightUses, "Of the name the cursor is on.") { look.highlightUses = it }
+        flagRow(
+            "Semantic colors", look.semanticColors,
+            "The server colors names by what they are (a class, a constant, a function) over the built-in colors.",
+        ) { look.semanticColors = it }
+        numberRow(
+            "Biggest file", look.semanticMax, LspUiSettings.SEMANTIC_MAX_PRESETS,
+            LspUiSettings.SEMANTIC_MAX_RANGE.first, LspUiSettings.SEMANTIC_MAX_RANGE.last,
+            show = { "${it / 1000}k characters" }, enabled = look.semanticColors,
+            note = "Longer files get no semantic colors. A file longer than 60k is asked about a screenful at a time.",
+        ) { look.semanticMax = it }
     }
 
     private fun runningChoices() {

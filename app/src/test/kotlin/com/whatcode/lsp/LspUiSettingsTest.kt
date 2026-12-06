@@ -65,6 +65,37 @@ class LspUiSettingsTest {
     }
 
     @Test
+    fun semanticColoursAreOnWithALimitForBigFiles() {
+        assertTrue(s.semanticColors)
+        assertEquals(LspUiSettings.DEFAULT_SEMANTIC_MAX, s.semanticMax)
+        s.semanticColors = false
+        assertFalse(s.semanticColors)
+        assertEquals(false, store.get(LspUiSettings.SEMANTIC))
+        // The limit stays inside what the editor can hold (3,000,000 characters) and what is worth asking about.
+        s.semanticMax = 5
+        assertEquals(LspUiSettings.SEMANTIC_MAX_RANGE.first, s.semanticMax)
+        s.semanticMax = 99_000_000
+        assertEquals(3_000_000, s.semanticMax)
+        s.semanticMax = 100_000
+        assertEquals(100_000, s.semanticMax)
+        store.put(LspUiSettings.SEMANTIC_MAX, 7)
+        assertEquals(LspUiSettings.DEFAULT_SEMANTIC_MAX, s.semanticMax)
+    }
+
+    @Test
+    fun semanticColoursAreBackedUpAndReturnToTheirDefault() {
+        assertEquals(LspUiSettings.KeyInfo.Type.FLAG, LspUiSettings.kindOf(LspUiSettings.SEMANTIC)?.type)
+        assertEquals(LspUiSettings.KeyInfo.Type.WHOLE, LspUiSettings.kindOf(LspUiSettings.SEMANTIC_MAX)?.type)
+        assertEquals(LspUiSettings.SEMANTIC_MAX_RANGE, LspUiSettings.kindOf(LspUiSettings.SEMANTIC_MAX)?.range)
+        s.semanticColors = false
+        s.semanticMax = 50_000
+        s.reset()
+        assertTrue(s.semanticColors)
+        assertEquals(LspUiSettings.DEFAULT_SEMANTIC_MAX, s.semanticMax)
+        assertTrue(store.m.isEmpty())
+    }
+
+    @Test
     fun resetPutsEverythingBack() {
         s.tap = LspUiSettings.Tap.OFF
         s.popupSeconds = 0
@@ -101,5 +132,7 @@ class LspUiSettingsTest {
         assertTrue(LspUiSettings.HOVER_DELAY_PRESETS.all { it in LspUiSettings.HOVER_DELAY_RANGE })
         assertTrue(LspUiSettings.COMPLETION_MAX_PRESETS.all { it in LspUiSettings.COMPLETION_MAX_RANGE })
         assertTrue(LspUiSettings.COMPLETION_ROWS_PRESETS.all { it in LspUiSettings.COMPLETION_ROWS_RANGE })
+        assertTrue(LspUiSettings.SEMANTIC_MAX_PRESETS.all { it in LspUiSettings.SEMANTIC_MAX_RANGE })
+        assertTrue(LspUiSettings.DEFAULT_SEMANTIC_MAX in LspUiSettings.SEMANTIC_MAX_PRESETS)
     }
 }

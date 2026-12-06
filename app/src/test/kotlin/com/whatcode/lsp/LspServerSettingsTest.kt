@@ -27,7 +27,28 @@ class LspServerSettingsTest {
         assertTrue(s.enabled("gopls", true))
         assertFalse(s.enabled("ty", false))
         assertTrue(s.feature("gopls", LspServerSettings.Feature.HOVER))
-        assertFalse(s.feature("gopls", LspServerSettings.Feature.INLAY_HINTS))
+        // Inlay hints and semantic colours are on wherever a server can do them.
+        assertTrue(s.feature("gopls", LspServerSettings.Feature.INLAY_HINTS))
+        assertTrue(s.feature("gopls", LspServerSettings.Feature.SEMANTIC_TOKENS))
+    }
+
+    @Test
+    fun semanticColoursCanBeSwitchedOffForOneServerOnly() {
+        s.setFeature("pyright", LspServerSettings.Feature.SEMANTIC_TOKENS, false)
+        assertFalse(s.feature("pyright", LspServerSettings.Feature.SEMANTIC_TOKENS))
+        assertTrue(s.feature("gopls", LspServerSettings.Feature.SEMANTIC_TOKENS))
+        assertEquals(LspServerSettings.KeyKind.FLAG, LspServerSettings.kindOf("server.pyright.semantic"))
+        s.setFeature("pyright", LspServerSettings.Feature.SEMANTIC_TOKENS, true)
+        assertTrue(s.feature("pyright", LspServerSettings.Feature.SEMANTIC_TOKENS))
+    }
+
+    @Test
+    fun everyFeatureSwitchHasItsOwnKeyInTheBackup() {
+        val keys = LspServerSettings.Feature.values().map { it.key }
+        assertEquals(keys.size, keys.toSet().size)
+        for (f in LspServerSettings.Feature.values()) {
+            assertEquals(f.key, LspServerSettings.KeyKind.FLAG, LspServerSettings.kindOf("server.gopls.${f.key}"))
+        }
     }
 
     @Test

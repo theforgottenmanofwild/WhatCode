@@ -335,6 +335,36 @@ object Lsp {
         TextSpan(r[0], r[1], r[2], r[3])
     }
 
+    /** A list of whole numbers, or null when it is not one (or, with a [limit], is longer than that). */
+    private fun numbers(x: Any?, limit: Int = Int.MAX_VALUE): IntArray? {
+        val l = x.list() ?: return null
+        if (l.size > limit) return null
+        return IntArray(l.size) { (l[it] as? Number)?.toInt() ?: return null }
+    }
+
+    /**
+     * The answer to `textDocument/semanticTokens/full` or `/range`: the numbers and the id to ask for later changes with,
+     * or null when it is no list of tokens (a server with nothing to say answers null).
+     */
+    fun semanticData(result: Any?): SemanticData? {
+        val m = result.obj() ?: return null
+        val data = numbers(m["data"], SemanticTokens.MAX_TOKENS * 5) ?: return null
+        return SemanticData(m["resultId"] as? String, data)
+    }
+
+    /** The answer to `textDocument/semanticTokens/full/delta`: every token again, or the edits to the list asked from. */
+    fun semanticDelta(result: Any?): SemanticDelta? {
+        val m = result.obj() ?: return null
+        val id = m["resultId"] as? String
+        if (m["data"] != null) return SemanticDelta(id, numbers(m["data"], SemanticTokens.MAX_TOKENS * 5) ?: return null, emptyList())
+        val edits = ArrayList<SemanticEdit>()
+        for (e in m["edits"].list() ?: return null) {
+            val em = e.obj() ?: return null
+            edits.add(SemanticEdit(em["start"].int(), em["deleteCount"].int(), numbers(em["data"]) ?: IntArray(0)))
+        }
+        return SemanticDelta(id, null, edits)
+    }
+
     fun diagnostics(params: Any?): Pair<String, List<Diagnostic>>? {
         val p = params.obj() ?: return null
         val uri = p["uri"] as? String ?: return null

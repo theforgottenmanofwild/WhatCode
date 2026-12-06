@@ -82,11 +82,11 @@ class LspServerActivity : SettingsPage("Language server") {
         add(wide("Edit options (JSON)") { editOptions(d) })
 
         content.addView(sectionTitle("FEATURES"))
-        // Inlay hints have a saved choice but nothing in the editor shows them yet.
         for (f in listOf(
             LspServerSettings.Feature.HOVER, LspServerSettings.Feature.COMPLETION, LspServerSettings.Feature.SIGNATURE,
             LspServerSettings.Feature.DIAGNOSTICS, LspServerSettings.Feature.CODE_ACTIONS,
             LspServerSettings.Feature.NAVIGATION, LspServerSettings.Feature.FORMATTING,
+            LspServerSettings.Feature.SEMANTIC_TOKENS,
         )) {
             switchRow(f.label, settings.feature(d.id, f)) { settings.setFeature(d.id, f, it) }
         }

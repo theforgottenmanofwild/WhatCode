@@ -978,6 +978,9 @@ class CodeEditText(context: Context) : EditText(context) {
     /** What reacts to taps on the text, a resting mouse, scrolling, the cursor and typing; see [EditorHooks]. */
     internal var hooks: EditorHooks? = null
 
+    /** The colours a language server gives to names, over the highlighter's own (see [SemanticLayer]). */
+    val semantic = SemanticLayer(this)
+
     private var tapValid = false
     private var tapDownX = 0f
     private var tapDownY = 0f

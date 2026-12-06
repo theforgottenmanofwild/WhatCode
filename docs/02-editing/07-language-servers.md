@@ -1,6 +1,6 @@
 # Language servers
 
-A language server is a program that understands one programming language. When the editor is connected to one, you get errors and warnings marked in your text with the reason one tap away, quick fixes, suggestions that know the language, the signature of the call you are typing, information about the name under the cursor, go to definition and references, format document and rename symbol. WhatCode can install servers and run them on your phone in the terminal's environment, or connect to a server that runs somewhere else.
+A language server is a program that understands one programming language. When the editor is connected to one, you get errors and warnings marked in your text with the reason one tap away, quick fixes, suggestions that know the language, the signature of the call you are typing, names colored by what they are, information about the name under the cursor, go to definition and references, format document and rename symbol. WhatCode can install servers and run them on your phone in the terminal's environment, or connect to a server that runs somewhere else.
 
 ## Servers on this phone
 
@@ -14,7 +14,7 @@ A server being **Enabled** only means it is allowed to run. It starts when a fil
 
 - **Max servers running at once** is 2 unless you change it. When it is reached, the server used longest ago with no open file is stopped; if all are in use, the new one waits.
 - **Stop idle servers after** stops a server some time after its last file is closed.
-- Each server's page has its startup timeout, initialization options as JSON, and switches for hover, completion, signature help, diagnostics, quick fixes, definitions and references, and formatting.
+- Each server's page has its startup timeout, initialization options as JSON, and switches for hover, completion, signature help, diagnostics, quick fixes, definitions and references, formatting and semantic colors.
 
 The two TypeScript servers (TypeScript language server and VTSLS) are installed with TypeScript 6, because TypeScript 7 has no `tsserver` for them to start. Update keeps it at 6.
 
@@ -100,6 +100,20 @@ While you type, the server's suggestions are put in the completion list ahead of
 
 When the cursor rests on a name, the other places in the file where it is used are given a soft background (**Highlight other uses**).
 
+### Semantic colors
+
+The built-in colors only look at the words, so a class and a variable called the same way look the same. A server knows which is which, and **Semantic colors** lets it color the names it understands, on top of the built-in colors. The colors are the ones of your **Syntax colors** (see [Appearance](../04-the-app/03-appearance.md#syntax-colors)), so a theme change or your own colors apply to them too:
+
+- Classes, interfaces, enums, namespaces and type parameters get the **Type** color.
+- Functions, methods and decorators get the **Function** color.
+- Properties get the **Property** color, and enum members and read-only values get the **Constant** color.
+- Variables and parameters that can change get the ordinary text color.
+- A name the server says is deprecated gets a line through it, unless **Strike through deprecated names** is off.
+
+Keywords, strings, numbers and comments keep the color the built-in highlighter gave them, so those never change color when the server's answer arrives. While you type, the colors move with the text and do not jump; the server is asked again a moment after you stop. A file is asked about when it is shown and when the server finishes reading the project. A text longer than 60,000 characters is asked about a screenful at a time, if the server can do that, and one longer than **Biggest file** (300,000 characters unless you change it; 100,000 and 1,000,000 are presets) gets no semantic colors at all. An error, a slow server or a server with nothing to say leaves the colors as they were. Your text is never changed. With **Syntax highlighting** off, the text keeps one color and these are not drawn either.
+
+Semantic colors are on by default, and only for servers that can do them. Switch them off for all servers with **Semantic colors** under **Settings > Language servers > Editing**, or for one server with **Semantic colors** on that server's page.
+
 ### Format on save
 
 **Format on save** lets the server format the file when you save it yourself (not on autosave). A server that does not answer within a few seconds is left out and the file is saved as it is.
@@ -123,7 +137,7 @@ Format and rename are left out when the file is read-only. An entry the server c
 
 ## The choices
 
-**Settings > Language servers** is in parts that open and close: **Servers on this phone**, **Errors and warnings**, **Tap popup**, **Suggestions and signatures**, **Editing** and **Running**, then **Remote servers**. Every number has a few presets and **Custom…**. **Tallest popup** is the share of the screen the card may take, 45% unless you change it; **Lines before More** is 3; **Close by itself** is Never, because a reason is often longer to read than any timeout. **Return to default** at the bottom puts these choices back; installed servers and remote addresses stay.
+**Settings > Language servers** is in parts that open and close: **Servers on this phone**, **Errors and warnings**, **Tap popup**, **Suggestions and signatures**, **Editing** and **Running**, then **Remote servers**. Every number has a few presets and **Custom…**. **Tallest popup** is the share of the screen the card may take, 45% unless you change it; **Lines before More** is 3; **Close by itself** is Never, because a reason is often longer to read than any timeout. Under **Editing**, **Semantic colors** and **Biggest file** are the choices for the colors above. **Return to default** at the bottom puts these choices back; installed servers and remote addresses stay.
 
 ## Saving your choices
 

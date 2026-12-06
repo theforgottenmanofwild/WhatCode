@@ -39,7 +39,16 @@ class LspClient(private val connection: LspConnection) : Closeable {
         val completionResolve: Boolean = false,
         /** The server can say where else in the file the name at a place is used. */
         val documentHighlight: Boolean = false,
-    )
+        /** The server colours names by what they are: for the whole file, for what changed since the last answer, or for a stretch. */
+        val semanticFull: Boolean = false,
+        val semanticDelta: Boolean = false,
+        val semanticRange: Boolean = false,
+        /** What the numbers in the server's semantic tokens stand for; only a single server's answer can be read with it. */
+        val semanticLegend: SemanticLegend? = null,
+    ) {
+        /** True when the server can colour names by what they are, in any of the three ways. */
+        val semanticTokens: Boolean get() = semanticFull || semanticRange
+    }
 
     var capabilities: Capabilities = Capabilities(false, false, false, false, false, emptySet(), null)
         private set
@@ -50,6 +59,15 @@ class LspClient(private val connection: LspConnection) : Closeable {
 
     /** Called (on the reading thread) when the server's long jobs, such as indexing, begin, move on or end. */
     @Volatile var onProgress: () -> Unit = {}
+
+    /**
+     * Called (on the reading thread) when the server says that what it answered for one kind of question is out of
+     * date, as it does after it has read the project or a setting changed: `semanticTokens`, `inlayHint` or `codeLens`.
+     */
+    @Volatile var onRefresh: (String) -> Unit = {}
+
+    /** For each open file, the id and the numbers of the last semantic tokens, so the server can be asked only for what changed. */
+    private val semantic = HashMap<String, SemanticData>()
 
     /**
      * Called (on the reading thread) when the server asks for changes to files, as a fix may do while it runs. Returns
@@ -83,6 +101,20 @@ class LspClient(private val connection: LspConnection) : Closeable {
             val changes = Lsp.workspaceEdit(edit)
             val applied = changes.isNotEmpty() && onApplyEdit(changes)
             mapOf("applied" to applied)
+        }
+        // The server says what it answered before is out of date: whoever shows it asks again.
+        "workspace/semanticTokens/refresh" -> {
+            synchronized(semantic) { semantic.clear() }
+            onRefresh("semanticTokens")
+            null
+        }
+        "workspace/inlayHint/refresh" -> {
+            onRefresh("inlayHint")
+            null
+        }
+        "workspace/codeLens/refresh" -> {
+            onRefresh("codeLens")
+            null
         }
         else -> null
     }
@@ -166,11 +198,23 @@ class LspClient(private val connection: LspConnection) : Closeable {
                     "formatting" to mapOf("dynamicRegistration" to false),
                     "rangeFormatting" to mapOf("dynamicRegistration" to false),
                     "rename" to mapOf("prepareSupport" to false),
+                    // Without this a server sends no colours at all. Overlapping and multi-line tokens are not asked for:
+                    // the editor colours one stretch of one line at a time.
+                    "semanticTokens" to mapOf(
+                        "requests" to mapOf("range" to true, "full" to mapOf("delta" to true)),
+                        "tokenTypes" to SemanticTokens.TYPES,
+                        "tokenModifiers" to SemanticTokens.MODIFIERS,
+                        "formats" to listOf("relative"),
+                        "overlappingTokenSupport" to false,
+                        "multilineTokenSupport" to false,
+                        "augmentsSyntaxTokens" to true,
+                    ),
                 ),
                 "workspace" to mapOf(
                     "configuration" to true, "workspaceFolders" to false, "applyEdit" to true,
                     "workspaceEdit" to mapOf("documentChanges" to true),
                     "executeCommand" to mapOf("dynamicRegistration" to false),
+                    "semanticTokens" to mapOf("refreshSupport" to true),
                 ),
                 "window" to mapOf("workDoneProgress" to true),
             ),
@@ -180,6 +224,9 @@ class LspClient(private val connection: LspConnection) : Closeable {
         fun has(key: String): Boolean = caps[key].let { it != null && it != false }
         fun chars(of: Any?): Set<Char> = (of as? List<*>)?.mapNotNull { (it as? String)?.singleOrNull() }?.toSet() ?: emptySet()
         val signature = caps["signatureHelpProvider"] as? Map<String, Any?>
+        val tokens = caps["semanticTokensProvider"] as? Map<String, Any?>
+        val tokensLegend = tokens?.get("legend") as? Map<String, Any?>
+        val tokensFull = tokens?.get("full")
         capabilities = Capabilities(
             completion = has("completionProvider"),
             hover = has("hoverProvider"),
@@ -201,6 +248,15 @@ class LspClient(private val connection: LspConnection) : Closeable {
             commands = ((caps["executeCommandProvider"] as? Map<String, Any?>)?.get("commands") as? List<*>)?.filterIsInstance<String>()?.toSet() ?: emptySet(),
             completionResolve = (caps["completionProvider"] as? Map<String, Any?>)?.get("resolveProvider") == true,
             documentHighlight = has("documentHighlightProvider"),
+            semanticFull = tokens != null && tokensFull != null && tokensFull != false,
+            semanticDelta = (tokensFull as? Map<*, *>)?.get("delta") == true,
+            semanticRange = tokens != null && tokens["range"].let { it != null && it != false },
+            semanticLegend = tokens?.let {
+                SemanticLegend(
+                    (tokensLegend?.get("tokenTypes") as? List<*>)?.filterIsInstance<String>().orEmpty(),
+                    (tokensLegend?.get("tokenModifiers") as? List<*>)?.filterIsInstance<String>().orEmpty(),
+                )
+            },
         )
         connection.notify("initialized", emptyMap<String, Any?>())
         return capabilities
@@ -230,6 +286,7 @@ class LspClient(private val connection: LspConnection) : Closeable {
 
     fun close(uri: String) {
         synchronized(versions) { versions.remove(uri) }
+        synchronized(semantic) { semantic.remove(uri) }
         connection.notify("textDocument/didClose", mapOf("textDocument" to mapOf("uri" to uri)))
     }
 
@@ -284,6 +341,44 @@ class LspClient(private val connection: LspConnection) : Closeable {
     /** The places in the file where the name at the place is used. */
     fun documentHighlights(uri: String, line: Int, character: Int): List<TextSpan> =
         Lsp.highlights(connection.request("textDocument/documentHighlight", at(uri, line, character), 5_000))
+
+    /**
+     * What each name in [uri] is (a class, a parameter, a constant), as the server's numbers, or null when the server has
+     * nothing for the file. When the last answer is known and the server can tell what changed since, only that is asked
+     * for and the list is made up from it; when that fails, all of it is asked for.
+     */
+    fun semanticTokens(uri: String): SemanticResult? {
+        val caps = capabilities
+        val legend = caps.semanticLegend ?: return null
+        if (!caps.semanticFull) return null
+        val file = mapOf("uri" to uri)
+        val known = synchronized(semantic) { semantic[uri] }
+        val since = known?.resultId
+        if (known != null && since != null && caps.semanticDelta) {
+            val delta = try {
+                Lsp.semanticDelta(connection.request("textDocument/semanticTokens/full/delta", mapOf("textDocument" to file, "previousResultId" to since), 30_000))
+            } catch (_: LspException) {
+                null // the server forgot that answer, or the connection is gone (the full request below then says so)
+            }
+            val data = delta?.let { it.full ?: SemanticTokens.applyEdits(known.data, it.edits) }
+            if (delta != null && data != null) {
+                synchronized(semantic) { semantic[uri] = SemanticData(delta.resultId, data) }
+                return SemanticResult(data, legend)
+            }
+        }
+        val answer = Lsp.semanticData(connection.request("textDocument/semanticTokens/full", mapOf("textDocument" to file), 30_000))
+        synchronized(semantic) { if (answer == null) semantic.remove(uri) else semantic[uri] = answer }
+        return answer?.let { SemanticResult(it.data, legend) }
+    }
+
+    /** The same for the stretch from ([startLine], [startChar]) to ([endLine], [endChar]) only, for a file too long to ask about whole. Not remembered. */
+    fun semanticTokensRange(uri: String, startLine: Int, startChar: Int, endLine: Int, endChar: Int): SemanticResult? {
+        val caps = capabilities
+        val legend = caps.semanticLegend ?: return null
+        if (!caps.semanticRange) return null
+        val params = mapOf("textDocument" to mapOf("uri" to uri), "range" to range(startLine, startChar, endLine, endChar))
+        return Lsp.semanticData(connection.request("textDocument/semanticTokens/range", params, 30_000))?.let { SemanticResult(it.data, legend) }
+    }
 
     /** Asks for the problems of [uri], for a server that does not send them by itself; null when nothing changed. */
     fun pullDiagnostics(uri: String): List<Diagnostic>? =

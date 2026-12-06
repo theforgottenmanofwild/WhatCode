@@ -141,6 +141,7 @@ class EditorColouring(private val editor: CodeEditText) {
         if (language !== lang) everything = true
         lang = language
         scheme = colours
+        editor.semantic.scheme = colours
         painted = done
         retries = 0
         request(withChange = true)
@@ -153,6 +154,7 @@ class EditorColouring(private val editor: CodeEditText) {
         snapshot = null
         paintedFirst = -1
         Highlighter.clear(editor.text)
+        editor.semantic.scheme = null // one colour means one colour: a server's colours go too
     }
 
     private fun request(withChange: Boolean) {
@@ -174,6 +176,7 @@ class EditorColouring(private val editor: CodeEditText) {
             paintedFirst = -1
             everything = true
             Highlighter.paint(e, Highlighter.tokenize(e.toString(), lang), colours)
+            editor.semantic.restyle(0, e.length)
             painted?.invoke()
             return
         }
@@ -213,6 +216,7 @@ class EditorColouring(private val editor: CodeEditText) {
                 ui.post {
                     if (gen == generation && count == editCount) {
                         Highlighter.paint(editor.text, result.tokens, colours)
+                        editor.semantic.restyle(from, to)
                         paintedFirst = first
                         paintedLast = end
                         hasLong = result.longLines > 0

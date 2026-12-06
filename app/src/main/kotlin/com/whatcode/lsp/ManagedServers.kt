@@ -217,6 +217,7 @@ class ManagedServers(
                 val client = LspClient(connection)
                 client.onDiagnostics = { uri, list -> if (!session.stopped) found(key.serverId, uri, list) }
                 client.onProgress = { if (!session.stopped) tellState() }
+                client.onRefresh = { kind -> if (!session.stopped) listener?.let { main(Runnable { it.refresh(kind) }) } }
                 client.onApplyEdit = { changes -> applyEdit(changes) }
                 connection.onConfiguration = { ServerQuirks.configuration(key.serverId, key.root) }
                 connection.onClosed = { why ->
@@ -322,6 +323,9 @@ class ManagedServers(
                 rangeFormatting = any(LspServerSettings.Feature.FORMATTING) { it.rangeFormatting },
                 commands = clients.flatMap { it.second.capabilities.commands }.toSet(),
                 documentHighlight = any(LspServerSettings.Feature.NAVIGATION) { it.documentHighlight },
+                semanticFull = any(LspServerSettings.Feature.SEMANTIC_TOKENS) { it.semanticFull },
+                semanticDelta = any(LspServerSettings.Feature.SEMANTIC_TOKENS) { it.semanticDelta },
+                semanticRange = any(LspServerSettings.Feature.SEMANTIC_TOKENS) { it.semanticRange },
             )
             val names = all.filter { s -> clients.any { it.first == s.key.serverId } }.joinToString { it.name }
             return LspManager.State(LspManager.Phase.READY, null, names, caps)
