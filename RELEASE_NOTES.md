@@ -83,6 +83,8 @@
 - **Call and type hierarchy**, **Deepest hierarchy level** and **Most entries under one name** under **Settings > Language servers > Editing**, and a **Call and type hierarchy** switch on each server's page (on by default); they are part of **Import and export** ([`201d121`](https://github.com/theforgottenmanofwild/WhatCode/commit/201d121873afd0ea3b7f5d07e691172b1c385ce1))
 - **Smarter expand selection**: a language server adds its own steps, such as a whole call, a statement or a block, to the **Expand selection** key, taken among the usual steps and undone with **SHFT** ([`daf9cb5`](https://github.com/theforgottenmanofwild/WhatCode/commit/daf9cb5a02fbc1455481a96a540a42b3c169d189))
 - **Smarter expand selection** under **Settings > Language servers > Editing**, and a switch on each server's page (on by default); they are part of **Import and export** ([`daf9cb5`](https://github.com/theforgottenmanofwild/WhatCode/commit/daf9cb5a02fbc1455481a96a540a42b3c169d189))
+- **Folding blocks from language servers**: the blocks a server says can be folded, such as a function without brackets, the elements of a page, a long comment or the imports, are added to the blocks the editor finds, and work with the arrows, **Fld**, **Fld-** and **Fld+** ([`d60087b`](https://github.com/theforgottenmanofwild/WhatCode/commit/d60087bf72d62efedb74fa59ec4bd25c2030f0fd))
+- **Folding from servers** under **Settings > Language servers > Editing**, and a **Folding blocks** switch on each server's page (on by default); they are part of **Import and export** ([`d60087b`](https://github.com/theforgottenmanofwild/WhatCode/commit/d60087bf72d62efedb74fa59ec4bd25c2030f0fd))
 
 ## 🚀 Improved
 
