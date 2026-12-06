@@ -64,6 +64,8 @@
 - Termux and server files that were open come back in their tabs when the app starts ([`4e932f4`](https://github.com/theforgottenmanofwild/WhatCode/commit/4e932f41f3248956f0caf67eda3187f54baf5875))
 - They are read one after the other, so the app does not wait on the network ([`4e932f4`](https://github.com/theforgottenmanofwild/WhatCode/commit/4e932f41f3248956f0caf67eda3187f54baf5875))
 - A file that cannot be reopened is left out, and a message names it ([`4e932f4`](https://github.com/theforgottenmanofwild/WhatCode/commit/4e932f41f3248956f0caf67eda3187f54baf5875))
+- **Semantic colors** from language servers: classes, functions, properties and constants are colored by what they are, over the built-in colors, without changing your text ([`330236c`](https://github.com/theforgottenmanofwild/WhatCode/commit/330236cce2d766f722c65f6e152da8ad48a87510))
+- **Semantic colors** and **Biggest file** under **Settings > Language servers > Editing**, and a **Semantic colors** switch on each server's page; they are part of **Import and export** ([`330236c`](https://github.com/theforgottenmanofwild/WhatCode/commit/330236cce2d766f722c65f6e152da8ad48a87510))
 
 ## 🚀 Improved
 
