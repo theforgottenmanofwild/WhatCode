@@ -63,9 +63,9 @@ With the arrow keys: **Ctrl** jumps by word (left and right) or to the start and
 | **Ctrl+Shift+L** | Put a cursor at every place with the same text |
 | **Ctrl+Shift+G** | Show or hide the indent guides |
 | **Ctrl+Q** | Show or hide the column ruler |
-| **Esc** | Stop filling in a snippet, close the find bar, or clear the selection |
+| **Esc** | Stop filling in a snippet, close the word completion popup, close the find bar, or clear the selection |
 
-Blocks fold with **Ctrl+{** and unfold with **Ctrl+}**; see [Code folding](../01-basics/02-using-the-editor.md#navigation). See [Using the editor](../01-basics/02-using-the-editor.md) for what each tool does.
+Blocks fold with **Ctrl+{** (or **Ctrl+Shift+[**) and unfold with **Ctrl+}** (or **Ctrl+Shift+]**); see [Code folding](../01-basics/02-using-the-editor.md#navigation). See [Using the editor](../01-basics/02-using-the-editor.md) for what each tool does.
 
 ## Run
 

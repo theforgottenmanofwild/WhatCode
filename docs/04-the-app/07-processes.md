@@ -15,7 +15,7 @@ Only what the app started itself:
 - **Terminal sessions**, with the SSH shells opened from the Remote screen.
 - **The terminal server** that runs the terminal, the language servers and the installs.
 - **The preview server** of the web view, while a page is open.
-- **Git and other jobs** the terminal server runs for the app, and the checks of the Environment check screen.
+- **Git and build jobs** the terminal server runs for the app, and the checks of the Environment check screen.
 
 Programs of other apps, and system programs, are never listed or stopped.
 

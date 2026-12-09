@@ -13,11 +13,11 @@ From top to bottom:
 | Editor | The text you are editing. Long lines wrap unless you turn word wrap off (see [Word wrap](#writing-code)). Line numbers can be shown on its left (see [Appearance](../04-the-app/03-appearance.md#editor-text)). |
 | Find and replace bar | Appears above the key rows when you open find. See [Find and replace](../02-editing/02-find-and-replace.md). |
 | Key rows | Two rows of extra keys: modifiers, arrows, undo, redo, save, line tools and symbols. Each row scrolls sideways on its own. See [The key rows](../02-editing/01-key-rows.md). |
-| Status bar | Line and column, character count, language (such as JavaScript or YAML), line ending (LF, CRLF, CR or Mixed), character encoding (tappable) and Read-only state |
+| Status bar | Line and column, character count, language (such as JavaScript or YAML), line ending (LF, CRLF, CR or Mixed), character encoding (tappable), Read-only state, current scope, language server status, and `Long lines` / `Large file mode` indicators when active |
 
 ## The menu
 
-Tap **⋮** at the top right to open the menu: **New**, **Open**, **Recent files**, **Open folder**, **Files**, **Find file**, **Save**, **Save as**, **Close file**, **Run**, **Change the run command**, **Preview** (for Markdown, HTML and SVG), **Compare with saved**, **Compare with HEAD** (while the terminal is on, see [Git](./07-git.md#in-the-editor)), **Read-only**, **Split view** (on wide screens when two or more tabs are open), **Open in large-file viewer**, **Edit keys** and **Settings**.
+Tap **⋮** at the top right to open the menu: **New**, **Open**, **Recent files**, **Open folder**, **Files**, **Find file**, **Save**, **Save as**, **Close file**, **Run**, **Change the run command**, **Preview** (for Markdown, HTML and SVG), **Compare with saved**, **Compare with HEAD** and **Show the change at the cursor** (while the terminal is on, see [Git](./07-git.md#in-the-editor)), language server actions when a server is active (see [Language servers](../02-editing/07-language-servers.md)), **Read-only**, **Split view** (on wide screens when two or more tabs are open), **Open in large-file viewer**, **Edit keys** and **Settings**.
 
 - The file entries are covered in [Files and folders](../02-editing/03-files-and-folders.md).
 - **Edit keys** is a quick version of **Settings > Tools > Code editor > Key Editor**, and both are covered in [The key rows](../02-editing/01-key-rows.md#changing-the-keys).

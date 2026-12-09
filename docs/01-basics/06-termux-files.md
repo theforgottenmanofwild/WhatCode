@@ -1,8 +1,8 @@
 # Termux files
 
-Termux files is a screen for the files and folders inside Termux, which the [file explorer](./03-file-explorer.md) cannot reach because they belong to the Termux app. It works like the explorer: you browse, open a file in the editor and save it back, and make, rename, copy, move, delete and restore things, with the same row menu.
+Termux files is a screen for the files and folders inside your active terminal environment — by default, the **built-in Alpine Linux** environment, or **Termux** if you switched to it in **Settings > Tools > Terminal** — which the [file explorer](./03-file-explorer.md) cannot reach directly. It works like the explorer: you browse, open a file in the editor and save it back, and make, rename, copy, move, delete and restore things, with the same row menu.
 
-It needs the same setup as the [terminal](./05-terminal.md), because the small server that runs in Termux does the listing and the changes. **Termux files** is not in the explorer's menu while the terminal is turned off in **Settings > Tools > Terminal**.
+It needs the same setup as the [terminal](./05-terminal.md), because `wcterm` (the small server running in that environment) does the listing and the changes. **Termux files** is not in the explorer's menu while the terminal is turned off in **Settings > Tools > Terminal**.
 
 ## Opening it
 
@@ -52,6 +52,6 @@ Everything the Termux user can read: Termux's home and program folders, its temp
 ## If it cannot connect
 
 - **WhatCode cannot reach the server in Termux** shows **Try again**, which runs the rest of the setup and starts the server.
-- **The server in Termux is older than this app** shows **Update the server**, which replaces it with the version the app ships. Updating ends the terminal sessions that are open. **Settings > Tools > Terminal > Server** does the same with **Update**.
+- **The server in Termux is older than this app** shows **Update the server**, which replaces it with the version the app ships. Updating ends the terminal sessions that are open. When the **Termux** backend is selected, **Settings > Tools > Terminal > Server** does the same with **Update (ends open sessions)**.
 
 The connection is made when the screen shows and ended when you leave it, except while a save or another change is still running, which is finished first. It stays on the phone (`127.0.0.1`), as the terminal's does. See [Permissions and privacy](../05-reference/02-permissions-and-privacy.md).

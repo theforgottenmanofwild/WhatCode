@@ -6,8 +6,8 @@ The **Run** button (▶) in the editor's top bar runs the file you are looking a
 
 | The open file | What happens |
 | --- | --- |
-| Markdown (`.md`) | Opens the [preview](../01-basics/02-using-the-editor.md#running-and-previewing), with what is in the editor now, saved or not. |
-| HTML or SVG in a folder on the phone | Opens in the [web view](./02-web-view.md), with its styles, scripts and images. |
+| Markdown (`.md`, `.markdown`) | Opens the [preview](../01-basics/02-using-the-editor.md#running-and-previewing), with what is in the editor now, saved or not. |
+| HTML (`.html`, `.htm`) or SVG in a folder on the phone | Opens in the [web view](./02-web-view.md), with its styles, scripts and images. |
 | HTML or SVG that is not saved yet | Opens in the preview. |
 | A file of a language WhatCode knows how to run | Runs that file, for example `python3 main.py` or `go run main.go`. |
 | A file in a project | Runs the project, for example `npm run dev` or `cargo run`. |
@@ -57,12 +57,12 @@ Starting at the open file's folder, WhatCode looks up through the parent folders
 | `manage.py` | Django | `python3 manage.py runserver` | Migrate, Test |
 | `pom.xml` | Maven | Asks | Build, Test, Clean |
 | `build.gradle` or `build.gradle.kts` | Gradle | `./gradlew run` (or `gradle run`) when the build uses the `application` plugin; Android apps ask | Build, Test, Clean, and **Build the debug app** for Android |
-| `composer.json` or `index.php` | PHP | `php -S localhost:8000` when there is an `index.php` | |
+| `composer.json` (or `index.php` in the folder) | PHP | `php -S localhost:8000` when there is an `index.php` | |
 | `CMakeLists.txt` | CMake | Asks | Configure, Build |
 | `Makefile` | Make | `make run` when there is a `run:` target | Build, and Test and Clean when those targets exist |
-| `pyproject.toml`, `requirements.txt` or any `.py` file | Python | `python3` with `main.py`, `app.py`, `run.py` or `__main__.py` | Install requirements (or the project), and Test with pytest when there is a `tests` folder |
+| `pyproject.toml`, `requirements.txt` (or `.py` files in the folder) | Python | `python3` with `main.py`, `app.py`, `run.py` or `__main__.py` | Install requirements (or the project), and Test with pytest when there is a `tests` or `test` folder or `pytest.ini` |
 
-For Node, the package manager follows the lock file: `pnpm-lock.yaml` uses pnpm, `yarn.lock` uses yarn, `bun.lock` or `bun.lockb` uses bun, and anything else npm. When there is no `node_modules` folder yet, the packages are installed first, so a fresh clone runs with one tap: `npm install && npm run dev`.
+For Node, the package manager follows the lock file: `pnpm-lock.yaml` uses pnpm, `yarn.lock` uses yarn, `bun.lock` or `bun.lockb` uses bun, and anything else npm. When there is a `dev`, `start` or `serve` script and no `node_modules` folder yet, the packages are installed first, so a fresh clone runs with one tap: `npm install && npm run dev`.
 
 ## Single files
 
@@ -81,9 +81,9 @@ A file of one of these languages runs on its own, in its own folder, even inside
 | `.c`, `.cpp`, `.cc`, `.cxx` | Built with `clang` or `clang++`, then run (in a CMake project, the project's command) |
 | `.rs` | Built with `rustc`, then run (in a Cargo project, `cargo run`) |
 
-C, C++ and Rust programs are built into Termux's temporary folder, because Android does not let programs run from the phone's shared storage.
+C, C++ and Rust programs are built into the terminal's temporary folder (`$TMPDIR/wcrun`), because Android does not let programs run from the phone's shared storage.
 
-Files such as `.jsx`, `.tsx`, `.vue`, `.svelte`, `.css` and `.json` are not programs on their own, so Run uses the project's command for them.
+Files such as `.jsx`, `.tsx`, `.vue`, `.svelte`, `.css`, `.scss` and `.json` are not programs on their own, so Run uses the project's command for them.
 
 An HTML file runs as a page, except `index.html` at the top of a Node project that has a dev server: that one starts the dev server, which is what serves it.
 

@@ -6,7 +6,7 @@ Opening, saving and closing files in the editor, and working with a whole folder
 
 **New** opens a blank, untitled text file in a new tab. See [Tabs](./06-tabs.md).
 
-**Open** shows Android's file picker. Pick any file, and the editor reads it as text in a new tab. The app asks Android to remember access, so the file can be saved again later. A file that is already open is shown instead of being opened twice.
+**Open** shows Android's file picker. Pick any file, and the editor reads it as text in a new tab. The app asks Android to remember access, so the file can be saved again later. A file that is already open is shown instead of being opened twice. **Recent files** in the **⋮** menu reopens files you opened recently.
 
 **Save** writes the file back to where it came from. For a new file it behaves like **Save as**.
 
@@ -34,7 +34,7 @@ The editor's folder can also be a folder of Termux or on a server, not only one 
 
 A file you tap in the tree opens as a normal tab and **Save** writes it back to the same place, with the same check for a change made meanwhile. What is different from a folder on the phone:
 
-- **Git** and **Run** work only in a folder on the phone.
+- **Run** works only in a folder on the phone (and **Git** works in folders on the phone and Termux folders, not on remote servers).
 - **Search in files** works only in a folder on the phone; in the others it says so.
 - **Find file** is off for a folder on a server, because reading a whole server is slow. Browse it in the tree instead.
 - The tree cannot ask for a password or a trust question. Connect once in Remote files first, even for a connection that asks for its password each time, then tap **Refresh**.

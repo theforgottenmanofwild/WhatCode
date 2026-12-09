@@ -1,27 +1,35 @@
 # Run troubleshooting
 
-Most problems with Run come from Termux not reaching your files, a language that is not installed, or Android's rules for the phone's shared storage. Here is what to do for each.
+Most problems with Run come from missing storage access, a language that is not installed, or Android's rules for the phone's shared storage. Here is what to do for each.
 
 ## "No such file or directory" when the run starts
 
-Termux cannot see the phone's shared storage (`/storage/emulated/0`, where **Internal storage** lives) until it is allowed to. In the terminal, run `termux-setup-storage` once and allow **Files and media** (or **All files**) when Android asks. Then tap **Run** again.
+- **Built-in (Alpine Linux):** Make sure WhatCode has **All files access** when running files from shared storage (`/storage/emulated/0`).
+- **Termux backend:** Termux cannot see `/storage/emulated/0` until it is allowed to. In the terminal, run `termux-setup-storage` once and allow **Files and media** (or **All files**) when Android asks. Then tap **Run** again.
 
 ## "command not found"
 
-The language or tool is not installed in Termux. Install it with `pkg install`; [Installing languages](./04-installing-languages.md) lists the commands. If it is installed but has another name, long-press **Run** and change the command.
+The language or tool is not installed yet. Install it with `apk add` (Built-in Alpine Linux) or `pkg install` (Termux); [Installing languages](./04-installing-languages.md) lists the commands. If it is installed but has another name, long-press **Run** and change the command.
 
 ## "Permission denied" for `./gradlew` or a script
 
-Android does not let files on the shared storage be run as programs, so `./gradlew` or `./build.sh` fails there even after `chmod +x`. Run them with their shell instead: long-press **Run** and change `./gradlew build` to `bash gradlew build`, or `./build.sh` to `bash build.sh`. A project that lives in Termux's home (`~`) does not have this problem.
+Android does not let files on the shared storage be run as programs, so `./gradlew` or `./build.sh` fails there even after `chmod +x`. Run them with their shell instead: long-press **Run** and change `./gradlew build` to `sh gradlew build`, or `./build.sh` to `sh build.sh` (Alpine Linux ships `sh` by default; `bash` requires `apk add bash` or Termux). A project that lives in the environment's home (`~`) does not have this problem.
 
 ## `npm install` fails with EPERM or "symlink"
 
 The shared storage has no symbolic links, which npm uses for the programs of the packages. Either:
 
 - add `--no-bin-links`: `npm install --no-bin-links`, then run scripts with `npx` or `node`, or
-- keep the project in Termux's home, such as `~/projects/app`, and open it from there.
+- keep the project in the terminal environment's home (`~`, such as `~/projects/app`), and open it from **Termux files** in the explorer.
 
-Projects that build a lot of small files (Node, Rust, Gradle) are also much faster in Termux's home than on the shared storage.
+Projects that build a lot of small files (Node, Rust, Gradle) are also much faster in `~` than on the shared storage.
+
+## Built-in Linux checks and updates
+
+If commands fail unexpectedly in the default **Built-in (Alpine Linux)** backend:
+
+- Open **Settings > Tools > Terminal > Environment check** and run **Run quick check** or **Run full check**. It tests `proot` (including seccomp fallback), `apk`, Node.js/`npm`, and Python/`pip`, and lets you copy the result.
+- If **Settings > Tools > Terminal** warns that your Alpine Linux installation is outdated, tap **Reinstall Alpine Linux (ends open sessions)** to update it.
 
 ## The run asks again every time
 
@@ -46,4 +54,4 @@ Long-press **Run** and type the right command; it is remembered for the project.
 
 ## The program keeps running after I leave
 
-That is on purpose: programs run in Termux and keep going while WhatCode is closed, as long as the terminal's sessions are kept (**Settings > Tools > Terminal > Sessions**). Tap **Run** again to stop it and start it fresh, press **Ctrl+C** in the Run tab, or close the tab with its **×**.
+That is on purpose: programs run in the terminal environment and keep going while WhatCode is closed, as long as sessions are kept (**Settings > Tools > Terminal > Sessions**). Tap **Run** again to stop it and start it fresh, press **Ctrl+C** in the Run tab, or close the tab with its **×**.

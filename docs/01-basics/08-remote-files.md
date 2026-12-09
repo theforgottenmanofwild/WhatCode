@@ -23,7 +23,7 @@ A save first checks that the file on the server is still the one you opened. If 
 
 ## Changing things
 
-Long press a row for **Open in editor** (on a file), **Open in code editor** (on a folder), **Rename**, **Download** (to a place you pick) and **Delete**. The buttons above the list make a **New file** or **New folder**, **Upload** a file from the phone, **Refresh**, **Open folder**, open an **SSH shell** and **Disconnect**. Delete removes the file or folder and everything in it from the server for good. Long jobs show the progress box with a **Cancel**, and a dropped connection is connected again by itself for listing and for downloads.
+Long press a row for **Open in editor** (on a file), **Open in code editor** (on a folder), **Rename**, **Download** (on a file, to a place you pick) and **Delete**. The buttons above the list make a **New file** or **New folder**, **Upload** a file from the phone, **Refresh**, **Open folder**, open an **SSH shell** and **Disconnect**. Delete removes the file or folder and everything in it from the server for good. Long jobs show the progress box with a **Cancel**, and a dropped connection is connected again by itself for listing and for downloads.
 
 ## SSH shell
 

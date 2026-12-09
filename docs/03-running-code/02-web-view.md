@@ -7,7 +7,7 @@ The web view is a small browser inside WhatCode for your own work. It shows the 
 Open an HTML or SVG file and tap **Run**. The page opens in the web view with its styles, scripts, images, fonts and other files, because WhatCode serves the folder for it on this phone while the screen is open.
 
 - The folder served is the one opened in the sidebar when the page is inside it, or else the page's [project folder](./01-run.md#how-the-project-is-found). Links between pages of that folder work, and so do paths that start with `/`.
-- A folder address with no `index.html` shows a list of its files.
+- A folder address with no `index.html` or `index.htm` shows a list of its files.
 - Changes you save show after **↻** (reload).
 - The page is served only to the web view, and only while it is open: other apps on the phone cannot read the folder through it, and **Open in browser** cannot open it.
 
@@ -36,7 +36,7 @@ If nothing answers at the address, for example because the dev server is still s
 
 ## The console
 
-The page's `console.log`, `console.warn` and `console.error` messages, and the errors the page runs into, are kept with the file and line they came from. When there are errors, a red **⚠** with their count appears in the top bar; tap it to open the console. **Clear** empties it, and **Back** or **×** hides it again. The text can be selected and copied.
+The page's `console.log`, `console.debug`, `console.warn` and `console.error` messages, and the errors the page runs into, are kept with the file and line they came from. When there are errors, a red **⚠** with their count appears in the top bar; tap it to open the console. **Clear** empties it, and **Back** or **×** hides it again. The text can be selected and copied.
 
 ### Running JavaScript
 
@@ -59,4 +59,4 @@ The lines are kept only while the web view is open, unless you turn on **Setting
 
 ## Compared with the preview
 
-The [preview](../01-basics/02-using-the-editor.md#running-and-previewing) shows the text in the editor, saved or not, and is made for reading: Markdown is drawn as a document, and JavaScript in HTML is off unless **Settings > Tools > Code editor > Tabs > JavaScript in HTML preview** is on. The web view shows saved files from their folder, with everything a page needs, as a browser would.
+The [preview](../01-basics/02-using-the-editor.md#running-and-previewing) shows the text in the editor, saved or not, and is made for reading: Markdown is drawn as a document, and JavaScript in HTML is off unless **Settings > Tools > Code editor > Tabs > Run JavaScript in HTML preview** is on. The web view shows saved files from their folder, with everything a page needs, as a browser would.

@@ -16,7 +16,7 @@ The terminal is a screen and a quick panel.
 - **The screen.** Open the menu, tap the **<** at the top of the strip on its left edge, then **Terminal**. Back returns to the screen you came from.
 - **The sidebar.** In the editor, the **Run and terminal** panel of the sidebar opens the panel, the screen or a new tab, and runs the project's tools. See [Project tools](../03-running-code/03-project-tools.md).
 - **The quick panel.** In the editor, the terminal button in the top bar (or **Ctrl+\`** on a hardware keyboard) shows a terminal under the text. Drag its top edge to change its height. The panel shows the same tab as the screen.
-- **Tabs.** The bar above the terminal has a **+** to open a tab and a **×** on each tab to close it. A tab is named by what the shell says its title is. A new tab opens in the explorer's current folder, or in the folder of the open file when you start it from the editor; **Settings > Tools > Terminal** can open it in the project root or Termux's home instead.
+- **Tabs.** The bar above the terminal has a **+** to open a tab and a **×** on each tab to close it. A tab is named by what the shell says its title is. A new tab opens in the explorer's current folder, or in the folder of the open file when you start it from the editor; **Settings > Tools > Terminal** can open it in the project root or the environment's home folder instead.
 - **Keys.** A row under the terminal holds **Esc**, **Tab**, **Ctrl**, **Alt**, the arrows and a few more keys, and scrolls sideways. **Ctrl** and **Alt** apply to the next key; tap twice to keep them on, a third time to release. Hardware keyboards work, with the usual Ctrl, Alt, function and arrow keys.
 - **Text.** Touch and hold to select, then copy. Paste from the key row or the selection menu. Pinch to change the font size. Programs that ask for the mouse get taps and scrolls.
 
@@ -38,9 +38,9 @@ Switching between the terminal screen, the quick panel and the editor never clos
 
 - **Terminal** turns the whole feature on or off. Off hides **Terminal** in the menu and the editor's button, and stops the server. **Ask me again** appears after **Never ask again** and brings the question back.
 - **Terminal backend** switches between **Built-in (Alpine Linux)** (default) and **Termux**.
-- **Built-in environment / Termux status** shows the status of Alpine Linux and the bundled server (or Termux checks when Termux is selected), with **Install / Reinstall**, **Start**, **Stop** and **Restart**. If the server would not start, the last error is written here in plain words.
+- **Built-in environment / Termux status** shows the status of Alpine Linux and the bundled server (with **Install Alpine Linux** / **Reinstall Alpine Linux (ends open sessions)**, **Start**, **Stop (ends open sessions)** and **Restart (ends open sessions)**), or Termux checks and **Server** controls (including **Update (ends open sessions)**) when **Termux** is selected. If the server would not start, the last error is written here in plain words.
 - **Sessions** sets how long shells are kept after the app is closed (5 minutes, 30 minutes, 2 hours, never, or a number of seconds you type) and has **Close all sessions**.
-- **Shell and folder** chooses Termux's own shell or the path of another, and where a new tab opens.
+- **Shell and folder** chooses the environment's default shell or the path of another, and where a new tab opens.
 - **Look** sets the font size, the lines of scrollback, the cursor (block, underline or bar, and whether it blinks) and the colors (like the editor, dark or light).
 - **Input** turns the extra-keys row on or off and chooses its keys, mouse reporting, bracketed paste, haptic feedback and what the terminal bell does (nothing, vibrate or flash).
 - **Quick panel** sets the height it opens with, and whether it opens again where you left it.
@@ -52,4 +52,4 @@ The terminal settings are part of **Import and export**.
 
 ## What it does not do
 
-There are no split panes and no SSH. Programs that open a desktop window of their own (Tkinter, Qt, GTK and the like) are not shown; programs that show a web page are, in the [web view](../03-running-code/02-web-view.md#programs-that-serve-a-page).
+There are no split panes. For remote shells, you can open an SSH session from [Remote files](./08-remote-files.md#ssh-shell). Programs that open a desktop window of their own (Tkinter, Qt, GTK and the like) are not shown; programs that show a web page are, in the [web view](../03-running-code/02-web-view.md#programs-that-serve-a-page).

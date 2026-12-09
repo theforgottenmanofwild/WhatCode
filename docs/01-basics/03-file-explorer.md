@@ -19,7 +19,7 @@ Pull the top of the list down and let go to read the folder again.
 - Folders come first, then files, each in alphabetical order unless you pick another order in [the menu](#the-menu). Capital letters do not count, and numbers are read as numbers, so `file2` comes before `file10`. All three can be changed in [the explorer's settings](../04-the-app/05-file-explorer-settings.md#sorting).
 - Under each file name are its size and the date and time it was last changed. What the rows show can be changed in [the explorer's settings](../04-the-app/05-file-explorer-settings.md#view).
 - Tap a folder to go into it, or **..** at the top of the list to go up one level.
-- Tap a file to open it in the editor, in a new tab. A file that is already open is shown instead of being opened twice. Tapping an `.apk` file offers **APK info**, **Install**, **Browse contents**, **Extract** and **Share** (see [APK files](./04-apk-files.md)), and tapping a `.zip`, `.jar` or `.aar` archive offers **Browse contents**, **Extract**, **Hex viewer**, **Open with** and **Share**. Any other file that is not text, such as an image, is not opened in the editor: a message says so, and the file is left as it is. Both can be changed in [the explorer's settings](../04-the-app/05-file-explorer-settings.md#taps): a text file can ask whether to open it in the editor or with another app, and a file that isn't text can open with another app.
+- Tap a file to open it in the editor, in a new tab. A file that is already open is shown instead of being opened twice. Tapping an `.apk` file offers **APK info**, **Install**, **Browse contents**, **Extract** and **Share** (see [APK files](./04-apk-files.md)), and tapping a supported archive (such as `.zip`, `.jar`, `.aar`, `.7z`, `.rar`, `.tar`, `.tar.gz`, `.gz`, `.bz2`, `.xz`, `.zst`, `.lz4`, `.cpio`, `.ar` or `.arj`) offers **Browse contents**, **Extract**, **Hex viewer**, **Open with** and **Share**. Any other file that is not text, such as an image, is not opened in the editor: a message says so, and the file is left as it is. Both can be changed in [the explorer's settings](../04-the-app/05-file-explorer-settings.md#taps): a text file can ask whether to open it in the editor or with another app, and a file that isn't text can open with another app.
 
 The names use the font from **Settings > Appearance**, and the colors are those of the theme.
 
@@ -32,7 +32,7 @@ Tap the three-bar button at the top left to open the menu. The strip of icons on
 - **Open** shows Android's file picker and opens the file you pick in the editor.
 - **Open folder** asks Android for a folder, as in the editor (see [Files and folders](../02-editing/03-files-and-folders.md#working-with-a-folder)). If the folder is on the phone's own storage, the explorer goes to it as well. A box then asks **Open the code editor?** Tap **Open code editor** to go to the editor now, or **Not now** to stay in the explorer; the folder stays open in the editor's sidebar either way.
 - **Find file** looks for files and folders by name, extension, minimum size or modified date; see [Finding a file](#finding-a-file).
-- **Bookmark this folder** and **Trash** let you jump to pinned folders, recent files, mounted SD cards or USB drives, and deleted items waiting to be restored.
+- **Bookmark this folder**, **Trash**, **Bookmarks** and **Recent files** let you jump to pinned folders, recent files, mounted SD cards or USB drives, and deleted items waiting to be restored.
 - **Settings** opens the settings. It reads **Settings ●** when an update is waiting for you.
 - **Storage** lists the phone's storage, such as **Phone storage** and any SD card or USB drive, and **Termux files**, which shows the [files inside Termux](./06-termux-files.md). **Remote files** opens the [files on your servers](./08-remote-files.md) over FTP, FTPS and SFTP. **Termux files** is there while the terminal is turned on in **Settings > Tools > Terminal**, and does not depend on **Show storage volumes**.
 
@@ -79,7 +79,7 @@ Open tabs keep working when you change their files here. Rename or move a file, 
 
 ## Going to the editor and back
 
-In the menu, **Code editor** shows the editor. The menu stays open and its strip now has the editor's own icons, **Files** and **Search in files**, where the options were. Tap outside it to close it.
+In the menu, **Code editor** shows the editor. The menu stays open and its strip now has the editor's own icons — **Files**, **Search in files**, **Run and terminal** and **Git** — where the options were. Tap outside it to close it.
 
 Tap the **<** at the top of that strip to bring the options back. **File explorer** then shows the explorer. In the explorer, **File explorer** does nothing, as you are already there; **Code editor** shows the editor again, and tapped in the editor it brings the editor's own icons back. **Terminal** shows the [terminal](./05-terminal.md), and Back from there returns to the screen you came from. **Terminal** is not in the strip while the terminal is turned off in **Settings > Tools > Terminal**.
 

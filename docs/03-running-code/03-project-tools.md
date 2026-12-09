@@ -27,10 +27,10 @@ The tools that the open file's project offers. Tapping one runs it once in the t
 
 | Project | Tools |
 | --- | --- |
-| Node | Install packages (`npm install`, or pnpm, yarn or bun), and the project's `build`, `test`, `lint` and `preview` scripts |
+| Node | Install packages (`npm install`, or pnpm, yarn or bun), and the project's `build`, `test`, `lint` and `preview` (**Preview the build**) scripts |
 | Go | Build (`go build ./...`), Test (`go test ./...`), Vet, Tidy modules |
 | Rust | Build, Test, Check, Format (`cargo build`, `cargo test`, `cargo check`, `cargo fmt`) |
-| Python | Install requirements (`pip install -r requirements.txt`) or Install the project (`pip install -e .`), and Test (`python3 -m pytest`) when there is a `tests` folder |
+| Python | Install requirements (`pip install -r requirements.txt`) or Install the project (`pip install -e .`), and Test (`python3 -m pytest`) when there is a `tests` or `test` folder or `pytest.ini` |
 | Django | Migrate, Test |
 | Gradle | Build, Test, Clean, and Build the debug app (`assembleDebug`) for Android apps |
 | Maven | Build (`mvn package`), Test, Clean |
@@ -41,17 +41,17 @@ The panel works these out each time it opens, so a script you just added to `pac
 
 ## Anything else
 
-Everything the panel does not offer is done in the terminal, where all of Termux's tools work. A few examples:
+Everything the panel does not offer is done in the terminal, using the tools of your active terminal backend (Built-in Alpine Linux by default, or Termux if selected). A few examples:
 
 | To do this | Type |
 | --- | --- |
-| Install a language or tool | `pkg install nodejs` (see [Installing languages](./04-installing-languages.md)) |
+| Install a language or tool | `apk add nodejs npm` (or `pkg install nodejs` on Termux; see [Installing languages](./04-installing-languages.md)) |
 | Add a package to a Node project | `npm install express` |
 | Start a new Vite app | `npm create vite@latest` |
 | Start a new Go module | `go mod init example.com/app` |
 | Make and use a Python virtual environment | `python3 -m venv .venv && . .venv/bin/activate` |
 | Work with git | `git status`, `git pull`, `git commit -am "Message"` |
 | Find a file or text | `find . -name "*.kt"`, `grep -rn "TODO" .` |
-| See what is running | `htop` (after `pkg install htop`) |
+| See what is running | `htop` (after `apk add htop` or `pkg install htop`) |
 
 The Run tab is the terminal like any other: when a run ends, type there to carry on.

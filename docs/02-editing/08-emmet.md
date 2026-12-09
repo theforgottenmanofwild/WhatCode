@@ -4,7 +4,7 @@ Type a short abbreviation, press **Tab**, and the editor writes the tags or the 
 
 ## Turning it on and off
 
-**Settings > Tools > Code editor > Snippets > Abbreviations** switches it on or off, and so does **Expand with Tab** for snippets. With it off, **Tab** only indents. The small hint described below follows the same switch.
+**Settings > Tools > Code editor > Snippets > Abbreviations** switches it on or off (independently of **Expand with Tab** for snippets). With **Abbreviations** off, **Tab** only indents and the small hint described below is not shown.
 
 ## The hint above the cursor
 
@@ -15,7 +15,7 @@ While the word before the cursor is an abbreviation, a small box above the curso
 By default the cursor is at the end of the new text, so you carry on typing from there and there are no places to tab through. You can change that for HTML, XML and JSX in **Settings > Tools > Code editor > Snippets**, under **Abbreviations**, where the cursor goes after **Tab** expands:
 
 - **At the end of what it writes** (the default).
-- **In the first empty place, Tab goes to the next.** Every empty attribute and empty element is a place to fill in, in the order they are written. `a` gives `<a href=""></a>` with the cursor in the `href`; **Tab** goes into the element, and one more **Tab** to the end. **Shift+Tab** goes back, and **ESC** stops, as with snippets.
+- **In the first empty place, Tab goes to the next** — Every empty attribute and empty element is a place to fill in, in the order they are written. `a` gives `<a href=""></a>` with the cursor in the `href`; **Tab** goes into the element, and one more **Tab** to the end. **Shift+Tab** goes back, and **ESC** stops, as with snippets.
 
 In CSS the choice makes no difference: a property written with no value, such as `bgc`, always leaves the cursor where the value goes, before the `;`.
 

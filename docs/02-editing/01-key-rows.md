@@ -26,7 +26,7 @@ These are the keys for all languages. The tools are the same in every file, but 
 | **ESC** | Stops filling in a snippet, closes the find bar, or else clears the selection, and turns off any modifiers. |
 | **Move line down** and **Move line up** (text lines with an arrow) | Move the current line (or every selected line) down or up. Nothing happens at the first or last line. |
 | **Copy line down** (a line, a dashed copy and an arrow) | Copy the current line (or every selected line) below itself. |
-| **`//`** | Comment or uncomment the current line or selected lines, using the comment style of the file's language: `//`, `#`, `--`, `;`, `/* */` or `<!-- -->` (see [Languages and highlighting](./04-languages.md)). If every line is already commented, they are all uncommented; otherwise they are all commented, at the shallowest indent, and blank lines are left alone. A file type with no comment style (plain text, JSON) shows a message instead. |
+| **`//`** | Comment or uncomment the current line or selected lines, using the comment style of the file's language: `//`, `#`, `--`, `;`, `%`, `::`, `!`, `/* */`, `(* *)` or `<!-- -->` (see [Languages and highlighting](./04-languages.md)). If every line is already commented, they are all uncommented; otherwise they are all commented, at the shallowest indent, and blank lines are left alone. A file type with no comment style (plain text, JSON) shows a message instead. |
 | **Go** | Go to a line number. A box asks for it and shows how many lines there are; a number outside that range goes to the nearest line. |
 | **Fn** | Go to symbol: lists the functions, classes and headings of the file, with a box to filter them, and goes to the one you tap. It also works as **Ctrl+O**. A plain text file shows a message instead. See [Using the editor](../01-basics/02-using-the-editor.md#navigation). |
 | **Delete line** (a bin) | Delete the current line (or every selected line). |
@@ -100,7 +100,7 @@ Open **⋮ > Settings** and tap **Code editor** under **Tools**, then **Key Edit
 
 - **↑** and **↓** move a key one place. Long-press either to send the key to the start or the end of the row.
 - **×** removes a key.
-- **Add key** opens a panel under the row. Type any text or symbol, such as `=>` or `->`, and tap **Add** to get a key that types it. Or pick a built-in key from the list, including the modifiers and the tools above. New keys go at the end of the row, and the panel stays open until you tap **Close add panel**.
+- **Add key** opens a panel under the row. Type any text or symbol, such as `=>` or `->`, and tap **Add** to get a key that types it. Or pick a built-in key from the list, including the modifiers and the tools above. New keys go at the end of the row, and the panel stays open until you tap **Done** or **Close add panel**.
 - **Return to default** next to **Add key** puts that one row back to its default keys. Tap it twice to confirm.
 - **Return both rows to default** at the bottom of the page does the same for both rows. It asks you to confirm first.
 - A row can hold up to 60 keys.
@@ -113,6 +113,6 @@ Your layout is remembered, and it is part of what **Settings > Import and export
 
 At the top of the Key Editor, **Change keys by language** is on by default. While it is on, the rows switch to symbols that suit the open file, such as `:=` and `<-` for Go, `=>` and `===` for JavaScript and TypeScript, `->` for Python, `</>` for HTML, or `true` and `false` for JSON. The tool keys (SHFT, TAB, Find, arrows and so on) stay where they are; only the symbol keys change.
 
-These languages have symbols of their own: Go, Python, JavaScript, TypeScript, Kotlin, Rust, Shell, SQL, JSON, JSON with comments and Makefile, plus the kinds HTML, XML and SVG, CSS, SCSS and Less, YAML, TOML, INI and Properties, and Markdown. Every other language, such as Java or C, uses the same keys as all languages.
+These languages have symbols of their own: Go, Python, JavaScript, TypeScript, Kotlin, Rust, Shell, SQL, JSON, JSON with comments and Makefile, plus the kinds HTML, XML, SVG, Vue, Svelte and Astro, CSS, SCSS and Less, YAML, TOML, INI and Properties, and Markdown. Every other language, such as Java or C, uses the same keys as all languages.
 
 To change the keys of one language, pick it under **Editing keys for** (the list marks languages with built-in keys and the ones you changed), then edit the rows as above. The other languages keep their keys. **Return to default** on a language gives back its built-in keys, and **All languages** edits the layout that languages without keys of their own use. Turn the switch off and every file shows the all-languages layout.

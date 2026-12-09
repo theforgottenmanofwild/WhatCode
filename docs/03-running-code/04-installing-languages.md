@@ -1,8 +1,32 @@
 # Installing languages
 
-Run starts programs with the languages and tools installed in Termux, so install the ones your projects use once, in the [terminal](../01-basics/05-terminal.md). Each takes one command.
+Run starts programs with the languages and tools installed in your terminal environment, so install the ones your projects use once in the [terminal](../01-basics/05-terminal.md).
 
-## The commands
+By default, WhatCode uses the **Built-in (Alpine Linux)** backend (`apk add`). If you switched **Settings > Tools > Terminal > Terminal backend** to **Termux**, use `pkg install` instead.
+
+## Built-in (Alpine Linux) — default
+
+| Language or tool | Install with | Gives you |
+| --- | --- | --- |
+| JavaScript and TypeScript | `apk add nodejs npm` | `node`, `npm`, `npx` |
+| pnpm or yarn | `npm install -g pnpm` or `npm install -g yarn` | `pnpm`, `yarn` |
+| Python | `apk add python3 py3-pip` | `python3`, `pip` |
+| Go | `apk add go` | `go` |
+| Rust | `apk add rust cargo` | `cargo`, `rustc` |
+| C and C++ | `apk add clang` | `clang`, `clang++` |
+| Make and CMake | `apk add make cmake` | `make`, `cmake` |
+| Java | `apk add openjdk21` (or `openjdk17`) | `java`, `javac` |
+| PHP | `apk add php` | `php` |
+| Ruby | `apk add ruby` | `ruby`, `gem` |
+| Perl | `apk add perl` | `perl` |
+| Lua | `apk add lua5.4` | Lua 5.4 |
+| git | `apk add git` | `git` |
+
+Several packages at once work too: `apk add nodejs npm python3 go git`. Use `apk update` to refresh package lists, `apk search <name>` to find a package name, and `apk del <name>` to remove one.
+
+## Termux (optional backend)
+
+If **Terminal backend** is set to **Termux**:
 
 | Language or tool | Install with | Gives you |
 | --- | --- | --- |
@@ -27,12 +51,9 @@ Run starts programs with the languages and tools installed in Termux, so install
 | Julia | `pkg install julia` | `julia` |
 | git | `pkg install git` | `git` |
 
-Several at once work too: `pkg install nodejs python golang git`.
+Several at once work too: `pkg install nodejs python golang git`. On a fresh Termux, run `pkg upgrade` once first; `pkg search <name>` finds packages, and `pkg uninstall <name>` removes them.
 
 ## Good to know
 
-- **Update first.** On a fresh Termux, run `pkg upgrade` once before installing, so the package lists are current.
-- **Package names change** now and then. `pkg search <name>` finds the current one, for example `pkg search java`.
-- **A command with another name.** If a run says a command is not found right after installing, the program may have a slightly different name (Lua 5.4 can be `lua5.4`). `ls $PREFIX/bin | grep lua` shows the names; then long-press **Run** and change the command.
-- **Space.** Languages are large: Rust, Java and Julia each take hundreds of megabytes. **Settings > Apps > Termux > Storage** on the phone shows what Termux uses.
-- **Removing one.** `pkg uninstall <name>`.
+- **A command with another name.** If a run says a command is not found right after installing, the program may have a slightly different name (Lua 5.4 can be `lua5.4`). Long-press **Run** and change the command.
+- **Space.** Languages are large: Rust, Java and Julia each take hundreds of megabytes. For Termux, **Settings > Apps > Termux > Storage** on the phone shows what Termux uses; for the built-in environment, packages are stored inside WhatCode's app data.

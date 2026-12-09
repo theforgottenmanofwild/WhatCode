@@ -56,4 +56,4 @@ The choices that belong to WhatCode, which are how pull works, the lines of cont
 
 ## What it does not do
 
-Git needs Termux, so there is nothing to see without it. There is no SSH key setup, no pull requests and no submodule screen; the terminal is the way for anything these screens do not cover.
+There is no SSH key setup in the Git screen (SSH keys are managed in **Remote connections** for SFTP/SSH), no pull requests and no submodule screen; the terminal is the way for anything these screens do not cover.
