@@ -61,6 +61,9 @@ class SettingsActivity : SettingsHubPage("Settings") {
             settingRow(SettingsGlyph.REMOTE, "GitHub and GitLab", "Pull requests, merge requests and CI, with your token") {
                 startActivity(Intent(this, GitHostingActivity::class.java))
             },
+            settingRow(SettingsGlyph.CODE_EDITOR, "Assistant", "Explain code, help with problems and write commit messages, with your own key") {
+                startActivity(Intent(this, AssistantActivity::class.java))
+            },
             settingRow(SettingsGlyph.REMOTE, "Remote connections", "FTP, FTPS, SFTP and SSH servers, and your SSH keys") {
                 startActivity(Intent(this, RemoteActivity::class.java))
             },

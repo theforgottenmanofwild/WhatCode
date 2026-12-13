@@ -105,6 +105,8 @@ import com.whatcode.editor.snippets.Abbreviations
 import com.whatcode.editor.snippets.SnippetSource
 import com.whatcode.editor.snippets.UserSnippets
 import com.whatcode.editor.TextToolRunner
+import com.whatcode.assistant.AssistantRunner
+import com.whatcode.assistant.EditorAssistant
 import com.whatcode.bigfile.LargeFileConfig
 import com.whatcode.bigfile.LargeFileText
 import com.whatcode.bigfile.LargeFileViewerActivity
@@ -230,6 +232,17 @@ class MainActivity : Activity() {
             override fun folder(): String? = workspace.localPath
             override fun whenReady(then: () -> Unit) = runner.whenReady(then)
             override fun show(path: String, line: Int) = showLine(path, line)
+        })
+    }
+
+    /** The assistant's actions in the editor; off until the person turns it on in Settings. */
+    private val assistant by lazy {
+        EditorAssistant(this, AssistantRunner(this), object : EditorAssistant.Host {
+            override fun editor() = this@MainActivity.editor
+            override fun fileName(): String = this@MainActivity.fileName
+            override fun pickProblem() {
+                lsp?.showProblemsForAssistant()
+            }
         })
     }
 
@@ -990,7 +1003,10 @@ class MainActivity : Activity() {
             })
         }
         colouring = EditorColouring(editor)
-        lsp = LspEditor(this, editor, handler, lspHost).also { editor.completion.remote = it }
+        lsp = LspEditor(this, editor, handler, lspHost).also {
+            editor.completion.remote = it
+            it.assist = assistant.problems
+        }
         colouring.onLongLines = { long ->
             editor.longLines = long
             status.longLines = long
@@ -1857,6 +1873,7 @@ class MainActivity : Activity() {
         commands.register("editor") { keyBar.commands() }
         commands.register("search") { sidebar.searchCommands() }
         commands.register("tasks") { tasks.commands() }
+        commands.register("assistant") { assistant.commands() }
         commands.register("tabs") {
             buildList {
                 if (tabs.size > 1) {

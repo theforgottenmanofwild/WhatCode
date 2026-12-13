@@ -89,6 +89,9 @@ internal class LspEditor(
     /** One line of the ⋮ menu. */
     class Entry(val title: String, val run: () -> Unit)
 
+    /** What answers a question about a problem, when the person turned that on; set by the screen. */
+    var assist: ProblemAssist? = null
+
     private val ui = LspUiSettings(lspStore(context))
     private val manager = LspManager({ lspSettings(context) }, { r -> handler.post(r) })
     private val managed = RoutedServers(
@@ -913,6 +916,17 @@ internal class LspEditor(
             out.add(LspPopup.Action("Docs") { browse(url) })
         }
         if (editor.problemMarks.size > found.size) out.add(LspPopup.Action("All problems") { showProblemList() })
+        val helper = assist?.takeIf { it.ready }
+        val uri = current?.uri
+        if (helper != null && uri != null) {
+            val m = found[0]
+            val (line, character) = Lsp.position(editor.text, m.start)
+            val asked = Problems.Listed(uri, line, character, m.severity, m.message, m.origin)
+            out.add(LspPopup.Action("Ask the assistant") {
+                popup.dismiss()
+                helper.fix(asked, true)
+            })
+        }
         return out
     }
 
@@ -1049,6 +1063,9 @@ internal class LspEditor(
 
     /** Opens the list of problems, for the screens that offer it outside the menu. */
     fun showAllProblems() = showProblemList()
+
+    /** The same list, where a tap asks the assistant about the problem. */
+    fun showProblemsForAssistant() = showProblemList(asking = true)
 
     /**
      * What holds [offset] according to the file's language server, the outermost first (a class, then its function), for
@@ -1360,8 +1377,11 @@ internal class LspEditor(
     /** One line of the list of problems: where it is and who says it, then the words. */
     private class Row(val uri: String, val line: Int, val character: Int, val severity: Int, val message: String, val origin: String)
 
-    /** Every problem of the open files in a list with a filter box; a tap goes to it, in another file too. */
-    private fun showProblemList() {
+    /**
+     * Every problem of the open files in a list with a filter box; a tap goes to it, in another file too. With [asking]
+     * a tap asks the assistant about the problem instead.
+     */
+    private fun showProblemList(asking: Boolean = false) {
         val marks = editor.problemMarks
         val rows = ArrayList<Row>()
         val here = current?.uri
@@ -1382,12 +1402,17 @@ internal class LspEditor(
             "${Problems.glyph(r.severity)}  $file${r.line + 1}:${r.character + 1}$from\n${r.message.trim()}"
         }
         val title = when {
+            asking -> "Ask the assistant about"
             rows.size > shown.size -> "Problems (first ${shown.size} of ${rows.size})"
             files > 1 -> "Problems in $files files"
             else -> "Problems"
         }
         choose(title, labels) { i ->
             val r = shown[i]
+            if (asking) {
+                assist?.fix(Problems.Listed(r.uri, r.line, r.character, r.severity, r.message, r.origin), r.uri == current?.uri)
+                return@choose
+            }
             if (r.uri == current?.uri) {
                 // The marks moved with the typing, so the place is read from them while the text is the same.
                 val m = editor.problemMarks.getOrNull(i)?.takeIf { rows.size == shown.size && it.message == r.message }

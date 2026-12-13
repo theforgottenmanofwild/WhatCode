@@ -12,6 +12,9 @@ import android.widget.EditText
 import android.widget.LinearLayout
 import android.widget.ScrollView
 import android.widget.TextView
+import com.whatcode.assistant.AssistantRunner
+import com.whatcode.assistant.CommitText
+import com.whatcode.assistant.Prompts
 import com.whatcode.git.GitAccess
 import com.whatcode.git.GitActions
 import com.whatcode.git.GitChange
@@ -25,6 +28,7 @@ import com.whatcode.git.GitPlace
 import com.whatcode.git.GitPrefs
 import com.whatcode.git.GitRepo
 import com.whatcode.git.GitResult
+import com.whatcode.git.GitRunOptions
 import com.whatcode.git.GitScreenActivity
 import com.whatcode.git.GitStatus
 import com.whatcode.git.GitUi
@@ -62,6 +66,7 @@ internal class GitPanel(
 
     // What the person typed or chose in the commit box survives a redraw.
     private var message = ""
+    private val assistant by lazy { AssistantRunner(activity) }
     private var amend = false
     private var signoff = false
 
@@ -657,9 +662,33 @@ internal class GitPanel(
             signoff = !signoff
             render()
         }
+        if (assistant.enabled()) chip("Write message", false) { writeMessage(r) }
         bar.addView(View(activity), LinearLayout.LayoutParams(0, 1, 1f))
         bar.addView(GitUi.smallButton(activity, palette, if (amend) "Amend" else "Commit", true) { doCommit(s, actions) })
         content.addView(bar)
+    }
+
+    /** Asks the assistant for a message for the staged changes, after showing what would be sent. */
+    private fun writeMessage(r: GitRepo) {
+        r.query(
+            GitCommands.diff(null, true), options = GitRunOptions(maxBytes = GitRepo.DIFF_BYTES), okExits = setOf(0, 1), parse = { it },
+        ) { res ->
+            if (!alive()) return@query
+            when (res) {
+                is GitResult.Failed -> GitUi.toast(activity, res.failure.words())
+                is GitResult.Ok -> {
+                    val prepared = Prompts.commit(res.value, assistant.maxChars())
+                    if (prepared == null) {
+                        GitUi.toast(activity, "Nothing is staged")
+                    } else {
+                        assistant.run(prepared, "Use as message") { text ->
+                            message = CommitText.clean(text)
+                            if (alive()) render()
+                        }
+                    }
+                }
+            }
+        }
     }
 
     private fun doCommit(s: GitStatus, actions: GitActions) {

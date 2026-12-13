@@ -1,6 +1,8 @@
 package com.whatcode.settings
 
 import com.whatcode.git.GitPrefs
+import com.whatcode.assistant.AssistantSettings
+import com.whatcode.assistant.Endpoint
 import com.whatcode.hosting.HostProject
 import com.whatcode.hosting.HostSettings
 import com.whatcode.bigfile.LargeFileConfig
@@ -349,6 +351,16 @@ object SettingsBackup {
             when (key) {
                 HostSettings.ENABLED -> Kind.Flag
                 HostSettings.GITLAB_HOST -> Kind.Checked { HostProject.isHost(it) }
+                else -> null
+            }
+        },
+        // The key is kept with the other secrets (remote_private), which is never part of a backup.
+        Section(AssistantSettings.FILE, "Assistant") { key ->
+            when (key) {
+                AssistantSettings.ENABLED -> Kind.Flag
+                AssistantSettings.ENDPOINT -> Kind.Checked { Endpoint.parse(it) != null }
+                AssistantSettings.MODEL -> Kind.Text(AssistantSettings.MAX_MODEL)
+                AssistantSettings.MAX_CHARS -> Kind.Whole(AssistantSettings.CHARS_RANGE.first, AssistantSettings.CHARS_RANGE.last)
                 else -> null
             }
         },
