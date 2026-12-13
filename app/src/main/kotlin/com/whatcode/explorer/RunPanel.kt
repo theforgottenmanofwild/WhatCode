@@ -9,6 +9,8 @@ import android.view.ViewGroup
 import android.widget.LinearLayout
 import android.widget.ScrollView
 import android.widget.TextView
+import com.whatcode.tasks.TaskController
+import com.whatcode.tasks.TasksFile
 import com.whatcode.ui.AppTheme
 
 /**
@@ -66,6 +68,8 @@ internal class RunPanel(
             row("Settings", null) { host.explorerAction(ExplorerAction.SETTINGS) }
         }
 
+        renderTasks(host.tasks())
+
         section("PROJECT TOOLS")
         val tools = LinearLayout(activity).apply { orientation = LinearLayout.VERTICAL }
         content.addView(tools)
@@ -85,6 +89,28 @@ internal class RunPanel(
                 tools.addView(rowView(task.label, task.command, mono = true) { host.runTask(dir, task) })
             }
         }
+    }
+
+    /** The commands saved with the project, and what the last runs left. */
+    private fun renderTasks(tasks: TaskController) {
+        if (tasks.root() == null) return
+        section("TASKS")
+        val parsed = tasks.load()
+        parsed?.error?.let { note("${TasksFile.NAME}: $it") }
+        for (task in parsed?.tasks.orEmpty()) {
+            val state = when {
+                tasks.isRunning(task) -> "  ·  running, tap to see"
+                task.background -> "  ·  background"
+                else -> ""
+            }
+            row(task.name + state, task.command, mono = true) { tasks.run(task) }
+            if (task.background && !tasks.isRunning(task) && tasks.hasOutput(task)) {
+                row("Output of ${task.name}", null) { tasks.showOutput(task) }
+            }
+        }
+        val problems = tasks.problemCount()
+        if (problems > 0) row("Problems from tasks ($problems)", null) { tasks.showProblems() }
+        row(if (parsed == null) "Create a tasks file" else "Edit tasks", TasksFile.NAME) { tasks.edit() }
     }
 
     private fun section(title: String) {

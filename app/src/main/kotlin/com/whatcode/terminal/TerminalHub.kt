@@ -147,12 +147,14 @@ object TerminalHub {
      * Runs [command] in [dir] in the Run tab: the one Run used last while it is still open (a program running in it is
      * stopped first), else a new tab. The tab is shown by the screen that calls this.
      */
-    fun runIn(dir: String, command: String): TerminalSession {
-        val typed = "clear; cd ${ShellQuote.word(dir)} && ${ShellQuote.oneLine(command)}\r".toByteArray()
+    fun runIn(dir: String, command: String, after: String = ""): TerminalSession {
+        val then = if (after.isEmpty()) "" else "; $after"
+        val typed = "clear; cd ${ShellQuote.word(dir)} && ${ShellQuote.oneLine(command)}$then\r".toByteArray()
         com.whatcode.background.BackgroundKeeper.noteRun(app, dir, command)
         val old = runSession?.takeIf { it in sessions && it.state != SessionState.EXITED && it.state != SessionState.CLOSED }
         if (old != null) {
             select(sessions.indexOf(old))
+            old.outputTap = null // whoever read the last command's output is done with it
             old.send(byteArrayOf(3)) // Ctrl+C for what is running
             main.postDelayed({ old.sendWhenConnected(typed) }, 400)
             return old

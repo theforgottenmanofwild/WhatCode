@@ -27,6 +27,7 @@ import com.whatcode.settings.LspServerActivity
 import com.whatcode.settings.ProcessesActivity
 import com.whatcode.settings.TerminalActivity
 import com.whatcode.terminal.TerminalHub
+import com.whatcode.tasks.TaskProblemList
 import com.whatcode.ui.AppTheme
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
@@ -991,10 +992,10 @@ internal class LspEditor(
 
     /** What the ⋮ menu offers for the file on screen: nothing when its language has no server switched on. */
     fun menuEntries(): List<Entry> {
-        val cur = current ?: return emptyList()
-        if (!watching) return emptyList()
-        val state = stateOf(cur)
+        val cur = current
         val out = ArrayList<Entry>()
+        if (cur == null || !watching) return out.also { problemsEntry(it) }
+        val state = stateOf(cur)
         when (state.phase) {
             LspManager.Phase.FAILED -> out.add(Entry("Reconnect language server") {
                 lastFailure = null
@@ -1019,18 +1020,25 @@ internal class LspEditor(
             }
             else -> {}
         }
-        val marks = editor.problemMarks
-        val others = otherProblems()
-        if (marks.isNotEmpty()) out.add(Entry("Next problem") { gotoProblem(backwards = false) })
-        if (marks.isNotEmpty() || others.isNotEmpty()) {
-            val (here, there) = Problems.counts(marks)
-            val errors = here + others.count { it.severity == Diagnostic.ERROR }
-            val warnings = there + others.count { it.severity == Diagnostic.WARNING }
-            val files = others.map { it.uri }.distinct().size + if (marks.isNotEmpty()) 1 else 0
-            out.add(Entry(Problems.summary(errors, warnings, files)) { showProblemList() })
-        }
+        if (editor.problemMarks.isNotEmpty()) out.add(Entry("Next problem") { gotoProblem(backwards = false) })
+        problemsEntry(out)
         return out
     }
+
+    /** The entry that opens the list of problems, when a server or a task reported any. */
+    private fun problemsEntry(out: MutableList<Entry>) {
+        val marks = editor.problemMarks
+        val others = otherProblems() + TaskProblemList.shared.listed()
+        if (marks.isEmpty() && others.isEmpty()) return
+        val (here, there) = Problems.counts(marks)
+        val errors = here + others.count { it.severity == Diagnostic.ERROR }
+        val warnings = there + others.count { it.severity == Diagnostic.WARNING }
+        val files = others.map { it.uri }.distinct().size + if (marks.isNotEmpty()) 1 else 0
+        out.add(Entry(Problems.summary(errors, warnings, files)) { showProblemList() })
+    }
+
+    /** Opens the list of problems, for the screens that offer it outside the menu. */
+    fun showAllProblems() = showProblemList()
 
     /**
      * What holds [offset] according to the file's language server, the outermost first (a class, then its function), for
@@ -1351,7 +1359,7 @@ internal class LspEditor(
             val places = Problems.positions(editor.text, marks)
             for ((i, m) in marks.withIndex()) rows.add(Row(here, places[i].first, places[i].second, m.severity, m.message, m.origin))
         }
-        for (o in otherProblems()) rows.add(Row(o.uri, o.line, o.character, o.severity, o.message, o.origin))
+        for (o in otherProblems() + TaskProblemList.shared.listed()) rows.add(Row(o.uri, o.line, o.character, o.severity, o.message, o.origin))
         if (rows.isEmpty()) {
             toast("No problems")
             return
@@ -1359,7 +1367,7 @@ internal class LspEditor(
         val shown = rows.take(MAX_LISTED)
         val files = shown.map { it.uri }.distinct().size
         val labels = shown.map { r ->
-            val file = if (files > 1) "${label(r.uri)}  " else ""
+            val file = if (files > 1 || r.uri != current?.uri) "${label(r.uri)}  " else ""
             val from = r.origin.takeIf { it.isNotEmpty() }?.let { "  \u00B7  $it" } ?: ""
             "${Problems.glyph(r.severity)}  $file${r.line + 1}:${r.character + 1}$from\n${r.message.trim()}"
         }

@@ -18,8 +18,10 @@ import com.whatcode.terminal.FsResult
 import com.whatcode.terminal.QuickPanel
 import com.whatcode.terminal.TerminalFolders
 import com.whatcode.terminal.TerminalHub
+import com.whatcode.terminal.TerminalSession
 import com.whatcode.terminal.TerminalPane
 import com.whatcode.terminal.TerminalSetup
+import com.whatcode.tasks.TaskController
 import com.whatcode.termuxfiles.TermuxDocument
 import com.whatcode.termuxfiles.TermuxFilesScreen
 import android.app.Activity
@@ -213,6 +215,9 @@ class MainActivity : Activity() {
 
     /** The Run button: preview, web view or a command in the terminal. */
     private val runner by lazy { RunController(this, runHost) }
+    private val tasks by lazy {
+        TaskController(this, workspace, runner, open = { openUri(it) { showEditorScreen() } }, showProblemList = { lsp?.showAllProblems() })
+    }
 
     private var fileUri: Uri? = null
     private var fileName = "untitled.txt"
@@ -1116,6 +1121,8 @@ class MainActivity : Activity() {
 
         override fun runTask(dir: String, task: Task) = runner.runTask(dir, task)
 
+        override fun tasks(): TaskController = this@MainActivity.tasks
+
         override fun openTerminalPanel() {
             if (quickPanel.view.visibility != View.VISIBLE) toggleQuickPanel()
         }
@@ -1379,10 +1386,10 @@ class MainActivity : Activity() {
             })
         }
 
-        override fun runInTerminal(dir: String, command: String) {
+        override fun runInTerminal(dir: String, command: String, after: String, started: (TerminalSession) -> Unit) {
             openTerminal {
                 if (!terminalShowing && !explorerShowing && !termuxShowing && quickPanel.view.visibility != View.VISIBLE) showQuickPanel()
-                TerminalHub.runIn(dir, command)
+                started(TerminalHub.runIn(dir, command, after))
                 terminalPane.tabsChanged()
             }
         }
@@ -1812,6 +1819,7 @@ class MainActivity : Activity() {
         commands.register("menu") { menuCommands() }
         commands.register("editor") { keyBar.commands() }
         commands.register("search") { sidebar.searchCommands() }
+        commands.register("tasks") { tasks.commands() }
         commands.register("tabs") {
             buildList {
                 if (tabs.size > 1) {

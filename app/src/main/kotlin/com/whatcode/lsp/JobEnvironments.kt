@@ -117,37 +117,13 @@ class JobInstallRunner(
     }
 
     private fun follow(client: JobApi, id: String, sink: LspInstaller.Sink, stop: Stopper) {
-        var offset = 0L
-        var failures = 0
-        while (true) {
-            val chunk = runCatching { client.log(id, offset, CHUNK) }.getOrNull()
-            if (!chunk.isNullOrEmpty()) {
-                offset += chunk.toByteArray(Charsets.UTF_8).size
-                sink.output(chunk)
-            }
-            val rows = runCatching { client.list() }
-            if (rows.isFailure) {
-                if (++failures >= MAX_FAILURES) { stop.ended = true; sink.failed("Lost contact with the terminal server: " + (rows.exceptionOrNull()?.message ?: "no answer") + "."); return }
-            } else {
-                failures = 0
-                val row = rows.getOrThrow().firstOrNull { it.id == id }
-                if (row == null) { stop.ended = true; sink.failed("The terminal server no longer lists this install, so it ended before it could finish."); return }
-                if (row.status != "running") {
-                    // What was printed last is read before the end is told.
-                    val rest = runCatching { client.log(id, offset, CHUNK) }.getOrNull()
-                    if (!rest.isNullOrEmpty()) sink.output(rest)
-                    stop.ended = true
-                    sink.exited(if (stop.asked) null else row.exitCode)
-                    return
-                }
-            }
-            if (chunk.isNullOrEmpty()) sleep(pollMs)
+        followJob(client, id, "install", sleep, pollMs, sink::output) { code, failure ->
+            stop.ended = true
+            if (failure != null) sink.failed(failure) else sink.exited(if (stop.asked) null else code)
         }
     }
 
     private companion object {
-        const val CHUNK = 64 * 1024
-        const val MAX_FAILURES = 5
         const val LEASE_SECONDS = 120
     }
 }

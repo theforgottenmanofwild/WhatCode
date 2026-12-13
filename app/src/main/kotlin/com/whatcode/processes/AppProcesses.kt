@@ -5,6 +5,7 @@ import android.os.Handler
 import android.os.Looper
 import com.whatcode.lsp.LspInstalls
 import com.whatcode.lsp.ServerJobs
+import com.whatcode.tasks.TaskRunner
 import com.whatcode.terminal.JobClient
 import com.whatcode.terminal.SessionState
 import com.whatcode.terminal.TerminalHub
@@ -128,7 +129,8 @@ private class ServerProcesses(private val context: Context, private val client: 
                 "terminal" -> Kind.TERMINAL
                 "terminal-server" -> Kind.TERMINAL_SERVER
                 "job" -> Kind.JOB
-                else -> Kind.OTHER
+                // A project's background task is work to keep alive, like a build.
+                else -> if (r.id.startsWith("job:" + TaskRunner.JOB_PREFIX)) Kind.JOB else Kind.OTHER
             }
             val tab = if (kind == Kind.TERMINAL) tabs.firstOrNull { "session:" + it.id == r.id } else null
             ProcessInfo(

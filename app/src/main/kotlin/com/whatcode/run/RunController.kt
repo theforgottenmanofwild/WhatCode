@@ -19,6 +19,7 @@ import android.widget.TextView
 import android.widget.Toast
 import com.whatcode.editor.PreviewActivity
 import com.whatcode.settings.ValueStore
+import com.whatcode.terminal.TerminalSession
 import com.whatcode.ui.AppTheme
 import java.io.File
 
@@ -80,8 +81,8 @@ class RunController(private val activity: Activity, private val host: Host) {
         /** Whether the terminal is on in Settings. */
         fun terminalOn(): Boolean
 
-        /** Runs [command] in [dir] in the terminal, opening it under the editor. */
-        fun runInTerminal(dir: String, command: String)
+        /** Runs [command] in [dir] in the terminal, opening it under the editor, then [after], and hands its tab to [started]. */
+        fun runInTerminal(dir: String, command: String, after: String, started: (TerminalSession) -> Unit)
 
         /** Opens Settings > Tools > Terminal. */
         fun openTerminalSettings()
@@ -155,7 +156,14 @@ class RunController(private val activity: Activity, private val host: Host) {
     /** Runs one of the project's tools once; it is not remembered. */
     fun runTask(dir: String, task: Task) = start(dir, task.command)
 
-    private fun start(dir: String, command: String) {
+    /** Like [runTask], for a saved task of the project: [after] is typed behind the command. */
+    fun runTerminal(dir: String, command: String, after: String, started: (TerminalSession) -> Unit) =
+        whenReady { host.runInTerminal(dir, command, after, started) }
+
+    private fun start(dir: String, command: String) = whenReady { host.runInTerminal(dir, command, "") {} }
+
+    /** Does [then] once the terminal is known to be on and the open file is saved. */
+    fun whenReady(then: () -> Unit) {
         if (!host.terminalOn()) {
             AppTheme.dialogBuilder(activity)
                 .setTitle("The terminal is off")
@@ -165,7 +173,7 @@ class RunController(private val activity: Activity, private val host: Host) {
                 .show().also { AppTheme.styleDialog(it, activity) }
             return
         }
-        host.saveThen { host.runInTerminal(dir, command) }
+        host.saveThen(then)
     }
 
     // ------------------------------------------------------------------ the question

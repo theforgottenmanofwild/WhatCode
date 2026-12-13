@@ -19,6 +19,7 @@ import com.whatcode.files.Workspace
 import com.whatcode.palette.Command
 import com.whatcode.run.RunController
 import com.whatcode.run.Task
+import com.whatcode.tasks.TaskController
 import com.whatcode.ui.AppTheme
 import com.whatcode.ui.Icon
 import com.whatcode.ui.Icons
@@ -91,6 +92,9 @@ interface SidebarHost {
 
     /** Runs one of the project's tools once in the terminal. */
     fun runTask(dir: String, task: Task)
+
+    /** The open project's saved tasks. */
+    fun tasks(): TaskController
 
     /** Opens the terminal panel under the editor. */
     fun openTerminalPanel()

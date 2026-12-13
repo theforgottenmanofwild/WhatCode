@@ -63,6 +63,9 @@ class TerminalSession(
 
     val title: String get() = emulator.title.ifBlank { label ?: "Terminal" }
 
+    /** Also given everything the shell prints, on the reading thread; a task reads it for problems. */
+    @Volatile var outputTap: ((ByteArray) -> Unit)? = null
+
     private fun newEmulator(): TerminalEmulator {
         // Answers to questions found in replayed output were given when it was new; giving them again would type them.
         val e = TerminalEmulator(cols, rows, scrollbackLines) { if (received >= replayUntil) send(it) }
@@ -96,7 +99,9 @@ class TerminalSession(
                 while (running) {
                     val n = l.read(buffer)
                     if (n < 0) break
-                    emulator.feed(buffer.copyOf(n))
+                    val chunk = buffer.copyOf(n)
+                    emulator.feed(chunk)
+                    outputTap?.invoke(chunk)
                     listener.screenChanged(this)
                 }
                 if (running) emulator.feed("\r\n[The shell ended. Tap Reconnect for a new one.]\r\n")
@@ -150,6 +155,7 @@ class TerminalSession(
             if (message.binary) {
                 emulator.feed(message.data)
                 received += message.data.size
+                outputTap?.invoke(message.data)
                 listener.screenChanged(this)
                 continue
             }
