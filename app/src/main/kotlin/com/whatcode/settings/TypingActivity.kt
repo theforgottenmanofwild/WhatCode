@@ -183,7 +183,7 @@ class TypingActivity : SettingsPage("Typing") {
                     "Ctrl+E  expand the selection (add Shift to shrink it)\n" +
                     "Ctrl+T  wrap in a tag (add Shift to remove the tag around the cursor)\n" +
                     "Ctrl+P  text tools   Ctrl+I  swap characters   Ctrl+.  snippets\n" +
-                    "Ctrl+Shift+P  preview Markdown or HTML\n" +
+                    "Ctrl+Shift+P  command palette   Ctrl+Shift+Y  preview Markdown or HTML\n" +
                     "Ctrl+Space  suggest words\n" +
                     "Ctrl+Shift+D  add a cursor at the next place with the same text (Ctrl+Shift+L  at every place)\n" +
                     "Ctrl+U  upper case (add Shift for lower case)\n" +

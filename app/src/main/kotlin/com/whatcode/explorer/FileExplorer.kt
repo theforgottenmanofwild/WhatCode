@@ -93,6 +93,9 @@ class FileExplorer(
         /** Opens the sidebar. */
         fun openMenu()
 
+        /** Opens the command palette. */
+        fun openCommands()
+
         /** [from] was renamed or moved to [to] (a folder, or a file): open tabs that were in it follow. */
         fun pathMoved(from: String, to: String)
 
@@ -211,6 +214,10 @@ class FileExplorer(
         bar.addView(crumbScroll, LinearLayout.LayoutParams(0, dp(40), 1f).apply { marginStart = dp(6) })
         buildPathField()
         bar.addView(pathField, LinearLayout.LayoutParams(0, dp(44), 1f).apply { marginStart = dp(6) })
+        bar.addView(
+            Icons.button(activity, Icon.COMMANDS, "Command palette", palette.text) { host.openCommands() },
+            LinearLayout.LayoutParams(dp(44), dp(40))
+        )
         page.addView(bar, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
         // A thin line under the bar, as under the editor's.
         page.addView(View(activity).apply { setBackgroundColor(palette.outline) }, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 1))

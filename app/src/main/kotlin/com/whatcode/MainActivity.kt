@@ -91,6 +91,10 @@ import com.whatcode.files.TextFile
 import com.whatcode.files.Workspace
 import com.whatcode.files.reason
 import com.whatcode.keys.KeyActions
+import com.whatcode.palette.AppCommands
+import com.whatcode.palette.Command
+import com.whatcode.palette.CommandPalette
+import com.whatcode.palette.CommandRegistry
 import com.whatcode.editor.TextTool
 import com.whatcode.editor.snippets.Abbreviations
 import com.whatcode.editor.snippets.SnippetSource
@@ -163,6 +167,8 @@ class MainActivity : Activity() {
     private lateinit var titleView: TextView
     private lateinit var status: EditorStatus
     private lateinit var menuButton: Button
+    private val commands = CommandRegistry()
+    private val commandPalette by lazy { CommandPalette(this, commands, ::showEditorScreen) }
     private lateinit var updates: UpdateController
     private lateinit var workspace: Workspace
     private lateinit var sidebar: Sidebar
@@ -856,6 +862,8 @@ class MainActivity : Activity() {
         }
     }
 
+    private fun commandButton() = Icons.button(this, Icon.COMMANDS, "Command palette", colorText) { commandPalette.open() }
+
     private fun buildUi() {
         val root = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
@@ -884,6 +892,7 @@ class MainActivity : Activity() {
             setPadding(dp(6), 0, 0, 0)
         }
         bar.addView(titleView, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
+        bar.addView(commandButton(), LinearLayout.LayoutParams(dp(44), dp(40)))
         panelButton = Icons.button(this, Icon.TERMINAL, "Show or hide the terminal", colorText) { toggleQuickPanel() }
         bar.addView(panelButton, LinearLayout.LayoutParams(dp(44), dp(40)))
         runButton = Icons.button(this, Icon.RUN, "Run (long-press to change the command)", colorAccent) { runner.run() }.apply {
@@ -995,6 +1004,7 @@ class MainActivity : Activity() {
         findBar = FindBar(this, editor, colorBar, colorBg, colorText, colorAccent)
         root.addView(findBar.view, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
         keyBar = KeyBar(this, editor, colorBar, colorKey, colorText, colorAccent, object : KeyActions {
+            override fun openCommandPalette() = commandPalette.open()
             override fun toggleIndentGuides() = changeGuides { appearance.indentGuides = !appearance.indentGuides }
 
             override fun toggleRuler() = changeGuides { appearance.ruler = !appearance.ruler }
@@ -1030,6 +1040,7 @@ class MainActivity : Activity() {
         explorer = FileExplorer(this, palette, appearance.font.typeface(), explorerHost)
         fitInsets(explorer.view)
         sidebar = Sidebar(this, workspace, sidebarHost, palette)
+        registerCommands()
         fitInsets(terminalScreen)
         termuxFiles = TermuxFilesScreen(this, palette, appearance.font.typeface(), termuxHost)
         fitInsets(termuxFiles.view)
@@ -1365,6 +1376,8 @@ class MainActivity : Activity() {
 
         override fun openMenu() = sidebar.toggle()
 
+        override fun openCommands() = commandPalette.open()
+
         override fun pathMoved(from: String, to: String) = followPath(from, to)
 
         override fun pathDeleted(path: String) = forgetPath(path)
@@ -1491,6 +1504,7 @@ class MainActivity : Activity() {
             typeface = Typeface.DEFAULT_BOLD
             setPadding(dp(6), 0, 0, 0)
         }, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
+        bar.addView(commandButton(), LinearLayout.LayoutParams(dp(44), dp(40)))
         terminalScreen.addView(bar, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
         terminalHolder = FrameLayout(this)
         terminalScreen.addView(terminalHolder, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f))
@@ -1682,6 +1696,10 @@ class MainActivity : Activity() {
     }
 
     override fun dispatchKeyEvent(event: KeyEvent): Boolean {
+        if (CommandPalette.isShortcut(event) && editorSettings.hardwareShortcuts) {
+            if (event.action == KeyEvent.ACTION_DOWN && event.repeatCount == 0) commandPalette.open()
+            return true
+        }
         // Ctrl+` shows or hides the terminal under the editor.
         if (event.keyCode == KeyEvent.KEYCODE_GRAVE && event.isCtrlPressed && !explorerShowing && !terminalShowing && !termuxShowing &&
             !sidebar.isOpen && TerminalHub.settings.enabled
@@ -1712,66 +1730,69 @@ class MainActivity : Activity() {
         }
     }
 
+    /** What the ⋮ menu offers right now. The command palette lists the same, so an entry added here is in both. */
+    private fun menuCommands(): List<Command> = buildList {
+        fun item(id: String, title: String, shortcut: String? = null, onFile: Boolean = true, run: () -> Unit) =
+            add(Command("menu.$id", title, shortcut, onFile, run))
+        item("new", "New") { newFile() }
+        item("open", "Open") { openPicker() }
+        item("recent", "Recent files") { showRecentFiles() }
+        item("folder", "Open folder", onFile = false) { workspace.pickFolder() }
+        item("files", "Files", onFile = false) { workspace.showFiles() }
+        item("findfile", "Find file", onFile = false) { workspace.showFind() }
+        item("save", "Save", "Ctrl+S") { save() }
+        item("saveas", "Save as") { saveAs() }
+        item("close", "Close file", "Ctrl+W") { closeTabs(listOf(tabs[activeTab])) }
+        item("run", "Run") { runner.run() }
+        item("runchange", "Change the run command") { runner.run(change = true) }
+        if (PreviewLogic.isPreviewable(fileName)) item("preview", "Preview", "Ctrl+Shift+Y") { previewFile() }
+        if (fileUri != null) item("diffsaved", "Compare with saved") { compareWithSaved() }
+        if (TerminalHub.settings.enabled && pathOf(fileUri) != null) item("diffhead", "Compare with HEAD") { gitMarks.compareWithHead() }
+        if (editor.changeMarks.isNotEmpty()) {
+            item("change", "Show the change at the cursor") {
+                val at = editor.selectionStart.coerceIn(0, editor.text.length)
+                if (!gitMarks.peek(editor.text.subSequence(0, at).count { it == '\n' })) toast("This line has not changed since the last commit")
+            }
+        }
+        // What the language server of this file offers: go to definition, information, format, rename, problems.
+        for (entry in lsp?.menuEntries().orEmpty()) item("lsp.${entry.title}", entry.title) { entry.run() }
+        item("readonly", if (readOnly) "Turn off Read-only" else "Read-only") { toggleReadOnly() }
+        if (editorSettings.splitView && tabs.size > 1 && resources.configuration.screenWidthDp >= 600) {
+            item("split", if (splitTabIndex >= 0) "Close split view" else "Split view") {
+                if (splitTabIndex >= 0) closeSplitView() else openSplitView(if (activeTab == 0) 1 else 0)
+            }
+        }
+        item("viewer", "Open in large-file viewer") { openActiveInViewer() }
+        item("keys", "Edit keys") { keyBar.showEditor() }
+        item("settings", if (updates.needsAttention()) "Settings ●" else "Settings", onFile = false) {
+            startActivity(Intent(this@MainActivity, SettingsActivity::class.java))
+        }
+    }
+
     private fun showMenu() {
         val popup = AppTheme.popup(this, menuButton, Gravity.END)
-        popup.menu.add(0, 1, 0, "New")
-        popup.menu.add(0, 2, 1, "Open")
-        popup.menu.add(0, 12, 2, "Recent files")
-        popup.menu.add(0, 3, 3, "Open folder")
-        popup.menu.add(0, 4, 4, "Files")
-        popup.menu.add(0, 5, 5, "Find file")
-        popup.menu.add(0, 6, 6, "Save")
-        popup.menu.add(0, 7, 7, "Save as")
-        popup.menu.add(0, 8, 8, "Close file")
-        popup.menu.add(0, 17, 9, "Run")
-        popup.menu.add(0, 18, 9, "Change the run command")
-        if (PreviewLogic.isPreviewable(fileName)) popup.menu.add(0, 13, 9, "Preview")
-        if (fileUri != null) popup.menu.add(0, 14, 10, "Compare with saved")
-        if (TerminalHub.settings.enabled && pathOf(fileUri) != null) popup.menu.add(0, 19, 10, "Compare with HEAD")
-        if (editor.changeMarks.isNotEmpty()) popup.menu.add(0, 20, 10, "Show the change at the cursor")
-        popup.menu.add(0, 15, 11, if (readOnly) "Turn off Read-only" else "Read-only")
-        if (editorSettings.splitView && tabs.size > 1 && resources.configuration.screenWidthDp >= 600) {
-            popup.menu.add(0, 16, 12, if (splitTabIndex >= 0) "Close split view" else "Split view")
-        }
-        popup.menu.add(0, 11, 13, "Open in large-file viewer")
-        popup.menu.add(0, 9, 14, "Edit keys")
-        popup.menu.add(0, 10, 15, if (updates.needsAttention()) "Settings ●" else "Settings")
-        // What the language server of this file offers: go to definition, information, format, rename, problems.
-        val lspEntries = lsp?.menuEntries().orEmpty()
-        lspEntries.forEachIndexed { i, entry -> popup.menu.add(0, LSP_MENU + i, 10, entry.title) }
+        val items = menuCommands()
+        items.forEachIndexed { i, command -> popup.menu.add(0, i, i, command.title) }
         popup.setOnMenuItemClickListener { item ->
-            if (item.itemId >= LSP_MENU) {
-                lspEntries.getOrNull(item.itemId - LSP_MENU)?.run?.invoke()
-                return@setOnMenuItemClickListener true
-            }
-            when (item.itemId) {
-                1 -> newFile()
-                2 -> openPicker()
-                12 -> showRecentFiles()
-                3 -> workspace.pickFolder()
-                4 -> workspace.showFiles()
-                5 -> workspace.showFind()
-                6 -> save()
-                7 -> saveAs()
-                8 -> closeTabs(listOf(tabs[activeTab]))
-                13 -> previewFile()
-                17 -> runner.run()
-                18 -> runner.run(change = true)
-                14 -> compareWithSaved()
-                19 -> gitMarks.compareWithHead()
-                20 -> {
-                    val at = editor.selectionStart.coerceIn(0, editor.text.length)
-                    if (!gitMarks.peek(editor.text.subSequence(0, at).count { it == '\n' })) toast("This line has not changed since the last commit")
-                }
-                15 -> toggleReadOnly()
-                16 -> if (splitTabIndex >= 0) closeSplitView() else openSplitView(if (activeTab == 0) 1 else 0)
-                11 -> openActiveInViewer()
-                9 -> keyBar.showEditor()
-                10 -> startActivity(Intent(this, SettingsActivity::class.java))
-            }
+            items.getOrNull(item.itemId)?.run?.invoke()
             true
         }
         popup.show()
+    }
+
+    /** Fills the command palette. A new area of the app registers its actions here. */
+    private fun registerCommands() {
+        commands.register("menu") { menuCommands() }
+        commands.register("editor") { keyBar.commands() }
+        commands.register("tabs") {
+            buildList {
+                if (tabs.size > 1) {
+                    add(Command("tabs.closeothers", "Close other files", needsEditor = true) { closeTabs(tabs.filterIndexed { i, _ -> i != activeTab }) })
+                }
+                add(Command("tabs.closeall", "Close all files", needsEditor = true) { closeTabs(tabs.toList()) })
+            }
+        }
+        commands.register("app", AppCommands(this, sidebarHost, { sidebar.open(it) }, ::toggleQuickPanel)::commands)
     }
 
     private fun refreshTitle() {

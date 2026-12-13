@@ -29,6 +29,9 @@ enum class Icon {
     // sidebar
     MENU, FILES, FOLDER, FILE, CODE, TERMINAL, RUN, GIT,
 
+    // the command palette
+    COMMANDS,
+
     // file explorer: the add button, the layouts, hidden files and the orders
     PLUS, VIEW_DETAILED, VIEW_COMPACT, VIEW_GRID, HIDDEN, SORT_NAME, SORT_SIZE, SORT_DATE, SORT_DESC,
 }
@@ -94,6 +97,7 @@ class VectorIcon(private val icon: Icon, private val sizePx: Int) : Drawable() {
             Icon.EXPAND -> expand(canvas)
             Icon.WRAP_TAG -> wrapTag(canvas)
             Icon.MENU -> menu(canvas)
+            Icon.COMMANDS -> commands(canvas)
             Icon.FILES -> files(canvas)
             Icon.FOLDER -> folder(canvas)
             Icon.FILE -> page(canvas, 0f, 0f)
@@ -235,6 +239,22 @@ class VectorIcon(private val icon: Icon, private val sizePx: Int) : Drawable() {
             lineTo(16.5f, 18f)
             moveTo(9f, 12f)
             lineTo(15f, 12f)
+        }
+        c.drawPath(p, line)
+    }
+
+    /** A prompt arrow and three lines of different lengths: a list of commands. */
+    private fun commands(c: Canvas) {
+        val p = Path().apply {
+            moveTo(3.5f, 6f)
+            lineTo(7.5f, 9.5f)
+            lineTo(3.5f, 13f)
+            moveTo(11f, 7f)
+            lineTo(20.5f, 7f)
+            moveTo(11f, 12f)
+            lineTo(20.5f, 12f)
+            moveTo(11f, 17f)
+            lineTo(17f, 17f)
         }
         c.drawPath(p, line)
     }

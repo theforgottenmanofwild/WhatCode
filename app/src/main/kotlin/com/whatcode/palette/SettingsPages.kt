@@ -1,0 +1,42 @@
+package com.whatcode.palette
+
+/**
+ * The settings pages the palette can open: activity (as the manifest names it) to the page's title. A test holds this
+ * against the manifest, so a new page cannot be left out.
+ */
+object SettingsPages {
+
+    /** Listed by the ⋮ menu already, or only opened with something to show (one server's page). */
+    val NOT_LISTED = setOf(".settings.SettingsActivity", ".settings.LspServerActivity")
+
+    val ALL = listOf(
+        ".settings.AppearanceActivity" to "Appearance",
+        ".settings.SyntaxColorsActivity" to "Syntax colors",
+        ".settings.CodeEditorSettingsActivity" to "Code editor",
+        ".keys.KeyEditorActivity" to "Key Editor",
+        ".settings.TypingActivity" to "Typing",
+        ".settings.NavigationActivity" to "Navigation",
+        ".settings.TabsActivity" to "Tabs",
+        ".settings.CompletionActivity" to "Completion",
+        ".settings.MultiCursorActivity" to "Multiple cursors",
+        ".settings.TextToolsActivity" to "Text tools",
+        ".settings.SnippetsActivity" to "Snippets",
+        ".settings.AutosaveActivity" to "Autosave",
+        ".settings.LargeFileActivity" to "Large files",
+        ".settings.explorer.ExplorerSettingsActivity" to "File explorer",
+        ".settings.explorer.ExplorerViewActivity" to "Explorer view",
+        ".settings.explorer.ExplorerSortActivity" to "Explorer sorting",
+        ".settings.explorer.ExplorerStartActivity" to "Explorer start and navigation",
+        ".settings.explorer.ExplorerTapsActivity" to "Explorer taps",
+        ".settings.explorer.ExplorerSafetyActivity" to "Explorer safety",
+        ".settings.explorer.ExplorerRowMenuActivity" to "Explorer row menu",
+        ".settings.explorer.ExplorerApkActivity" to "Explorer APK files",
+        ".settings.LspActivity" to "Language servers",
+        ".settings.RemoteActivity" to "Remote connections",
+        ".settings.TerminalActivity" to "Terminal",
+        ".settings.EnvCheckActivity" to "Environment check",
+        ".settings.ProcessesActivity" to "Processes",
+        ".settings.BackupActivity" to "Import and export",
+        ".update.UpdateAppActivity" to "Update App",
+    )
+}

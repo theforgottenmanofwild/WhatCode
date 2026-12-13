@@ -28,6 +28,7 @@ import com.whatcode.editor.TagWrap
 import com.whatcode.editor.TextTool
 import com.whatcode.editor.TextToolRunner
 import com.whatcode.editor.snippets.SnippetRunner
+import com.whatcode.palette.Command
 import com.whatcode.settings.EditorSettings
 import com.whatcode.ui.AppTheme
 import com.whatcode.ui.Icon
@@ -67,6 +68,9 @@ interface KeyActions {
 
     /** Compares the active tab buffer against the saved file on disk. */
     fun compareWithSaved()
+
+    /** Opens the command palette (Ctrl+Shift+P). */
+    fun openCommandPalette()
 }
 
 /**
@@ -179,52 +183,109 @@ class KeyBar(
             if (s.isEmpty()) return null
             return key(if (s.isBlank()) "␣" else s, "Insert $s") { insertText(s) }
         }
+        when (id) {
+            "shift" -> return modKey(SHIFT, "SHFT")
+            "ctrl" -> return modKey(CTRL, "CTRL")
+            "alt" -> return modKey(ALT, "ALT")
+        }
+        val act = keyAction(id) ?: return null
         return when (id) {
-            "shift" -> modKey(SHIFT, "SHFT")
-            "ctrl" -> modKey(CTRL, "CTRL")
-            "alt" -> modKey(ALT, "ALT")
-            "tab" -> key("TAB", "Tab (with SHFT: outdent)") { editor.tab(outdent = mods[SHIFT] != 0) }
-            "find" -> key(Icon.FIND, "Find and replace") { actions.openFind() }
-            "undo" -> key(Icon.UNDO, "Undo") { editor.undo() }.also { undoKeys.add(it) }
-            "redo" -> key(Icon.REDO, "Redo") { editor.redo() }.also { redoKeys.add(it) }
-            "up" -> key(Icon.UP, "Up", repeat = true) { arrow(UP) }
-            "down" -> key(Icon.DOWN, "Down", repeat = true) { arrow(DOWN) }
-            "left" -> key(Icon.PREVIOUS, "Left", repeat = true) { arrow(LEFT) }
-            "right" -> key(Icon.NEXT, "Right", repeat = true) { arrow(RIGHT) }
-            "save" -> key(Icon.SAVE, "Save") { actions.save() }
-            "esc" -> key("ESC", "Escape", releases = false) { escape() }
-            "movedown" -> key(Icon.MOVE_DOWN, "Move line down", repeat = true) { EditOps.moveLines(editor, up = false) }
-            "moveup" -> key(Icon.MOVE_UP, "Move line up", repeat = true) { EditOps.moveLines(editor, up = true) }
-            "copydown" -> key(Icon.COPY_DOWN, "Copy line down") { EditOps.duplicateLines(editor) }
-            "comment" -> key("//", "Toggle comment") { toggleComment() }
-            "goto" -> key("Go", "Go to line") { goToLine() }
-            "symbol" -> key("Fn", "Go to symbol") { goToSymbol() }
-            "bookmark" -> key("Mk", "Add or remove a bookmark") { toggleBookmark() }
-            "nextmark" -> key("Mk>", "Next bookmark") { gotoBookmark(next = true) }
-            "prevmark" -> key("Mk<", "Previous bookmark") { gotoBookmark(next = false) }
-            "back" -> key("<-", "Back to where you jumped from") { jumpBack(forward = false) }
-            "forward" -> key("->", "Forward again after Back") { jumpBack(forward = true) }
-            "fold" -> key("Fld", "Fold or unfold block") { toggleFold() }
-            "foldall" -> key("Fld-", "Fold all blocks") { foldAll() }
-            "unfoldall" -> key("Fld+", "Unfold all blocks") { unfoldAll() }
-            "delline" -> key(Icon.DELETE_LINE, "Delete line") { EditOps.deleteLines(editor) }
-            "match" -> key(Icon.MATCH, "Jump to matching tag or bracket") { jumpToMatch() }
-            "expand" -> key(Icon.EXPAND, "Expand selection") { expandSelection() }
-            "wrap" -> key(Icon.WRAP_TAG, "Wrap in tag") { wrapOrRemoveTag() }
-            "guides" -> key("Ind", "Show or hide indent guides") { actions.toggleIndentGuides() }
-            "ruler" -> key("Rul", "Show or hide the ruler") { actions.toggleRuler() }
-            "tools" -> key("Txt", "Text tools") { textToolsMenu() }
-            "snip" -> key("Snip", "Snippets") { snippetsMenu() }
-            "complete" -> key("Cmp", "Suggest words") { editor.showCompletion() }
-            "mnext" -> key("+Nx", "Add a cursor at the next place with the same text") { multiMessage(editor.multi.addNext()) }
-            "mall" -> key("+All", "Put a cursor at every place with the same text") { multiMessage(editor.multi.addAll()) }
-            "preview" -> key("Prv", "Preview Markdown or HTML") { actions.previewFile() }
-            "run" -> key("Run", "Run the file or project") { actions.runFile() }
-            "readonly" -> key("R/O", "Toggle read-only") { actions.toggleReadOnly() }
-            "diff" -> key("Diff", "Compare with saved file") { actions.compareWithSaved() }
-            else -> TextTool.fromKey(id)?.let { tool -> key(tool.keyLabel, tool.label) { textTool(tool) } }
+            "tab" -> key("TAB", "Tab (with SHFT: outdent)", action = act)
+            "find" -> key(Icon.FIND, "Find and replace", action = act)
+            "undo" -> key(Icon.UNDO, "Undo", action = act).also { undoKeys.add(it) }
+            "redo" -> key(Icon.REDO, "Redo", action = act).also { redoKeys.add(it) }
+            "up" -> key(Icon.UP, "Up", repeat = true, action = act)
+            "down" -> key(Icon.DOWN, "Down", repeat = true, action = act)
+            "left" -> key(Icon.PREVIOUS, "Left", repeat = true, action = act)
+            "right" -> key(Icon.NEXT, "Right", repeat = true, action = act)
+            "save" -> key(Icon.SAVE, "Save", action = act)
+            "esc" -> key("ESC", "Escape", releases = false, action = act)
+            "movedown" -> key(Icon.MOVE_DOWN, "Move line down", repeat = true, action = act)
+            "moveup" -> key(Icon.MOVE_UP, "Move line up", repeat = true, action = act)
+            "copydown" -> key(Icon.COPY_DOWN, "Copy line down", action = act)
+            "comment" -> key("//", "Toggle comment", action = act)
+            "goto" -> key("Go", "Go to line", action = act)
+            "symbol" -> key("Fn", "Go to symbol", action = act)
+            "bookmark" -> key("Mk", "Add or remove a bookmark", action = act)
+            "nextmark" -> key("Mk>", "Next bookmark", action = act)
+            "prevmark" -> key("Mk<", "Previous bookmark", action = act)
+            "back" -> key("<-", "Back to where you jumped from", action = act)
+            "forward" -> key("->", "Forward again after Back", action = act)
+            "fold" -> key("Fld", "Fold or unfold block", action = act)
+            "foldall" -> key("Fld-", "Fold all blocks", action = act)
+            "unfoldall" -> key("Fld+", "Unfold all blocks", action = act)
+            "delline" -> key(Icon.DELETE_LINE, "Delete line", action = act)
+            "match" -> key(Icon.MATCH, "Jump to matching tag or bracket", action = act)
+            "expand" -> key(Icon.EXPAND, "Expand selection", action = act)
+            "wrap" -> key(Icon.WRAP_TAG, "Wrap in tag", action = act)
+            "guides" -> key("Ind", "Show or hide indent guides", action = act)
+            "ruler" -> key("Rul", "Show or hide the ruler", action = act)
+            "tools" -> key("Txt", "Text tools", action = act)
+            "snip" -> key("Snip", "Snippets", action = act)
+            "complete" -> key("Cmp", "Suggest words", action = act)
+            "mnext" -> key("+Nx", "Add a cursor at the next place with the same text", action = act)
+            "mall" -> key("+All", "Put a cursor at every place with the same text", action = act)
+            "preview" -> key("Prv", "Preview Markdown or HTML", action = act)
+            "run" -> key("Run", "Run the file or project", action = act)
+            "readonly" -> key("R/O", "Toggle read-only", action = act)
+            "diff" -> key("Diff", "Compare with saved file", action = act)
+            else -> TextTool.fromKey(id)?.let { tool -> key(tool.keyLabel, tool.label, action = act) }
         }
     }
+
+    /** What the built-in key [id] does, shared by the key and the command palette. */
+    private fun keyAction(id: String): (() -> Unit)? = when (id) {
+        "tab" -> { { editor.tab(outdent = mods[SHIFT] != 0) } }
+        "find" -> { { actions.openFind() } }
+        "undo" -> { { editor.undo() } }
+        "redo" -> { { editor.redo() } }
+        "up" -> { { arrow(UP) } }
+        "down" -> { { arrow(DOWN) } }
+        "left" -> { { arrow(LEFT) } }
+        "right" -> { { arrow(RIGHT) } }
+        "save" -> { { actions.save() } }
+        "esc" -> { { escape() } }
+        "movedown" -> { { EditOps.moveLines(editor, up = false) } }
+        "moveup" -> { { EditOps.moveLines(editor, up = true) } }
+        "copydown" -> { { EditOps.duplicateLines(editor) } }
+        "comment" -> { { toggleComment() } }
+        "goto" -> { { goToLine() } }
+        "symbol" -> { { goToSymbol() } }
+        "bookmark" -> { { toggleBookmark() } }
+        "nextmark" -> { { gotoBookmark(next = true) } }
+        "prevmark" -> { { gotoBookmark(next = false) } }
+        "back" -> { { jumpBack(forward = false) } }
+        "forward" -> { { jumpBack(forward = true) } }
+        "fold" -> { { toggleFold() } }
+        "foldall" -> { { foldAll() } }
+        "unfoldall" -> { { unfoldAll() } }
+        "delline" -> { { EditOps.deleteLines(editor) } }
+        "match" -> { { jumpToMatch() } }
+        "expand" -> { { expandSelection() } }
+        "wrap" -> { { wrapOrRemoveTag() } }
+        "guides" -> { { actions.toggleIndentGuides() } }
+        "ruler" -> { { actions.toggleRuler() } }
+        "tools" -> { { textToolsMenu() } }
+        "snip" -> { { snippetsMenu() } }
+        "complete" -> { { editor.showCompletion() } }
+        "mnext" -> { { multiMessage(editor.multi.addNext()) } }
+        "mall" -> { { multiMessage(editor.multi.addAll()) } }
+        "preview" -> { { actions.previewFile() } }
+        "run" -> { { actions.runFile() } }
+        "readonly" -> { { actions.toggleReadOnly() } }
+        "diff" -> { { actions.compareWithSaved() } }
+        else -> TextTool.fromKey(id)?.let { tool -> { textTool(tool) } }
+    }
+
+    /** The editor's actions for the command palette: every built-in key that is a command, and the shortcuts with no key. */
+    fun commands(): List<Command> = KeyLayout.BUILTIN
+        .filter { it.first !in KeyCommands.NOT_COMMANDS }
+        .mapNotNull { (id, title) ->
+            keyAction(id)?.let { Command("editor.$id", title, KeyCommands.SHORTCUTS[id], needsEditor = true, run = it) }
+        } +
+        KeyCommands.EXTRA.map { e ->
+            Command("editor.${e.id}", e.title, e.label, needsEditor = true) { shortcut(e.key, ctrl = true, alt = false, shift = e.shift) }
+        }
 
     /**
      * One key. It acts when the finger lifts, so dragging across keys scrolls the row instead of pressing them.
@@ -611,7 +672,7 @@ class KeyBar(
             's' -> actions.save()
             'f', 'h' -> actions.openFind()
             'z' -> if (shift) editor.redo() else editor.undo()
-            'y' -> editor.redo()
+            'y' -> if (shift) actions.previewFile() else editor.redo()
             'a' -> editor.selectAll()
             'c' -> editor.onTextContextMenuItem(android.R.id.copy)
             'x' -> editor.onTextContextMenuItem(android.R.id.cut)
@@ -637,7 +698,7 @@ class KeyBar(
             'm' -> jumpToMatch()
             'e' -> expandSelection(shift)
             't' -> wrapOrRemoveTag(shift)
-            'p' -> if (shift) actions.previewFile() else textToolsMenu()
+            'p' -> if (shift) actions.openCommandPalette() else textToolsMenu()
             '.' -> snippetsMenu()
             ' ' -> editor.showCompletion()
             'u' -> textTool(if (shift) TextTool.LOWER else TextTool.UPPER)
