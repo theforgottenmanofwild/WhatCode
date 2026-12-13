@@ -309,6 +309,13 @@ object SettingsBackup {
                 else -> lspServerKind(key) ?: lspUiKind(key)
             }
         },
+        Section(com.whatcode.remote.RemoteDevSettings.FILE, "Language servers on a server") { key ->
+            when {
+                com.whatcode.remote.RemoteDevSettings.isSwitchKey(key) -> Kind.Flag
+                com.whatcode.remote.RemoteDevSettings.isCommandKey(key) -> Kind.Checked { com.whatcode.remote.RemoteDevSettings.isCommand(it) }
+                else -> null
+            }
+        },
         // Only the connections and the public halves of keys. Passwords, private keys and trusted servers are in another
         // file (remote_private) that is never part of a backup.
         Section(com.whatcode.remote.RemoteStore.FILE, "Remote connections") { key ->

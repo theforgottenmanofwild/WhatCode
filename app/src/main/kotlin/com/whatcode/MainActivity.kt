@@ -9,6 +9,8 @@ import com.whatcode.remote.RemoteErrors
 import com.whatcode.remote.RemoteException
 import com.whatcode.remote.RemoteFilesActivity
 import com.whatcode.remote.RemoteHandoff
+import com.whatcode.remote.RemoteLaunch
+import com.whatcode.remote.RemoteLsp
 import com.whatcode.remote.SshShellLink
 import com.whatcode.remote.Transfer
 import com.whatcode.remote.remoteLink
@@ -1275,11 +1277,12 @@ class MainActivity : Activity() {
     private val lspHost = object : LspEditor.Host {
         override fun showing(): LspEditor.Ident? {
             val t = tabs.getOrNull(activeTab) ?: return null
+            RemoteLsp.placeOf(termuxOf(t))?.let { return LspEditor.Ident(it.uri, lang.name, it.connectionId) }
             val uri = lspUriOf(t) ?: return null
             return LspEditor.Ident(uri, lang.name)
         }
 
-        override fun openFiles(): Set<String> = tabs.mapNotNull { lspUriOf(it) }.toSet()
+        override fun openFiles(): Set<String> = tabs.mapNotNull { RemoteLsp.placeOf(termuxOf(it))?.uri ?: lspUriOf(it) }.toSet()
 
         override fun open(uri: String, line: Int, character: Int): Boolean = openLspPlace(uri, line, character)
 
@@ -1288,6 +1291,8 @@ class MainActivity : Activity() {
         override fun readOnly(): Boolean = this@MainActivity.readOnly
 
         override fun workspacePath(): String? = workspace.localPath
+
+        override fun remoteWorkspace(): String? = RemoteLsp.folderOf(workspace.folderSource)
 
         override fun indent(): Pair<Int, Boolean> {
             val unit = editor.indentUnitNow()
@@ -1310,10 +1315,17 @@ class MainActivity : Activity() {
             editor.post { editor.jumpTo(Lsp.offset(editor.text, line, character)) }
             Unit
         }
-        val open = tabs.indices.firstOrNull { lspUriOf(tabs[it]) == uri }
+        val open = tabs.indices.firstOrNull { (RemoteLsp.placeOf(termuxOf(tabs[it]))?.uri ?: lspUriOf(tabs[it])) == uri }
         if (open != null) {
             if (open != activeTab) switchTo(open)
             then()
+            return true
+        }
+        // A place in another file of the server the file on screen is on.
+        val server = RemoteLsp.placeOf(tabs.getOrNull(activeTab)?.let { termuxOf(it) })
+        if (server != null) {
+            val address = RemoteLsp.addressOf(server.connectionId, uri) ?: return false
+            openUri(Uri.parse(address), then)
             return true
         }
         val path = Lsp.pathOf(uri) ?: return false
@@ -1324,7 +1336,7 @@ class MainActivity : Activity() {
 
     /** Makes [edits] in the open file [uri] when it is not the one on screen (a rename that reached it). */
     private fun editOtherTab(uri: String, edits: List<RangeEdit>): Boolean {
-        val i = tabs.indices.firstOrNull { it != activeTab && lspUriOf(tabs[it]) == uri } ?: return false
+        val i = tabs.indices.firstOrNull { it != activeTab && (RemoteLsp.placeOf(termuxOf(tabs[it]))?.uri ?: lspUriOf(tabs[it])) == uri } ?: return false
         val t = tabs[i]
         if (t.readOnly) return false
         val spans = Lsp.resolve(t.text, edits)
@@ -1853,7 +1865,15 @@ class MainActivity : Activity() {
                 add(Command("tabs.closeall", "Close all files", needsEditor = true) { closeTabs(tabs.toList()) })
             }
         }
+        commands.register("remote") { remoteCommands() }
         commands.register("app", AppCommands(this, sidebarHost, { sidebar.open(it) }, ::toggleQuickPanel) { workspace.localPath }::commands)
+    }
+
+    /** The commands for the server whose folder is open: a terminal there, when it speaks SSH. */
+    private fun remoteCommands(): List<Command> {
+        val source = workspace.folderSource as? FolderSource.Remote ?: return emptyList()
+        val c = remoteStore(this).connection(source.connectionId)?.takeIf { it.protocol.usesSsh } ?: return emptyList()
+        return listOf(Command("remote.terminal", "Terminal on ${c.name}") { openSshShell(c.id, source.path) })
     }
 
     private fun refreshTitle() {
@@ -2333,8 +2353,8 @@ class MainActivity : Activity() {
         RemoteHandoff.takeFolder()?.let { openFolderInEditor(it) }
     }
 
-    /** Starts an SSH shell for the saved connection [id] in a terminal tab. */
-    private fun openSshShell(id: String) {
+    /** Starts an SSH shell for the saved connection [id] in a terminal tab, in [folder] on the server when there is one. */
+    private fun openSshShell(id: String, folder: String? = null) {
         val c = remoteStore(this).connection(id) ?: return
         val link = remoteLink(this)
         val credentials = try {
@@ -2343,7 +2363,8 @@ class MainActivity : Activity() {
             toast(e.failure.message)
             return
         }
-        TerminalHub.newLinkTab(SshShellLink(c, credentials, link.trusted(c.id)), c.name)
+        val session = TerminalHub.newLinkTab(SshShellLink(c, credentials, link.trusted(c.id)), c.name)
+        folder?.let { RemoteLaunch.enterFolder(it) }?.let { session.sendWhenConnected(it) }
         if (!terminalShowing) {
             terminalFromExplorer = explorerShowing
             setScreen(explorerOn = false, terminalOn = true)

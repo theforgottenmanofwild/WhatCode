@@ -57,6 +57,10 @@ class RemoteActivity : SettingsPage("Remote connections"), RemoteConnectionDialo
             button("Add connection", true) { RemoteConnectionDialog(this, store, this, null) { rebuild() }.show() },
             LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(46)).apply { topMargin = dp(12) },
         )
+        content.addView(
+            button("Language servers on a server") { startActivity(Intent(this, RemoteServersActivity::class.java)) },
+            LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(46)).apply { topMargin = dp(8) },
+        )
     }
 
     private fun card(c: RemoteConnection): LinearLayout {

@@ -35,6 +35,7 @@ object SettingsPages {
         ".settings.DebuggersActivity" to "Debuggers",
         ".settings.GitHostingActivity" to "GitHub and GitLab",
         ".settings.RemoteActivity" to "Remote connections",
+        ".settings.RemoteServersActivity" to "Language servers on a server",
         ".settings.TerminalActivity" to "Terminal",
         ".settings.EnvCheckActivity" to "Environment check",
         ".settings.ProcessesActivity" to "Processes",

@@ -17,11 +17,11 @@ class ManagedServers(
     private val connect: (LspScheduler.Key, ServerDef) -> LspConnection,
     private val main: (Runnable) -> Unit,
     now: () -> Long = { System.currentTimeMillis() },
-) {
-    @Volatile var listener: LspManager.Listener? = null
+) : ServerSet {
+    @Volatile override var listener: LspManager.Listener? = null
 
     /** Makes the changes a server asks for (a fix that edits files while it runs); returns whether they were made. Called on a reading thread. */
-    @Volatile var applyEdit: (Map<String, List<RangeEdit>>) -> Boolean = { false }
+    @Volatile override var applyEdit: (Map<String, List<RangeEdit>>) -> Boolean = { false }
 
     private class Doc(val language: String, val path: String, var text: String)
 
@@ -56,7 +56,7 @@ class ManagedServers(
     private fun def(id: String) = defs().firstOrNull { it.id == id }
 
     /** Whether the server's program was installed by the app. */
-    fun isInstalled(id: String): Boolean = installed(id)
+    override fun isInstalled(id: String): Boolean = installed(id)
 
     private fun usable(id: String): Boolean {
         val d = def(id) ?: return false
@@ -64,13 +64,13 @@ class ManagedServers(
     }
 
     /** True when some installed and switched on server serves [language]. */
-    fun handles(language: String): Boolean = defs().any { language in it.spec.languages && usable(it.id) }
+    override fun handles(language: String): Boolean = defs().any { language in it.spec.languages && usable(it.id) }
 
     fun statuses(): List<LspScheduler.Status> = scheduler.statuses()
 
     // ------------------------------------------------------------------ files
 
-    fun fileShown(uri: String, language: String, text: String) {
+    override fun fileShown(uri: String, language: String, text: String) {
         val path = realPath(uri) ?: return
         val known = synchronized(lock) { docs[uri] }
         if (known != null && known.language != language) fileClosed(uri)
@@ -90,19 +90,19 @@ class ManagedServers(
         synchronized(lock) { for (k in keys) running[k]?.let { openOn(it, uri) } }
     }
 
-    fun changed(uri: String, text: String) {
+    override fun changed(uri: String, text: String) {
         synchronized(lock) { (docs[uri] ?: return).text = text }
         sendToOpened(uri) { it.change(uri, text) }
         pullFor(uri)
     }
 
-    fun saved(uri: String, text: String) {
+    override fun saved(uri: String, text: String) {
         synchronized(lock) { (docs[uri] ?: return).text = text }
         sendToOpened(uri) { it.save(uri, text) }
         pullFor(uri)
     }
 
-    fun fileClosed(uri: String) {
+    override fun fileClosed(uri: String) {
         synchronized(lock) {
             docs.remove(uri) ?: return
             problems.remove(uri)
@@ -111,16 +111,16 @@ class ManagedServers(
         scheduler.fileClosed(uri)
     }
 
-    fun retain(uris: Set<String>) {
+    override fun retain(uris: Set<String>) {
         val gone = synchronized(lock) { docs.keys.filter { it !in uris } }
         gone.forEach { fileClosed(it) }
     }
 
     /** Call now and then: idle servers stop and ones that do not start are given up. */
-    fun tick() = scheduler.tick()
+    override fun tick() = scheduler.tick()
 
     /** The choices or the installed servers may have changed. */
-    fun settingsChanged() {
+    override fun settingsChanged() {
         scheduler.settingsChanged()
         val all = synchronized(lock) { docs.map { it.key to it.value } }
         for ((uri, d) in all) {
@@ -130,7 +130,7 @@ class ManagedServers(
     }
 
     /** Starts the failed or stopped servers of [uri] again. */
-    fun retry(uri: String) = scheduler.serversFor(uri).forEach { scheduler.retry(it.key) }
+    override fun retry(uri: String) = scheduler.serversFor(uri).forEach { scheduler.retry(it.key) }
 
     /** Stops one server because the person asked for it; it stays stopped until [restart] or [retry]. */
     fun stop(key: LspScheduler.Key) = scheduler.stopServer(key)
@@ -140,7 +140,7 @@ class ManagedServers(
         scheduler.retry(key)
     }
 
-    fun shutdown() {
+    override fun shutdown() {
         scheduler.shutdown()
         synchronized(lock) {
             docs.clear()
@@ -295,7 +295,7 @@ class ManagedServers(
     }
 
     /** Where the servers of [uri] stand, taken together: ready as soon as one is. */
-    fun state(uri: String): LspManager.State {
+    override fun state(uri: String): LspManager.State {
         val all = scheduler.serversFor(uri)
         if (all.isEmpty()) return LspManager.State(LspManager.Phase.OFF, null, null, null)
         val clients = clientsFor(uri)
@@ -351,14 +351,14 @@ class ManagedServers(
     }
 
     /** What the running servers of [uri] are busy with (such as `Indexing 40%`), or null when they are idle. */
-    fun busy(uri: String): String? = clientsFor(uri).firstNotNullOfOrNull { it.second.progressText() }
+    override fun busy(uri: String): String? = clientsFor(uri).firstNotNullOfOrNull { it.second.progressText() }
 
     /**
      * Each server of [uri], whether or not it runs, with what it can do and which of its switches are off, in order of
      * preference (see [ServerOverview]). Where [clientsFor] only has the ones that run, this also lists one that is
      * waiting for a place, starting or failed, so a person can see why a file has less than they expect.
      */
-    fun overview(uri: String): List<ServerOverview.Entry> {
+    override fun overview(uri: String): List<ServerOverview.Entry> {
         val choices = settings()
         return scheduler.serversFor(uri).map { st ->
             val client = synchronized(lock) { running[st.key]?.client }
@@ -371,7 +371,7 @@ class ManagedServers(
      * preference; only the first of them when [firstOnly] (formatting and renaming change the text). [combine] makes
      * one answer of theirs. [done] is called on the main thread.
      */
-    fun <T> ask(
+    override fun <T> ask(
         uri: String,
         feature: LspServerSettings.Feature?,
         supports: (LspClient.Capabilities) -> Boolean,
@@ -387,7 +387,7 @@ class ManagedServers(
      * project each know their own symbols). The project is the root of each server that serves [uri], and every server
      * running under the folder [workspace] that is open in the editor, when there is one.
      */
-    fun <T> askProject(
+    override fun <T> askProject(
         uri: String,
         workspace: String?,
         feature: LspServerSettings.Feature?,

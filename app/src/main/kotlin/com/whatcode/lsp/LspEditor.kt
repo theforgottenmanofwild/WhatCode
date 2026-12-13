@@ -22,6 +22,7 @@ import com.whatcode.editor.EditorHooks
 import com.whatcode.editor.SelectionExpander
 import com.whatcode.editor.TextEdit
 import com.whatcode.editor.completion.RemoteWords
+import com.whatcode.remote.remoteServerSet
 import com.whatcode.settings.LspActivity
 import com.whatcode.settings.LspServerActivity
 import com.whatcode.settings.ProcessesActivity
@@ -47,8 +48,11 @@ internal class LspEditor(
     private val host: Host,
 ) : LspManager.Listener, RemoteWords, EditorHooks {
 
-    /** A file as the servers know it: the address that names it and the language of the editor it is in. */
-    class Ident(val uri: String, val language: String)
+    /**
+     * A file as the servers know it: the address that names it and the language of the editor it is in. [connection] is
+     * the saved connection of the server the file is on, or null for a file of this phone.
+     */
+    class Ident(val uri: String, val language: String, val connection: String? = null)
 
     /** What the editor screen does for this class. */
     interface Host {
@@ -69,6 +73,9 @@ internal class LspEditor(
         /** The path of the folder open in the editor, or null when there is none. */
         fun workspacePath(): String?
 
+        /** The path of the folder open on a server over SSH, or null when the open folder is not on one. */
+        fun remoteWorkspace(): String? = null
+
         /** The size of one indent and whether it is made of spaces, for formatting. */
         fun indent(): Pair<Int, Boolean>
 
@@ -84,7 +91,10 @@ internal class LspEditor(
 
     private val ui = LspUiSettings(lspStore(context))
     private val manager = LspManager({ lspSettings(context) }, { r -> handler.post(r) })
-    private val managed = managedServers(context, { host.workspacePath() }, { r -> handler.post(r) })
+    private val managed = RoutedServers(
+        managedServers(context, { host.workspacePath() }, { r -> handler.post(r) }),
+        { id -> remoteServerSet(context, id, { host.remoteWorkspace() }) { r -> handler.post(r) } },
+    )
     private val popup = LspPopup(editor, handler, { ui })
     private val signaturePopup = LspPopup(editor, handler, { ui }, above = true)
     private val tickTask = object : Runnable {
@@ -228,7 +238,7 @@ internal class LspEditor(
         val now = host.showing()?.takeIf { usable() }
         val before = current
         open = host.openFiles()
-        if (before != null && now != null && before.uri == now.uri && before.language == now.language && !redo) {
+        if (before != null && now != null && before.uri == now.uri && before.language == now.language && before.connection == now.connection && !redo) {
             manager.retain(open)
             managed.retain(open)
             return
@@ -238,7 +248,7 @@ internal class LspEditor(
         if (before?.uri != now?.uri) dismissAll()
         current = now
         if (redo) managed.settingsChanged()
-        watching = now != null && (remote(now.language) || managed.handles(now.language))
+        watching = now != null && (remote(now.language) || managed.handles(now.language, now.connection))
         if (before?.uri != now?.uri || (redo && !force)) {
             semantic.fileChanged()
             inlay.fileChanged()
@@ -254,7 +264,7 @@ internal class LspEditor(
         if (now != null) {
             val text = editor.text.toString()
             manager.fileShown(now.uri, now.language, text)
-            if (remote(now.language)) managed.fileClosed(now.uri) else managed.fileShown(now.uri, now.language, text)
+            if (remote(now.language)) managed.fileClosed(now.uri) else managed.fileShown(now.uri, now.language, text, now.connection)
         }
         val keep = open + listOfNotNull(now?.uri)
         manager.retain(keep)

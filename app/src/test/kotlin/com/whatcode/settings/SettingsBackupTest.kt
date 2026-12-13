@@ -259,7 +259,7 @@ class SettingsBackupTest {
     @Test
     fun everySectionNamesTheFileItIsSavedIn() {
         assertEquals(
-            listOf("appearance", "editor", "autosave", "large_files", "keys", "explorer_view", "explorer", "explorer_apk", "snippets", "lsp", "remote", "terminal", "updates", "hosting", "git"),
+            listOf("appearance", "editor", "autosave", "large_files", "keys", "explorer_view", "explorer", "explorer_apk", "snippets", "lsp", "remote_dev", "remote", "terminal", "updates", "hosting", "git"),
             SettingsBackup.SECTIONS.map { it.file },
         )
         assertNotNull(SettingsBackup.section("keys"))
@@ -288,6 +288,25 @@ class SettingsBackupTest {
         assertFalse(lsp.containsKey("go.address"))
         assertFalse(lsp.containsKey("java.address"))
         assertFalse(lsp.containsKey("rust.something"))
+    }
+
+    @Test
+    fun theLanguageServersOnAServerAreBackedUpAsSwitchesAndOneLineCommandsOnly() {
+        val back = parsed(
+            """{ "remote_dev": { "srv.c1.kotlin.on": true, "srv.c1.kotlin.cmd": "kotlin-language-server",
+                "srv.c1.go.on": "yes", "srv.c1.go.cmd": "gopls\nrm -rf x", "srv.c1.rust.password": "secret",
+                "other": true } }""",
+        ).backup!!
+        val dev = back.sections["remote_dev"]!!
+        assertEquals(true, dev["srv.c1.kotlin.on"])
+        assertEquals("kotlin-language-server", dev["srv.c1.kotlin.cmd"])
+        // A switch that is not on or off, a command of more than one line and any other name are left out.
+        assertEquals(2, back.count)
+        assertEquals(4, back.skipped)
+        assertFalse(dev.containsKey("srv.c1.go.on"))
+        assertFalse(dev.containsKey("srv.c1.go.cmd"))
+        assertFalse(dev.containsKey("srv.c1.rust.password"))
+        assertFalse(dev.containsKey("other"))
     }
 
     @Test
