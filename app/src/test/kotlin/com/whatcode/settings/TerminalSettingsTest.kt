@@ -20,6 +20,7 @@ class TerminalSettingsTest {
         assertTrue(s.enabled)
         assertTrue(s.shouldAsk)
         assertEquals(1800, s.keepSeconds)
+        assertTrue(s.keepAlive)
         assertEquals("", s.shell)
         assertEquals(13, s.fontSize)
         assertEquals(2000, s.scrollback)
@@ -92,6 +93,14 @@ class TerminalSettingsTest {
         assertTrue(s.enabled)
         assertFalse(s.panelLastOpen)
         assertEquals(TerminalSettings.Ask.NEVER, s.ask)
+    }
+
+    @Test
+    fun keepingAliveCanBeTurnedOffAndComesBackOnReset() {
+        s.keepAlive = false
+        assertFalse(s.keepAlive)
+        s.reset()
+        assertTrue(s.keepAlive)
     }
 
     @Test

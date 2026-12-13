@@ -149,6 +149,7 @@ object TerminalHub {
      */
     fun runIn(dir: String, command: String): TerminalSession {
         val typed = "clear; cd ${ShellQuote.word(dir)} && ${ShellQuote.oneLine(command)}\r".toByteArray()
+        com.whatcode.background.BackgroundKeeper.noteRun(app, dir, command)
         val old = runSession?.takeIf { it in sessions && it.state != SessionState.EXITED && it.state != SessionState.CLOSED }
         if (old != null) {
             select(sessions.indexOf(old))
@@ -203,6 +204,9 @@ object TerminalHub {
 
     /** The version of the running server, or null when none answers. Not for the main thread. */
     fun runningVersion(): String? = serverStatus()?.version
+
+    /** How many shells the running server holds, or null when none answers. Not for the main thread. */
+    fun runningSessions(): Int? = serverStatus()?.sessions
 
     private fun serverStatus(): SessionProtocol.Status? {
         val at = endpoint ?: return null

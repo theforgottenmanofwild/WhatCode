@@ -8,7 +8,9 @@ import com.whatcode.terminal.TerminalHub
 object GitHub {
     private val main = Handler(Looper.getMainLooper())
 
-    val client: GitClient by lazy { GitClient({ TerminalHub.currentEndpoint() }) }
+    val client: GitClient by lazy {
+        GitClient({ TerminalHub.currentEndpoint() }, track = com.whatcode.processes.AppProcesses::task)
+    }
 
     fun post(block: () -> Unit) {
         if (Looper.myLooper() == Looper.getMainLooper()) block() else main.post(block)

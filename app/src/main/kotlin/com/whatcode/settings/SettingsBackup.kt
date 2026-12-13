@@ -319,7 +319,7 @@ object SettingsBackup {
         Section(TerminalSettings.FILE, "Terminal") { key ->
             fun whole(range: IntRange) = Kind.Whole(range.first, range.last)
             when (key) {
-                "enabled", "cursor_blink", "extra_keys", "mouse", "bracketed_paste", "haptic", "panel_reopen" -> Kind.Flag
+                "enabled", "keep_alive", "cursor_blink", "extra_keys", "mouse", "bracketed_paste", "haptic", "panel_reopen" -> Kind.Flag
                 "keep_seconds" -> whole(TerminalSettings.KEEP_RANGE)
                 "font_size" -> whole(TerminalSettings.FONT_RANGE)
                 "scrollback" -> whole(TerminalSettings.SCROLLBACK_RANGE)

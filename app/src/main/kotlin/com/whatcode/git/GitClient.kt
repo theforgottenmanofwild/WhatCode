@@ -23,6 +23,8 @@ class GitClient(
     private val maxMessage: Long = FsClient.MAX_MESSAGE,
     /** True when git for the folder (null: no folder in particular) runs in the app rather than in the server. */
     private val useNative: (String?) -> Boolean = { cwd -> cwd == null || GitAccess.appCanReach(cwd) },
+    /** Told of a network command (name, folder, how to cancel) as it starts; what it returns is called when it ends. */
+    private val track: (String, String, () -> Unit) -> () -> Unit = { _, _, _ -> {} },
 ) {
     private val quick = Lane("git-quick")
     private val slow = Lane("git-slow")
@@ -67,12 +69,24 @@ class GitClient(
             } else {
                 java.util.concurrent.atomic.AtomicBoolean(false)
             }
-            lane.async(done) { NativeGitBackend.run(cwd, args, options, onLog, cancelFlag) }
+            lane.async(done) { tracked(lane === slow, cwd, args) { NativeGitBackend.run(cwd, args, options, onLog, cancelFlag) } }
             return
         }
         val timeout = if (options.timeoutSec > 0) options.timeoutSec else DEFAULT_TIMEOUT
         lane.async(done) {
-            lane.ask(timeout, { GitProtocol.run(it, cwd, args, options) }, onLog).then(GitProtocol::output)
+            tracked(lane === slow, cwd, args) {
+                lane.ask(timeout, { GitProtocol.run(it, cwd, args, options) }, onLog).then(GitProtocol::output)
+            }
+        }
+    }
+
+    private fun <T> tracked(network: Boolean, cwd: String, args: List<String>, block: () -> T): T {
+        if (!network) return block()
+        val release = track("git " + args.first(), cwd) { cancelNetwork() }
+        try {
+            return block()
+        } finally {
+            release()
         }
     }
 

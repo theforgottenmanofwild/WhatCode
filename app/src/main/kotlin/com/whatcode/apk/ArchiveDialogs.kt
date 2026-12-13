@@ -375,6 +375,7 @@ object ArchiveDialogs {
     ) {
         val stop = AtomicBoolean(false)
         val progress = JobProgress()
+        val release = com.whatcode.processes.AppProcesses.task("Compressing $name", folder.path) { stop.set(true) }
         val busy = BusyDialog(activity, ui, "Compressing $name\u2026") { stop.set(true) }.withHide()
         busy.watch(progress)
         busy.start()
@@ -389,6 +390,8 @@ object ArchiveDialogs {
                 summary = ArchiveWriter.createInFolder(sources, folder, name, options, { stop.get() }, progress)
             } catch (e: Exception) {
                 error = e.message ?: "Compression failed."
+            } finally {
+                release()
             }
             ui.post {
                 busy.end()

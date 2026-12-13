@@ -122,6 +122,17 @@ class TerminalActivity : SettingsPage("Terminal") {
             settings.keepSeconds = it
             TerminalHub.applyKeep()
         }
+        switchRow(
+            "Keep running in the background", settings.keepAlive,
+            note = "While a session, a server or a job runs and you leave the app, a notification keeps it alive.",
+        ) {
+            settings.keepAlive = it
+            if (it && android.os.Build.VERSION.SDK_INT >= 33 &&
+                checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS) != android.content.pm.PackageManager.PERMISSION_GRANTED
+            ) {
+                requestPermissions(arrayOf(android.Manifest.permission.POST_NOTIFICATIONS), REQ_NOTIFICATIONS)
+            }
+        }
         add("Close all sessions") {
             AppTheme.dialogBuilder(this)
                 .setTitle("Close all sessions?")
@@ -357,5 +368,9 @@ class TerminalActivity : SettingsPage("Terminal") {
             .setPositiveButton("Save") { _, _ -> settings.keys = all.filter { it in chosen } }
             .setNegativeButton("Cancel", null)
             .show().also { AppTheme.styleDialog(it, this) }
+    }
+
+    private companion object {
+        const val REQ_NOTIFICATIONS = 4101
     }
 }

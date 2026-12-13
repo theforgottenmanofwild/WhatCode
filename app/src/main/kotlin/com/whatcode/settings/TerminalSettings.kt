@@ -46,6 +46,11 @@ class TerminalSettings(private val store: ValueStore) {
         get() = number("keep_seconds", 1800, KEEP_RANGE)
         set(v) = store.put("keep_seconds", v.coerceIn(KEEP_RANGE))
 
+    /** Whether a notification and a foreground service keep sessions, servers and jobs running after the app is left. */
+    var keepAlive: Boolean
+        get() = flag("keep_alive", true)
+        set(v) = store.put("keep_alive", v)
+
     /** The shell to run, or "" for Termux's own. */
     var shell: String
         get() = text("shell")?.takeIf { isShell(it) } ?: ""
@@ -151,7 +156,7 @@ class TerminalSettings(private val store: ValueStore) {
         val DEFAULT_KEYS = ALL_KEYS.take(12) + listOf("-", "/", "|")
 
         val SETTING_KEYS = listOf(
-            "enabled", "backend", "keep_seconds", "shell", "new_tab", "font_size", "scrollback", "cursor", "cursor_blink", "colors",
+            "enabled", "backend", "keep_seconds", "keep_alive", "shell", "new_tab", "font_size", "scrollback", "cursor", "cursor_blink", "colors",
             "extra_keys", "keys", "mouse", "bracketed_paste", "haptic", "bell", "panel_height", "panel_reopen",
         )
 

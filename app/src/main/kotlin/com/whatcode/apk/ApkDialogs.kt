@@ -179,6 +179,7 @@ object ApkDialogs {
                 )
                 val stop = AtomicBoolean(false)
                 val progress = JobProgress()
+                val release = com.whatcode.processes.AppProcesses.task("Extracting $what", destDir.path) { stop.set(true) }
                 val busy = BusyDialog(activity, ui, "Extracting $what…") { stop.set(true) }.withHide()
                 busy.watch(progress)
                 busy.start()
@@ -205,6 +206,8 @@ object ApkDialogs {
                         error = e.message ?: "Blocked unsafe archive entry."
                     } catch (e: Exception) {
                         error = e.message ?: "Extraction failed."
+                    } finally {
+                        release()
                     }
                     ui.post {
                         busy.end()

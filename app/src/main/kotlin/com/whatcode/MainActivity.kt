@@ -397,6 +397,7 @@ class MainActivity : Activity() {
                     showExplorerScreen()
                 }
                 checkCrashRecovery()
+                com.whatcode.background.BackgroundRecovery.offer(this)
                 restoreQuickPanel()
                 // Asked once the explorer is up, and never over a file the app was opened with.
                 if (incoming == null && TerminalHub.settings.shouldAsk) terminalSetup.askWanted { openTerminalScreen() }
@@ -478,6 +479,7 @@ class MainActivity : Activity() {
 
     override fun onPause() {
         super.onPause()
+        com.whatcode.background.BackgroundKeeper.unwatch()
         lsp?.dismissPopups()
         // Leaving the app (or opening another screen of it): save now if autosave is set to. Not after the person
         // chose Discard in the "Unsaved changes" question, or the changes they threw away would be written anyway.
@@ -1657,6 +1659,7 @@ class MainActivity : Activity() {
     /** Back on this screen: settings may have changed, and Termux may have been installed. */
     private fun resumeTerminal() {
         TerminalHub.ui = terminalPane
+        com.whatcode.background.BackgroundKeeper.watch(this)
         val on = TerminalHub.settings.enabled
         panelButton.visibility = if (on) View.VISIBLE else View.GONE
         if (!on) {

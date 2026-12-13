@@ -6,6 +6,15 @@
     <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
 
     <!--
+      Keeps terminal sessions, preview servers and long jobs running after the app is left, with a notification that
+      says what is kept. The notification permission (Android 13 and later) is asked for only when the switch for this
+      in Settings > Tools > Terminal is turned on.
+    -->
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_SPECIAL_USE" />
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+
+    <!--
       Only used by the file explorer, and only asked for when a folder on the phone's storage is opened (never at
       start): the access to all files. Before Android 11 the storage permission does the same.
     -->
@@ -49,6 +58,15 @@
                 <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
             </intent-filter>
         </receiver>
+
+        <service
+            android:name=".background.BackgroundService"
+            android:exported="false"
+            android:foregroundServiceType="specialUse">
+            <property
+                android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
+                android:value="Keeps the terminal sessions, servers and jobs that the person started running while the app is not shown" />
+        </service>
 
         <!-- Termux reports how a command went through a pending intent that names this receiver. -->
         <receiver android:name=".terminal.TermuxResultReceiver" android:exported="false" />

@@ -77,6 +77,32 @@ object AppProcesses {
         }
     }
 
+    /**
+     * Lists one of the app's own long tasks (an archive being made, say) that runs on a thread of the app, until the
+     * returned function is called. [cancel] asks it to stop. While it is listed the app is kept alive in the background.
+     */
+    fun task(name: String, belongsTo: String, cancel: () -> Unit): () -> Unit {
+        val id = com.whatcode.background.BackgroundLogic.TASK_PREFIX + numbers.incrementAndGet()
+        val started = System.currentTimeMillis()
+        val running = java.util.concurrent.atomic.AtomicBoolean(true)
+        registry.register(
+            id,
+            object : ProcessController {
+                override fun terminate() = cancel()
+                override fun kill() = cancel()
+                override fun isAlive() = running.get()
+            },
+        ) {
+            ProcessInfo(id, Kind.JOB, name, belongsTo, null, started, if (running.get()) Status.RUNNING else Status.STOPPED)
+        }
+        com.whatcode.background.BackgroundKeeper.poke()
+        return {
+            running.set(false)
+            registry.unregister(id)
+            com.whatcode.background.BackgroundKeeper.poke()
+        }
+    }
+
     internal fun onMain(work: () -> Unit) {
         main.post(work)
     }
