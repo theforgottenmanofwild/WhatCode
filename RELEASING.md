@@ -19,7 +19,7 @@ The app updates itself from these same releases (see `app/src/main/kotlin/com/wh
 - Each release carries one `.apk` and, next to it, a `.apk.sha256` file in `sha256sum` format. The app checks the download against it.
 - The release description (Markdown) is what the app shows as the release notes. Plain Markdown is fine; the app renders headings, lists, bold, code and links.
 
-The website (`site/`) is deployed by `.github/workflows/site.yml` whenever `site/` or `docs/` change. It reads the releases from the GitHub API in the visitor's browser, so publishing a release needs no site rebuild.
+The website (`site/`) is deployed by `.github/workflows/site.yml` on every push to `main` (so the Source pages stay up to date), as well as on GitHub Discussions events, every six hours and when run manually. It reads the releases from the GitHub API in the visitor's browser, so publishing a release needs no site rebuild.
 
 ### Forums
 
@@ -59,7 +59,7 @@ Without these the workflows still run, but sign with the debug key and print a w
 
 ## Release notes
 
-`RELEASE_NOTES.md` (repository root) holds the notes for the next stable release. **You write them by hand**; nothing fills them in from commits. It has these sections: **Newly added**, **Improved**, **Changed**, **Bug fixes**, **Removed** and **Under the hood**.
+`RELEASE_NOTES.md` (repository root) holds the notes for the next stable release. **You write them by hand**; nothing fills them in from commits. It has these sections: **✨ Newly added**, **🚀 Improved**, **⚙️ Changed**, **🧩 Bug fixes**, **🧹 Removed** and **🔧 Under the hood**.
 
 - Add bullet points under the sections that apply and leave the others empty; empty sections are left out of the release.
 - Markdown works: **bold**, `code` and links. `@user`, `#123` and bare GitHub links become links in the app.
@@ -90,6 +90,8 @@ The workflow stops if the version is not `X.Y.Z` or the tag already exists.
 cd site
 npm install
 cp .env.example .env     # set VITE_GITHUB_REPO=owner/repo
+npm run source           # snapshots the repository for the Source pages
+GH_TOKEN=... npm run discussions   # optional: fetches Discussions into public/discussions.json (or GITHUB_TOKEN=...)
 npm run dev
 npm run smoke            # renders the pages with sample data
 ```

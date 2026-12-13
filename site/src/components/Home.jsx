@@ -36,9 +36,9 @@ export default function Home() {
         <div className="hero-copy">
           <h1>Browse your files, edit code and run it on your phone.</h1>
           <p className="lede">
-            WhatCode is a dev tool app with a file explorer to manage your files, a code editor that highlights more than 30 languages and file types, from JavaScript, Kotlin and Python to HTML, CSS and JSON, a built-in{' '}
-            <a href={to('/docs/terminal')}>terminal</a> (powered by Alpine Linux, with optional Termux support), and native{' '}
-            <a href={to('/docs/git')}>Git</a> integration. The editor indents as you type, and keeps <code>{'{ } ( ) ;'}</code>, undo, find and replace and save on scrollable rows above the keyboard.
+            WhatCode is a dev tool app with a file explorer to manage your files, a code editor that highlights more than 70 languages and file types, from JavaScript, Kotlin and Python to HTML, CSS and JSON, a built-in{' '}
+            <a href={to('/docs/terminal')}>terminal</a> (powered by Alpine Linux, with optional Termux support), native{' '}
+            <a href={to('/docs/git')}>Git</a> integration, a command palette, debugging and project tasks. The editor indents as you type, and keeps <code>{'{ } ( ) ;'}</code>, undo, find and replace and save on scrollable rows above the keyboard.
             No account needed, and it asks before it updates itself.
           </p>
           <Downloads />

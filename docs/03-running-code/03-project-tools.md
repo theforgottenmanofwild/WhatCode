@@ -1,6 +1,6 @@
 # Project tools
 
-The sidebar's **Run and terminal** panel gathers what you do with a project in one place: run it, open the terminal, and the tools the project offers, such as installing its packages, building and testing.
+The sidebar's **Run and terminal** panel gathers what you do with a project in one place: run it, open the terminal, run custom project tasks and use the tools the project offers, such as installing its packages, building and testing.
 
 ## Opening the panel
 
@@ -20,6 +20,10 @@ In the editor, tap the three-bar button at the top left, then the terminal icon 
 - **New terminal tab** opens a tab in the open file's folder.
 
 When the terminal is off, these rows are replaced by a note and **Settings**.
+
+**Tasks**
+
+Shown when a folder on the phone's storage is open in the sidebar. It lists the custom tasks defined in `whatcode.tasks.json`, **Output of ...** for finished background tasks, **Problems from tasks** when tasks reported errors or warnings, and **Create a tasks file** (or **Edit tasks** once the file exists). See [Project tasks](./04-project-tasks.md).
 
 **Project tools**
 
@@ -45,7 +49,7 @@ Everything the panel does not offer is done in the terminal, using the tools of 
 
 | To do this | Type |
 | --- | --- |
-| Install a language or tool | `apk add nodejs npm` (or `pkg install nodejs` on Termux; see [Installing languages](./04-installing-languages.md)) |
+| Install a language or tool | `apk add nodejs npm` (or `pkg install nodejs` on Termux; see [Installing languages](./06-installing-languages.md)) |
 | Add a package to a Node project | `npm install express` |
 | Start a new Vite app | `npm create vite@latest` |
 | Start a new Go module | `go mod init example.com/app` |
@@ -54,4 +58,4 @@ Everything the panel does not offer is done in the terminal, using the tools of 
 | Find a file or text | `find . -name "*.kt"`, `grep -rn "TODO" .` |
 | See what is running | `htop` (after `apk add htop` or `pkg install htop`) |
 
-The Run tab is the terminal like any other: when a run ends, type there to carry on.
+The Run tab is the terminal like any other: when a run ends, type there to carry on. To step through Python or Node.js code with breakpoints instead, see [Debugging](./05-debugging.md).

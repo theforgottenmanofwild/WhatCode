@@ -4,7 +4,7 @@ Appearance changes how the app and the editor look: the theme, the accent color,
 
 ## Opening it
 
-Open **⋮ > Settings** and tap **Appearance** under **Look**. A picture of the editor at the top shows each choice as you make it.
+Open **Settings** (from the file explorer's menu, or **⋮ > Settings** in the editor) and tap **Appearance** under **Look**. A picture of the editor at the top shows each choice as you make it.
 
 ## Light, Dark or System
 
@@ -27,8 +27,8 @@ Pick **Blue**, **Teal**, **Green**, **Orange**, **Purple** or **Pink**. The acce
 - **Highlight the current line** gives the line with the cursor a soft background. It is off by default.
 - **Show line numbers** adds a column on the left that numbers the lines of the file. It is off by default. With word wrap on, a line that takes several rows is numbered on its first row only. The number of the line with the cursor is bold and in the text color, and the column grows with the number of the last line. The numbers use the editor font and size, and stay in place when the text scrolls sideways.
 - **Show whitespace** draws a faint dot for each space and a faint arrow for each tab, in the theme's muted color. Only the text on screen is marked, and the file itself is not changed. It is off by default.
-- **Indent guides** draws a faint line at each level of indentation, so you can see which block a line is in. A level is what the file uses (two to four spaces, or a tab), and an empty line inside a block keeps the block's lines. It is off by default. Guides are not drawn in a file with a very long line (see [Large files](./06-large-files.md)). The **Ind** key and **Ctrl+Shift+G** show or hide them.
-- **Column ruler** draws a line down the editor after the number of characters set in **Ruler column** (20 to 200, default 80). It is placed by the width of a 0, so with the **Sans-serif** font it is only approximate. It is off by default. The **Rul** key and **Ctrl+Q** show or hide it.
+- **Indent guides** draws a faint line at each level of indentation, so you can see which block a line is in. A level is what the file uses (two to four spaces, or a tab), and an empty line inside a block keeps the block's lines. It is off by default. Guides are not drawn in a file with a very long line (see [Large files](./06-large-files.md#very-long-lines)). The **Ind** key and **Ctrl+Shift+G** show or hide them.
+- **Column ruler** draws a line down the editor after the number of characters set in **Ruler column** (20 to 200, default 80). It is placed by the width of a 0, so with the **Sans-serif** font it is only approximate. It is off by default. The **Rul** key and **Ctrl+Q** show or hide it (see [Keyboard shortcuts](../06-reference/01-keyboard-shortcuts.md)).
 - **Syntax highlighting** under **Syntax colors** colors keywords, strings, comments and the rest by the language of the file. It is on by default. With it off the text keeps one color; your syntax colors are kept for when you turn it on again.
 
 ## Syntax colors
@@ -41,4 +41,6 @@ A color that would be hard to read on the editor background is shown in the near
 
 ## Return to default
 
-**Return to default** at the bottom of the page puts everything back: System mode, Blue, normal black, the default font, size and spacing, line numbers, whitespace marks, indent guides and the ruler off, syntax highlighting on, and every syntax color. It asks you to confirm first. The same button on the **Syntax colors** page only resets the colors. Your files and your other settings are not touched.
+**Return to default** at the bottom of the page puts everything back: System mode, Blue, normal dark grey (**True black** off), the default font, size and spacing, line numbers, whitespace marks, indent guides and the ruler off, syntax highlighting on and every syntax color. It asks you to confirm first. The same button on the **Syntax colors** page only resets the colors. Your files and your other settings are not touched.
+
+Your Appearance choices and syntax colors are included in [Import and export](./04-import-and-export.md) and [Settings sync](./08-settings-sync.md).

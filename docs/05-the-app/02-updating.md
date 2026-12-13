@@ -9,13 +9,13 @@ The app knows whether it is a **stable** or a **nightly** build and only looks a
 - Every time the app opens, it checks GitHub for a newer build. If it finds one, it opens a full-screen **Update available** page showing the new version and its release notes (what was added, improved and fixed; links in the notes can be tapped). Choose **Later** and it shows the page again the next time the app opens. If you come back to the app after being away for more than ten minutes, it checks again.
 - Open **Settings** (in the file explorer's menu, or the **⋮** menu at the top right of the editor), then tap **Update App** under **About App**. The page shows the installed version and what was found, and has **Check now** to check whenever you like, and **View update** to reopen the update page. The editor's **⋮** turns blue and the entry reads **Settings ●** (in the explorer's menu too) when an update is found, or one is downloaded and waiting to be installed; **Update App** gets the same dot.
 - You can turn the automatic check off with **Check for updates when the app opens** on the **Update App** page. **Check now** always works.
-- **About**, also under **About App** in Settings, opens the release notes of the version you have installed, with buttons for the project's GitHub page, its releases, and the website and docs, and one for the Discord server. The GitHub and website buttons only appear if their pages can be reached; the Discord button is always there.
+- **About**, also under **About App** in Settings, opens the release notes of the version you have installed, with buttons for the project's GitHub page, its releases, the website, the docs and the Discord server. The GitHub and website buttons only appear if their pages can be reached; the Discord button is always there.
 - The release notes of every stable version are also listed on the website's [Changelog](/changelog) page.
 
 ## Installing an update
 
 1. Tap **Download** on the update page. A progress bar shows the download, and **Cancel** stops it. Leaving the page also stops it. The file is checked against the build's SHA-256 checksum.
-2. Tap **Install**. The first time, Android asks you to allow this app to install updates: turn on **Allow from this source**, go back, and tap **Install** again.
+2. Tap **Install**. The first time, Android asks you to allow this app to install updates: tap **Open settings**, turn on **Allow from this source**, go back and tap **Install** again.
 3. Confirm in Android's installer. When it finishes, open the app again.
 
 ## If the install is cancelled
@@ -29,8 +29,8 @@ Once the new version is installed, the app deletes the downloaded file by itself
 
 ## If the install fails
 
-**Update App** shows what Android reported. The most common cause is a different signing key: an update must be signed with the same key as the installed app. If you installed a build that someone else compiled, uninstall it and install an official APK from the [download page](/download).
+**Update App** shows what Android reported. The most common cause is a different signing key: an update must be signed with the same key as the installed app. If you installed a build that someone else compiled, uninstall it and install an official APK from the [download page](/download). See [Troubleshooting](../06-reference/04-troubleshooting.md#the-update-does-not-install).
 
 ## Privacy
 
-The updater only talks to GitHub: `api.github.com` to find the newest release (or, if GitHub's request limit is used up, the public release feed on `github.com`, which has no release notes), and GitHub's download servers to fetch the APK. It sends no personal data and no identifier beyond what any web request includes, such as your IP address. The downloaded APK lives in the app's private storage, which other apps cannot read.
+The updater only talks to GitHub: `api.github.com` to find the newest release (or, if GitHub's request limit is used up, the public release feed on `github.com`, which has no release notes), and GitHub's download servers to fetch the APK. It sends no personal data and no identifier beyond what any web request includes, such as your IP address. The downloaded APK lives in the app's private storage, which other apps cannot read. See [Permissions and privacy](../06-reference/02-permissions-and-privacy.md#what-goes-over-the-network).

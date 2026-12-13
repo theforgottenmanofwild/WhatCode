@@ -1,6 +1,7 @@
 import { useEffect, useRef } from 'react'
 import { to } from '../base.js'
 import { DISCORD_URL, repoUrl } from '../config.js'
+import { prefersReducedMotion, prefetchHref } from '../route.js'
 
 // Every section of the site. `page` is the name parseRoute() gives the page ("home" is the download page).
 export const SECTIONS = [
@@ -71,9 +72,14 @@ export default function SiteMenu({ page, open, setOpen }) {
       !u.hash
     ) {
       e.preventDefault()
-      window.scrollTo(0, 0)
+      window.scrollTo({ top: 0, behavior: prefersReducedMotion() ? 'auto' : 'smooth' })
     }
     setOpen(false)
+  }
+
+  const prefetchTarget = (e) => {
+    const a = e.target instanceof Element ? e.target.closest('a[href]') : null
+    if (a) prefetchHref(a.href)
   }
 
   return (
@@ -95,9 +101,28 @@ export default function SiteMenu({ page, open, setOpen }) {
       </button>
 
       {/* a tap outside the panel closes it */}
-      <button type="button" className="menu-backdrop" hidden={!open} tabIndex={-1} aria-hidden="true" onClick={() => setOpen(false)} />
+      <button
+        type="button"
+        className="menu-backdrop"
+        data-open={open}
+        tabIndex={-1}
+        aria-hidden="true"
+        inert={!open || undefined}
+        onClick={() => setOpen(false)}
+      />
 
-      <nav id="site-menu" ref={panelRef} className="menu-panel" aria-label="Main" hidden={!open} onClick={onPanelClick}>
+      <nav
+        id="site-menu"
+        ref={panelRef}
+        className="menu-panel"
+        aria-label="Main"
+        data-open={open}
+        aria-hidden={!open || undefined}
+        inert={!open || undefined}
+        onClick={onPanelClick}
+        onPointerOver={prefetchTarget}
+        onFocus={prefetchTarget}
+      >
         <ul className="menu-list">
           {SECTIONS.map((s) => (
             <li key={s.page}>

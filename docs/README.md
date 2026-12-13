@@ -16,9 +16,11 @@ docs/
   03-running-code/
     01-run.md
     ...
-  04-the-app/
+  04-online-tools/
     ...
-  05-reference/
+  05-the-app/
+    ...
+  06-reference/
     01-keyboard-shortcuts.md
     ...
 ```
@@ -28,10 +30,11 @@ The sections are:
 | Section | What it holds |
 | --- | --- |
 | **Basics** | Installing, the editor screen, the file explorer, APK files, the terminal, the files inside Termux, files on servers and Git. |
-| **Editing** | The key rows, find and replace, files and folders, languages, autosave, tabs, language servers and Emmet. |
-| **Running code** | Run, the web view, project tools, installing languages and what to do when a run fails. |
-| **The app** | Release channels, updating, appearance, import and export, explorer settings, large files and the processes the app runs. |
-| **Reference** | Keyboard shortcuts, permissions and privacy, and troubleshooting, for looking things up. |
+| **Editing** | The key rows, find and replace, files and folders, languages, autosave, tabs, language servers, Emmet and the command palette. |
+| **Running code** | Run, the web view, project tools, project tasks (`whatcode.tasks.json`), debugging, installing languages and what to do when a run fails. |
+| **Online tools** | Pull requests and CI checks for GitHub and GitLab, and the optional Assistant. |
+| **The app** | Release channels, updating, appearance, import and export, settings sync, file explorer settings, large files, the processes the app runs and sharing diagnostics. |
+| **Reference** | Keyboard shortcuts, accessibility, permissions and privacy, and troubleshooting, for looking things up. |
 
 - **A folder is a section** in the website's menu. Its name gives the section title (`02-editing` becomes "Editing"), and the number sets the order of sections.
 - **A file is a page.** The first `# Heading` is its title, and the number in its name sets the order within the section.

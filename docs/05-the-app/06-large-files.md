@@ -56,16 +56,24 @@ Files longer than 8,000,000 characters are not colored at all (see [Limits](../0
 
 ## The large-file viewer
 
-Files bigger than **Open in viewer above** (8,000,000 bytes by default) open in the dedicated **large-file viewer** (or ask first, choosing between the viewer and the editor). You can also open any saved text file in it from the explorer's row menu (**Open in large-file viewer**) or from the editor's **⋮** menu.
+Files bigger than **Open in viewer above** (`8,000,000 bytes` by default) open in the dedicated **large-file viewer** (or ask first, choosing between the viewer and the editor). You can also open any saved text file in it from the explorer's row menu (**Open in large-file viewer**) or from the editor's **⋮** menu.
 
 - **Streams from disk**: reads windows on demand instead of loading the entire file, and indexes line breaks in the background while showing `counting…`.
-- **Go to & Tail**: jump to a line number or a percentage (`50%`) even while counting, or turn on **Tail** to follow growing log files automatically.
-- **Streaming search**: tap **Find** for case-sensitive, whole-word or regular-expression search with live counts, next/previous hits and **Stop**.
-- **Long lines, wrap & zoom**: pinch to zoom font size, toggle **Wrap**, or tap **+ more** on a long line to expand it. Drag or long-press text and tap **Copy** to copy up to 1,000,000 characters.
-- **Piece-table editing & atomic save**: tap **Edit** to enter edit mode, tap any line to modify or delete it with **Undo**/**Redo** without loading the whole file into memory, and tap **Save** to stream changes to a temporary file and atomically replace the file on disk.
+- **Binary redirect**: if the file contains binary bytes, the viewer prompts **Not a text file** and offers **Open in Hex viewer** to open it in the read-only Hex viewer instead.
+- **Go to and Tail**: tap **Go to** to jump to a line number or a percentage (`50%`) even while counting, or toggle **Tail** to follow growing log files automatically.
+- **Streaming search**: tap **Find** for case-sensitive (**Aa**), whole-word (**W**) or regular-expression (**.\***) search with live match counts, **<** / **>** navigation and **Stop**.
+- **Long lines, wrap and zoom**: pinch to zoom font size, toggle **Wrap**, or tap **+ more** on a long line to expand it. Drag or long-press text and tap **Copy** to copy up to 1,000,000 characters.
+- **Piece-table editing, Undo/Redo and atomic Save**: tap **Edit** to enter edit mode (turning off **Tail** if active), then tap any line to modify or delete it (**Apply** or **Delete line**) using an in-memory piece table without loading the whole file into memory. Use **Undo** and **Redo** to step through edits, and tap **Save** to stream changes to a temporary file and atomically replace the file on disk. Leaving edit mode with unsaved edits asks whether to **Save**, **Discard** or **Cancel**. Lines longer than **Longest line** cannot be edited in the inline dialog.
 
-Under **Settings > Tools > Code editor > Large files**, choose **When opening a file this large** (**Ask**, **Always open in the large-file viewer**, or **Always open in the editor**), **Turn off word wrap in the viewer**, **Follow the end of the file (tail)**, **Line index checkpoint interval** (32 to 4,096 lines) and **Search match cap** (100 to 50,000).
+Under **Large-file viewer (Tier 3)** in **Settings > Tools > Code editor > Large files**, choose:
+
+- **Open in viewer above**: file size threshold (20,000 to 100,000,000; default `8,000,000 bytes`).
+- **When opening a file this large**: **Ask (recommend the viewer, allow the editor)** (default), **Always open in the large-file viewer** or **Always open in the editor**.
+- **Turn off word wrap in the viewer**: keeps word wrap off when opening the viewer (on by default).
+- **Follow the end of the file (tail)**: starts **Tail** turned on automatically when opening a file (off by default).
+- **Line index checkpoint interval**: lines between byte checkpoints in the index (32 to 4,096 lines; default `256 lines`).
+- **Search match cap**: maximum matches collected by a streaming search (100 to 50,000 matches; default `5,000 matches`).
 
 ## Saving the settings
 
-Every choice on the page is part of [Import and export](04-import-and-export.md).
+Every choice on the page is part of [Import and export](./04-import-and-export.md) and [Settings sync](./08-settings-sync.md).

@@ -1,37 +1,83 @@
 import { to } from './base.js'
-import { Suspense, lazy, useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { Suspense, lazy, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
+import { flushSync } from 'react-dom'
 import { DISCORD_URL, repoUrl } from './config.js'
 import { docBySlug } from './docs.js'
-import { currentAddress, followLinks, parseRoute, subscribe } from './route.js'
+import {
+  currentAddress,
+  followLinks,
+  parseRoute,
+  prefetchHref,
+  registerPrefetch,
+  runViewTransition,
+  scrollIntoViewCalm,
+  subscribe,
+} from './route.js'
 import Changelog from './components/Changelog.jsx'
 import Docs from './components/Docs.jsx'
 import Home from './components/Home.jsx'
 import { SearchDialog } from './components/Search.jsx'
 import SiteMenu from './components/SiteMenu.jsx'
 
-// The forums bring in an HTML parser and sanitiser for post text; only people who open them download that.
-const Forums = lazy(() => import('./components/Forums.jsx'))
-// The code browser brings in the file viewer and diff logic; only people who open Source download it.
-const Source = lazy(() => import('./components/Source.jsx'))
-// The site map reads the same two snapshots, so it is split off for the same reason.
-const SiteMap = lazy(() => import('./components/SiteMap.jsx'))
+const useIsomorphicLayoutEffect = typeof window !== 'undefined' ? useLayoutEffect : useEffect
 
-function useRoute() {
+// The forums bring in an HTML parser and sanitiser for post text; only people who open them download that.
+const loadForums = () => import('./components/Forums.jsx')
+// The code browser brings in the file viewer and diff logic; only people who open Source download it.
+const loadSource = () => import('./components/Source.jsx')
+// The site map reads the same two snapshots, so it is split off for the same reason.
+const loadSiteMap = () => import('./components/SiteMap.jsx')
+
+const Forums = lazy(loadForums)
+const Source = lazy(loadSource)
+const SiteMap = lazy(loadSiteMap)
+
+registerPrefetch('/forums', loadForums)
+registerPrefetch('/source', loadSource)
+registerPrefetch('/sitemap', loadSiteMap)
+
+function useRoute(onBeforeNavigate) {
   const [address, setAddress] = useState(currentAddress)
+  const [enterKey, setEnterKey] = useState(0)
+  const prevPathRef = useRef(currentAddress().split('#')[0])
+  const beforeRef = useRef(onBeforeNavigate)
+  beforeRef.current = onBeforeNavigate
+
   useEffect(() => {
-    const update = () => setAddress(currentAddress())
-    window.addEventListener('popstate', update)
-    window.addEventListener('hashchange', update)
+    const update = (meta) => {
+      const next = currentAddress()
+      const nextPath = next.split('#')[0]
+      const samePath = meta?.samePath ?? nextPath === prevPathRef.current
+      prevPathRef.current = nextPath
+      if (samePath) {
+        flushSync(() => {
+          beforeRef.current?.()
+          setAddress(next)
+        })
+        return
+      }
+      const usedVt = runViewTransition(() => {
+        flushSync(() => {
+          beforeRef.current?.()
+          setAddress(next)
+        })
+      })
+      if (!usedVt) setEnterKey((k) => k + 1)
+    }
+    const onPop = () => update()
+    const onHash = () => setAddress(currentAddress())
+    window.addEventListener('popstate', onPop)
+    window.addEventListener('hashchange', onHash)
     document.addEventListener('click', followLinks)
     const stop = subscribe(update)
     return () => {
-      window.removeEventListener('popstate', update)
-      window.removeEventListener('hashchange', update)
+      window.removeEventListener('popstate', onPop)
+      window.removeEventListener('hashchange', onHash)
       document.removeEventListener('click', followLinks)
       stop()
     }
   }, [])
-  return useMemo(() => parseRoute(address), [address])
+  return { route: useMemo(() => parseRoute(address), [address]), enterKey }
 }
 
 // "/" or Ctrl/Cmd+K opens search, unless the person is typing somewhere.
@@ -79,9 +125,13 @@ function Mark() {
 }
 
 export default function App() {
-  const route = useRoute()
   const [searchOpen, setSearchOpen] = useState(false)
   const [menuOpen, setMenuOpen] = useState(false)
+  const closeOverlays = useCallback(() => {
+    setSearchOpen(false)
+    setMenuOpen(false)
+  }, [])
+  const { route, enterKey } = useRoute(closeOverlays)
   // Search and the menu never sit on top of each other.
   const openSearch = useCallback(() => {
     setMenuOpen(false)
@@ -91,6 +141,11 @@ export default function App() {
   const mainRef = useRef(null)
   const lastPage = useRef(null)
   useSearchShortcut(openSearch)
+
+  const prefetchTarget = useCallback((e) => {
+    const a = e.target instanceof Element ? e.target.closest('a[href]') : null
+    if (a) prefetchHref(a.href)
+  }, [])
 
   useEffect(() => {
     // The forums name the page after the discussion, which they only know once it has loaded.
@@ -109,9 +164,7 @@ export default function App() {
   }, [route])
 
   // After every navigation: go to the heading named in the link, or to the top of a new page.
-  useEffect(() => {
-    setSearchOpen(false)
-    setMenuOpen(false)
+  useIsomorphicLayoutEffect(() => {
     const page = [route.page, route.slug, route.category && `c:${route.category}`, route.thread, route.view, route.path, route.sha, route.mode]
       .filter(Boolean)
       .join('/')
@@ -119,8 +172,7 @@ export default function App() {
     const first = lastPage.current === null
     lastPage.current = page
     const target = route.anchor ? document.getElementById(route.anchor) : null
-    const calm = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches
-    if (target) target.scrollIntoView({ behavior: samePage && !calm ? 'smooth' : 'auto' })
+    if (target) scrollIntoViewCalm(target, { block: 'start', smooth: samePage })
     else if (!samePage || !route.anchor) window.scrollTo(0, 0)
     if (!samePage && !first) mainRef.current?.focus({ preventScroll: true })
   }, [route])
@@ -153,60 +205,62 @@ export default function App() {
         </div>
       </header>
       {/* inert: while the menu covers the page, the keyboard stays in the menu */}
-      <main id="main" tabIndex={-1} ref={mainRef} inert={menuOpen}>
-        {inDocs ? (
-          <Docs slug={route.slug} onSearch={openSearch} />
-        ) : route.page === 'home' ? (
-          <Home />
-        ) : route.page === 'forums' ? (
-          <Suspense
-            fallback={
-              <section className="forum-missing">
-                <h1>Forums</h1>
-                <p className="state" role="status">Loading…</p>
-              </section>
-            }
-          >
-            <Forums route={route} />
-          </Suspense>
-        ) : route.page === 'source' ? (
-          <Suspense
-            fallback={
-              <section className="forum-missing">
-                <h1>Source</h1>
-                <p className="state" role="status">Loading…</p>
-              </section>
-            }
-          >
-            <Source route={route} />
-          </Suspense>
-        ) : route.page === 'changelog' ? (
-          <Changelog />
-        ) : route.page === 'sitemap' ? (
-          <Suspense
-            fallback={
-              <section className="forum-missing">
-                <h1>Site map</h1>
-                <p className="state" role="status">Loading…</p>
-              </section>
-            }
-          >
-            <SiteMap />
-          </Suspense>
-        ) : (
-          <section className="missing">
-            <h1>Page not found</h1>
-            <p>
-              That address does not lead anywhere. Go to the <a href={to('/download')}>download page</a> or the{' '}
-              <a href={to('/docs')}>documentation</a>.
-            </p>
-          </section>
-        )}
+      <main id="main" tabIndex={-1} ref={mainRef} inert={menuOpen || undefined} onPointerOver={prefetchTarget} onFocus={prefetchTarget}>
+        <div key={enterKey} className={enterKey ? 'page-enter' : undefined}>
+          {inDocs ? (
+            <Docs slug={route.slug} onSearch={openSearch} />
+          ) : route.page === 'home' ? (
+            <Home />
+          ) : route.page === 'forums' ? (
+            <Suspense
+              fallback={
+                <section className="forum-missing">
+                  <h1>Forums</h1>
+                  <p className="state" role="status">Loading…</p>
+                </section>
+              }
+            >
+              <Forums route={route} />
+            </Suspense>
+          ) : route.page === 'source' ? (
+            <Suspense
+              fallback={
+                <section className="forum-missing">
+                  <h1>Source</h1>
+                  <p className="state" role="status">Loading…</p>
+                </section>
+              }
+            >
+              <Source route={route} />
+            </Suspense>
+          ) : route.page === 'changelog' ? (
+            <Changelog />
+          ) : route.page === 'sitemap' ? (
+            <Suspense
+              fallback={
+                <section className="forum-missing">
+                  <h1>Site map</h1>
+                  <p className="state" role="status">Loading…</p>
+                </section>
+              }
+            >
+              <SiteMap />
+            </Suspense>
+          ) : (
+            <section className="missing">
+              <h1>Page not found</h1>
+              <p>
+                That address does not lead anywhere. Go to the <a href={to('/download')}>download page</a> or the{' '}
+                <a href={to('/docs')}>documentation</a>.
+              </p>
+            </section>
+          )}
+        </div>
       </main>
-      <footer className="site-footer" inert={menuOpen}>
+      <footer className="site-footer" inert={menuOpen || undefined}>
         <div className="footer-in">
           <p>WhatCode is a small dev tool app for Android. Builds are not distributed through Google Play.</p>
-          <nav aria-label="Footer">
+          <nav aria-label="Footer" onPointerOver={prefetchTarget} onFocus={prefetchTarget}>
             <a href={to('/download')}>Download</a>
             <a href={to('/docs')}>Docs</a>
             <a href={to('/forums')}>Forums</a>

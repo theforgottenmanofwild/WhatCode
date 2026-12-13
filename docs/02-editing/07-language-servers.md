@@ -6,7 +6,7 @@ A language server is a program that understands one programming language. When t
 
 The terminal has to be switched on (see **Settings > Tools > Terminal**). Servers are installed into the environment the terminal uses, the built-in Linux or Termux, and each environment keeps its own installs.
 
-1. Open **Settings > Language servers** and tap a server under **Servers on this phone**. When you open a file of a language that has servers and none is installed, a card offers this too: **Set up** goes to the server's page, **Later** closes it until the app is started again, **Never ask** switches the offer off (**Offer to set up a server** brings it back).
+1. Open **Settings > Tools > Language servers** and tap a server under **Servers on this phone**. When you open a file of a language that has servers and none is installed, a card offers this too: **Set up** goes to the server's page, **Later** closes it until the app is started again, **Never ask** switches the offer off (**Offer to set up a server** brings it back).
 2. Tap **Install**. A progress bar shows how far it is; **Cancel** stops it. If it fails, **Copy log** copies what the installer printed. If the terminal is off, the page has a button that opens its settings.
 3. Open a file of one of the server's languages.
 
@@ -19,13 +19,26 @@ A server being **Enabled** only means it is allowed to run. It starts when a fil
 
 The two TypeScript servers (TypeScript language server and VTSLS) are installed with TypeScript 6, because TypeScript 7 has no `tsserver` for them to start. Update keeps it at 6.
 
-Some servers could not be confirmed to work on every phone. Their page says so.
+Some servers could not be confirmed to work on every phone. Their page says so. When Termux is selected as the terminal environment, server and installer jobs load `libtermux-exec.so` so scripts starting with `#!/usr/bin/env` run properly.
+
+## Language servers on a server over SSH
+
+When you edit files over SFTP or SSH (see [Remote files](../01-basics/08-remote-files.md)), WhatCode can start language servers directly on that remote server over SSH, in the remote project folder, so the server sees the whole project there.
+
+Open the connection once in **Remote files** first so the server is trusted and your login is available. Nothing is installed for you on the remote server: the server program must already be installed there and on its login path, or given a custom command.
+
+1. Open **Settings > Tools > Remote connections > Language servers on a server**.
+2. Choose an SFTP or SSH connection.
+3. Switch on each server you want to run there. Every server switch is off by default.
+4. Optionally tap the **Command:** row under an enabled server to type a custom launch command (one line, up to 300 characters) if the binary is outside the login path or needs extra flags. Leave it empty to use the usual command. The command runs in the project folder through the server's login shell and must speak the language server protocol on standard input and output.
+
+During [Settings sync](../05-the-app/08-settings-sync.md), per-connection server switches sync across devices while custom command overrides stay per-device. To open an SSH terminal tab directly in the open folder on that server, run **Terminal on \<connection\>** from the [Command palette](./09-command-palette.md).
 
 ## Remote servers: switching a language on
 
 Use this when a server runs on another computer. A server on this phone needs no address. A language switched on here uses its remote server instead of one on this phone.
 
-1. Open **Settings** and tap **Language servers** (under **Tools**).
+1. Open **Settings > Tools > Language servers**.
 2. Open the **Remote servers** part, find the language in the list and switch it on. The list holds every language the editor colors, except plain text. If the language has no address yet, a box asks for it at once.
 3. Otherwise tap the address row and type where its server listens as `host:port`, for example `192.168.1.20:2087`. The port is a number from 1 to 65535.
 4. Tap **Test connection**. A server that answers shows **Connected** with what it can do. If it does not, the page says why.
@@ -44,7 +57,7 @@ Then use that computer's address and port 2087 in WhatCode.
 
 ## A remote connection is not encrypted
 
-A server on this phone gets the text of your files through pipes that never leave the phone. The text sent to a remote server goes as it is, and what the server answers comes back the same way. Use a network you trust, a VPN, or an SSH tunnel, and do not point a language at a server you do not trust. See [Permissions and privacy](../05-reference/02-permissions-and-privacy.md#what-goes-over-the-network).
+A server on this phone gets the text of your files through pipes that never leave the phone. The text sent to a remote server goes as it is, and what the server answers comes back the same way. Use a network you trust, a VPN, or an SSH tunnel, and do not point a language at a server you do not trust. See [Permissions and privacy](../06-reference/02-permissions-and-privacy.md#what-goes-over-the-network).
 
 ## What you get
 
@@ -77,7 +90,7 @@ What the server finds wrong is marked with a wavy line under the text: red for a
 - **Fade unused code** draws code the server says is never used in faded colors, and **Strike through deprecated names** draws a line through deprecated names.
 - **Underline** chooses which kinds are marked: errors only, errors and warnings, plus information (the default), or everything.
 
-**Tap a wavy line** to open a card next to it with the reason. A reason longer than three lines is cut, and **More** opens all of it, with any related places and a link to the server's page about the problem; **Less** closes it again. The card never takes the keyboard away, and it goes away when you type, scroll, or tap the text somewhere else, or with **Close**. Under the words are buttons: the server's first quick fix (filled), **More fixes (2)** when there are others (the number is how many others), **Copy**, **Docs** when the server has a page about the problem, and **All problems** when the file has other problems besides these. A tap just beside a short problem counts as a tap on it (**Easy taps**).
+**Tap a wavy line** to open a card next to it with the reason. A reason longer than three lines is cut, and **More** opens all of it, with any related places and a link to the server's page about the problem; **Less** closes it again. The card never takes the keyboard away, and it goes away when you type, scroll, or tap the text somewhere else, or with **Close**. Under the words are buttons: the server's first quick fix (filled), **More fixes (2)** when there are others (the number is how many others), **Copy**, **Docs** when the server has a page about the problem, **All problems** when the file has other problems besides these and **Ask the assistant** when the optional [Assistant](../04-online-tools/02-assistant.md) is enabled. A tap just beside a short problem counts as a tap on it (**Easy taps**).
 
 Two or more problems in the same place are shown as several cards in the same popup.
 
@@ -103,7 +116,7 @@ When the cursor rests on a name, the other places in the file where it is used a
 
 ### Semantic colors
 
-The built-in colors only look at the words, so a class and a variable called the same way look the same. A server knows which is which, and **Semantic colors** lets it color the names it understands, on top of the built-in colors. The colors are the ones of your **Syntax colors** (see [Appearance](../04-the-app/03-appearance.md#syntax-colors)), so a theme change or your own colors apply to them too:
+The built-in colors only look at the words, so a class and a variable called the same way look the same. A server knows which is which, and **Semantic colors** lets it color the names it understands, on top of the built-in colors. The colors are the ones of your **Syntax colors** (see [Appearance](../05-the-app/03-appearance.md#syntax-colors)), so a theme change or your own colors apply to them too:
 
 - Classes, interfaces, enums, namespaces and type parameters get the **Type** color.
 - Functions, methods and decorators get the **Function** color.
@@ -113,7 +126,7 @@ The built-in colors only look at the words, so a class and a variable called the
 
 Keywords, strings, numbers and comments keep the color the built-in highlighter gave them, so those never change color when the server's answer arrives. While you type, the colors move with the text and do not jump; the server is asked again a moment after you stop. A file is asked about when it is shown and when the server finishes reading the project. A text longer than 60,000 characters is asked about a screenful at a time, if the server can do that, and one longer than **Biggest file** (300,000 characters unless you change it; 100,000 and 1,000,000 are presets) gets no semantic colors at all. An error, a slow server or a server with nothing to say leaves the colors as they were. Your text is never changed. With **Syntax highlighting** off, the text keeps one color and these are not drawn either.
 
-Semantic colors are on by default, and only for servers that can do them. Switch them off for all servers with **Semantic colors** under **Settings > Language servers > Editing**, or for one server with **Semantic colors** on that server's page.
+Semantic colors are on by default, and only for servers that can do them. Switch them off for all servers with **Semantic colors** under **Settings > Tools > Language servers > Editing**, or for one server with **Semantic colors** on that server's page.
 
 ### Inlay hints
 
@@ -137,7 +150,7 @@ Servers such as the TypeScript and Go ones send no hints until they are told to,
 
 A text longer than 30,000 characters is asked about a screenful at a time, and one longer than **Biggest file for hints** (100,000 characters unless you change it; 50,000 and 300,000 are presets) gets no hints at all. An error, a slow server or a server with nothing to say leaves the hints as they were.
 
-Inlay hints are on by default, and only for servers that can do them. **Which hints** chooses **Types and parameter names**, **Types only** or **Parameter names only**. Switch hints off for all servers with **Inlay hints** under **Settings > Language servers > Editing**, for one server with **Inlay hints** on that server's page, or for now with **Hide inlay hints** in **⋮ > More language server actions…**.
+Inlay hints are on by default, and only for servers that can do them. **Which hints** chooses **Types and parameter names**, **Types only** or **Parameter names only**. Switch hints off for all servers with **Inlay hints** under **Settings > Tools > Language servers > Editing**, for one server with **Inlay hints** on that server's page, or for now with **Hide inlay hints** in **⋮ > More language server actions…**.
 
 ### Code lens
 
@@ -155,7 +168,7 @@ For TypeScript and JavaScript the app tells the server to send references and im
 
 A file longer than **Biggest file for code lens** (200,000 characters unless you change it; 100,000 and 500,000 are presets) gets no lenses. An error, a slow server or a server with nothing to say leaves the lenses as they were.
 
-Code lens is on by default, and only for servers that can do it. **Which lenses** chooses **References and commands**, **References and implementations only** or **Commands only**. Switch code lens off for all servers with **Code lens** under **Settings > Language servers > Editing**, for one server with **Code lens** on that server's page, or for now with **Hide code lens** in **More language server actions…**.
+Code lens is on by default, and only for servers that can do it. **Which lenses** chooses **References and commands**, **References and implementations only** or **Commands only**. Switch code lens off for all servers with **Code lens** under **Settings > Tools > Language servers > Editing**, for one server with **Code lens** on that server's page, or for now with **Hide code lens** in **More language server actions…**.
 
 ### Symbols in the project
 
@@ -169,7 +182,7 @@ The servers do the searching, in their own way (some match the start of a name, 
 
 Every running server of the project is asked, the ones of the file first and then any other, such as a CSS server beside a TypeScript one, and what they find is joined; a symbol that two servers both list is shown once. The list is in the order of how well the name fits (the same name first, then names that begin with what you typed, then names that contain it), then symbols that are not deprecated, then types before functions before variables and fields, then those in the file you are editing. A deprecated name has a line through it. The words under the box say how many were found, `Nothing found` or why there is no answer. A server that has not read the project yet says so; try again in a moment.
 
-Nothing is listed until you type something. **Symbols in the project** under **Settings > Language servers > Editing** chooses **Everything** (the default) or **Types and functions only**, which leaves out variables, constants and fields. **Most symbols listed** is 100 unless you change it (30 and 300 are presets); the best fits are kept. Nothing in your text is changed. Switch the search off for one server with **Definitions, references and symbols** on that server's page.
+Nothing is listed until you type something. **Symbols in the project** under **Settings > Tools > Language servers > Editing** chooses **Everything** (the default) or **Types and functions only**, which leaves out variables, constants and fields. **Most symbols listed** is 100 unless you change it (30 and 300 are presets); the best fits are kept. Nothing in your text is changed. Switch the search off for one server with **Definitions, references and symbols** on that server's page.
 
 ### Call and type hierarchy
 
@@ -189,7 +202,7 @@ The mark before a name says what a tap does: `▸` opens it, `▾` is open, `•
 
 The tree never grows without end. A name that comes back (a function that calls itself, or two that call each other) stops where it repeats. **Deepest hierarchy level** is 8 unless you change it (4 and 12 are presets); a name that far down is shown but not opened. **Most entries under one name** is 100 unless you change it (30 and 300 are presets); a name with more below it lists the first ones and a line counts the rest. Nothing in your text is changed.
 
-Switch it off for all servers with **Call and type hierarchy** under **Settings > Language servers > Editing**, or for one server with **Call and type hierarchy** on that server's page.
+Switch it off for all servers with **Call and type hierarchy** under **Settings > Tools > Language servers > Editing**, or for one server with **Call and type hierarchy** on that server's page.
 
 ### Expand selection
 
@@ -197,7 +210,7 @@ The **Expand selection** key (see [Using the editor](../01-basics/02-using-the-e
 
 A moment after the cursor rests with nothing selected, the first server of the file that can do it is asked for the stretches around the cursor, so the key is answered at once and never waits. If the server has not answered yet, has nothing, or you edited the text since, the key takes its own steps as it always did. Nothing in your text is changed. A file longer than 1,000,000 characters gets no steps from a server.
 
-Switch it off for all servers with **Smarter expand selection** under **Settings > Language servers > Editing**, or for one server with **Smarter expand selection** on that server's page.
+Switch it off for all servers with **Smarter expand selection** under **Settings > Tools > Language servers > Editing**, or for one server with **Smarter expand selection** on that server's page.
 
 ### Folding blocks
 
@@ -205,7 +218,7 @@ The editor finds the blocks that can be folded by brackets and indentation (see 
 
 As the protocol says, the first line of a block stays on show and the lines after it are hidden up to the line the server gives, so a closing bracket or tag the server leaves out stays on show too. A block still hides at least **Minimum hidden lines** lines (see **Settings > Tools > Code editor > Navigation**). The server is asked a moment after you stop typing, and the blocks it gave move with your typing until it answers again. A server that has none, cannot do it, is slow or fails leaves the editor with its own blocks, and nothing is shown as a failure. A file that is too big to fold (over 200,000 characters, or with a very long line) is not asked about.
 
-Switch it off for all servers with **Folding from servers** under **Settings > Language servers > Editing**, or for one server with **Folding blocks** on that server's page.
+Switch it off for all servers with **Folding from servers** under **Settings > Tools > Language servers > Editing**, or for one server with **Folding blocks** on that server's page.
 
 ### Breadcrumbs
 
@@ -215,7 +228,7 @@ Tap the names in the status bar, or choose **⋮ > Breadcrumbs…**, to open **W
 
 The server is asked a moment after you stop typing. Until it answers, the names move with your typing, so the path does not jump. A server that has no outline, cannot give one, is slow or fails leaves the status bar with its own path, and nothing is shown as a failure. A file of more than 200,000 characters has no path from a server.
 
-Switch it off for all servers with **Breadcrumbs from servers** under **Settings > Language servers > Editing**. It uses the outline, so the switch **Definitions, references and symbols** on a server's page decides whether that server is asked. Whether the status bar shows a path at all is **Show the current scope** under **Settings > Tools > Code editor > Navigation**.
+Switch it off for all servers with **Breadcrumbs from servers** under **Settings > Tools > Language servers > Editing**. It uses the outline, so the switch **Definitions, references and symbols** on a server's page decides whether that server is asked. Whether the status bar shows a path at all is **Show the current scope** under **Settings > Tools > Code editor > Navigation**.
 
 ### Links in the text
 
@@ -225,7 +238,7 @@ Tap a link to open a card that says where it leads, as a **File** (its path, and
 
 Every server of the file is asked, a moment after you stop typing, and what they find is put together. Until a server answers again, the lines move with your typing, so they do not jump. A server that has no links, cannot give them, is slow or fails changes nothing on screen, and nothing is shown as a failure. A file of more than 200,000 characters gets no links.
 
-Switch it off for all servers with **Links from servers** under **Settings > Language servers > Editing**, and the lines alone with **Underline links** (the links can still be tapped). For one server, use **Links in the text** on that server's page.
+Switch it off for all servers with **Links from servers** under **Settings > Tools > Language servers > Editing**, and the lines alone with **Underline links** (the links can still be tapped). For one server, use **Links in the text** on that server's page.
 
 ### Servers of this file
 
@@ -233,7 +246,7 @@ More than one server can serve a file, such as a language server and a linter, a
 
 ### Format on save
 
-**Format on save** (under **Settings > Language servers > Editing**, off unless you switch it on) lets the server format the file when you save it yourself (not on autosave). A server that does not answer within a few seconds is left out and the file is saved as it is.
+**Format on save** (under **Settings > Tools > Language servers > Editing**, off unless you switch it on) lets the server format the file when you save it yourself (not on autosave). A server that does not answer within a few seconds is left out and the file is saved as it is.
 
 ### The ⋮ menu
 
@@ -250,23 +263,23 @@ When the language of the file on screen has a server working, the **⋮** menu h
 - **More language server actions…** has go to type definition, go to implementation, **Call hierarchy**, **Type hierarchy**, organize imports, fix all problems, format selection, **Hide inlay hints** or **Show inlay hints**, **Hide code lens** or **Show code lens**, previous problem, **Servers of this file** (see [Servers of this file](#servers-of-this-file)) and **Restart language server**.
   - The hints entry switches the hints beside the code (see [Inlay hints](#inlay-hints)) and the lens entry switches the lenses (see [Code lens](#code-lens)). They are the same switches as under **Settings**, and each shows only when a server can do it.
 - **Next problem** goes to the next error or warning.
-- **Problems (2 errors, 1 warning)** lists the problems of the file on screen, in the order they are in the text, and then those of every other open file, file by file with the worst first. Only the kinds chosen by **Underline** are listed, up to 300, with a filter box. Tap one to go there; a problem in another file opens that file. It and **Next problem** show whenever there are problems, even when no server is working.
+- **Problems (2 errors, 1 warning)** lists the problems of the file on screen, in the order they are in the text, and then those of every other open file, file by file with the worst first, along with problems from [Project tasks](../03-running-code/04-project-tasks.md). Only the kinds chosen by **Underline** are listed, up to 300, with a filter box. Tap one to go there; a problem in another file opens that file. It and **Next problem** show whenever there are problems, even when no server is working. When the optional [Assistant](../04-online-tools/02-assistant.md) is enabled, running **Assistant: fix a problem** from the [Command palette](./09-command-palette.md) opens this same list so you can pick a problem to ask about.
 - **Reconnect language server** shows when the connection failed. The message about the failure is shown once.
 
 Format, rename, organize imports, fix all problems and format selection are left out when the file is read-only. **Format selection** shows only while something is selected. An entry the server cannot do is not shown.
 
 ## The choices
 
-**Settings > Language servers** is in parts that open and close: **Servers on this phone**, **Errors and warnings**, **Tap popup**, **Suggestions and signatures**, **Editing** and **Running**, then **Remote servers**. Every number has a few presets and **Custom…**. **Tallest popup** is the share of the screen the card may take, 45% unless you change it; **Lines before More** is 3; **Close by itself** is Never, because a reason is often longer to read than any timeout. **Show the whole reason at once** leaves out the **More** button, **Buttons** (with **Offer quick fixes** inside it) chooses whether the card has its buttons, and **Styled text** shows code and headings in the information about a name. Under **Editing**, **Semantic colors** and **Biggest file** are the choices for the colors above, and **Inlay hints**, **Which hints**, **Hide hints and lenses on the line you type on** and **Biggest file for hints** the choices for the hints, and **Code lens**, **Which lenses** and **Biggest file for code lens** the choices for the lenses, and **Symbols in the project** and **Most symbols listed** the choices for the project search, and **Call and type hierarchy**, **Deepest hierarchy level** and **Most entries under one name** the choices for the two hierarchies, **Smarter expand selection** the choice for the Expand selection key, and **Folding from servers** the choice for the folding blocks, and **Breadcrumbs from servers** the choice for the path in the status bar, and **Links from servers** and **Underline links** the choices for the links in the text. **Return to default** at the bottom puts these choices back; installed servers and remote addresses stay.
+**Settings > Tools > Language servers** is in parts that open and close: **Servers on this phone**, **Errors and warnings**, **Tap popup**, **Suggestions and signatures**, **Editing** and **Running**, then **Remote servers**. Every number has a few presets and **Custom…**. **Tallest popup** is the share of the screen the card may take, 45% unless you change it; **Lines before More** is 3; **Close by itself** is Never, because a reason is often longer to read than any timeout. **Show the whole reason at once** leaves out the **More** button, **Buttons** (with **Offer quick fixes** inside it) chooses whether the card has its buttons, and **Styled text** shows code and headings in the information about a name. Under **Editing**, **Semantic colors** and **Biggest file** are the choices for the colors above, and **Inlay hints**, **Which hints**, **Hide hints and lenses on the line you type on** and **Biggest file for hints** the choices for the hints, and **Code lens**, **Which lenses** and **Biggest file for code lens** the choices for the lenses, and **Symbols in the project** and **Most symbols listed** the choices for the project search, and **Call and type hierarchy**, **Deepest hierarchy level** and **Most entries under one name** the choices for the two hierarchies, **Smarter expand selection** the choice for the Expand selection key, and **Folding from servers** the choice for the folding blocks, and **Breadcrumbs from servers** the choice for the path in the status bar, and **Links from servers** and **Underline links** the choices for the links in the text. **Return to default** at the bottom puts these choices back; installed servers and remote addresses stay.
 
 ## Saving your choices
 
-The choices for the servers on this phone, the limits and the remote addresses are part of [Import and export](../04-the-app/04-import-and-export.md), as the **Language servers** choices. What is installed is not.
+The choices for the servers on this phone, the limits and the remote addresses are part of [Import and export](../05-the-app/04-import-and-export.md), as the **Language servers** choices, and remote SSH server choices are under **Language servers on a server**. What is installed is not. In [Settings sync](../05-the-app/08-settings-sync.md), each server's **Initialization options** and custom SSH commands stay per-device so a shared sync file cannot change what commands run.
 
 ## Seeing and stopping the servers
 
-Every server the app starts, and every install, is listed on the [Processes](../04-the-app/07-processes.md) page, where you can stop, restart or read the log of each.
+Every server the app starts, and every install, is listed on the [Processes](../05-the-app/07-processes.md) page, where you can stop, restart or read the log of each.
 
 ## When it does not work
 
-See [Language servers do not connect](../05-reference/03-troubleshooting.md#language-servers-do-not-connect).
+See [Language servers do not connect](../06-reference/04-troubleshooting.md#language-servers-do-not-connect).

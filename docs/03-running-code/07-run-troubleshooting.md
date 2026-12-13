@@ -4,12 +4,13 @@ Most problems with Run come from missing storage access, a language that is not 
 
 ## "No such file or directory" when the run starts
 
-- **Built-in (Alpine Linux):** Make sure WhatCode has **All files access** when running files from shared storage (`/storage/emulated/0`).
+- **Built-in (Alpine Linux):** Make sure WhatCode has **All files access** when running files from shared storage (`/storage/emulated/0`). See [Permissions and privacy](../06-reference/02-permissions-and-privacy.md).
 - **Termux backend:** Termux cannot see `/storage/emulated/0` until it is allowed to. In the terminal, run `termux-setup-storage` once and allow **Files and media** (or **All files**) when Android asks. Then tap **Run** again.
+- **Scripts starting with `#!/usr/bin/env` in Termux:** Termux has no `/usr/bin/env`, so scripts such as `#!/usr/bin/env node` fail without `libtermux-exec.so`. WhatCode sets `LD_PRELOAD=$PREFIX/lib/libtermux-exec.so` automatically for Termux jobs and language servers; if a custom script in a shell still hits this error, make sure `termux-exec` is installed in Termux and run it with `LD_PRELOAD=$PREFIX/lib/libtermux-exec.so`.
 
 ## "command not found"
 
-The language or tool is not installed yet. Install it with `apk add` (Built-in Alpine Linux) or `pkg install` (Termux); [Installing languages](./04-installing-languages.md) lists the commands. If it is installed but has another name, long-press **Run** and change the command.
+The language or tool is not installed yet. Install it with `apk add` (Built-in Alpine Linux) or `pkg install` (Termux); [Installing languages](./06-installing-languages.md) lists the commands. If it is installed but has another name, long-press **Run** and change the command.
 
 ## "Permission denied" for `./gradlew` or a script
 
@@ -30,6 +31,7 @@ If commands fail unexpectedly in the default **Built-in (Alpine Linux)** backend
 
 - Open **Settings > Tools > Terminal > Environment check** and run **Run quick check** or **Run full check**. It tests `proot` (including seccomp fallback), `apk`, Node.js/`npm`, and Python/`pip`, and lets you copy the result.
 - If **Settings > Tools > Terminal** warns that your Alpine Linux installation is outdated, tap **Reinstall Alpine Linux (ends open sessions)** to update it.
+- If a long job log or process list (over about 2 KB) fails with a chunked-transfer error or broken output on the **Termux** backend, update the terminal server from **Settings > Tools > Terminal > Update (ends open sessions)** so the client and `wcterm` server match. WhatCode reads chunked responses from `wcterm` and assembles them as UTF-8 bytes before displaying logs or job lists.
 
 ## The run asks again every time
 
@@ -52,6 +54,10 @@ Long-press **Run** and type the right command; it is remembered for the project.
 - **"waiting for the promise"** for a long time: the promise has not settled. After 30 seconds the console gives up on it and says so.
 - **"The page did not answer"** or **"was reloaded before the promise settled"**: the page was reloading or had no document yet. Wait for it to load and run the line again.
 
-## The program keeps running after I leave
+## The program keeps running after I leave, or Android stopped it
 
-That is on purpose: programs run in the terminal environment and keep going while WhatCode is closed, as long as sessions are kept (**Settings > Tools > Terminal > Sessions**). Tap **Run** again to stop it and start it fresh, press **Ctrl+C** in the Run tab, or close the tab with its **×**.
+Programs run in the terminal environment and keep going while WhatCode is closed, as long as sessions are kept (**Settings > Tools > Terminal > Sessions**). Tap **Run** again to stop a run and start it fresh, press **Ctrl+C** in the Run tab, close the tab with its **×**, or stop it from [Processes](../05-the-app/07-processes.md).
+
+To help keep long runs alive when you switch apps or lock the screen, turn on **Settings > Tools > Terminal > Keep running in the background**, which keeps a notification visible while a session, server or job runs. If Android still stops WhatCode during a run, reopening the app shows a **Was stopped** dialog with a one-tap **Restart** button to restart the terminal server and re-run the last command.
+
+For problems outside running code, see [Troubleshooting](../06-reference/04-troubleshooting.md).

@@ -37,7 +37,7 @@ These are the keys for all languages. The tools are the same in every file, but 
 | **Jump to matching** (two square brackets with an arrow between them) | Move the cursor to the partner of the tag it is in (HTML, XML and SVG), or of the bracket next to it. Press it again to go back. With **SHFT** lit, the selection stretches to the partner instead. A message says so if there is nothing to jump to. See [Using the editor](../01-basics/02-using-the-editor.md#writing-code). |
 | **Expand selection** (a dashed box with a corner pushing out on each side) | Select more, one step at a time: the word, the line, the inside of the brackets around it, those brackets, the inside of the tag around it (HTML, XML and SVG), the whole element, and so on out to the whole file; a language server adds its own steps. With **SHFT** lit, it goes back through the same steps. See [Using the editor](../01-basics/02-using-the-editor.md#writing-code). |
 | **Wrap in tag** (two angle brackets with a line between them) | In HTML, XML and SVG, asks for a tag and puts it around the selection or the word at the cursor. With **SHFT** lit, removes the tag pair around the cursor and keeps its content. A message says so in other files. See [Using the editor](../01-basics/02-using-the-editor.md#writing-code). |
-| **Ind** and **Rul** | Show or hide the indent guides and the column ruler (see [Appearance](../04-the-app/03-appearance.md#editor-text)). They are not in the default rows; add them from the list of built-in keys in the Key Editor. |
+| **Ind** and **Rul** | Show or hide the indent guides and the column ruler (see [Appearance](../05-the-app/03-appearance.md#editor-text)). They are not in the default rows; add them from the list of built-in keys in the Key Editor. |
 | **Txt** | Text tools: lists the tools below, and runs the one you tap. It also works as **Ctrl+P**. See [Using the editor](../01-basics/02-using-the-editor.md#text-tools). |
 | **Cmp** | Suggest words: shows the words of your files that start with the letters before the cursor, and **Tab** takes the first. It also works as **Ctrl+Space**. It is not in the default rows; add it in the Key Editor. See [Using the editor](../01-basics/02-using-the-editor.md#word-completion). |
 | **+Nx** and **+All** | Multiple cursors: **+Nx** selects the word at the cursor, and then adds a cursor at the next place with the same text; **+All** puts a cursor at every place. They are also **Ctrl+Shift+D** and **Ctrl+Shift+L**. They are not in the default rows; add them in the Key Editor. See [Using the editor](../01-basics/02-using-the-editor.md#multiple-cursors). |
@@ -54,13 +54,13 @@ Every line tool is a single undo step.
 
 ## Shortcuts
 
-With **CTRL** lit, type a letter on the keyboard to run a shortcut (all of them on one page: [Keyboard shortcuts](../05-reference/01-keyboard-shortcuts.md)):
+With **CTRL** lit, type a letter on the keyboard to run a shortcut (all of them on one page: [Keyboard shortcuts](../06-reference/01-keyboard-shortcuts.md)):
 
 | Shortcut | Action |
 | --- | --- |
 | **S** | Save |
 | **F** or **H** | Find and replace |
-| **Z** / **Y** | Undo / redo (**SHFT**+**Z** also redoes) |
+| **Z** / **Y** | Undo / redo (**SHFT**+**Z** also redoes; **SHFT**+**Y** previews Markdown, HTML or SVG) |
 | **A**, **C**, **X**, **V** | Select all, copy, cut, paste. Paste is always plain text. With nothing selected, copy and cut take the whole line |
 | **D** | Copy line down. With **SHFT**, add a cursor at the next place with the same text |
 | **K** | Delete line |
@@ -80,7 +80,7 @@ With **CTRL** lit, type a letter on the keyboard to run a shortcut (all of them 
 | **M** | Jump to the matching tag or bracket |
 | **E** | Expand the selection. With **SHFT**, shrink it |
 | **T** | Wrap in a tag. With **SHFT**, remove the tag pair around the cursor |
-| **P** | Text tools. With **SHFT**, preview Markdown, HTML or SVG |
+| **P** | Text tools. With **SHFT**, open the [command palette](./09-command-palette.md) |
 | **.** | Snippets |
 | **Space** | Suggest words |
 | **U** | Upper case. With **SHFT**, lower case |
@@ -92,7 +92,7 @@ With **CTRL** lit, type a letter on the keyboard to run a shortcut (all of them 
 
 On the on-screen **CTRL**, a letter that is not in the list shows a message saying it is not a shortcut. **ALT** has no letter shortcuts; it is used with the arrow keys.
 
-With only **SHFT** lit, the next letter is typed as a capital. The same Ctrl shortcuts work on a hardware keyboard.
+With only **SHFT** lit, the next letter is typed as a capital. The same Ctrl shortcuts work on a hardware keyboard. If you use a physical keyboard and want to hide the key rows while it is connected, turn on **Hide the extra keys** under **Settings > Tools > Code editor > Typing**.
 
 ## Changing the keys
 
@@ -100,14 +100,14 @@ Open **⋮ > Settings** and tap **Code editor** under **Tools**, then **Key Edit
 
 - **↑** and **↓** move a key one place. Long-press either to send the key to the start or the end of the row.
 - **×** removes a key.
-- **Add key** opens a panel under the row. Type any text or symbol, such as `=>` or `->`, and tap **Add** to get a key that types it. Or pick a built-in key from the list, including the modifiers and the tools above. New keys go at the end of the row, and the panel stays open until you tap **Done** or **Close add panel**.
+- **Add key** opens a panel under the row. Type any text or symbol, such as `=>` or `->`, and tap **Add** to get a custom text key (stored as `t:<text>`). Or pick from the 56 built-in keys (42 actions and 14 text tools), including the modifiers and the tools above. New keys go at the end of the row, and the panel stays open until you tap **Done** or **Close add panel**.
 - **Return to default** next to **Add key** puts that one row back to its default keys. Tap it twice to confirm.
 - **Return both rows to default** at the bottom of the page does the same for both rows. It asks you to confirm first.
 - A row can hold up to 60 keys.
 
 Every change is saved at once. **⋮ > Edit keys** in the editor's menu is a quicker version of the same thing in dialogs; it changes the same keys. With **Change keys by language** on, it edits the keys of the language of the open file.
 
-Your layout is remembered, and it is part of what **Settings > Import and export** saves (see [Import and export](../04-the-app/04-import-and-export.md)). Layouts you saved before the bookmark and back keys, **Go to symbol**, **Jump to matching**, **Expand selection**, **Wrap in tag** or **Txt** were added do not have them; add them from the list of built-in keys.
+Your layout is remembered, and it is part of what **Settings > Import and export** saves (see [Import and export](../05-the-app/04-import-and-export.md)). Layouts you saved before the bookmark and back keys, **Go to symbol**, **Jump to matching**, **Expand selection**, **Wrap in tag** or **Txt** were added do not have them; add them from the list of built-in keys.
 
 ### Keys by language
 

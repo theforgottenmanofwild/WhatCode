@@ -1,4 +1,4 @@
-import { navigate } from '../route.js'
+import { navigate, scrollIntoViewCalm } from '../route.js'
 import { to } from '../base.js'
 import { useEffect, useId, useMemo, useRef, useState } from 'react'
 import { docs, queryTerms, search } from '../docs.js'
@@ -20,14 +20,20 @@ export function SearchBox({ autoFocus = false, onNavigate, children, label = 'Se
   const [query, setQuery] = useState('')
   const [active, setActive] = useState(0)
   const listRef = useRef(null)
+  const inputRef = useRef(null)
+  const pointerRef = useRef({ x: null, y: null })
   const baseId = useId()
   const hits = useMemo(() => search(query), [query])
   const terms = useMemo(() => queryTerms(query), [query])
   const searching = query.trim().length > 0
 
+  useEffect(() => {
+    if (autoFocus) inputRef.current?.focus()
+  }, [autoFocus])
+
   useEffect(() => setActive(0), [query])
   useEffect(() => {
-    listRef.current?.querySelector('[aria-selected="true"]')?.scrollIntoView({ block: 'nearest' })
+    scrollIntoViewCalm(listRef.current?.querySelector('[aria-selected="true"]'), { block: 'nearest', smooth: false })
   }, [active])
 
   const go = (hit) => {
@@ -63,6 +69,7 @@ export function SearchBox({ autoFocus = false, onNavigate, children, label = 'Se
           <path d="m13 13 4.5 4.5" stroke="currentColor" strokeWidth="2" strokeLinecap="round" />
         </svg>
         <input
+          ref={inputRef}
           type="search"
           role="combobox"
           aria-label={label}
@@ -81,6 +88,19 @@ export function SearchBox({ autoFocus = false, onNavigate, children, label = 'Se
           onChange={(e) => setQuery(e.target.value)}
           onKeyDown={onKeyDown}
         />
+        {query && (
+          <button
+            type="button"
+            className="search-clear"
+            aria-label="Clear search"
+            onClick={() => {
+              setQuery('')
+              inputRef.current?.focus()
+            }}
+          >
+            <span aria-hidden="true">×</span>
+          </button>
+        )}
       </div>
 
       <p className="sr-only" role="status">
@@ -96,7 +116,11 @@ export function SearchBox({ autoFocus = false, onNavigate, children, label = 'Se
               role="option"
               aria-selected={i === active}
               className={i === active ? 'hit is-active' : 'hit'}
-              onMouseMove={() => i !== active && setActive(i)}
+              onMouseMove={(e) => {
+                if (e.clientX === pointerRef.current.x && e.clientY === pointerRef.current.y) return
+                pointerRef.current = { x: e.clientX, y: e.clientY }
+                if (i !== active) setActive(i)
+              }}
             >
               <a href={hit.href} tabIndex={-1} onClick={() => onNavigate?.()}>
                 <span className="hit-path">
@@ -137,8 +161,12 @@ export function SearchBox({ autoFocus = false, onNavigate, children, label = 'Se
 /** The search opened from the header (or with / or Ctrl+K): a full-screen sheet on phones, a centred panel on larger screens. */
 export function SearchDialog({ open, onClose }) {
   const ref = useRef(null)
+  const [session, setSession] = useState(open ? 1 : 0)
+  const prevOpen = useRef(open)
 
   useEffect(() => {
+    if (open && !prevOpen.current) setSession((s) => s + 1)
+    prevOpen.current = open
     const d = ref.current
     if (!d || typeof d.showModal !== 'function') return
     if (open && !d.open) d.showModal()
@@ -155,9 +183,9 @@ export function SearchDialog({ open, onClose }) {
         if (e.target === ref.current) onClose() // a click on the backdrop
       }}
     >
-      {open && (
+      {session > 0 && (
         <div className="search-panel">
-          <SearchBox autoFocus onNavigate={onClose} />
+          <SearchBox key={session} autoFocus onNavigate={onClose} />
           <button type="button" className="dialog-close" onClick={onClose}>
             Close
           </button>

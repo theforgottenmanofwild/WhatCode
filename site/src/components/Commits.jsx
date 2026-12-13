@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from 'react'
 import { plural } from '../forum.js'
+import { scrollIntoViewCalm } from '../route.js'
 import {
   STATUS_LABELS,
   authorKey,
@@ -184,7 +185,7 @@ export function CommitsView({ source, route }) {
 
 function jumpTo(e, id) {
   e.preventDefault()
-  document.getElementById(id)?.scrollIntoView({ behavior: 'smooth', block: 'start' })
+  scrollIntoViewCalm(document.getElementById(id), { block: 'start', smooth: true })
 }
 
 function DiffBar({ additions, deletions }) {

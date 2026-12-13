@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { links } from '../config.js'
 import { formatDate, formatSize, relativeTime, shortSha } from '../releases.js'
 import { useReleases } from '../useReleases.js'
@@ -23,11 +23,16 @@ const ERROR_TEXT = {
 
 function Checksum({ value }) {
   const [copied, setCopied] = useState(false)
+  const timerRef = useRef(null)
+
+  useEffect(() => () => clearTimeout(timerRef.current), [])
+
   const copy = async () => {
     try {
       await navigator.clipboard.writeText(value)
       setCopied(true)
-      setTimeout(() => setCopied(false), 1800)
+      clearTimeout(timerRef.current)
+      timerRef.current = setTimeout(() => setCopied(false), 1800)
     } catch {
       /* clipboard unavailable: the value is still selectable */
     }

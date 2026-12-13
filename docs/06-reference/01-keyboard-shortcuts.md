@@ -1,8 +1,26 @@
 # Keyboard shortcuts
 
-Every shortcut of WhatCode on one page, grouped by what you want to do. The editor shortcuts work with the on-screen **CTRL** key and with a hardware keyboard; the details of each are in [The key rows](../02-editing/01-key-rows.md#shortcuts).
+Every shortcut of WhatCode on one page, grouped by what you want to do. The editor shortcuts work with the on-screen **CTRL** key and with a hardware keyboard; the details of each are in [The key rows](../02-editing/01-key-rows.md#shortcuts). Hardware keyboard shortcuts can be turned off in **Settings > Tools > Code editor > Typing > Keyboard shortcuts**, and shortcut hints also appear right beside commands in the [Command palette](../02-editing/09-command-palette.md).
 
 On the on-screen keys, **CTRL** and **SHFT** apply to the next key: tap once to use one for a single key, twice to lock it on, a third time to turn it off. A letter that is not a shortcut shows a message instead of typing.
+
+## Command palette and navigation
+
+| Shortcut | Action |
+| --- | --- |
+| **Ctrl+Shift+P** | Open the Command palette |
+| **Ctrl+Alt+B** | Show or hide the sidebar |
+| **Ctrl+Alt+E** | Open the Files sidebar |
+| **Ctrl+Alt+F** | Search in files |
+| **Ctrl+Alt+R** | Replace in files |
+| **Ctrl+Alt+G** | Open the Git panel |
+| **Ctrl+Alt+N** | New file |
+| **Ctrl+Alt+O** | Open |
+| **Ctrl+Alt+S** | Save as |
+| **Alt+1** to **Alt+8** | Switch to tab 1–8 |
+| **Alt+9** | Switch to the last tab |
+
+**Alt+1** to **Alt+9** work when the editor is showing and the terminal does not have focus. See [Command palette](../02-editing/09-command-palette.md) and [Tabs](../02-editing/06-tabs.md).
 
 ## Files and tabs
 
@@ -55,7 +73,7 @@ With the arrow keys: **Ctrl** jumps by word (left and right) or to the start and
 | Shortcut | Action |
 | --- | --- |
 | **Ctrl+P** | Text tools |
-| **Ctrl+Shift+P** | Preview Markdown, HTML or SVG |
+| **Ctrl+Shift+Y** | Preview Markdown, HTML or SVG |
 | **Ctrl+.** | Snippets |
 | **Ctrl+Space** | Suggest words |
 | **Ctrl+T** / **Ctrl+Shift+T** | Wrap in a tag / remove the tag pair around the cursor |
@@ -67,9 +85,20 @@ With the arrow keys: **Ctrl** jumps by word (left and right) or to the start and
 
 Blocks fold with **Ctrl+{** (or **Ctrl+Shift+[**) and unfold with **Ctrl+}** (or **Ctrl+Shift+]**); see [Code folding](../01-basics/02-using-the-editor.md#navigation). See [Using the editor](../01-basics/02-using-the-editor.md) for what each tool does.
 
-## Run
+## Run and debugging
 
-The **Run** key is not in the default rows; add it in the Key Editor to run from the key rows. See [Run](../03-running-code/01-run.md#the-run-key).
+| Shortcut | Action |
+| --- | --- |
+| **F5** | Run |
+| **F6** | Debug this file |
+| **Shift+F5** | Stop debugging |
+| **F8** | Continue debugging |
+| **F9** | Toggle breakpoint on this line |
+| **F10** | Step over |
+| **F11** | Step into |
+| **Shift+F11** | Step out of this function |
+
+These F-keys apply when the editor is showing and do not steal keys when the terminal has focus. The **Run** key is not in the default rows; add it in the Key Editor to run from the key rows. See [Run](../03-running-code/01-run.md#the-run-key) and [Debugging](../03-running-code/05-debugging.md).
 
 ## Make your own
 

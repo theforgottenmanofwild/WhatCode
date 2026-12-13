@@ -8,7 +8,8 @@ The tab bar sits under the top bar and shows once **two or more files** are open
 
 - Tap a tab to show that file. Every tab keeps its own cursor, scroll position and undo history, so you pick up exactly where you left off.
 - A dot before the name means the file has unsaved changes.
-- Long-press a tab to open a small menu: **Close**, **Close others** (only when more than one file is open), **Open in split view** (on wide screens when **Split view** is on) and **Close all**.
+- Long-press a tab to open a small menu: **Close**, **Close others** (only when more than one file is open), **Open in split view** (on wide screens when **Split view** is on) and **Close all**. **Close other files** and **Close all files** are also in the [command palette](./09-command-palette.md).
+- Screen readers announce each tab as `"<name>, tab N of M"`, or `"<name>, tab N of M, unsaved changes"` when it has unsaved edits (see [Accessibility](../06-reference/03-accessibility.md)).
 
 ## Opening and closing files
 
@@ -21,23 +22,26 @@ The tab bar sits under the top bar and shows once **two or more files** are open
 
 ## Shortcuts
 
-With **CTRL** lit, or on a hardware keyboard:
+With **CTRL** lit on the [key rows](./01-key-rows.md), or on a hardware keyboard (see [Keyboard shortcuts](../06-reference/01-keyboard-shortcuts.md)):
 
 | Shortcut | Action |
 | --- | --- |
-| **W** | Close the tab |
-| **Tab** | Show the next tab, wrapping round at the end |
-| **SHFT**+**Tab** | Show the previous tab |
+| **Ctrl+W** | Close the tab |
+| **Ctrl+Tab** | Show the next tab, wrapping around at the end |
+| **Ctrl+Shift+Tab** | Show the previous tab |
+| **Alt+1** to **Alt+8** | Switch directly to tab 1 through 8 (hardware keyboard, when two or more tabs are open) |
+| **Alt+9** | Switch to the last tab (hardware keyboard) |
 
 ## Settings
 
 Open **⋮ > Settings** and tap **Code editor** under **Tools**, then **Tabs**. Every choice is saved at once.
 
 - **Open files in tabs** is on by default. Turn it off and opening a file replaces the one in the editor, after asking about unsaved changes, and **New** does the same. Tabs that are already open stay in the bar until you close them.
-- **Reopen last files** is on by default. When you open the app, the files that were open when you left it come back in their tabs, with the cursor and scroll position where you left them. The app still starts on the [file explorer](../01-basics/03-file-explorer.md); switch to the code editor to see the tabs. Files that were moved or deleted are skipped, and a message names them. Files from [Termux](../01-basics/06-termux-files.md) and from [servers](../01-basics/08-remote-files.md) come back too (see [Termux and server files](#termux-and-server-files)). With it off, the app starts on the explorer with no tabs.
-- **Crash recovery journal** is on by default. It saves a recovery journal while you edit and offers to restore unsaved edits if the app stopped unexpectedly.
-- **Detect external file changes** is on by default. It checks when returning to a tab whether the file changed on disk, and offers to reload or keep your buffer.
+- **Reopen last files** is on by default. When you open the app, the files that were open when you left it come back in their tabs, with the cursor and scroll position where you left them. Local phone tabs are restored first and [Termux](../01-basics/06-termux-files.md) or [server](../01-basics/08-remote-files.md) tabs load afterwards so slow networks do not block the editor (see [Termux and server files](#termux-and-server-files)). The app still starts on the [file explorer](../01-basics/03-file-explorer.md); switch to the code editor to see the tabs. Files that were moved or deleted are skipped, and a message names them. With this off, the app starts on the explorer with no tabs.
+- **Crash recovery journal** is on by default. It saves a recovery journal in app storage while you edit and offers to restore unsaved edits if the app stopped unexpectedly.
+- **Detect external file changes** is on by default. It checks when returning to a tab whether the file changed on disk, and offers to reload or compare it.
 - **Split view on wide screens** is on by default. It lets you open a second tab side by side (read-only) on screens 600 dp or wider (via **Split view** / **Close split view** in the **⋮** menu, or **Open in split view** on a tab).
+- **Keep the sidebar open on wide screens** is on by default. On screens 840 dp or wider (such as a tablet, an unfolded foldable or a wide window), the sidebar stays beside the editor instead of covering it; toggle it with the menu button or **Ctrl+Alt+B** (see [Files and folders](./03-files-and-folders.md#the-sidebar)).
 - **Run JavaScript in HTML preview** is off by default for safety; turn it on to allow scripts in HTML previews.
 - **Remember web view console lines** is off by default. Turned on, the lines you type in the [web view console](../03-running-code/02-web-view.md#the-console) are saved on the phone for the up and down arrows next time; turned off, they are erased. They are not part of a backup.
 - **Return to default** at the bottom of the page puts all of these back to their defaults. It asks you to confirm first.

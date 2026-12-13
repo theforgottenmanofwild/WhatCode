@@ -1,6 +1,6 @@
 # Run
 
-The **Run** button (▶) in the editor's top bar runs the file you are looking at. A page opens in the in-app web view, and any other file or project runs in the [terminal](../01-basics/05-terminal.md) with a command WhatCode suggests and you confirm once.
+The **Run** button (▶) in the editor's top bar (or **`F5`** on a hardware keyboard) runs the file you are looking at. A page opens in the in-app web view, and any other file or project runs in the [terminal](../01-basics/05-terminal.md) with a command WhatCode suggests and you confirm once.
 
 ## What Run does
 
@@ -43,7 +43,9 @@ Commands run in the terminal's quick panel under the editor, so the code and its
 
 When the program prints the address of a page it serves, such as `http://localhost:5173/`, a bar above the terminal offers **Open in web view**. See [The web view](./02-web-view.md#programs-that-serve-a-page).
 
-Run needs the terminal to be set up for anything but pages. If the terminal is off in Settings, Run says so and offers **Open settings**. The first run also goes through the terminal's [setup](../01-basics/05-terminal.md#setting-it-up) if it has not been done.
+Run needs the terminal to be set up for anything but pages. If the terminal is off in Settings, Run says so and offers **Open settings**. The first run also goes through the terminal's [setup](../01-basics/05-terminal.md#setting-it-up) if it has not been done, and your terminal environment needs the language installed (see [Installing languages](./06-installing-languages.md)).
+
+While a terminal session, preview server or job is running and you leave the app, **Settings > Tools > Terminal > Keep running in the background** shows a notification to keep it alive. If Android still stops WhatCode during a run, reopening the app shows **Was stopped** with a one-tap **Restart** button to restart the terminal server and start the last run command again. You can also check or stop running sessions, servers and jobs in [Processes](../05-the-app/07-processes.md).
 
 ## How the project is found
 
@@ -89,4 +91,6 @@ An HTML file runs as a page, except `index.html` at the top of a Node project th
 
 ## The Run key
 
-A **Run** key does the same as the button. It is not in the default rows; add it in the Key Editor. See [The key rows](../02-editing/01-key-rows.md#changing-the-keys).
+A **Run** key does the same as the button. It is not in the default rows; add it in the Key Editor. See [The key rows](../02-editing/01-key-rows.md#changing-the-keys). On a hardware keyboard, **`F5`** runs the open file or project.
+
+If a run fails or asks for a missing command, see [Run troubleshooting](./07-run-troubleshooting.md).

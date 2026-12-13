@@ -1,6 +1,6 @@
 # Troubleshooting
 
-Quick answers for the problems people meet most. Each one points to the page with the full story. Problems with **Run** have their own page: [Run troubleshooting](../03-running-code/05-run-troubleshooting.md).
+Quick answers for the problems people meet most. Each one points to the page with the full story. Problems with **Run** have their own page: [Run troubleshooting](../03-running-code/07-run-troubleshooting.md).
 
 ## Problems with files
 
@@ -16,11 +16,11 @@ The explorer needs **All files access** to show the folders on the phone's stora
 
 ### Files I changed outside the app do not show
 
-Tap **Rescan** in **Find file**, or **Refresh** in the sidebar's **Files** panel. With **Settings > Tools > Code editor > Tabs > Check for external file changes** on, a tab offers to reload when you come back to a file that changed on disk. See [Tabs](../02-editing/06-tabs.md#settings).
+Tap **Rescan** in **Find file**, or **Refresh** in the sidebar's **Files** panel. With **Settings > Tools > Code editor > Tabs > Detect external file changes** on, a tab offers to reload when you come back to a file that changed on disk. See [Tabs](../02-editing/06-tabs.md#settings).
 
 ### I deleted something by mistake
 
-**Move to Trash** keeps the item in **Trash**, and the **Undo** banner brings it back at once. **Delete** removes it permanently and cannot be undone. See [File explorer](../01-basics/03-file-explorer.md) and [File explorer settings](../04-the-app/05-file-explorer-settings.md).
+**Move to Trash** keeps the item in **Trash**, and the **Undo** banner brings it back at once. **Delete** removes it permanently and cannot be undone. See [File explorer](../01-basics/03-file-explorer.md) and [File explorer settings](../05-the-app/05-file-explorer-settings.md).
 
 ### Extract stops, or says there is not enough room
 
@@ -31,6 +31,12 @@ Extracting checks the free space first, and stops an archive that unpacks to far
 A locked zip, 7z or RAR asks for its password when you browse, open an entry or extract; **Wrong password** means the last one did not fit, so type it again. WhatCode keeps the password only in memory, for the archives you used last, and asks again after the app is closed. RAR 5 archives are not supported, only RAR 4 and older. See [Browsing and extracting archives](../01-basics/04-apk-files.md#browsing-and-extracting-archives).
 
 ## Problems with editing
+
+### Replace in files skipped a file or Undo last replace did not restore a file
+
+A file is skipped during **Replace in files** if it changed on disk after the search, if its bytes cannot be written back in the same encoding, if the replacement text has characters its encoding cannot hold, or if the result would exceed the file size limit. Search again before replacing.
+
+**Undo last replace** only restores files whose contents still match what the replace wrote (or an unfinished write). If you edited or saved a file afterward, **Undo last replace** leaves it alone and names it. See [Find and replace](../02-editing/02-find-and-replace.md).
 
 ### Tab does not insert a tab, or expands a word
 
@@ -50,7 +56,7 @@ With **Change keys by language** on, the symbols follow the language of the open
 
 ### My settings are back to default
 
-Import the backup you saved: **Settings > Import and export**. See [Import and export](../04-the-app/04-import-and-export.md).
+Import the backup you saved: **Settings > Import and export**. See [Import and export](../05-the-app/04-import-and-export.md).
 
 ## Problems with the terminal
 
@@ -66,13 +72,17 @@ A slim **Disconnected** bar appears when the connection to the server drops, and
 
 Shells are kept for the time set in **Settings > Tools > Terminal > Sessions** (5 minutes, 30 minutes, 2 hours, never ending them, or a number of seconds you type). Choose the option that never ends them to keep shells until you close them yourself.
 
+### "Was stopped" appears when reopening the app
+
+Android stopped WhatCode while terminal sessions, servers or jobs were still running in the background. Tap **Restart** in the **Was stopped** dialog to relaunch what was interrupted, or turn on **Keep running in the background** in **Settings > Tools > Terminal** and allow notifications so Android keeps the foreground service running.
+
 ### A program opens a window that I cannot see
 
 Programs that open a desktop window of their own (Tkinter, Qt, GTK) are not shown. Programs that show a web page are: see [The web view](../03-running-code/02-web-view.md#programs-that-serve-a-page).
 
 ### The web view console says it cannot run my line
 
-A page with a Content Security Policy that forbids `unsafe-eval` does not let the console run text as code, and a name inside a function or a module is out of its reach. See [The console cannot run my line](../03-running-code/05-run-troubleshooting.md#the-console-cannot-run-my-line).
+A page with a Content Security Policy that forbids `unsafe-eval` does not let the console run text as code, and a name inside a function or a module is out of its reach. See [The console cannot run my line](../03-running-code/07-run-troubleshooting.md#the-console-cannot-run-my-line).
 
 ### Termux files will not save, or says the file changed
 
@@ -81,6 +91,20 @@ Saving a file from **Termux files** stops when the file was changed in Termux af
 ### I deleted something in Termux files by mistake
 
 **Move to Trash** keeps it in the **Trash** of the screen's **⋮** menu, and **Undo** in the bar brings it back at once. **Delete** removes it for good. See [Termux files](../01-basics/06-termux-files.md#changing-things).
+
+## Project tasks and debugging
+
+### A project task does not run or shows no problems in the Problems list
+
+Project tasks need a folder on the phone's storage open in the sidebar and a valid `whatcode.tasks.json` file at the top of that folder (`run` must be `"terminal"` or `"background"`, and `cwd` must stay inside the project).
+
+If the **Problems** list stays empty after a task finishes, check that `matcher` in `whatcode.tasks.json` is not `"none"` and matches your tool's output (`gcc`, `go`, `javac`, `tsc`, `kotlin`, `eslint`, `python`, `rust` or a custom regex with `pattern`, `file` and `line`). See [Project tasks](../03-running-code/04-project-tasks.md).
+
+### Debugger will not install or breakpoints are not hit
+
+Python (`debugpy`) and Node.js (`js-debug`) debuggers install into the terminal environment (Built-in Alpine Linux or Termux) and need a working terminal setup and internet access. If installation fails, run **Settings > Tools > Terminal > Environment check** to inspect `proot`, `apk`, Node.js and Python.
+
+Breakpoints apply only to supported files (`.py`, `.pyw`, `.js`, `.mjs`, `.cjs`) with a path on the phone's storage. Save the file before starting the debugger, and place breakpoints on executable lines rather than blank lines or comments. See [Debugging](../03-running-code/05-debugging.md).
 
 ## Remote files
 
@@ -118,6 +142,10 @@ An installed server starts only when a file of its languages is on screen, the f
 
 **Could not find a valid TypeScript installation** (or, in the editor, that TypeScript 7 has no tsserver) means a server was installed with TypeScript 7. Open the server's page, tap **Check for update**, then **Update**; it installs TypeScript 6.
 
+### Remote language server over SSH does not start
+
+The language server binary must already be installed on the remote server and be on its login `PATH` (WhatCode does not install servers over SSH). Open the SFTP or SSH connection once in **Remote files** first so the server is trusted and your login is available, then switch the server on under **Settings > Tools > Remote connections > Language servers on a server**. If the binary is outside the login `PATH`, set a custom one-line command there. See [Language servers on a server over SSH](../02-editing/07-language-servers.md#language-servers-on-a-server-over-ssh).
+
 ### Language servers do not connect
 
 This is about a remote server, one you gave an address. Open **Settings > Tools > Language servers**, open the **Remote servers** part, switch the language on, check the `host:port` and tap **Test connection**; the page says why a connection failed. The phone and the computer must be on the same network or reach each other some other way, and the computer's firewall must let the port through. The address is the computer's address, not `localhost`, unless the server runs on the phone. A server that only speaks over stdin and stdout needs a tool such as `socat` to put it on a port. After a failure, **⋮ > Reconnect language server** tries again. See [Language servers](../02-editing/07-language-servers.md).
@@ -128,7 +156,7 @@ Look at the first words of the status bar; they say why. **LSP: set up** means n
 
 ### Names are not colored by what they are
 
-Semantic colors need a server that can do them, so first look at the status bar: the server has to be working (see **Errors or suggestions do not show**). Then check that **Semantic colors** is on under **Settings > Tools > Language servers > Editing** and on the server's own page, and that the file is not longer than **Biggest file**. A server that is still reading the project sends the colors when it has finished. Only names get these colors: keywords, strings, numbers and comments keep the built-in colors, and a variable that can change is drawn in the ordinary text color. With **Syntax highlighting** off under **Settings > Look > Appearance** the text keeps one color, and the server's colors are not drawn either; they come back when you switch it on. See [Semantic colors](../02-editing/07-language-servers.md#semantic-colors).
+Semantic colors need a server that can do them, so first look at the status bar: the server has to be working (see **Errors or suggestions do not show**). Then check that **Semantic colors** is on under **Settings > Tools > Language servers > Editing** and on the server's own page, and that the file is not longer than **Biggest file**. A server that is still reading the project sends the colors when it has finished. Only names get these colors: keywords, strings, numbers and comments keep the built-in colors, and a variable that can change is drawn in the ordinary text color. With **Syntax highlighting** off under **Settings > Appearance** the text keeps one color, and the server's colors are not drawn either; they come back when you switch it on. See [Semantic colors](../02-editing/07-language-servers.md#semantic-colors).
 
 ### No types or parameter names beside the code
 
@@ -176,16 +204,34 @@ Git works on folders on your phone's storage once **All files access** is grante
 
 Most hosts no longer accept an account password; use a personal access token as the password. Turn on **Remember logins** in the Git screen's **Settings** so git keeps it. For HTTPS remotes, Eclipse JGit handles authentication directly inside WhatCode. See [Git](../01-basics/07-git.md).
 
-## Problems with updates
+## Online tools
+
+### Pull requests and CI says token missing or commit not on GitHub/GitLab
+
+Turn on **GitHub and GitLab** in **Settings > Tools > GitHub and GitLab** and save a personal access token for the host. Tokens are locked to their exact host, so if you change the GitLab host, re-enter the token.
+
+If CI reports that the commit is not on GitHub or GitLab yet, your current local commit has not been pushed to the remote; push your branch and reopen or refresh **Pull requests and CI**. See [Pull requests and CI](../04-online-tools/01-pull-requests-and-ci.md).
+
+### Assistant says not ready or key lost after changing address
+
+Open **Settings > Tools > Assistant** and check that **Assistant** is on, the address starts with `https://`, a model name is set and an API key is saved. API keys are locked to the exact host of the saved address, so changing the address to another host requires re-entering the key. See [Assistant](../04-online-tools/02-assistant.md).
+
+## Problems with updates and sync
+
+### Settings sync says both sides changed (Conflict) or file ignored
+
+**Conflict** means both this device and the sync file changed since the last sync, or the file already held different settings the first time you synced with it. Open **Settings > Settings sync** and choose **Use the settings of this device** or **Use the settings in the file**.
+
+If the file is blocked or entries are ignored, check that the file is a valid WhatCode settings JSON file. Entries from a newer version of WhatCode that this version does not recognize are skipped rather than overwriting known settings. See [Settings sync](../05-the-app/08-settings-sync.md).
 
 ### The update does not install
 
-An update must be signed with the same key as the installed app. If you installed a build that someone else compiled, uninstall it and install an official APK from the [download page](/download). Android also needs **Allow from this source** turned on for WhatCode. See [Updating the app](../04-the-app/02-updating.md#if-the-install-fails).
+An update must be signed with the same key as the installed app. If you installed a build that someone else compiled, uninstall it and install an official APK from the [download page](/download). Android also needs **Allow from this source** turned on for WhatCode. See [Updating the app](../05-the-app/02-updating.md#if-the-install-fails).
 
 ### A nightly build did not replace my stable one
 
-Android only installs an update with a higher build number. A nightly build always has a higher number than the stable release before it, but a stable build you downloaded last week will not replace a nightly built yesterday. See [Release channels](../04-the-app/01-release-channels.md).
+Android only installs an update with a higher build number. A nightly build always has a higher number than the stable release before it, but a stable build you downloaded last week will not replace a nightly built yesterday. See [Release channels](../05-the-app/01-release-channels.md).
 
 ## Still stuck?
 
-Ask on the [Discord server](https://discord.gg/bJxwDj492x), or report a bug or ask for a feature in the Forums on the website.
+Open **Settings > Share diagnostics** ([Diagnostics](../05-the-app/09-diagnostics.md)) to review and share a redacted report with your phone and app details, last Environment check and error log. Then ask on the [Discord server](https://discord.gg/bJxwDj492x), or report a bug or ask for a feature in the Forums on the website.

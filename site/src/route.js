@@ -82,11 +82,88 @@ export function stripBase(pathname) {
   return pathname.startsWith(`${BASE}/`) ? pathname.slice(BASE.length) : null
 }
 
+/** Whether the user prefers reduced motion. Safe during SSR. */
+export function prefersReducedMotion() {
+  return typeof window !== 'undefined' && Boolean(window.matchMedia?.('(prefers-reduced-motion: reduce)').matches)
+}
+
+/** Scroll an element into view while respecting prefers-reduced-motion. */
+export function scrollIntoViewCalm(el, { block = 'start', smooth = true } = {}) {
+  if (!el || typeof el.scrollIntoView !== 'function') return
+  el.scrollIntoView({
+    behavior: smooth && !prefersReducedMotion() ? 'smooth' : 'auto',
+    block,
+  })
+}
+
+let activeTransition = null
+
+/** Run a DOM update inside a view transition when supported and motion is allowed. */
+export function runViewTransition(update) {
+  if (
+    typeof document === 'undefined' ||
+    typeof document.startViewTransition !== 'function' ||
+    prefersReducedMotion()
+  ) {
+    update()
+    return false
+  }
+  try {
+    activeTransition?.skipTransition?.()
+  } catch {
+    // ignore skipped/finished transition errors
+  }
+  try {
+    const transition = document.startViewTransition(() => {
+      update()
+    })
+    activeTransition = transition
+    transition.finished?.catch(() => {}).finally(() => {
+      if (activeTransition === transition) activeTransition = null
+    })
+    transition.ready?.catch(() => {})
+    transition.updateCallbackDone?.catch(() => {})
+    return true
+  } catch {
+    update()
+    return false
+  }
+}
+
+const prefetched = new Set()
+const prefetchers = new Map()
+
+/** Register a lazy chunk loader for a route prefix (e.g. '/forums'). */
+export function registerPrefetch(prefix, loader) {
+  prefetchers.set(prefix, loader)
+}
+
+/** Prefetch the lazy chunk for an internal href on hover or focus. */
+export function prefetchHref(href) {
+  if (typeof window === 'undefined' || !href) return
+  try {
+    const u = new URL(href, window.location.href)
+    if (u.origin !== window.location.origin) return
+    const path = stripBase(u.pathname)
+    if (!path) return
+    for (const [prefix, loader] of prefetchers) {
+      if ((path === prefix || path.startsWith(`${prefix}/`)) && !prefetched.has(prefix)) {
+        prefetched.add(prefix)
+        Promise.resolve().then(loader).catch(() => prefetched.delete(prefix))
+        return
+      }
+    }
+  } catch {
+    // ignore invalid URLs
+  }
+}
+
 /** Where the browser is now, as parseRoute wants it. */
-export const currentAddress = () => (stripBase(window.location.pathname) ?? '/') + window.location.hash
+export const currentAddress = () =>
+  typeof window === 'undefined' ? '/' : (stripBase(window.location.pathname) ?? '/') + window.location.hash
 
 const listeners = new Set()
-const notify = () => listeners.forEach((fn) => fn())
+const notify = (meta) => listeners.forEach((fn) => fn(meta))
 
 /** Calls fn after every move made by navigate(). Returns a function that stops it. */
 export function subscribe(fn) {
@@ -96,13 +173,16 @@ export function subscribe(fn) {
 
 /** Go to an address of the site without loading the page again. */
 export function navigate(url, { replace = false } = {}) {
+  if (typeof window === 'undefined') return
+  const prevPath = window.location.pathname
   const u = new URL(url, window.location.href)
   window.history[replace ? 'replaceState' : 'pushState'](null, '', u.pathname + u.search + u.hash)
-  notify()
+  notify({ samePath: u.pathname === prevPath })
 }
 
 /** Links to other pages of the site are followed here instead of loading the whole site again. Plain clicks only. */
 export function followLinks(e) {
+  if (typeof window === 'undefined') return
   if (e.defaultPrevented || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return
   const a = e.target instanceof Element ? e.target.closest('a[href]') : null
   if (!a || (a.target && a.target !== '_self') || a.hasAttribute('download')) return
@@ -116,6 +196,7 @@ export function followLinks(e) {
 
 /** An old address like /name/#/docs/key-rows becomes /name/docs/key-rows, so links made before the change still work. */
 export function upgradeLegacyAddress() {
+  if (typeof window === 'undefined') return
   const h = window.location.hash
   if (h.startsWith('#/')) window.history.replaceState(null, '', BASE + h.slice(1))
   // Every page has its own folder on the host (see pagesFallback in vite.config.js), which GitHub Pages serves with a

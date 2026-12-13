@@ -52,27 +52,27 @@ When a file goes to another app, that app is given the right to read that one fi
 
 - **Ask before deleting**: on (as at first) asks before a file or folder is deleted or moved to Trash. Off acts at once.
 - **Empty Trash**: permanently clears everything currently in Trash, on every storage.
+- **When a name is taken**: what **Paste here** does when the folder already has the same name. **Ask each time** (as at first), **Keep both, adding a number to the new one**, **Replace the one that is there** or **Skip it**.
 
 **Move to Trash** and **Delete** are two separate actions in the row menu: **Move to Trash** keeps the item so **Undo** or **Trash** can bring it back, and **Delete** removes it permanently. Each storage volume keeps its own hidden `.WhatCodeTrash` folder at its top, so moving to Trash is instant; the app keeps a private one for anything that is on no volume.
-- **When a name is taken**: what **Paste here** does when the folder already has the same name. **Ask each time** (as at first), **Keep both, adding a number to the new one**, **Replace the one that is there** or **Skip it**.
 
 ## Row menu
 
-Each action of the menu of a row has a switch and two arrows: **Rename**, **Copy**, **Move**, **Delete**, **Move to Trash**, **Share**, **Properties**, **Copy path**, **Open with**, **Open in large-file viewer**, **Hex viewer**, **Open in code editor**, **Bookmark**, **Compress to \*.zip**, **Compress to \*.7z**, **Compress…**, **APK info**, **Install**, **Browse contents** and **Extract**. A switch that is off hides the action, and the arrows move it up or down. The last action that is on can't be turned off, so the menu is never empty. **Share**, **Open with**, **Open in large-file viewer** and **Hex viewer** are for files only, **Open in code editor** is for folders only, **APK info** and **Install** appear only on `.apk` files, and **Browse contents** and **Extract** appear on archives (see [APK files](../01-basics/04-apk-files.md#browsing-and-extracting-archives) for the ones that open). A menu saved before **Compress to \*.zip**, **Compress to \*.7z** or **Open in code editor** existed gets them at the end.
+Each action of the menu of a row has a switch and two arrows: **Rename**, **Copy**, **Move**, **Delete**, **Move to Trash**, **Share**, **Properties**, **Copy path**, **Open with**, **Open in code editor**, **Open in large-file viewer**, **Hex viewer**, **Bookmark**, **Compress to \*.zip**, **Compress to \*.7z**, **Compress…**, **APK info**, **Install**, **Browse contents** and **Extract**. A switch that is off hides the action, and the arrows move it up or down. The last action that is on can't be turned off, so the menu is never empty. **Share**, **Open with**, **Open in large-file viewer** and **Hex viewer** are for files only, **Open in code editor** is for folders only, **APK info** and **Install** appear only on `.apk` files, and **Browse contents** and **Extract** appear on archives (see [APK files](../01-basics/04-apk-files.md#browsing-and-extracting-archives) for the ones that open). A menu saved before **Compress to \*.zip**, **Compress to \*.7z** or **Open in code editor** existed gets them at the end.
 
 The same order is used for the **Actions** of a selection, which only has the actions that work on many things.
 
 ## APK files
 
-- **Tapping an APK**: **Ask what to do** (default, shows **APK info**, **Install**, **Browse contents**, **Extract** and **Share**), **Show APK info**, **Start installing** or **Browse archive contents**.
+- **Tapping an APK**: **Ask what to do (show options)** (default, shows **Info**, **Install**, **Browse contents**, **Extract** and **Share**), **Show APK info**, **Start installing** or **Browse archive contents**.
 - **Ask before installing**: shows package details and any comparison warnings before starting Android's installer.
 - **After installing**: **Ask after installing** (default), **Delete automatically** or **Always keep the file**.
 - **Warn on downgrade** and **Warn on different signature**: highlight downgrade and certificate warnings when comparing against an installed app.
 - **Compute SHA-256 hash** and **Compute MD5 hash**: turn file checksum calculation on or off in **APK info**.
 - **Show app icon and name on APK rows** and **APK icon cache limit**: read each APK's icon and app name in the background, kept in a bounded cache (1 to 32 MB, 4 MB by default).
-- **Show Latest build shortcut in sidebar**: pins the newest APK under `app/build/outputs/apk/` or `build/outputs/apk/` at the top of the **Files** sidebar panel.
+- **Show Latest build shortcut in sidebar**: pins the newest APK under `app/build/outputs/apk/` or `build/outputs/apk/` at the top of the **Files** sidebar panel. See [Latest build shortcut](../01-basics/04-apk-files.md#latest-build-shortcut).
 - **Default extract folder**, **Archive size limit** and **Archive entry limit** (both **No limit** by default): control where archives extract by default and an optional fixed ceiling. A zip bomb is caught by how much an archive unpacks compared with its size, and extraction stops before it starts if the disk does not have room, so a big project with thousands of files extracts normally.
 
 ## In a backup
 
-All of these settings are in a settings backup (see [Import and export](04-import-and-export.md)), including the start folder you typed. The folder the explorer showed last is not, as it belongs to this phone.
+All of these settings are in a settings backup (see [Import and export](./04-import-and-export.md) and [Settings sync](./08-settings-sync.md)), including the start folder you typed. The folder the explorer showed last is not, as it belongs to this phone.

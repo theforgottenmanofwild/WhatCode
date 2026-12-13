@@ -1,5 +1,6 @@
 import { to } from '../base.js'
 import { useEffect, useMemo, useState } from 'react'
+import { scrollIntoViewCalm } from '../route.js'
 import {
   COMMENT_SORTS,
   categoryHref,
@@ -245,7 +246,7 @@ export default function Thread({ forum, number, anchor }) {
 
   // The forum loads after the page does, so a link to one comment scrolls once the comment exists.
   useEffect(() => {
-    if (anchor) document.getElementById(anchor)?.scrollIntoView({ block: 'start' })
+    if (anchor) scrollIntoViewCalm(document.getElementById(anchor), { block: 'start', smooth: false })
   }, [anchor, d])
 
   if (!d) {

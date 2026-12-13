@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from 'react'
+import { prefersReducedMotion } from '../route.js'
 import ExplorerMock from './ExplorerMock.jsx'
 import TerminalMock from './TerminalMock.jsx'
 
@@ -73,14 +74,12 @@ const VIEWS = [
   { key: 'terminal', title: 'Terminal', label: 'Preview of the terminal showing a folder listing and git status' },
 ]
 
-const prefersReducedMotion = () =>
-  typeof window !== 'undefined' && window.matchMedia?.('(prefers-reduced-motion: reduce)').matches
-
 export default function PhoneMock({ animate = true, initialView = 'explorer' }) {
   const [view, setView] = useState(initialView)
   const editing = view === 'editor'
   const cls = useMemo(() => classify(), [])
   const [count, setCount] = useState(() => (animate && !prefersReducedMotion() ? 0 : SOURCE.length))
+  const [replayTick, setReplayTick] = useState(0)
 
   useEffect(() => {
     // The code is typed only while the editor is showing.
@@ -95,45 +94,53 @@ export default function PhoneMock({ animate = true, initialView = 'explorer' }) 
     }
     timer = setTimeout(tick, 700)
     return () => clearTimeout(timer)
-  }, [animate, editing])
+  }, [animate, editing, replayTick])
 
   const typed = SOURCE.slice(0, count)
   const line = typed.split('\n').length
   const col = count - typed.lastIndexOf('\n')
+  const showReplay = editing && animate && count >= SOURCE.length && !prefersReducedMotion()
+
+  const replay = () => {
+    setCount(0)
+    setReplayTick((t) => t + 1)
+  }
 
   return (
     <div className="phone-preview">
       <figure className="phone" role="img" aria-label={VIEWS.find((v) => v.key === view).label}>
         <div className="phone-screen" aria-hidden="true">
-          {editing ? (
-            <>
-              <div className="ed-bar">
-                <span className="ed-burger">{'\u2630'}</span>
-                <span className="ed-title">{'● main.js'}</span>
-                <span className="ed-menu">{'\u22EE'}</span>
-              </div>
-              <pre className="ed-text">
-                {runs(typed, cls, count).map((r, i) =>
-                  r.c ? <span className={`tok-${r.c}`} key={i}>{r.t}</span> : r.t,
-                )}
-                <span className="ed-caret" />
-              </pre>
-              <div className="ed-keys">
-                {KEY_ROWS.map((row, r) => (
-                  <div className="ed-symbols" key={r}>
-                    {row.map((k) => (
-                      <span className="ed-key" key={k}>{k}</span>
-                    ))}
-                  </div>
-                ))}
-              </div>
-              <div className="ed-status">{`Ln ${line}, Col ${col}  ·  ${count} chars  ·  ${LANGUAGE}`}</div>
-            </>
-          ) : view === 'terminal' ? (
-            <TerminalMock />
-          ) : (
-            <ExplorerMock />
-          )}
+          <div className="phone-view" key={view}>
+            {editing ? (
+              <>
+                <div className="ed-bar">
+                  <span className="ed-burger">{'\u2630'}</span>
+                  <span className="ed-title">{'● main.js'}</span>
+                  <span className="ed-menu">{'\u22EE'}</span>
+                </div>
+                <pre className="ed-text">
+                  {runs(typed, cls, count).map((r, i) =>
+                    r.c ? <span className={`tok-${r.c}`} key={i}>{r.t}</span> : r.t,
+                  )}
+                  <span className="ed-caret" />
+                </pre>
+                <div className="ed-keys">
+                  {KEY_ROWS.map((row, r) => (
+                    <div className="ed-symbols" key={r}>
+                      {row.map((k) => (
+                        <span className="ed-key" key={k}>{k}</span>
+                      ))}
+                    </div>
+                  ))}
+                </div>
+                <div className="ed-status">{`Ln ${line}, Col ${col}  ·  ${count} chars  ·  ${LANGUAGE}`}</div>
+              </>
+            ) : view === 'terminal' ? (
+              <TerminalMock />
+            ) : (
+              <ExplorerMock />
+            )}
+          </div>
         </div>
       </figure>
       <div className="phone-tabs" role="group" aria-label="Screen shown in the preview">
@@ -143,6 +150,13 @@ export default function PhoneMock({ animate = true, initialView = 'explorer' }) 
           </button>
         ))}
       </div>
+      {showReplay && (
+        <p className="phone-replay-wrap">
+          <button type="button" className="textbtn phone-replay" onClick={replay}>
+            Replay typing
+          </button>
+        </p>
+      )}
     </div>
   )
 }

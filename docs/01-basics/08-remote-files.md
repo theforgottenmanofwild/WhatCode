@@ -10,6 +10,7 @@ Remote files is a screen for the files on your servers: browse a folder, open a 
 - **SSH keys.** For SFTP and SSH you can log in with a key instead. In the connection's box you can create a key pair on the phone (Ed25519, or RSA 4096), show and copy the public key to put on the server, or import a private key from a file, with its passphrase if it has one. Each connection picks which key it uses. A private key is never shown again after it is saved.
 - **Trust.** The first time you connect to an SSH or SFTP server, WhatCode shows its host key fingerprint and asks if you trust it; for FTPS it shows the certificate. Only a server you trusted is used, and if what it shows changes later the connection is refused with a loud warning.
 - **Plain FTP** is not encrypted. Saving one shows a warning, and the connection is marked **Not encrypted**.
+- **Backups and sync.** Connection details and public keys are included in [Import and export](../05-the-app/04-import-and-export.md) and [Settings sync](../05-the-app/08-settings-sync.md), while passwords, private keys and trusted host identities never leave the phone. If an imported backup changes a connection's address, port or protocol, its saved password and trusted host identity are forgotten automatically for safety.
 
 ## Opening it
 
@@ -27,11 +28,15 @@ Long press a row for **Open in editor** (on a file), **Open in code editor** (on
 
 ## SSH shell
 
-For SFTP and SSH connections, **SSH shell** opens a tab in the [terminal](./05-terminal.md) screen with a shell on the server, using the same login and the same trusted host key. It does not need Termux. When the shell ends or the connection drops, the tab says so and **Reconnect** starts a new shell; a shell tab is not kept for the next start of the app.
+For SFTP and SSH connections, **SSH shell** opens a tab in the [terminal](./05-terminal.md) screen with a shell on the server, using the same login and the same trusted host key. It does not need Termux. When you have a remote folder open in the editor's sidebar, you can also open an SSH terminal tab directly in that folder from the [command palette](../02-editing/09-command-palette.md) (`Terminal on <connection>`). When the shell ends or the connection drops, the tab says so and **Reconnect** starts a new shell; a shell tab is not kept for the next start of the app.
 
 ## Opening a folder in the editor
 
 **Open folder**, among the buttons above the list, makes the folder you are looking at the editor's folder. Long press a folder and tap **Open in code editor** to do the same for that one. The screen closes and the folder is shown in the sidebar's **Files** tree (see [Files and folders](../02-editing/03-files-and-folders.md#a-folder-on-a-server-or-in-termux)). It is remembered, so it is there again the next time you start the app.
+
+## Language servers on a server
+
+**Settings > Tools > Remote connections > Language servers on a server** lets you turn on language servers per SFTP or SSH connection and optionally specify a custom command. When you open a matching file in a remote folder, the language server starts over SSH in the project root using the server's login shell and standard input/output (nothing is installed on the server for you). See [Language servers](../02-editing/07-language-servers.md#remote-servers-switching-a-language-on).
 
 ## Tabs after a restart
 
@@ -42,4 +47,4 @@ The remote files that are open when you leave the app come back in their tabs th
 - It does not move or copy things between servers.
 - A server folder has no place on the phone, so [Git](./07-git.md) and Run do not work in it.
 
-See [Permissions and privacy](../05-reference/02-permissions-and-privacy.md) for what goes over the network and where passwords and keys are kept, and [Troubleshooting](../05-reference/03-troubleshooting.md#remote-files) when a connection fails.
+See [Permissions and privacy](../06-reference/02-permissions-and-privacy.md) for what goes over the network and where passwords and keys are kept, and [Troubleshooting](../06-reference/04-troubleshooting.md#remote-files) when a connection fails.

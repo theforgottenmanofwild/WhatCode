@@ -12,7 +12,7 @@ For a folder that is not a repository yet, the panel offers **Create repository*
 
 For a repository, the panel shows the current branch, with **Fetch**, **Pull** and **Push**, and under them:
 
-- **Commit.** Write a message and tap **Commit**. **Amend** replaces the last commit, and an empty message keeps the old one. **Sign-off** adds a `Signed-off-by` line. **Commit all** commits every change to tracked files after asking.
+- **Commit.** Write a message and tap **Commit**. **Amend** replaces the last commit, and an empty message keeps the old one. **Sign-off** adds a `Signed-off-by` line. When the optional [Assistant](../04-online-tools/02-assistant.md) is enabled, **Write message** generates a commit message from your staged changes (showing what will be sent first). **Commit all** commits every change to tracked files after asking.
 - **The lists.** Changes are grouped as **Staged**, **Changes**, **Untracked** and, during a merge, **Conflicts**. Tap a file to see its differences, or use its row's buttons to **Stage**, **Unstage**, **Discard** (after asking, because discarded changes cannot be brought back) or **Delete**. **Stage all** and **Unstage all** are at the top of each list. The row menu also has **Open the file**, **History of this file**, **Add to .gitignore** and **Copy the path**.
 - **Stash.** **Stash changes** puts the changes aside, new files included, and cleans the folder.
 - **More.** Branches, tags, stashes, remotes, the reflog, history and settings open the [Git screen](#the-git-screen).
@@ -31,6 +31,7 @@ For a repository, the panel shows the current branch, with **Fetch**, **Pull** a
 - **Remotes** adds, renames, removes and changes the address of remotes, and **Test the connection** asks the server whether the address answers.
 - **Reflog** lists where HEAD has been, so a lost commit can be found and checked out again.
 - **Settings** holds the name and e-mail used on commits, the new-repository branch name, whether pull rebases, whether logins are remembered, and line endings. Global Git settings are saved in WhatCode's `.gitconfig`, and an empty field removes the setting.
+- **Pull requests & CI** opens [Pull requests and CI](../04-online-tools/01-pull-requests-and-ci.md) for GitHub pull requests, GitLab merge requests and CI status.
 
 ## Differences
 
@@ -48,12 +49,12 @@ A file with conflict blocks opens in **Resolve conflicts**. Each block shows **O
 
 ## In the editor
 
-With the terminal on, the editor marks lines that differ from the last commit with a thin bar beside the line number: **Added**, **Changed** or **Removed** since the last commit. Tap a bar to see the old lines, with **Revert** to put them back and **Whole file** to see the full differences. The bars follow your typing and read again after a save, a commit or a checkout. **Compare with HEAD** in the **⋮** menu shows the open file, saved or not, against the last commit. Turn the bars off with **Editor change bars** in the Git screen's **Settings**.
+While the terminal is on and connected and the open file belongs to a Git repository on your phone's storage, the editor marks lines that differ from the last commit with a thin bar beside the line number: **Added**, **Changed** or **Removed** since the last commit. Tap a bar to see the old lines, with **Revert** to put them back and **Whole file** to see the full differences. The bars follow your typing, and read again after a save, a commit or a checkout. **Compare with HEAD** and **Show the change at the cursor** in the **⋮** menu show the open file or current line against the last commit. Turn the bars off with **Editor change bars** in the Git screen's **Settings**.
 
 ## Settings and backup
 
-The choices that belong to WhatCode, which are how pull works, the lines of context, ignoring whitespace, the diff layout and the change bars, are part of [Import and export](../04-the-app/04-import-and-export.md).
+The choices that belong to WhatCode, which are how pull works, the lines of context, ignoring whitespace, the diff layout and the change bars, are part of [Import and export](../05-the-app/04-import-and-export.md) and [Settings sync](../05-the-app/08-settings-sync.md). Global `.gitconfig` identity values and saved hosting tokens stay on the phone.
 
 ## What it does not do
 
-There is no SSH key setup in the Git screen (SSH keys are managed in **Remote connections** for SFTP/SSH), no pull requests and no submodule screen; the terminal is the way for anything these screens do not cover.
+There is no SSH key setup in the Git screen (SSH keys are managed in **Remote connections** for SFTP/SSH) and no submodule screen; the terminal is the way for anything these screens do not cover. For common issues, see [Troubleshooting](../06-reference/04-troubleshooting.md#problems-with-git).

@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
+import { scrollIntoViewCalm } from '../route.js'
 import {
   BLAME_MAX_LINES,
   blobHref,
@@ -139,7 +140,7 @@ function BlobView({ source, file, anchor }) {
   useEffect(() => {
     if (scrolled.current || !range || !showCode || !lines.length) return
     scrolled.current = true
-    document.getElementById(`L${range.from}`)?.scrollIntoView({ block: 'center' })
+    scrollIntoViewCalm(document.getElementById(`L${range.from}`), { block: 'center', smooth: false })
   }, [lines.length, range, showCode])
 
   function pick(n) {

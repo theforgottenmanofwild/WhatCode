@@ -41,19 +41,15 @@ A file you tap in the tree opens as a normal tab and **Save** writes it back to 
 
 ## The sidebar
 
-Tap the three-bar button at the top left to slide the sidebar over the editor. A narrow strip of icons on its left edge switches between four panels: **Files**, **Search in files**, **Run and terminal** and **Git** (see [Git](../01-basics/07-git.md)). Tap outside the sidebar, or press Back, to close it. The **<** at the top of the strip brings in three other options, **File explorer**, **Code editor** and **Terminal**, that switch between the explorer, the editor and the [terminal](../01-basics/05-terminal.md). See [File explorer](../01-basics/03-file-explorer.md#going-to-the-editor-and-back).
+On screens 840 dp or wider (such as tablets, unfolded foldables or wide windows), the sidebar stays docked beside the editor instead of sliding over it when **Settings > Tools > Code editor > Tabs > Keep the sidebar open on wide screens** is on (it is on by default). Tap the three-bar button at the top left (or press **Ctrl+Alt+B**) to show or hide it. On narrower screens, the three-bar button slides the sidebar over the editor; tap outside it or press Back to close it.
+
+A narrow strip of icons on the sidebar's left edge switches between four panels: **Files** (**Ctrl+Alt+E**), **Search in files** (**Ctrl+Alt+F**), **Run and terminal** and **Git** (**Ctrl+Alt+G**, see [Git](../01-basics/07-git.md)). The **<** at the top of the strip brings in three other options, **File explorer**, **Code editor** and **Terminal**, that switch between the explorer, the editor and the [terminal](../01-basics/05-terminal.md). See [File explorer](../01-basics/03-file-explorer.md#going-to-the-editor-and-back).
 
 **Files** shows the opened folder as a tree. Folders have a folder icon, text files a page with lines of text, and other files their own icon, such as **GO**, **JS**, **PY**, `<>` for HTML or `{}` for JSON. Tap a folder to open or close it, or a file to open it. The file that is open now is highlighted. **Refresh** reads the folder again. With no folder open, the panel has an **Open folder** button.
 
-**Search in files** looks for text inside every file of the opened folder and the folders below it, and for file names too. Type what to look for and tap **Search** (or the keyboard's search key). The three toggles above the field are **aA** (match case), **a-z** (whole word) and **.\*** (regular expression), and they are remembered. They apply to file names as well as to text.
+**Search in files** searches file names and text across the opened local folder in the background, with **aA** (match case), **a-z** (whole word) and **.\*** (regular expression) toggles, **Stop** to halt and keep partial results, and a collapsible **Replace and filters** section for include/exclude globs, **Preview replace** and **Undo last replace**. See [Searching and replacing in a folder](./02-find-and-replace.md#searching-and-replacing-in-a-folder).
 
-Results are grouped by file, with the matching lines under each file name, each with its line number and a short piece of the line around the match. Tap a file name to fold or unfold its lines, or tap a line to open the file with the match selected. A file whose name matches has a **File name matches** row that opens it, and shows **name** next to its count. A file with only a name match is listed with just that row.
-
-The search runs in the background, so you can keep using the editor, and results appear while it is still going. While it runs the **Search** button reads **Stop**; tap it to stop and keep what was found so far. Starting a new search, or opening another folder, also stops the old one.
-
-These are not searched: the folders `.git`, `.hg`, `.svn`, `node_modules`, `build`, `dist`, `out`, `target`, `.gradle`, `.idea`, `.next`, `.nuxt`, `__pycache__`, `.cache`, `.venv`, `venv`, `.dart_tool`, `Pods` and `DerivedData`, files larger than 1 MB, and files that are not text, such as images, archives and fonts (their names can still match). At most 1,000 matches are shown, and at most 100 lines of one file. When the limit is reached the status line says so; search for something more specific to see the rest.
-
-**Run and terminal** (the terminal icon) runs the open file, opens the terminal, and lists the tools of the file's project, such as installing its packages, building and testing. See [Project tools](../03-running-code/03-project-tools.md).
+**Run and terminal** (the terminal icon) runs the open file, opens the terminal, shows saved project **TASKS** (for running tasks, viewing task output, checking task problems and editing `.whatcode/tasks.json`; see [Project tasks](../03-running-code/04-project-tasks.md)) and lists the tools of the file's project, such as installing packages, building and testing. See [Project tools](../03-running-code/03-project-tools.md).
 
 ## Opening files from other apps
 

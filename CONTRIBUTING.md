@@ -13,19 +13,38 @@ The rest of this page is a map of the project, for the maintainer.
 The app's code lives in `app/src/main/kotlin/com/whatcode/`, one folder per area. The full list is in the
 [README](README.md#structure). The short version:
 
-| You want to change...                          | Look in      |
-| ---------------------------------------------- | ------------ |
-| typing, brackets, indentation, highlighting    | `editor/`    |
-| the extra keys above the keyboard              | `keys/`      |
-| the file explorer and sidebar                  | `explorer/`  |
-| search in files, Find file                     | `search/`    |
-| opening, saving and reopening files            | `files/`     |
-| a Settings screen or a saved setting           | `settings/`  |
-| updates, the About page, release notes display | `update/`    |
-| colors, light and dark mode, icons             | `ui/`        |
-| the main editor screen, tabs, saving           | `MainActivity.kt` |
-| a help page                                    | `docs/` (see `docs/README.md`) |
-| the website                                    | `site/`      |
+| You want to change...                              | Look in            |
+| -------------------------------------------------- | ------------------ |
+| screen reader labels, touch targets, modal focus   | `accessibility/`   |
+| wide-screen docked sidebar, hardware shortcuts     | `adaptive/`        |
+| APK inspector, archives, hex viewer                | `apk/`             |
+| optional AI assistant                              | `assistant/`       |
+| keeping terminal, previews and jobs alive          | `background/`      |
+| streaming large-file viewer and editor             | `bigfile/`         |
+| DAP debugging, breakpoints, step bar, variables    | `debug/`           |
+| Share diagnostics report and redaction             | `diagnostics/`     |
+| typing, brackets, indentation, highlighting        | `editor/`          |
+| the file explorer and sidebar                      | `explorer/`        |
+| opening, saving and reopening files                | `files/`           |
+| Git client, diffs, conflicts, commit graph         | `git/`             |
+| GitHub and GitLab pull/merge requests and CI       | `hosting/`         |
+| the extra keys above the keyboard                  | `keys/`            |
+| language servers, problems, hierarchy, hints       | `lsp/`             |
+| the command palette                                | `palette/`         |
+| running process registry and controls              | `processes/`       |
+| FTP, FTPS, SFTP, SSH shell and remote LSP          | `remote/`          |
+| Run, static page server, web view and console      | `run/`             |
+| search and replace in files, Find file             | `search/`          |
+| a Settings screen, backup or settings sync         | `settings/`        |
+| project tasks (`whatcode.tasks.json`)              | `tasks/`           |
+| terminal emulator, Alpine setup, Termux bridge     | `terminal/`        |
+| Termux files screen and Trash                      | `termuxfiles/`     |
+| colors, light and dark mode, icons                 | `ui/`              |
+| updates, the About page, release notes display     | `update/`          |
+| the main editor screen, tabs, saving               | `MainActivity.kt`  |
+| the local Go terminal, file, git and job server    | `terminal-server/` |
+| a help page                                        | `docs/` (see `docs/README.md`) |
+| the website                                        | `site/`            |
 
 A new file goes in the folder of the area it belongs to, with the matching `package` line
 (`package com.whatcode.editor` for a file in `editor/`). A new screen must also be listed in

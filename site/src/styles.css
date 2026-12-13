@@ -51,6 +51,7 @@
 
 html {
   -webkit-text-size-adjust: 100%;
+  scroll-padding-top: calc(var(--header-h, 3.5rem) + env(safe-area-inset-top) + 1rem);
 }
 
 /* Nothing may push the page wider than the screen. The fixes below remove the known causes;
@@ -166,6 +167,51 @@ kbd {
   background: var(--titlebar);
   border-bottom: 1px solid var(--line);
   padding-top: env(safe-area-inset-top);
+  view-transition-name: site-header;
+}
+
+@keyframes page-enter {
+  from {
+    opacity: 0;
+    transform: translateY(4px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+.page-enter {
+  animation: page-enter 0.16s ease-out;
+}
+
+@keyframes vt-out {
+  from { opacity: 1; }
+  to { opacity: 0; }
+}
+
+@keyframes vt-in {
+  from {
+    opacity: 0;
+    transform: translateY(4px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+::view-transition-old(site-header),
+::view-transition-new(site-header) {
+  animation: none;
+}
+
+::view-transition-old(root) {
+  animation: vt-out 0.14s ease-out both;
+}
+
+::view-transition-new(root) {
+  animation: vt-in 0.16s ease-out both;
 }
 
 .bar {
@@ -220,6 +266,7 @@ kbd {
   border: 1px solid var(--line);
   border-radius: 6px;
   cursor: pointer;
+  transition: color 0.15s ease, border-color 0.15s ease;
 }
 
 .search-open:hover {
@@ -264,6 +311,7 @@ kbd {
   border: 1px solid var(--line);
   border-radius: 6px;
   cursor: pointer;
+  transition: background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease;
 }
 
 .menu-button:hover,
@@ -332,6 +380,17 @@ kbd {
   background: rgba(0, 0, 0, 0.6);
   border: 0;
   cursor: default;
+  opacity: 0;
+  visibility: hidden;
+  pointer-events: none;
+  transition: opacity 0.18s ease, visibility 0s linear 0.18s;
+}
+
+.menu-backdrop[data-open='true'] {
+  opacity: 1;
+  visibility: visible;
+  pointer-events: auto;
+  transition: opacity 0.18s ease, visibility 0s linear 0s;
 }
 
 .menu-panel {
@@ -345,6 +404,19 @@ kbd {
   overscroll-behavior: contain;
   padding: 0.75rem var(--gutter) calc(1.5rem + env(safe-area-inset-bottom));
   background: var(--paper);
+  opacity: 0;
+  transform: translateY(-6px);
+  visibility: hidden;
+  pointer-events: none;
+  transition: opacity 0.18s ease, transform 0.18s ease, visibility 0s linear 0.18s;
+}
+
+.menu-panel[data-open='true'] {
+  opacity: 1;
+  transform: translateY(0);
+  visibility: visible;
+  pointer-events: auto;
+  transition: opacity 0.18s ease, transform 0.18s ease, visibility 0s linear 0s;
 }
 
 .menu-list {
@@ -367,6 +439,7 @@ kbd {
   background: var(--surface);
   border: 1px solid var(--line);
   border-radius: 8px;
+  transition: border-color 0.15s ease, background-color 0.15s ease;
 }
 
 .menu-link:hover {
@@ -427,6 +500,12 @@ html.menu-open {
     border: 1px solid var(--line);
     border-radius: 18px;
     box-shadow: 0 2rem 4rem -1rem rgba(0, 0, 0, 0.8);
+    transform: translateY(-6px) scale(0.98);
+    transform-origin: top right;
+  }
+
+  .menu-panel[data-open='true'] {
+    transform: translateY(0) scale(1);
   }
 }
 
@@ -482,9 +561,15 @@ main {
 
 .sitemap-group {
   background: var(--surface);
+  border: 1px solid transparent;
   border-radius: 10px;
   padding: 1.1rem 1.2rem 1rem;
   min-width: 0;
+  transition: border-color 0.15s ease;
+}
+
+.sitemap-group:hover {
+  border-color: var(--line);
 }
 
 .sitemap-group h2 {
@@ -709,6 +794,7 @@ main {
   display: flex;
   flex-direction: column;
   gap: 0.75rem;
+  transition: border-color 0.15s ease, background-color 0.15s ease;
 }
 
 /* solid = fixed and tested; dashed = changes with every commit */
@@ -799,6 +885,7 @@ main {
   text-decoration: none;
   padding: 0.7rem 1.2rem;
   border-radius: 8px;
+  transition: background-color 0.15s ease, color 0.15s ease, border-color 0.15s ease;
 }
 
 .btn:hover {
@@ -905,6 +992,25 @@ main {
   overflow: hidden;
   color: var(--ed-text);
   font-family: var(--sans);
+}
+
+.phone-view {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  min-height: 0;
+  animation: phone-view-enter 0.18s ease-out;
+}
+
+@keyframes phone-view-enter {
+  from {
+    opacity: 0;
+    transform: translateY(4px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
 }
 
 .ed-bar,
@@ -1131,11 +1237,31 @@ main {
   font: inherit;
   font-size: 0.85rem;
   cursor: pointer;
+  transition: border-color 0.15s ease, color 0.15s ease, background-color 0.15s ease;
+}
+
+.phone-tabs button:hover {
+  border-color: var(--muted);
+  color: var(--ink);
 }
 
 .phone-tabs button[aria-pressed='true'] {
   border-color: var(--accent);
   color: var(--ink);
+}
+
+.phone-replay-wrap {
+  margin: 0.45rem 0 0;
+  text-align: center;
+}
+
+.phone-replay {
+  font-size: 0.85rem;
+  color: var(--muted);
+}
+
+.phone-replay:hover {
+  color: var(--link);
 }
 
 /* ---------- install steps ---------- */
@@ -1194,8 +1320,14 @@ main {
 
 .teaser-card {
   background: var(--surface);
+  border: 1px solid transparent;
   border-radius: 10px;
   padding: 1rem 1.15rem 0.85rem;
+  transition: border-color 0.15s ease;
+}
+
+.teaser-card:hover {
+  border-color: var(--line);
 }
 
 .teaser-card h3 {
@@ -1232,6 +1364,7 @@ main {
   border: 2px solid var(--line);
   border-radius: 10px;
   color: var(--muted);
+  transition: border-color 0.15s ease;
 }
 
 .search-field:focus-within {
@@ -1249,6 +1382,35 @@ main {
   background: none;
   border: 0;
   outline: none;
+}
+
+.search-field input[type='search']::-webkit-search-cancel-button {
+  -webkit-appearance: none;
+  appearance: none;
+}
+
+.search-clear {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 2rem;
+  height: 2rem;
+  margin-right: -0.3rem;
+  padding: 0;
+  font: inherit;
+  font-size: 1.25rem;
+  line-height: 1;
+  color: var(--muted);
+  background: none;
+  border: 0;
+  border-radius: 6px;
+  cursor: pointer;
+  transition: color 0.15s ease, background-color 0.15s ease;
+}
+
+.search-clear:hover {
+  color: var(--ink);
+  background: var(--surface-2);
 }
 
 .search-field input::placeholder {
@@ -1270,6 +1432,7 @@ main {
   color: var(--ink);
   text-decoration: none;
   border: 1px solid transparent;
+  transition: background-color 0.15s ease, border-color 0.15s ease;
 }
 
 .hit.is-active a,
@@ -1324,10 +1487,43 @@ mark {
   max-width: none;
   height: 100dvh;
   max-height: none;
+  opacity: 0;
+  transform: translateY(8px);
+  transition:
+    opacity 0.16s ease,
+    transform 0.16s ease,
+    display 0.16s allow-discrete,
+    overlay 0.16s allow-discrete;
+}
+
+.search-dialog[open] {
+  opacity: 1;
+  transform: translateY(0);
+}
+
+@starting-style {
+  .search-dialog[open] {
+    opacity: 0;
+    transform: translateY(8px);
+  }
 }
 
 .search-dialog::backdrop {
+  background: rgba(0, 0, 0, 0);
+  transition:
+    background-color 0.16s ease,
+    display 0.16s allow-discrete,
+    overlay 0.16s allow-discrete;
+}
+
+.search-dialog[open]::backdrop {
   background: rgba(0, 0, 0, 0.55);
+}
+
+@starting-style {
+  .search-dialog[open]::backdrop {
+    background: rgba(0, 0, 0, 0);
+  }
 }
 
 .search-panel {
@@ -1364,6 +1560,18 @@ mark {
     border-radius: 8px;
     border: 1px solid var(--line);
     box-shadow: 0 2rem 4rem -1rem rgba(0, 0, 0, 0.45);
+    transform: translateY(-6px) scale(0.98);
+  }
+
+  .search-dialog[open] {
+    transform: translateY(0) scale(1);
+  }
+
+  @starting-style {
+    .search-dialog[open] {
+      opacity: 0;
+      transform: translateY(-6px) scale(0.98);
+    }
   }
 
   .search-panel {
@@ -1411,8 +1619,14 @@ mark {
 
 .topic {
   background: var(--surface);
+  border: 1px solid transparent;
   border-radius: 10px;
   padding: 1.1rem 1.2rem 1rem;
+  transition: border-color 0.15s ease;
+}
+
+.topic:hover {
+  border-color: var(--line);
 }
 
 .topic h2 {
@@ -1548,16 +1762,43 @@ mark {
 }
 
 .docs-side-panel {
-  display: none;
-  max-height: calc(100dvh - 2 * var(--header-h) - env(safe-area-inset-top) - env(safe-area-inset-bottom));
-  overflow-y: auto;
-  overscroll-behavior: contain;
-  padding: 0.25rem var(--gutter) 1.25rem;
-  border-top: 1px solid var(--line);
+  display: grid;
+  grid-template-rows: 0fr;
+  opacity: 0;
+  visibility: hidden;
+  border-top: 1px solid transparent;
+  transition:
+    grid-template-rows 0.22s ease,
+    opacity 0.16s ease,
+    border-color 0.16s ease,
+    visibility 0s linear 0.22s;
 }
 
 .docs-side.is-open .docs-side-panel {
-  display: block;
+  grid-template-rows: 1fr;
+  opacity: 1;
+  visibility: visible;
+  border-top-color: var(--line);
+  transition:
+    grid-template-rows 0.22s ease,
+    opacity 0.16s ease,
+    border-color 0.16s ease,
+    visibility 0s linear 0s;
+}
+
+.docs-side-inner {
+  min-height: 0;
+  overflow: hidden;
+}
+
+.docs-side-scroll {
+  padding: 0.25rem var(--gutter) 1.25rem;
+}
+
+.docs-side.is-open .docs-side-inner {
+  max-height: calc(100dvh - 2 * var(--header-h) - env(safe-area-inset-top) - env(safe-area-inset-bottom));
+  overflow-y: auto;
+  overscroll-behavior: contain;
 }
 
 .side-search {
@@ -1575,6 +1816,7 @@ mark {
   border: 1px solid var(--line);
   border-radius: 8px;
   cursor: pointer;
+  transition: border-color 0.15s ease, color 0.15s ease;
 }
 
 .side-search:hover {
@@ -1587,9 +1829,39 @@ mark {
   gap: 0.15rem;
 }
 
+.nav-section.is-open {
+  margin-bottom: 0.5rem;
+}
+
+.nav-section-body {
+  display: grid;
+  grid-template-rows: 0fr;
+  opacity: 0;
+  visibility: hidden;
+  transition:
+    grid-template-rows 0.2s ease,
+    opacity 0.16s ease,
+    visibility 0s linear 0.2s;
+}
+
+.nav-section.is-open .nav-section-body {
+  grid-template-rows: 1fr;
+  opacity: 1;
+  visibility: visible;
+  transition:
+    grid-template-rows 0.2s ease,
+    opacity 0.16s ease,
+    visibility 0s linear 0s;
+}
+
+.nav-section-body > ul {
+  overflow: hidden;
+  min-height: 0;
+}
+
 .docs-nav ul {
   list-style: none;
-  margin: 0 0 0.5rem;
+  margin: 0;
   padding: 0;
   border-left: 2px solid var(--line);
 }
@@ -1601,6 +1873,7 @@ mark {
   border-left: 2px solid transparent;
   color: var(--ink);
   text-decoration: none;
+  transition: color 0.15s ease, border-color 0.15s ease;
 }
 
 .docs-nav a:hover {
@@ -1828,6 +2101,7 @@ mark {
   background: var(--surface);
   border: 1px solid var(--line);
   border-radius: 10px;
+  transition: border-color 0.15s ease, background-color 0.15s ease;
 }
 
 .pager a:hover {
@@ -1884,10 +2158,21 @@ mark {
 
   .docs-side-panel {
     display: block;
+    grid-template-rows: none;
+    opacity: 1;
+    visibility: visible;
+    border: 0;
+    transition: none;
+  }
+
+  .docs-side-inner,
+  .docs-side.is-open .docs-side-inner {
     max-height: none;
     overflow: visible;
+  }
+
+  .docs-side-scroll {
     padding: 0;
-    border: 0;
   }
 
   .side-search {
@@ -1955,6 +2240,7 @@ mark {
     color: var(--muted);
     text-decoration: none;
     line-height: 1.35;
+    transition: color 0.15s ease, border-color 0.15s ease;
   }
 
   .docs-toc li.sub a {
@@ -1972,9 +2258,68 @@ mark {
   }
 }
 
+@supports (interpolate-size: allow-keywords) {
+  details {
+    interpolate-size: allow-keywords;
+  }
+
+  details::details-content {
+    block-size: 0;
+    opacity: 0;
+    overflow: hidden;
+    transition:
+      block-size 0.2s ease,
+      opacity 0.16s ease,
+      content-visibility 0.2s allow-discrete;
+  }
+
+  details[open]::details-content {
+    block-size: auto;
+    opacity: 1;
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
-  .chevron {
-    transition: none;
+  ::view-transition-old(root),
+  ::view-transition-new(root),
+  .page-enter,
+  .phone-view {
+    animation: none !important;
+  }
+
+  .chevron,
+  .bars i,
+  .menu-backdrop,
+  .menu-panel,
+  .menu-link,
+  .search-open,
+  .menu-button,
+  .search-field,
+  .search-clear,
+  .search-dialog,
+  .search-dialog::backdrop,
+  .hit a,
+  .btn,
+  .channel,
+  .teaser-card,
+  .topic,
+  .cat,
+  .drow,
+  .sitemap-group,
+  .pager a,
+  .phone-tabs button,
+  .docs-side-panel,
+  .side-search,
+  .nav-section-body,
+  .docs-nav a,
+  .docs-toc a,
+  details::details-content {
+    transition: none !important;
+  }
+
+  .menu-panel,
+  .search-dialog {
+    transform: none !important;
   }
 }
 
@@ -2148,6 +2493,11 @@ button.btn {
   background: var(--surface);
   border: 1px solid var(--line);
   border-radius: 10px;
+  transition: border-color 0.15s ease;
+}
+
+.cat:hover {
+  border-color: var(--muted);
 }
 
 .cat-emoji {
@@ -2519,6 +2869,7 @@ a.person-name:hover {
   background: var(--surface);
   border: 1px solid var(--line);
   border-radius: 10px;
+  transition: border-color 0.15s ease;
 }
 
 .drow:hover {

@@ -1,9 +1,10 @@
 import { to } from '../base.js'
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import ReactMarkdown from 'react-markdown'
 import remarkGfm from 'remark-gfm'
 import { links } from '../config.js'
 import { docBySlug, makeSlugger, neighbours, resolveHref, sections } from '../docs.js'
+import { scrollIntoViewCalm } from '../route.js'
 import DocsNav from './DocsNav.jsx'
 import { SearchBox } from './Search.jsx'
 
@@ -67,26 +68,43 @@ function makeComponents(slug) {
 
 // The heading nearest the top of the screen, for highlighting in the list.
 function useActiveHeading(ids) {
-  const [active, setActive] = useState(null)
+  const [active, setActive] = useState(() => ids[0] ?? null)
   const key = ids.join('|')
   useEffect(() => {
-    setActive(null)
-    if (!ids.length || typeof IntersectionObserver === 'undefined') return
+    if (!ids.length || typeof window === 'undefined') {
+      setActive(null)
+      return
+    }
     const els = ids.map((id) => document.getElementById(id)).filter(Boolean)
-    const visible = new Set()
-    const io = new IntersectionObserver(
-      (entries) => {
-        for (const e of entries) e.isIntersecting ? visible.add(e.target.id) : visible.delete(e.target.id)
-        const first = ids.find((id) => visible.has(id))
-        if (first) return setActive(first)
-        // Nothing in the band: the last heading already scrolled past is the current one.
-        const passed = els.filter((el) => el.getBoundingClientRect().top < 120)
-        setActive(passed.at(-1)?.id ?? null)
-      },
-      { rootMargin: '-80px 0px -65% 0px' },
-    )
-    els.forEach((el) => io.observe(el))
-    return () => io.disconnect()
+    if (!els.length) {
+      setActive(null)
+      return
+    }
+    const update = () => {
+      const atBottom = window.innerHeight + window.scrollY >= document.documentElement.scrollHeight - 4
+      if (atBottom) {
+        setActive(els.at(-1).id)
+        return
+      }
+      const passed = els.filter((el) => el.getBoundingClientRect().top <= 120)
+      setActive((passed.at(-1) ?? els[0]).id)
+    }
+    update()
+    let raf = 0
+    const onScroll = () => {
+      if (raf) return
+      raf = requestAnimationFrame(() => {
+        raf = 0
+        update()
+      })
+    }
+    window.addEventListener('scroll', onScroll, { passive: true })
+    window.addEventListener('resize', onScroll, { passive: true })
+    return () => {
+      window.removeEventListener('scroll', onScroll)
+      window.removeEventListener('resize', onScroll)
+      if (raf) cancelAnimationFrame(raf)
+    }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [key])
   return active
@@ -112,8 +130,15 @@ function DocBody({ slug, doc }) {
   const components = useMemo(() => makeComponents(slug), [slug])
   const headings = doc?.headings ?? []
   const active = useActiveHeading(headings.map((h) => h.id))
+  const tocRef = useRef(null)
   const { prev, next } = neighbours(slug)
   const showToc = headings.length >= 2
+
+  useEffect(() => {
+    if (!active || !tocRef.current || tocRef.current.offsetParent === null) return
+    const link = tocRef.current.querySelector('a[aria-current="location"]')
+    if (link) scrollIntoViewCalm(link, { block: 'nearest', smooth: true })
+  }, [active])
 
   return (
     <>
@@ -125,7 +150,14 @@ function DocBody({ slug, doc }) {
                 <a href={to('/docs')}>Docs</a> <span aria-hidden="true">›</span> {doc.section.title}
               </p>
               {showToc && (
-                <details className="toc-inline">
+                <details
+                  className="toc-inline"
+                  onClick={(e) => {
+                    if (e.target instanceof Element && e.target.closest('a[href]')) {
+                      e.currentTarget.open = false
+                    }
+                  }}
+                >
                   <summary>On this page</summary>
                   <TocList slug={slug} headings={headings} active={active} />
                 </details>
@@ -171,7 +203,7 @@ function DocBody({ slug, doc }) {
       </div>
 
       {showToc && (
-        <aside className="docs-toc" aria-label="On this page">
+        <aside className="docs-toc" ref={tocRef} aria-label="On this page">
           <h2>On this page</h2>
           <TocList slug={slug} headings={headings} active={active} />
         </aside>
@@ -182,7 +214,7 @@ function DocBody({ slug, doc }) {
 
 // ---------- the index of all topics ----------
 
-const SHOWN_PER_SECTION = 8
+const SHOWN_PER_SECTION = 10
 
 function Topic({ section }) {
   const [all, setAll] = useState(false)
@@ -243,14 +275,37 @@ function Chevron() {
 export default function Docs({ slug, onSearch }) {
   const doc = slug ? docBySlug(slug) : null
   const [menuOpen, setMenuOpen] = useState(false)
+  const sideRef = useRef(null)
+  const toggleRef = useRef(null)
   useEffect(() => setMenuOpen(false), [slug])
+
+  useEffect(() => {
+    if (!menuOpen) return
+    const onKey = (e) => {
+      if (e.key !== 'Escape') return
+      setMenuOpen(false)
+      toggleRef.current?.focus()
+    }
+    const onPointerDown = (e) => {
+      if (sideRef.current && e.target instanceof Node && !sideRef.current.contains(e.target)) {
+        setMenuOpen(false)
+      }
+    }
+    window.addEventListener('keydown', onKey)
+    document.addEventListener('pointerdown', onPointerDown)
+    return () => {
+      window.removeEventListener('keydown', onKey)
+      document.removeEventListener('pointerdown', onPointerDown)
+    }
+  }, [menuOpen])
 
   if (!slug) return <DocsIndex />
 
   return (
     <div className="docs">
-      <aside className={`docs-side${menuOpen ? ' is-open' : ''}`}>
+      <aside ref={sideRef} className={`docs-side${menuOpen ? ' is-open' : ''}`}>
         <button
+          ref={toggleRef}
           type="button"
           className="docs-menu-toggle"
           aria-expanded={menuOpen}
@@ -266,13 +321,17 @@ export default function Docs({ slug, onSearch }) {
           </span>
         </button>
         <div className="docs-side-panel" id="docs-side-panel">
-          {onSearch && (
-            <button type="button" className="side-search" onClick={onSearch}>
-              <span>Search docs</span>
-              <kbd>/</kbd>
-            </button>
-          )}
-          <DocsNav slug={slug} onNavigate={() => setMenuOpen(false)} />
+          <div className="docs-side-inner">
+            <div className="docs-side-scroll">
+              {onSearch && (
+                <button type="button" className="side-search" onClick={onSearch}>
+                  <span>Search docs</span>
+                  <kbd>/</kbd>
+                </button>
+              )}
+              <DocsNav slug={slug} onNavigate={() => setMenuOpen(false)} />
+            </div>
+          </div>
         </div>
       </aside>
       <DocBody slug={slug} doc={doc} />

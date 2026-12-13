@@ -32,7 +32,7 @@ This is how programs with a window are supported: anything that shows its window
 - Links to pages on this phone stay in the web view. Links to other sites open in your browser app.
 - Pinch to zoom.
 
-If nothing answers at the address, for example because the dev server is still starting or has stopped, the web view says what went wrong and offers **Try again**.
+If nothing answers at the address, for example because the dev server is still starting or has stopped, the web view says what went wrong and offers **Try again**. See [Run troubleshooting](./07-run-troubleshooting.md#the-web-view-shows-an-error) if a page stays blank or fails to load.
 
 ## The console
 

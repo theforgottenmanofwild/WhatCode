@@ -57,3 +57,5 @@ Several at once work too: `pkg install nodejs python golang git`. On a fresh Ter
 
 - **A command with another name.** If a run says a command is not found right after installing, the program may have a slightly different name (Lua 5.4 can be `lua5.4`). Long-press **Run** and change the command.
 - **Space.** Languages are large: Rust, Java and Julia each take hundreds of megabytes. For Termux, **Settings > Apps > Termux > Storage** on the phone shows what Termux uses; for the built-in environment, packages are stored inside WhatCode's app data.
+- **Debugging.** Python (`debugpy`) and Node.js (`js-debug`) debuggers run inside the same terminal environment; see [Debugging](./05-debugging.md).
+- **Still failing?** See [Run troubleshooting](./07-run-troubleshooting.md).

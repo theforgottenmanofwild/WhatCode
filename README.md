@@ -3,14 +3,15 @@
 A lightweight dev tool app for Android with a file explorer, a code editor and a terminal, written in Kotlin.
 
 - **File explorer**: browse your phone's folders; bookmarks, recent files, instant Trash with Undo, progress boxes with Hide, archives (zip, 7z, tar and more) you can make with levels, passwords and volumes and open with a password, extract that asks only when a name clashes, file templates, per-folder sorting, and customizable settings.
-- **Code editor**: tabs, split view, syntax highlighting for more than 30 languages, code folding, multi-cursor, word completion, language servers that the app installs and runs itself, or connects to (errors, suggestions, hover, semantic colors, inlay hints, code lens, go to definition, a search for symbols in the whole project, call and type hierarchy, smarter expand selection, folding blocks, breadcrumbs, links in the text, format and rename), snippets, Emmet abbreviations (nesting, grouping, numbering, lorem, JSX, CSS shortcuts), encoding switcher, crash recovery, diff view, live Markdown/HTML/SVG preview, and customizable key rows.
+- **Code editor**: tabs, split view, syntax highlighting for more than 70 languages, code folding, multi-cursor, word completion, language servers that the app installs and runs itself, or connects to (errors, suggestions, hover, semantic colors, inlay hints, code lens, go to definition, a search for symbols in the whole project, call and type hierarchy, smarter expand selection, folding blocks, breadcrumbs, links in the text, format and rename), snippets, Emmet abbreviations (nesting, grouping, numbering, lorem, JSX, CSS shortcuts), encoding switcher, crash recovery, diff view, live Markdown/HTML/SVG preview, customizable key rows, command palette (`Ctrl+Shift+P` or top-bar icon), search and replace in files (include/exclude globs, per-file and per-line preview checkboxes, single-step undo), debugging via Debug Adapter Protocol for Python and Node.js (line breakpoints, step bar, call stack, variables and watches), project tasks (`whatcode.tasks.json` with built-in and custom problem matchers feeding into the Problems list), optional AI assistant (explain selected code, help with problems and draft commit messages, previewing everything before sending), wide-screen docked sidebar, hardware keyboard shortcuts, and accessibility support (48dp touch targets and screen reader support for the editor, gutter actions, tabs and terminal).
 - **Run and web view**: run a file or project and see its page in a built-in web view, with a console that shows the page's messages and runs JavaScript you type, results that open when tapped, and a history of your lines.
-- **Terminal**: a built-in Alpine Linux terminal right inside WhatCode (downloaded on first use, no Termux required), as a screen and as a quick panel under the editor, with tabs and a native emulator (colors, mouse, full-screen programs). Termux remains available as an optional backend in Settings.
-- **Remote files**: browse, edit and save files on FTP, FTPS and SFTP servers, upload, download, rename and delete, any server folder opened as the editor's folder with its files in the sidebar tree, their tabs brought back after a restart, an SSH shell in the terminal screen, and saved connections with SSH keys made or imported in the app, passwords and keys locked with the Android Keystore and left out of backups.
-- **Git**: a sidebar panel and screens for the opened folder, powered by a built-in native Git engine (Eclipse JGit) that works immediately with no external setup: stage, commit, amend, push, pull and fetch, a commit graph, branches, stashes, tags, remotes, the reflog, blame, diffs you can stage by hunk (lines under each other or side by side), a conflict resolver, and change bars in the editor.
-- **Termux files**: browse and fully manage the files and folders inside Termux from a screen of its own, over the same local connection as the terminal: open files in the editor and save them back (with a check for changes made in Termux), open a folder as the editor's folder, make, rename, copy, move, delete, restore from a Trash, with the file explorer's row menu and selecting.
+- **Terminal**: a built-in Alpine Linux terminal right inside WhatCode (downloaded on first use, no Termux required), as a screen and as a quick panel under the editor, with tabs, a native emulator (colors, mouse, full-screen programs) and background execution (**Keep running in the background**) for terminal sessions, preview servers and long jobs with restart recovery if stopped. Termux remains available as an optional backend in Settings.
+- **Remote files**: browse, edit and save files on FTP, FTPS and SFTP servers, upload, download, rename and delete, any server folder opened as the editor's folder with its files in the sidebar tree, their tabs brought back after a restart, an SSH shell in the terminal screen (**Terminal on \<connection\>**), remote language servers over SSH configured per connection, and saved connections with SSH keys made or imported in the app, passwords and keys locked with the Android Keystore and left out of backups.
+- **Git**: a sidebar panel and screens for the opened folder, powered by a built-in native Git engine (Eclipse JGit) that works immediately with no external setup: stage, commit, amend, push, pull and fetch, a commit graph, branches, stashes, tags, remotes, the reflog, blame, diffs you can stage by hunk (lines under each other or side by side), a conflict resolver, change bars in the editor, and GitHub and GitLab pull/merge requests and commit CI status checks with Keystore host-locked tokens.
+- **Termux files**: browse and fully manage the files and folders inside Termux from a screen of its own, over the same local connection as the terminal: open files in the editor and save them back (with a check for changes made in Termux), open a folder as the editor's folder, make, rename, copy, move, delete, Trash and restore, with the file explorer's row menu and selecting.
 - **APK & binary tools**: inspect APK signatures, permissions, ABIs and versions, install APKs, browse the contents of APKs and archives with binary XML decoding, and view any file in the hex viewer.
 - **Large files**: progressive syntax highlighting, large-file mode thresholds, and a streaming large-file viewer with search, tailing, and piece-table editing.
+- **Settings sync & diagnostics**: keep settings in sync via a chosen folder or file with conflict prompts (**Settings > Settings sync**), and share a redacted diagnostics report combining the error log and environment check (**Settings > Share diagnostics**).
 
 Builds and documentation are on the project website (`site/`): a **stable**
 release published by hand, and a **nightly** build from every commit to `main`.
@@ -73,29 +74,42 @@ app/src/main/kotlin/com/whatcode/
     InlayLayer.kt        the types and parameter names a language server gives, drawn faintly after the end of their lines (they move with the typing and never change the text)
     LensLayer.kt         the code lens a language server gives (`3 references`, `Run test`), drawn as tappable words after the end of their lines and after the hints (they move with the typing and never change the text)
     FindBar.kt           find and replace
+    BreakpointGutter.kt  breakpoint dots and current-line highlight in the editor gutter
     Folds.kt, FoldRegions.kt   code folding: the blocks that are folded, and where blocks can fold
     Outline.kt           the symbols of a file, for Go to symbol and the current scope
     Bookmarks.kt, JumpHistory.kt   bookmarked lines, and Back and forward between places
-    PreviewActivity.kt   the Markdown, HTML and SVG preview
-  lsp/                 language servers: the client for the protocol (JSON, messages, a connection over a TCP socket or over pipes, the client and the manager that keeps one connection for each server), the catalog of servers and how each is installed and started, the installer, the scheduler that starts a server only when a file and a project need it within a limit, the saved choices, the problem marks, the filter box for long lists (FilterList, ListFilter), semantic colors (SemanticTokens reads a server's numbers into stretches of text and keeps them up to date from its changes; LspSemantic asks for them and LspLink is what such small controllers use of the editor's side), inlay hints (InlayHints keeps them in place while you type and works out what is written for each; LspInlay asks for them), code lens (CodeLenses keeps the lenses in place while you type, says which are still to be filled in, what is written for each and what a tap does; LspLens asks for them and for their words), symbols in the project (WorkspaceSymbols joins the answers of the servers and puts them in order; ProjectSymbols is the search box and its list), call and type hierarchy (Hierarchy has the entries, the tree that grows as it is opened and its guards against loops and depth; HierarchyView is the screen), the steps a server gives the "expand selection" key (SelectionRanges turns its answer into offsets; LspSelection keeps them ready for the key), the blocks a server says can be folded (FoldingRanges turns its answer into the blocks the editor folds and puts them beside its own; LspFolding asks for them), the path to the cursor from a server's outline (Breadcrumbs works out which names hold an offset and keeps them in place while you type; LspBreadcrumbs asks for them), links in the text (DocumentLinks places the links a server found, keeps them in place while you type, finds the one under a tap and says where it leads; LspDocumentLinks asks for them), the card that says which servers serve a file and what each can do (ServerOverview), the settings that tell a server to send hints and lenses (ServerQuirks), and the editor's side of it (LspEditor); plain logic is unit tested
+    PreviewActivity.kt, PreviewLogic.kt   the Markdown, HTML and SVG preview
+  lsp/                 language servers: the client for the protocol (JSON, messages, a connection over a TCP socket or over pipes, the client and the manager that keeps one connection for each server), the catalog of servers and how each is installed and started, the installer, the scheduler that starts a server only when a file and a project need it within a limit, the saved choices, the problem marks and Problems panel (Problems, ProblemAssist), the filter box for long lists (FilterList, ListFilter), semantic colors (SemanticTokens reads a server's numbers into stretches of text and keeps them up to date from its changes; LspSemantic asks for them and LspLink is what such small controllers use of the editor's side), inlay hints (InlayHints keeps them in place while you type and works out what is written for each; LspInlay asks for them), code lens (CodeLenses keeps the lenses in place while you type, says which are still to be filled in, what is written for each and what a tap does; LspLens asks for them and for their words), symbols in the project (WorkspaceSymbols joins the answers of the servers and puts them in order; ProjectSymbols is the search box and its list), call and type hierarchy (Hierarchy has the entries, the tree that grows as it is opened and its guards against loops and depth; HierarchyView is the screen), the steps a server gives the "expand selection" key (SelectionRanges turns its answer into offsets; LspSelection keeps them ready for the key), the blocks a server says can fold (FoldingRanges turns its answer into the blocks the editor folds and puts them beside its own; LspFolding asks for them), the path to the cursor from a server's outline (Breadcrumbs works out which names hold an offset and keeps them in place while you type; LspBreadcrumbs asks for them), links in the text (DocumentLinks places the links a server found, keeps them in place while you type, finds the one under a tap and says where it leads; LspDocumentLinks asks for them), the card that says which servers serve a file and what each can do (ServerOverview), the settings that tell a server to send hints and lenses (ServerQuirks), routed local/remote servers (RoutedServers), and the editor's side of it (LspEditor); plain logic is unit tested
+  palette/             command palette: searching all editor, app and Settings actions with recent items first (AppCommands, Command, CommandPalette, CommandSearch, FuzzyMatch, SettingsPages)
+  tasks/               project tasks (`whatcode.tasks.json`): running tasks in the terminal or background and built-in/custom problem matchers feeding into Problems (TasksFile, TaskRunner, TaskController, TaskProblems, ProblemMatching, OutputLines, TaskWords)
+  debug/               debugging via Debug Adapter Protocol for Python (`debugpy`) and Node.js (`js-debug`): breakpoints, step bar, call stack, variables and watches (Breakpoints, DapConnection, DapSession, DebugAdapter, DebugBar, DebugController, DebugDetails, DebugHost)
+  assistant/           optional AI assistant to explain selected code, help with problems and draft commit messages with preview before sending (AssistantClient, AssistantRunner, AssistantSettings, Chat, Clip, EditorAssistant, Prompts)
+  hosting/             GitHub and GitLab pull/merge requests and commit CI checks with Keystore host-locked tokens (GitHubApi, GitLabApi, HostApi, HostAndroid, HostRemote, HostSettings, PullRequestsActivity)
+  background/          keeps terminal sessions, preview servers and long jobs alive in the background and recovers stopped sessions (BackgroundKeeper, BackgroundLogic, BackgroundRecovery, BackgroundService, BackgroundState)
+  adaptive/            wide-screen docked sidebar and hardware keyboard shortcuts (AdaptiveLayout, Chord, HardwareKeys, HardwareShortcuts, SidebarDock, WindowSize)
+  accessibility/       48dp touch targets, modal focus and screen reader support for editor, gutter actions, tabs and terminal (AccessibilityText, EditorAccessibility, Modal, TouchTargets, WhatCodeApp)
+  diagnostics/         Share diagnostics report combining error log and environment check with redaction (Diagnostics, DiagnosticsRedactor, DiagnosticsReport)
   processes/           the list of what the app runs, with the rules for stopping each (plain logic, unit tested)
   keys/                the extra keys above the keyboard
     KeyBar.kt            the key rows
+    KeyCommands.kt       actions mapped to extra keys
     KeyEditor.kt         the saved key layout and the quick key dialogs
     KeyEditorActivity.kt the Key Editor page
   explorer/            the file explorer
     FileExplorer.kt      the file explorer screen: the path, the list, opening a file in the editor, the row menu, Find file
     Sidebar.kt           the sliding file browser
     FilesPanel.kt        the sidebar's file list
-    SearchPanel.kt       the sidebar's search
+    SearchPanel.kt       the sidebar's search and replace panel
+    SearchResultRow.kt   a file or match row in the sidebar's search results
     ExplorerRows.kt      the rows of the explorer's list
     GitPanel.kt          the sidebar's Git panel: connecting, installing git, the changes and committing
+    RunPanel.kt          the sidebar's Run, Tasks and Debug panel
     ExplorerAddButton.kt the + button
     ExplorerOptionsPanel.kt the View and Sort options
-    NameDialog.kt        asks for a file or folder name
+    NameDialog.kt, NewFileDialog.kt, PropertiesDialog.kt   file dialogs
     FindFileDialog.kt    Find file
     ExplorerOptions.kt   how the explorer lists things (layout, what rows show, hidden files, order), saved for the next start
-    TrashRoots.kt        where the Trash folders are: one on each storage volume, and the app's own as the fallback
+    StorageRoots.kt, TrashRoots.kt   storage roots and Trash folders (one on each storage volume, and the app's own as the fallback)
     ExplorerSettings.kt  where the explorer starts, how it moves between folders and what taps do
     PullToRefresh.kt     pull the list down to read the folder again
     FileIcons.kt         file type icons and colors
@@ -106,15 +120,14 @@ app/src/main/kotlin/com/whatcode/
       ExplorerAccess.kt    which folders need the access to all files
       ExplorerFind.kt      Find file in the explorer: names below a folder
       ExplorerTrash.kt     the Trash: moving in, listing, restoring and emptying, with a crash-safe index
-  search/              search in files
-    FileSearch.kt        Find file / search in folder
-    SearchLogic.kt       which files and folders are searched, patterns and matching lines (plain logic, unit tested)
+  search/              search and replace in files: Find file, include/exclude globs, per-file/line preview checkboxes and single-step undo (FileSearch, FindLogic, PathFilter, ReplaceFile, ReplaceFlow, ReplaceLogic, ReplaceMessages, ReplacePreviewDialog, ReplaceRunner, ReplaceSection, ReplaceSelection, ReplaceUndoStore, SearchLogic, Stamp, StoppableText)
   files/               files, folders and what was open
     Workspace.kt         the open folder, on the phone, in Termux or on a server, and its file list
     FolderSource.kt      where the open folder is and how it is written down, and the addresses of the files in it (plain logic, unit tested)
     FileOps.kt           new file and folder, rename, delete, copy and move, and the rules for names (plain logic, unit tested)
-    JobProgress.kt       how far a copy, move, delete, Trash, compress or extract has got (plain logic, unit tested)
-    TextFile.kt          reads and writes file text without changing any line ending (plain logic, unit tested)
+    JobProgress.kt, JobSpeed.kt   how far a copy, move, delete, Trash, compress or extract has got and its speed (plain logic, unit tested)
+    TextFile.kt, TextEncoding.kt   reads and writes file text without changing any line ending, and encoding conversion (plain logic, unit tested)
+    CrashRecovery.kt     unsaved buffer recovery after a crash
     SharedFiles.kt       hands files, read only, to the app picked in Open with or Share
     DocumentIo.kt        reads and writes the opened documents by address
     StorageAccess.kt     the access to all files: whether it is given, and the settings page for it
@@ -123,25 +136,33 @@ app/src/main/kotlin/com/whatcode/
   run/                 Run and the web view: what to run, the page server, the web view screen, and the console (the script sent into the page, results as rows that open, the log and the history of typed lines; plain logic is unit tested)
   terminal/            the terminal: the emulator (plain logic, unit tested), its view, tabs and quick panel, the built-in Alpine Linux setup (BuiltinEnv, TarExtractor, Proot), the environment check (EnvCheck), the optional Termux bridge (TermuxBridge), the server connection and the messages of its file view (plain logic, unit tested)
   git/                 Git: the built-in Eclipse JGit backend (NativeGitBackend), the client, the parsers, diffs, hunk patches, conflicts and the commit graph (plain logic, unit tested), the diff, conflict and Git screens, and the editor's change bars
-  remote/              remote files: the saved connections and keys (plain logic, unit tested), the FTP, FTPS and SFTP clients, the SSH shell, the Keystore lock, the Remote files screen and what it hands to the editor
+  remote/              remote files: the saved connections and keys (plain logic, unit tested), the FTP, FTPS and SFTP clients, the SSH shell, remote language servers over SSH (`RemoteLsp`, `RemoteDevSettings`, `SshExec`, `RemoteServerSet`), the Keystore lock, the Remote files screen and what it hands to the editor
   termuxfiles/         the Termux files screen and the rules behind it (paths, what a file's bytes are, the row menu, changing things, the Trash; plain logic, unit tested)
   apk/                 APK metadata/signature inspector, archive readers and writer (zip, 7z, tar, RAR 4 and more), the Create archive and password boxes, binary XML decoder, build output locator, hex viewer
   bigfile/             streaming large-file viewer, sparse line index, search, piece-table overlay editing, atomic save
   settings/            the Settings screens and the saved choices
     SettingsActivity.kt  the settings hub (every settings screen is built on ui/SettingsPage.kt)
-    SettingsHubPage.kt   a settings page that lists other pages (the hub, File explorer)
+    SettingsHubPage.kt   a settings page that lists other pages (the hub, File explorer, Code editor)
+    CodeEditorSettingsActivity.kt   Settings > Tools > Code editor: links to the editor's settings pages
     explorer/            Settings > Tools > File explorer and its pages (View, Sorting, Start and navigation, Taps, Safety, Row menu, APK)
+    sync/                Settings sync engine and SAF folder/file targets (SafTarget, SettingsSync, SyncEngine, SyncPlan, SyncSettings)
     AppearanceActivity.kt, SyntaxColorsActivity.kt, TypingActivity.kt, NavigationActivity.kt, TabsActivity.kt, TextToolsActivity.kt, CompletionActivity.kt, MultiCursorActivity.kt, SnippetsActivity.kt (and SnippetEditDialog.kt), AutosaveActivity.kt, LargeFileActivity.kt
     RemoteActivity.kt    Settings > Tools > Remote connections: add, edit, test and delete connections, and the SSH keys
+    RemoteServersActivity.kt   Settings > Tools > Remote connections > Language servers on a server: enable remote LSPs per SSH connection
     LspActivity.kt       Settings > Tools > Language servers: the servers on this phone, the limits, custom servers, and a switch and an address for each remote language
     LspServerActivity.kt one server's page: install, update and remove with a progress bar, startup timeout, initialization options and feature switches
+    DebuggersActivity.kt Settings > Tools > Debuggers: install, check and remove Python and Node.js debug adapters
+    GitHostingActivity.kt   Settings > Tools > GitHub and GitLab: switch, GitLab host and Keystore-locked tokens
+    AssistantActivity.kt Settings > Tools > Assistant: switch, service address, model, context limit and API key
     ProcessesActivity.kt Settings > Tools > Processes: everything the app runs, with stop, restart and logs
     EnvCheckActivity.kt  Settings > Tools > Terminal > Environment check: whether the built-in Linux can run its programs
     TerminalActivity.kt  Settings > Tools > Terminal, with TerminalSettings.kt (the saved choices, plain logic, unit tested)
     BackupActivity.kt    the Import and export page
+    SettingsSyncActivity.kt   Settings > Settings sync: sync folder/file target, status, manual sync and conflict resolution
+    DiagnosticsActivity.kt    Settings > Share diagnostics: previews and shares the redacted diagnostics report
     SettingsBackup.kt    what a settings backup holds and how it is read and checked (plain logic, unit tested)
     SettingsBackupStore.kt   reads and writes the saved settings for a backup
-    EditorSettings.kt, Autosave.kt, AppearanceSettings.kt   the saved choices
+    EditorSettings.kt, Autosave.kt, AppearanceSettings.kt, LargeFileSettings.kt, ApkSettings.kt   the saved choices
     SettingsGlyphs.kt    the small pictures on the settings rows
   update/              in-app updates and the About page
     Updater.kt           reads GitHub releases and downloads builds

@@ -17,6 +17,7 @@ import {
   stateReasonLabel,
 } from '../forum.js'
 import { relativeTime } from '../releases.js'
+import { scrollIntoViewCalm } from '../route.js'
 
 // ---------- people ----------
 
@@ -159,7 +160,7 @@ function jump(e, href) {
     // keep it as written
   }
   const target = document.getElementById(id) ?? document.getElementById(`user-content-${id}`)
-  target?.scrollIntoView({ behavior: 'smooth', block: 'start' })
+  scrollIntoViewCalm(target, { block: 'start', smooth: true })
 }
 
 function makeComponents(forum) {
