@@ -1,6 +1,8 @@
 package com.whatcode.settings
 
 import com.whatcode.git.GitPrefs
+import com.whatcode.hosting.HostProject
+import com.whatcode.hosting.HostSettings
 import com.whatcode.bigfile.LargeFileConfig
 import com.whatcode.editor.IndentDefault
 import com.whatcode.explorer.ExplorerOptions
@@ -335,6 +337,14 @@ object SettingsBackup {
             }
         },
         Section("updates", "Update check") { key -> if (key == "auto_check") Kind.Flag else null },
+        // The tokens are kept with the other secrets (remote_private), which is never part of a backup.
+        Section(HostSettings.FILE, "GitHub and GitLab") { key ->
+            when (key) {
+                HostSettings.ENABLED -> Kind.Flag
+                HostSettings.GITLAB_HOST -> Kind.Checked { HostProject.isHost(it) }
+                else -> null
+            }
+        },
         Section(GitPrefs.FILE, "Git") { key ->
             when (key) {
                 GitPrefs.PULL_MODE -> Kind.Choice(GitPrefs.PULL_MODES)

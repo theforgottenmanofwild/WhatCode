@@ -259,7 +259,7 @@ class SettingsBackupTest {
     @Test
     fun everySectionNamesTheFileItIsSavedIn() {
         assertEquals(
-            listOf("appearance", "editor", "autosave", "large_files", "keys", "explorer_view", "explorer", "explorer_apk", "snippets", "lsp", "remote", "terminal", "updates", "git"),
+            listOf("appearance", "editor", "autosave", "large_files", "keys", "explorer_view", "explorer", "explorer_apk", "snippets", "lsp", "remote", "terminal", "updates", "hosting", "git"),
             SettingsBackup.SECTIONS.map { it.file },
         )
         assertNotNull(SettingsBackup.section("keys"))
@@ -288,6 +288,23 @@ class SettingsBackupTest {
         assertFalse(lsp.containsKey("go.address"))
         assertFalse(lsp.containsKey("java.address"))
         assertFalse(lsp.containsKey("rust.something"))
+    }
+
+    @Test
+    fun theGitHostingChoicesAreBackedUpButNeverATokenOrAnUnsafeAddress() {
+        val back = parsed(
+            """{ "hosting": { "enabled": true, "gitlab_host": "git.example.org:8443", "hosting.token.github": "secret" } }""",
+        ).backup!!
+        val hosting = back.sections["hosting"]!!
+        assertEquals(true, hosting["enabled"])
+        assertEquals("git.example.org:8443", hosting["gitlab_host"])
+        // A token is not a setting of the backup, even if a file claims it is.
+        assertEquals(2, back.count)
+        assertEquals(1, back.skipped)
+        assertFalse(hosting.containsKey("hosting.token.github"))
+        // An address that is not just a host name could send a token somewhere else.
+        val bad = parsed("""{ "hosting": { "gitlab_host": "evil.test/path?x=" } }""")
+        assertEquals(0, bad.backup?.count ?: 0)
     }
 
     @Test

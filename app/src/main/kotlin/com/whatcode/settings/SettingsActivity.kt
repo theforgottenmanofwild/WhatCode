@@ -58,6 +58,9 @@ class SettingsActivity : SettingsHubPage("Settings") {
             settingRow(SettingsGlyph.PROCESSES, "Debuggers", "Install or remove the Python and Node.js debuggers") {
                 startActivity(Intent(this, DebuggersActivity::class.java))
             },
+            settingRow(SettingsGlyph.REMOTE, "GitHub and GitLab", "Pull requests, merge requests and CI, with your token") {
+                startActivity(Intent(this, GitHostingActivity::class.java))
+            },
             settingRow(SettingsGlyph.REMOTE, "Remote connections", "FTP, FTPS, SFTP and SSH servers, and your SSH keys") {
                 startActivity(Intent(this, RemoteActivity::class.java))
             },

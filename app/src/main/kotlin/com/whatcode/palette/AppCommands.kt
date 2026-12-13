@@ -5,6 +5,7 @@ import android.content.Intent
 import com.whatcode.explorer.ExplorerAction
 import com.whatcode.explorer.Sidebar
 import com.whatcode.explorer.SidebarHost
+import com.whatcode.hosting.PullRequestsActivity
 
 /** The palette's commands for moving round the app: the screens, the sidebar's panels and the settings pages. */
 class AppCommands(
@@ -12,6 +13,7 @@ class AppCommands(
     private val host: SidebarHost,
     private val openPanel: (Sidebar.Panel) -> Unit,
     private val toggleTerminalPanel: () -> Unit,
+    private val folder: () -> String?,
 ) {
 
     fun commands(): List<Command> = screens() + settings()
@@ -23,6 +25,7 @@ class AppCommands(
             add(Command("app.newterminal", "New terminal tab", needsEditor = !host.terminalShowing()) { host.newTerminalTab() })
         }
         add(Command("app.remote", "Remote files") { host.showRemoteFiles() })
+        folder()?.let { cwd -> add(Command("app.pulls", "Pull requests and CI") { PullRequestsActivity.open(activity, cwd) }) }
         add(Command("app.trash", "Open the Trash") {
             host.showExplorer()
             host.explorerAction(ExplorerAction.TRASH)

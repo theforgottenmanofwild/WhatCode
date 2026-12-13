@@ -1853,7 +1853,7 @@ class MainActivity : Activity() {
                 add(Command("tabs.closeall", "Close all files", needsEditor = true) { closeTabs(tabs.toList()) })
             }
         }
-        commands.register("app", AppCommands(this, sidebarHost, { sidebar.open(it) }, ::toggleQuickPanel)::commands)
+        commands.register("app", AppCommands(this, sidebarHost, { sidebar.open(it) }, ::toggleQuickPanel) { workspace.localPath }::commands)
     }
 
     private fun refreshTitle() {

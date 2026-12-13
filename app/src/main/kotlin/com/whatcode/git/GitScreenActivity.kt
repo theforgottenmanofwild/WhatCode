@@ -25,6 +25,7 @@ import android.widget.LinearLayout
 import android.widget.ListView
 import android.widget.ScrollView
 import android.widget.TextView
+import com.whatcode.hosting.PullRequestsActivity
 import com.whatcode.ui.AppTheme
 import com.whatcode.ui.Icon
 import com.whatcode.ui.Icons
@@ -103,6 +104,17 @@ class GitScreenActivity : Activity() {
             tabViews[t] = v
             tabStrip.addView(v, LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, dp(42)))
         }
+        tabStrip.addView(
+            TextView(this).apply {
+                text = "Pull requests & CI"
+                textSize = 13f
+                gravity = Gravity.CENTER
+                setTextColor(palette.muted)
+                setPadding(dp(14), 0, dp(14), 0)
+                setOnClickListener { PullRequestsActivity.open(this@GitScreenActivity, repo.cwd) }
+            },
+            LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, dp(48)),
+        )
         root.addView(tabScroll, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
         headerBar = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL

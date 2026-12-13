@@ -33,6 +33,7 @@ object SettingsPages {
         ".settings.explorer.ExplorerApkActivity" to "Explorer APK files",
         ".settings.LspActivity" to "Language servers",
         ".settings.DebuggersActivity" to "Debuggers",
+        ".settings.GitHostingActivity" to "GitHub and GitLab",
         ".settings.RemoteActivity" to "Remote connections",
         ".settings.TerminalActivity" to "Terminal",
         ".settings.EnvCheckActivity" to "Environment check",
