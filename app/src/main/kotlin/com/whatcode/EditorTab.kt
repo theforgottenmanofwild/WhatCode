@@ -25,4 +25,14 @@ internal class Tab(var uri: Uri?, var name: String) {
     var scrollY = 0
     var history: CodeEditText.History? = null
     var navigation: Navigation? = null
+
+    /** Takes what the file holds now. When the text differs, its undo history belongs to the old one and is dropped. */
+    fun takeFromDisk(newText: String, modifiedAt: Long, size: Long) {
+        diskModified = modifiedAt
+        diskSize = size
+        if (newText == text) return
+        text = newText
+        history = null
+        navigation = null
+    }
 }

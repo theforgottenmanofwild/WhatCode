@@ -16,6 +16,7 @@ import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.TextView
 import com.whatcode.files.Workspace
+import com.whatcode.palette.Command
 import com.whatcode.run.RunController
 import com.whatcode.run.Task
 import com.whatcode.ui.AppTheme
@@ -30,6 +31,12 @@ interface SidebarHost {
 
     /** Opens a file and selects [length] characters at [col] on [line] (both counted from 1 and 0). */
     fun openFileAt(uri: Uri, line: Int, col: Int, length: Int)
+
+    /** True when [file] is open with changes that are not saved. */
+    fun hasUnsavedChanges(file: Uri): Boolean
+
+    /** A replace in files, or its undo, wrote [files]: their tabs without unsaved changes are read again. */
+    fun filesReplaced(files: List<Uri>)
 
     /** The file that is open now, if it has an address. */
     fun currentFile(): Uri?
@@ -294,6 +301,17 @@ class Sidebar(
     private fun hideKeyboard() {
         val imm = activity.getSystemService(Context.INPUT_METHOD_SERVICE) as InputMethodManager
         imm.hideSoftInputFromWindow(view.windowToken, 0)
+    }
+
+    /** The palette's commands for replacing in files. */
+    fun searchCommands(): List<Command> = buildList {
+        add(Command("search.replace", "Replace in files", needsEditor = true) {
+            open(Panel.SEARCH)
+            searchPanel.focusReplace()
+        })
+        if (searchPanel.canUndoReplace()) {
+            add(Command("search.undoreplace", "Undo the last replace in files") { searchPanel.undoReplace() })
+        }
     }
 
     /** Another folder was opened: forget the old tree and the old results. */

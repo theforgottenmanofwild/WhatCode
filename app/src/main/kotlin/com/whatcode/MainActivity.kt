@@ -1065,6 +1065,10 @@ class MainActivity : Activity() {
             openUri(uri) { if (fileUri == uri) selectRange(line, col, length) }
         }
 
+        override fun hasUnsavedChanges(file: Uri): Boolean = tabsOf(file).any { isModified(it) }
+
+        override fun filesReplaced(files: List<Uri>) = files.forEach(::reloadReplaced)
+
         override fun currentFile(): Uri? = fileUri ?: termuxRef?.let { Uri.parse(addressOfRef(it)) }
 
         override fun explorerShowing(): Boolean = this@MainActivity.explorerShowing
@@ -1166,6 +1170,29 @@ class MainActivity : Activity() {
                 }.getOrDefault(false)
                 runOnUiThread { done(ok) }
             }.start()
+        }
+    }
+
+    /** The tabs that show [file], also when they know it by another address for the same path. */
+    private fun tabsOf(file: Uri): List<Tab> {
+        val path = pathOf(file)
+        return tabs.filter { t -> uriOf(t)?.let { it == file || (path != null && pathOf(it) == path) } == true }
+    }
+
+    /** Reads again the tabs of a file that a replace in files (or its undo) wrote, unless they have unsaved changes. */
+    private fun reloadReplaced(file: Uri) {
+        for (tab in tabsOf(file)) {
+            if (isModified(tab)) continue
+            val uri = uriOf(tab) ?: continue
+            val active = isActive(tab)
+            if (active) storeActive()
+            try {
+                val (modifiedAt, size) = stampFor(uri)
+                tab.takeFromDisk(documents.readEncoded(uri, overrideEncoding = tab.encoding).text, modifiedAt, size)
+            } catch (e: Exception) {
+                ErrorLog.log(this, "reload", e)
+            }
+            if (active) showTab(activeTab)
         }
     }
 
@@ -1784,6 +1811,7 @@ class MainActivity : Activity() {
     private fun registerCommands() {
         commands.register("menu") { menuCommands() }
         commands.register("editor") { keyBar.commands() }
+        commands.register("search") { sidebar.searchCommands() }
         commands.register("tabs") {
             buildList {
                 if (tabs.size > 1) {

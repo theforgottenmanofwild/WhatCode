@@ -4,29 +4,28 @@ import android.app.Activity
 import android.content.Context
 import android.content.SharedPreferences
 import android.graphics.Typeface
-import android.text.SpannableString
-import android.text.Spanned
-import android.text.TextUtils
-import android.text.style.BackgroundColorSpan
 import android.view.Gravity
-import android.view.View
 import android.view.ViewGroup
 import android.view.inputmethod.EditorInfo
 import android.view.inputmethod.InputMethodManager
 import android.widget.Button
 import android.widget.EditText
-import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.ScrollView
 import android.widget.TextView
 import com.whatcode.files.Workspace
 import com.whatcode.search.FileHits
 import com.whatcode.search.FileSearch
+import com.whatcode.search.PathFilterException
+import com.whatcode.search.ReplaceFlow
+import com.whatcode.search.ReplaceSection
+import com.whatcode.search.SearchLogic
+import com.whatcode.search.SearchRun
 import com.whatcode.ui.AppTheme
 
 /**
- * The sidebar's Search panel: the text to look for, the options (match case, whole word, regular expression) and
- * the files that match, each with its matching lines. The options are kept in [prefs]. [close] closes the sidebar
+ * The sidebar's Search panel: the text to look for, the options (match case, whole word, regular expression), which
+ * files to look in, the replace, and the files that match, each with its matching lines. The options are kept in [prefs]. [close] closes the sidebar
  * when a result is opened; [hideKeyboard] puts the keyboard away when a search starts.
  */
 internal class SearchPanel(
@@ -47,6 +46,20 @@ internal class SearchPanel(
     private var search: FileSearch? = null
     private lateinit var searchButton: Button
     private var searching = false
+
+    /** What the finished (or stopped) search listed, for a replace; null while there is none. */
+    private var lastRun: SearchRun? = null
+    private val found = ArrayList<FileHits>()
+    private var pending: SearchRun? = null
+
+    private val replaceFlow = ReplaceFlow(
+        activity,
+        uriFor = { workspace.uriFor(it) },
+        unsaved = { host.hasUnsavedChanges(it) },
+        written = { host.filesReplaced(it) },
+        changed = { filesWritten() },
+    )
+    private val replace = ReplaceSection(activity, palette, prefs, onPreview = { previewReplace() }, onUndo = { replaceFlow.undo() })
 
     private val colorKey get() = palette.key
     private val colorText get() = palette.text
@@ -141,6 +154,9 @@ internal class SearchPanel(
         )
         view.addView(line, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
 
+        view.addView(replace.view, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
+        replace.setUndoAvailable(replaceFlow.canUndo())
+
         status = TextView(activity).apply {
             setTextColor(colorMuted)
             textSize = 12f
@@ -165,8 +181,41 @@ internal class SearchPanel(
     fun reset() {
         search?.cancel()
         setSearching(false)
-        resultsBox.removeAllViews()
+        forgetResults()
         status.text = ""
+    }
+
+    /** Opens the panel's replace fields, for the command palette. */
+    fun focusReplace() = replace.focusReplace()
+
+    fun undoReplace() = replaceFlow.undo()
+
+    fun canUndoReplace(): Boolean = replaceFlow.canUndo()
+
+    private fun forgetResults() {
+        resultsBox.removeAllViews()
+        found.clear()
+        lastRun = null
+        pending = null
+    }
+
+    private fun previewReplace() {
+        replace.save()
+        hideKeyboard()
+        val run = lastRun
+        when {
+            searching -> status.text = "Wait for the search to finish, or stop it."
+            run == null -> status.text = "Search first, then preview the replace."
+            run.hits.none { it.matches.isNotEmpty() } -> status.text = "There are no lines to replace in."
+            else -> replaceFlow.preview(run, replace.replaceText)
+        }
+    }
+
+    /** A replace or an undo wrote files: the list is out of date. */
+    private fun filesWritten() {
+        replace.setUndoAvailable(replaceFlow.canUndo())
+        forgetResults()
+        status.text = "Files changed. Search again to see them."
     }
 
     private fun paintToggles() {
@@ -186,13 +235,15 @@ internal class SearchPanel(
     private fun stopSearch() {
         search?.cancel()
         setSearching(false)
+        lastRun = pending?.let { SearchRun(it.query, it.pattern, it.regex, found.toList(), partial = true) }
         status.text = "Stopped.  ${status.text.toString().removePrefix("Searching…").trim()}".trimEnd()
     }
 
     private fun runSearch() {
         search?.cancel()
         setSearching(false)
-        resultsBox.removeAllViews()
+        forgetResults()
+        replace.save()
         hideKeyboard()
         val q = input.text.toString()
         if (!workspace.hasFolder) {
@@ -208,19 +259,32 @@ internal class SearchPanel(
             status.text = "Type what to look for."
             return
         }
+        val filter = try {
+            replace.filter()
+        } catch (e: PathFilterException) {
+            status.text = e.message
+            return
+        }
+        val case = prefs.getBoolean("case", false)
+        val word = prefs.getBoolean("word", false)
+        val regex = prefs.getBoolean("regex", false)
+        // A broken expression is reported by the search itself.
+        pending = runCatching { SearchRun(q, SearchLogic.compile(q, case, word, regex), regex, emptyList(), false) }.getOrNull()
         status.text = "Searching…"
         setSearching(true)
         val s = FileSearch(activity, workspace)
         search = s
         s.start(
             q,
-            prefs.getBoolean("case", false),
-            prefs.getBoolean("word", false),
-            prefs.getBoolean("regex", false),
+            case,
+            word,
+            regex,
+            filter,
             object : FileSearch.Listener {
                 override fun onFile(hit: FileHits, files: Int, matches: Int) {
                     if (search !== s) return
-                    addResult(hit)
+                    found.add(hit)
+                    searchResultView(activity, palette, workspace, host, hit, close)?.let { resultsBox.addView(it) }
                     status.text = "Searching…  ${plural(matches, "match", "matches")} in ${plural(files, "file", "files")}"
                 }
 
@@ -232,6 +296,8 @@ internal class SearchPanel(
                 override fun onDone(scanned: Int, files: Int, matches: Int, truncated: Boolean) {
                     if (search !== s) return
                     setSearching(false)
+                    val partial = truncated || found.any { it.matches.size >= SearchLogic.MAX_PER_FILE }
+                    lastRun = pending?.let { SearchRun(it.query, it.pattern, it.regex, found.toList(), partial) }
                     status.text = when {
                         matches == 0 -> "No matches in $scanned files."
                         truncated -> "First ${plural(matches, "match", "matches")} in ${plural(files, "file", "files")}. Search for something more specific to see the rest."
@@ -249,100 +315,4 @@ internal class SearchPanel(
     }
 
     private fun plural(n: Int, one: String, many: String): String = "$n ${if (n == 1) one else many}"
-
-    /** A file's name with its matching lines under it. Tapping the name folds or unfolds the lines. */
-    private fun addResult(hit: FileHits) {
-        val uri = workspace.uriFor(hit.id) ?: return
-        val group = LinearLayout(activity).apply { orientation = LinearLayout.VERTICAL }
-        val lines = LinearLayout(activity).apply { orientation = LinearLayout.VERTICAL }
-
-        val name = hit.path.substringAfterLast('/')
-        val parent = hit.path.substringBeforeLast('/', "")
-        val header = LinearLayout(activity).apply {
-            orientation = LinearLayout.HORIZONTAL
-            gravity = Gravity.CENTER_VERTICAL
-            setPadding(dp(12), dp(6), dp(12), dp(6))
-            setBackgroundColor(palette.surface)
-        }
-        header.addView(
-            ImageView(activity).apply { setImageDrawable(FileIcons.drawable(name, dp(22), colorMuted)) },
-            LinearLayout.LayoutParams(dp(22), dp(22)).apply { setMargins(0, 0, dp(8), 0) }
-        )
-        header.addView(
-            TextView(activity).apply {
-                text = if (parent.isEmpty()) name else "$name   $parent"
-                val s = SpannableString(text)
-                s.setSpan(android.text.style.ForegroundColorSpan(colorMuted), name.length, s.length, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
-                text = s
-                setTextColor(colorText)
-                textSize = 13f
-                maxLines = 1
-                ellipsize = TextUtils.TruncateAt.MIDDLE
-            },
-            LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f)
-        )
-        header.addView(TextView(activity).apply {
-            text = when {
-                hit.matches.isEmpty() -> "name"
-                hit.nameMatch -> "name · ${hit.matches.size}"
-                else -> hit.matches.size.toString()
-            }
-            setTextColor(colorAccent)
-            textSize = 12f
-            setPadding(dp(8), 0, 0, 0)
-        })
-        header.setOnClickListener {
-            lines.visibility = if (lines.visibility == View.VISIBLE) View.GONE else View.VISIBLE
-        }
-        group.addView(header, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { setMargins(0, dp(2), 0, 0) })
-
-        if (hit.nameMatch) {
-            // The name matched: a row that opens the file from its start.
-            lines.addView(
-                TextView(activity).apply {
-                    text = "File name matches"
-                    setTextColor(colorMuted)
-                    textSize = 13f
-                    setPadding(dp(14), dp(7), dp(12), dp(7))
-                    setOnClickListener {
-                        close()
-                        host.openFile(uri)
-                    }
-                },
-                LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
-            )
-        }
-
-        for (m in hit.matches) {
-            val label = "${m.line}  "
-            val s = SpannableString(label + m.text)
-            s.setSpan(android.text.style.ForegroundColorSpan(colorMuted), 0, label.length, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
-            if (m.textLen > 0) {
-                s.setSpan(
-                    BackgroundColorSpan(colorHit),
-                    label.length + m.textCol,
-                    label.length + m.textCol + m.textLen,
-                    Spanned.SPAN_EXCLUSIVE_EXCLUSIVE
-                )
-            }
-            lines.addView(
-                TextView(activity).apply {
-                    text = s
-                    setTextColor(colorText)
-                    textSize = 13f
-                    typeface = Typeface.MONOSPACE
-                    maxLines = 2
-                    ellipsize = TextUtils.TruncateAt.END
-                    setPadding(dp(14), dp(7), dp(12), dp(7))
-                    setOnClickListener {
-                        close()
-                        host.openFileAt(uri, m.line, m.col, m.length)
-                    }
-                },
-                LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
-            )
-        }
-        group.addView(lines)
-        resultsBox.addView(group)
-    }
 }
