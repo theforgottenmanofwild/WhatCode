@@ -35,4 +35,4 @@
 ## 🔧 Under the hood
 
 
-- The terminal server is split into packages under `terminal-server/internal/` (`ws`, `shell`, `fsview`, `gitview`, `jobs`, with `wire` and `wstest` shared), each with its own tests; the root keeps only `main.go` and `server.go`, which check the token, host and origin and hand each request to its package. Nothing changes for the app: the addresses, messages and behavior are the same
+- The terminal server is version 8 and is split into packages under `terminal-server/internal/` (`ws`, `shell`, `fsview`, `gitview`, `jobs`, with `wire` and `wstest` shared), each with its own tests; the root keeps only `main.go` and `server.go`, which check the token, host and origin and hand each request to its package. Nothing changes for the app: the addresses, messages and behavior are the same
