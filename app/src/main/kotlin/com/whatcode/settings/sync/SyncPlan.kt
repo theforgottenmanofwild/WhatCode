@@ -1,5 +1,8 @@
 package com.whatcode.settings.sync
 
+import com.whatcode.lsp.LspServerSettings
+import com.whatcode.lsp.LspSettings
+import com.whatcode.remote.RemoteDevSettings
 import com.whatcode.settings.SettingsBackup
 import java.security.MessageDigest
 
@@ -32,17 +35,39 @@ object SyncPlan {
     class Base(val local: String, val remote: String)
 
     /**
+     * True for a setting that each device keeps to itself: the switch of settings sync, and what can make a program
+     * run (the command of a language server on a server, and initialization options), so that whoever can write the
+     * file cannot start anything through it.
+     */
+    fun staysHere(file: String, key: String): Boolean = when (file) {
+        SyncSettings.FILE -> true
+        RemoteDevSettings.FILE -> RemoteDevSettings.isCommandKey(key)
+        LspSettings.FILE -> LspServerSettings.kindOf(key) == LspServerSettings.KeyKind.OPTIONS
+        else -> false
+    }
+
+    /** What to import from [theirs]: its settings, with those that stay on a device as they are in [mine]. */
+    fun toTake(theirs: SettingsBackup.Backup, mine: SettingsBackup.Backup?): SettingsBackup.Backup {
+        var count = 0
+        val sections = theirs.sections.filterKeys { it != SyncSettings.FILE }.mapValues { (file, values) ->
+            val taken = values.filterKeys { !staysHere(file, it) }
+            count += taken.size
+            taken + mine?.sections?.get(file).orEmpty().filterKeys { staysHere(file, it) }
+        }
+        return SettingsBackup.Backup(sections, count, theirs.skipped)
+    }
+
+    /**
      * A short fingerprint of the settings a backup holds. Two backups that hold the same settings have the same one,
      * whichever version of the app wrote them, when, and in what order; the entries a newer app adds and this one
-     * does not know are not in [backup] and so not in it either. The switch of settings sync itself does not count:
-     * each device keeps its own.
+     * does not know are not in [backup] and so not in it either. What [staysHere] does not count.
      */
     fun digest(backup: SettingsBackup.Backup): String {
         val md = MessageDigest.getInstance("SHA-256")
         for (file in backup.sections.keys.sorted()) {
-            if (file == SyncSettings.FILE) continue
             val values = backup.sections.getValue(file)
             for (key in values.keys.sorted()) {
+                if (staysHere(file, key)) continue
                 val v = values.getValue(key)
                 md.update("$file\u0000$key\u0000${v.javaClass.simpleName}\u0000$v\u0001".toByteArray(Charsets.UTF_8))
             }

@@ -52,6 +52,25 @@ class RemoteStoreTest {
     }
 
     @Test
+    fun aListWrittenByAnImportForgetsTheSecretsOfMovedConnections() {
+        val other = server.copy(id = "2", host = "nas.local")
+        store.save(server)
+        store.save(other)
+        for (id in listOf("1", "2")) {
+            store.setPassword(id, "p$id")
+            store.trust(id, "t$id")
+        }
+        val before = store.connections()
+        val moved = listOf(server.copy(name = "renamed"), other.copy(host = "elsewhere.example"))
+        open.put(RemoteStore.CONNECTIONS, RemoteStore.writeConnections(moved))
+        store.forgetMoved(before)
+        assertEquals("p1", store.password("1"))
+        assertEquals("t1", store.trusted("1"))
+        assertFalse(store.hasPassword("2"))
+        assertNull(store.trusted("2"))
+    }
+
+    @Test
     fun askEachTimeKeepsNoPassword() {
         store.save(server)
         store.setPassword("1", "p")

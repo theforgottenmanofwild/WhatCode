@@ -43,7 +43,8 @@ class SettingsSyncActivity : SettingsPage("Settings sync") {
             muted(
                 "Keeps your settings and your snippets the same on your devices, through a file that you choose. " +
                     "It holds what a settings backup holds (see Import and export), and never your keys or tokens, " +
-                    "your files, your folder or your open tabs."
+                    "your files, your folder or your open tabs. The commands of language servers on a server and the " +
+                    "initialization options stay as they are on each device."
             )
         )
         switchRow(

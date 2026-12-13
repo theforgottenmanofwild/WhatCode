@@ -113,14 +113,12 @@ class SyncEngine(private val local: SyncLocal, private val target: SyncTarget, p
     }
 
     private fun receive(remote: SettingsBackup.Backup): SyncResult {
-        // The switch of settings sync stays as it is here, or another device could turn it off through the file.
-        val sections = remote.sections.filterKeys { it != SyncSettings.FILE }
-        val count = sections.values.sumOf { it.size }
-        local.import(SettingsBackup.Backup(sections, count, remote.skipped))
+        val take = SyncPlan.toTake(remote, SettingsBackup.parse(local.export()).backup)
+        local.import(take)
         // What is here now may differ from the file (a section the file does not have is left alone), and that is not a change.
         val after = SettingsBackup.parse(local.export()).backup?.let(SyncPlan::digest) ?: SyncPlan.digest(remote)
         settings.base = SyncPlan.Base(after, SyncPlan.digest(remote))
         val skipped = if (remote.skipped == 0) "" else " ${remote.skipped} entries in it are not settings of this version and were ignored."
-        return SyncResult(Outcome.RECEIVED, "Took $count settings from the file.$skipped")
+        return SyncResult(Outcome.RECEIVED, "Took ${take.count} settings from the file.$skipped")
     }
 }

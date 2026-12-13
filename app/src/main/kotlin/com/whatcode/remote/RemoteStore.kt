@@ -42,6 +42,21 @@ class RemoteStore(private val store: ValueStore, private val private: ValueStore
         store.put(CONNECTIONS, writeConnections(all))
     }
 
+    /**
+     * For after an import has written the list of connections directly, past [save]: a saved password or trusted
+     * identity stays only with a connection whose address is still what it was in [before].
+     */
+    fun forgetMoved(before: List<RemoteConnection>) {
+        val after = connections()
+        val kept = after.filter { now ->
+            before.any { it.id == now.id && it.host == now.host && it.port == now.port && it.protocol == now.protocol }
+        }.map { it.id }.toSet()
+        for (id in (before + after).map { it.id }.toSet() - kept) {
+            setPassword(id, null)
+            private.put(trustName(id), null)
+        }
+    }
+
     fun delete(id: String) {
         store.put(CONNECTIONS, writeConnections(connections().filter { it.id != id }))
         setPassword(id, null)

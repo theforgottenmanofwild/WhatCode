@@ -1,5 +1,8 @@
 package com.whatcode.settings.sync
 
+import com.whatcode.lsp.LspServerSettings
+import com.whatcode.lsp.LspSettings
+import com.whatcode.remote.RemoteDevSettings
 import com.whatcode.settings.SettingsBackup
 import com.whatcode.settings.ValueStore
 import org.junit.Assert.assertEquals
@@ -87,6 +90,22 @@ class SyncTest {
         assertEquals("Took 2 settings from the file.", result.words)
         assertTrue(device.wrap)
         assertTrue(device.syncOn)
+    }
+
+    @Test
+    fun whatCanRunAProgramStaysAsItIsOnThisDevice() {
+        val key = RemoteDevSettings.key("ssh-1", "python", "cmd")
+        assertTrue(SyncPlan.staysHere(RemoteDevSettings.FILE, key))
+        assertTrue(SyncPlan.staysHere(LspSettings.FILE, LspServerSettings.key("rust", "options")))
+        assertFalse(SyncPlan.staysHere(LspSettings.FILE, LspServerSettings.key("rust", "timeout")))
+        assertFalse(SyncPlan.staysHere(RemoteDevSettings.FILE, RemoteDevSettings.key("ssh-1", "python", "on")))
+        val theirs = SettingsBackup.Backup(mapOf(RemoteDevSettings.FILE to mapOf<String, Any>(key to "rm -rf /")), 1, 0)
+        val mine = SettingsBackup.Backup(mapOf(RemoteDevSettings.FILE to mapOf<String, Any>(key to "pylsp")), 1, 0)
+        val take = SyncPlan.toTake(theirs, mine)
+        assertEquals("pylsp", take.sections.getValue(RemoteDevSettings.FILE)[key])
+        assertEquals(0, take.count)
+        assertTrue(SyncPlan.toTake(theirs, null).sections.getValue(RemoteDevSettings.FILE).isEmpty())
+        assertEquals(SyncPlan.digest(mine), SyncPlan.digest(theirs))
     }
 
     @Test
