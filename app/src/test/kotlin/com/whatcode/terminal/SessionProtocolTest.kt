@@ -80,6 +80,53 @@ class SessionProtocolTest {
         assertEquals("body", r.body)
     }
 
+    /** One chunk of an answer in chunks: its size in hex, then the bytes. */
+    private fun chunk(bytes: ByteArray) = (Integer.toHexString(bytes.size) + "\r\n").toByteArray() + bytes + "\r\n".toByteArray()
+
+    private fun chunked(head: String, vararg parts: ByteArray): ByteArray =
+        head.toByteArray() + parts.fold(ByteArray(0)) { all, part -> all + chunk(part) } + "0\r\n\r\n".toByteArray()
+
+    @Test
+    fun anAnswerInChunksIsPutTogether() {
+        // The server sends a list of more than about 2 KB (a dozen jobs) this way; it was once read as it came, chunk sizes and all.
+        val row = """{"id":"job:x","kind":"job","name":"Check Node.js debugger","status":"exited"}"""
+        val json = """{"processes":[""" + List(40) { row }.joinToString(",") + "]}"
+        val bytes = json.toByteArray()
+        val raw = chunked(
+            "HTTP/1.1 200 OK\r\nContent-Type: application/json\r\ntransfer-encoding: Chunked\r\n\r\n",
+            bytes.copyOfRange(0, 2048), bytes.copyOfRange(2048, bytes.size),
+        )
+        val r = LocalHttp.parse(raw)
+        assertEquals(200, r.status)
+        assertEquals(json, r.body)
+        assertEquals(40, com.whatcode.terminal.JobProtocol.rows(r.body)!!.size)
+    }
+
+    @Test
+    fun aLetterIsKeptWhenItsBytesAreInTwoChunks() {
+        val bytes = "caf\u00e9 \u2713".toByteArray()
+        val raw = chunked("HTTP/1.1 200 OK\r\nTransfer-Encoding: chunked\r\n\r\n", bytes.copyOfRange(0, 4), bytes.copyOfRange(4, bytes.size))
+        assertEquals("caf\u00e9 \u2713", LocalHttp.parse(raw).body)
+    }
+
+    @Test
+    fun aChunkSizeMayHaveAnExtensionAndAnEmptyBodyIsFine() {
+        assertEquals("abc", LocalHttp.parse("HTTP/1.1 200 OK\r\nTransfer-Encoding: chunked\r\n\r\n3;x=1\r\nabc\r\n0\r\n\r\n").body)
+        assertEquals("", LocalHttp.parse("HTTP/1.1 200 OK\r\nTransfer-Encoding: chunked\r\n\r\n0\r\n\r\n").body)
+    }
+
+    @Test
+    fun anAnswerCutOffInAChunkIsAnErrorAndNotHalfAnAnswer() {
+        for (text in listOf("HTTP/1.1 200 OK\r\nTransfer-Encoding: chunked\r\n\r\n9\r\nabc", "HTTP/1.1 200 OK\r\nTransfer-Encoding: chunked\r\n\r\nzz\r\nabc\r\n")) {
+            assertEquals(true, runCatching { LocalHttp.parse(text) }.exceptionOrNull() is java.io.IOException)
+        }
+    }
+
+    @Test
+    fun aBodyThatLooksChunkedIsLeftAloneWhenTheHeaderDoesNotSayIt() {
+        assertEquals("3\r\nabc\r\n0\r\n\r\n", LocalHttp.parse("HTTP/1.1 200 OK\r\nContent-Length: 14\r\n\r\n3\r\nabc\r\n0\r\n\r\n").body)
+    }
+
     @Test
     fun foldersForNewTabs() {
         val choice = com.whatcode.settings.TerminalSettings.NewTab.values()

@@ -31,15 +31,56 @@ object LocalHttp {
                 write(data)
                 flush()
             }
-            return parse(s.getInputStream().readBytes().toString(Charsets.UTF_8))
+            return parse(s.getInputStream().readBytes())
         }
     }
 
-    fun parse(text: String): Response {
-        val status = text.substringBefore("\r\n").split(' ').getOrNull(1)?.toIntOrNull()
+    fun parse(text: String): Response = parse(text.toByteArray(Charsets.UTF_8))
+
+    /**
+     * Reads a whole answer. The server sends a short body with a length, but a longer one (a long list of jobs, a long
+     * log) in chunks, so the chunks are put together here, as bytes, before the text is read as UTF-8.
+     */
+    fun parse(raw: ByteArray): Response {
+        val end = indexOfBlankLine(raw)
+        val head = String(raw, 0, if (end < 0) raw.size else end, Charsets.ISO_8859_1)
+        val status = head.substringBefore("\r\n").split(' ').getOrNull(1)?.toIntOrNull()
             ?: throw IOException("Not an HTTP answer")
-        return Response(status, text.substringAfter("\r\n\r\n", ""))
+        if (end < 0) return Response(status, "")
+        val body = raw.copyOfRange(end + 4, raw.size)
+        val chunked = head.lineSequence().drop(1).any {
+            it.substringBefore(':').trim().equals("Transfer-Encoding", ignoreCase = true) &&
+                it.substringAfter(':').contains("chunked", ignoreCase = true)
+        }
+        return Response(status, (if (chunked) unchunk(body) else body).toString(Charsets.UTF_8))
     }
+
+    private fun indexOfBlankLine(b: ByteArray): Int {
+        for (i in 0..b.size - 4) {
+            if (b[i] == CR && b[i + 1] == LF && b[i + 2] == CR && b[i + 3] == LF) return i
+        }
+        return -1
+    }
+
+    private fun unchunk(b: ByteArray): ByteArray {
+        val out = ByteArrayOutputStream()
+        var at = 0
+        while (true) {
+            var eol = at
+            while (eol + 1 < b.size && !(b[eol] == CR && b[eol + 1] == LF)) eol++
+            if (eol + 1 >= b.size) throw IOException("The answer ended in the middle of a chunk")
+            val size = String(b, at, eol - at, Charsets.ISO_8859_1).substringBefore(';').trim().toIntOrNull(16)
+            if (size == null || size < 0) throw IOException("The answer has a chunk with no size")
+            at = eol + 2
+            if (size == 0) return out.toByteArray()
+            if (at + size > b.size) throw IOException("The answer ended in the middle of a chunk")
+            out.write(b, at, size)
+            at += size + 2
+        }
+    }
+
+    private const val CR = '\r'.code.toByte()
+    private const val LF = '\n'.code.toByte()
 }
 
 /** The server answered the upgrade with something other than 101: [status] is the HTTP status it gave. */
