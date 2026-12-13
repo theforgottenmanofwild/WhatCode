@@ -55,6 +55,11 @@ class TabsActivity : SettingsPage("Tabs") {
             note = "Shows a second tab side by side on tablets or wide landscape screens.",
         ) { settings.splitView = it }
         switchRow(
+            "Keep the sidebar open on wide screens", settings.dockSidebar,
+            note = "On a tablet, an unfolded foldable or a wide window, the sidebar stays beside the editor instead of " +
+                "covering it. The menu button hides and shows it.",
+        ) { settings.dockSidebar = it }
+        switchRow(
             "Run JavaScript in HTML preview", settings.previewJavascript,
             note = "Off by default for safety. Turn on only when previewing HTML files you trust.",
         ) { settings.previewJavascript = it }

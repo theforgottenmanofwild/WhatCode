@@ -16,6 +16,7 @@ import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.TextView
 import com.whatcode.accessibility.Modal
+import com.whatcode.adaptive.SidebarDock
 import com.whatcode.files.Workspace
 import com.whatcode.palette.Command
 import com.whatcode.run.RunController
@@ -167,10 +168,17 @@ class Sidebar(
 
     /** The sidebar and the dimmed area around it. It fills the screen and is hidden until opened. */
     val view = FrameLayout(activity)
-    val isOpen: Boolean get() = view.visibility == View.VISIBLE && !closing
+    /** The sidebar is over the editor (it is never "open" in this sense while it is docked beside it). */
+    val isOpen: Boolean get() = shown && !dock.docked
+
+    /** The sidebar is on screen, over the editor or beside it. */
+    private val shown: Boolean get() = view.visibility == View.VISIBLE && !closing
 
     private val scrim = View(activity)
     private val drawer = LinearLayout(activity)
+
+    /** On a wide window the sidebar sits beside the editor; see [SidebarDock]. */
+    private val dock = SidebarDock(view, drawer, scrim, prefs)
     private var drawerWidth = 0
     private var closing = false
     private var current = Panel.FILES
@@ -271,12 +279,49 @@ class Sidebar(
     // ------------------------------------------------------------------ opening and closing
 
     fun toggle() {
+        if (dock.docked) {
+            dock.toggle()
+            if (dock.showing) {
+                syncScreen()
+                renderCurrent()
+            }
+            return
+        }
         if (isOpen) close() else open()
+    }
+
+    /**
+     * Sets how the sidebar sits for the window as it is now: beside the editor when the window is wide and [allowed]
+     * says so, over it otherwise. [onWidth] is told how much room the screens beside a docked sidebar must leave.
+     * Call it after the layout is built and each time the window changes size (a foldable opened, a split screen).
+     */
+    fun applyLayout(allowed: () -> Boolean, onWidth: (Int) -> Unit) {
+        dock.allowed = allowed
+        dock.onWidth = onWidth
+        val switched = dock.update(activity.resources.configuration.screenWidthDp, activity.resources.displayMetrics.density)
+        if (!switched) return
+        closing = false
+        Modal.cover(view, false)
+        if (dock.showing) {
+            syncScreen()
+            renderCurrent()
+        }
+    }
+
+    private fun renderCurrent() {
+        if (current == Panel.FILES) files.render()
+        if (current == Panel.RUN) runPanel.render()
+        if (current == Panel.GIT) gitPanel.render()
     }
 
     fun open(panel: Panel? = null) {
         syncScreen()
         if (panel != null && !host.explorerShowing() && !host.terminalShowing() && !host.termuxFilesShowing()) showPanel(panel)
+        if (dock.docked) {
+            dock.reveal()
+            renderCurrent()
+            return
+        }
         // The size is worked out each time, in case the screen was turned.
         val screen = activity.resources.displayMetrics.widthPixels
         drawerWidth = minOf((screen * 0.8f).toInt(), dp(380)).coerceAtLeast(minOf(screen, dp(280)))
@@ -289,13 +334,12 @@ class Sidebar(
         scrim.alpha = 0f
         drawer.animate().translationX(0f).setDuration(180).start()
         scrim.animate().alpha(1f).setDuration(180).start()
-        if (current == Panel.FILES) files.render()
-        if (current == Panel.RUN) runPanel.render()
-        if (current == Panel.GIT) gitPanel.render()
+        renderCurrent()
     }
 
     fun close() {
-        if (view.visibility != View.VISIBLE || closing) return
+        // Docked, it stays beside the editor; only its button hides it.
+        if (dock.docked || view.visibility != View.VISIBLE || closing) return
         closing = true
         hideKeyboard()
         Modal.cover(view, false)
@@ -482,10 +526,10 @@ class Sidebar(
             hideKeyboard()
             runPanel.render()
         } else if (panel == Panel.GIT) {
-            if (isOpen) gitPanel.render()
+            if (shown) gitPanel.render()
         } else if (panel == Panel.FILES) {
             hideKeyboard()
-            if (isOpen) files.render()
+            if (shown) files.render()
         } else {
             searchPanel.focusInput()
         }

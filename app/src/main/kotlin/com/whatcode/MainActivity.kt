@@ -105,6 +105,9 @@ import com.whatcode.editor.snippets.Abbreviations
 import com.whatcode.editor.snippets.SnippetSource
 import com.whatcode.editor.snippets.UserSnippets
 import com.whatcode.editor.TextToolRunner
+import com.whatcode.adaptive.AdaptiveLayout
+import com.whatcode.adaptive.HardwareKeys
+import com.whatcode.adaptive.WindowSize
 import com.whatcode.assistant.AssistantRunner
 import com.whatcode.assistant.EditorAssistant
 import com.whatcode.bigfile.LargeFileConfig
@@ -176,6 +179,20 @@ class MainActivity : Activity() {
     private lateinit var status: EditorStatus
     private lateinit var menuButton: Button
     private val commands = CommandRegistry()
+    private lateinit var adaptive: AdaptiveLayout
+    private val hardwareKeys = HardwareKeys(object : HardwareKeys.Host {
+        override fun enabled() = editorSettings.hardwareShortcuts
+        override fun editorShowing() = !explorerShowing && !terminalShowing && !termuxShowing
+        override fun terminalFocused() = ::terminalPane.isInitialized && terminalPane.terminal.hasFocus()
+        override fun tabCount() = tabs.size
+        override fun showTab(index: Int) = switchTo(index)
+        override fun showEditor() = showEditorScreen()
+        override fun command(id: String) = commands.commands { owner, e -> ErrorLog.log(this@MainActivity, "Listing the $owner commands", e) }.firstOrNull { it.id == id }
+        override fun failed(what: String, e: Exception) {
+            ErrorLog.log(this@MainActivity, what, e)
+            toast("That did not work")
+        }
+    })
     private val commandPalette by lazy { CommandPalette(this, commands, ::showEditorScreen) }
     private lateinit var updates: UpdateController
     private lateinit var workspace: Workspace
@@ -508,6 +525,7 @@ class MainActivity : Activity() {
 
     override fun onConfigurationChanged(newConfig: Configuration) {
         super.onConfigurationChanged(newConfig)
+        if (::adaptive.isInitialized) adaptive.apply()
         if (AppTheme.mode(this) == ThemeMode.SYSTEM) {
             val systemLightNow = AppTheme.resolvedLight(this, ThemeMode.SYSTEM)
             if (systemLightNow != systemLightAtCreate) {
@@ -843,6 +861,7 @@ class MainActivity : Activity() {
         editor.linkColor = colorAccent
         editor.onOpenUrl = { url -> confirmOpenUrl(url) }
         if (!editorSettings.splitView) closeSplitView()
+        if (::adaptive.isInitialized) adaptive.apply()
         keyBar.reload()
         applyKeyBarVisibility()
     }
@@ -1092,6 +1111,11 @@ class MainActivity : Activity() {
         frame.addView(termuxFiles.view, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
         frame.addView(sidebar.view, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
         setContentView(frame)
+        adaptive = AdaptiveLayout(
+            sidebar, listOf(root, explorer.view, terminalScreen, termuxFiles.view),
+            { editorSettings.dockSidebar }, { resources.configuration.screenWidthDp }, { splitTabIndex >= 0 }, ::closeSplitView,
+        )
+        adaptive.apply()
         setScreen(explorerShowing, terminalShowing, termuxShowing)
     }
 
@@ -1789,6 +1813,7 @@ class MainActivity : Activity() {
             if (event.action == KeyEvent.ACTION_DOWN && event.repeatCount == 0) commandPalette.open()
             return true
         }
+        if (hardwareKeys.dispatch(event)) return true
         // Ctrl+` shows or hides the terminal under the editor.
         if (event.keyCode == KeyEvent.KEYCODE_GRAVE && event.isCtrlPressed && !explorerShowing && !terminalShowing && !termuxShowing &&
             !sidebar.isOpen && TerminalHub.settings.enabled
@@ -1847,7 +1872,7 @@ class MainActivity : Activity() {
         for (entry in lsp?.menuEntries().orEmpty()) item("lsp.${entry.title}", entry.title) { entry.run() }
         for (entry in debug.entries()) item(entry.id, entry.title) { entry.run() }
         item("readonly", if (readOnly) "Turn off Read-only" else "Read-only") { toggleReadOnly() }
-        if (editorSettings.splitView && tabs.size > 1 && resources.configuration.screenWidthDp >= 600) {
+        if (editorSettings.splitView && tabs.size > 1 && WindowSize.canSplit(resources.configuration.screenWidthDp)) {
             item("split", if (splitTabIndex >= 0) "Close split view" else "Split view") {
                 if (splitTabIndex >= 0) closeSplitView() else openSplitView(if (activeTab == 0) 1 else 0)
             }
@@ -1886,7 +1911,7 @@ class MainActivity : Activity() {
             }
         }
         commands.register("remote") { remoteCommands() }
-        commands.register("app", AppCommands(this, sidebarHost, { sidebar.open(it) }, ::toggleQuickPanel) { workspace.localPath }::commands)
+        commands.register("app", AppCommands(this, sidebarHost, { sidebar.open(it) }, ::toggleQuickPanel, { sidebar.toggle() }) { workspace.localPath }::commands)
     }
 
     /** The commands for the server whose folder is open: a terminal there, when it speaks SSH. */
@@ -1937,7 +1962,7 @@ class MainActivity : Activity() {
         if (tabs.size > 1) popup.menu.add(0, 2, 1, "Close others")
         popup.menu.add(0, 3, 2, "Close all")
         val idx = tabs.indexOf(t)
-        if (editorSettings.splitView && tabs.size > 1 && resources.configuration.screenWidthDp >= 600 && idx >= 0 && !isActive(t)) {
+        if (editorSettings.splitView && tabs.size > 1 && WindowSize.canSplit(resources.configuration.screenWidthDp) && idx >= 0 && !isActive(t)) {
             popup.menu.add(0, 4, 3, "Open in split view")
         }
         popup.setOnMenuItemClickListener { item ->

@@ -19,6 +19,7 @@ import android.view.WindowManager
 import android.widget.Button
 import android.widget.FrameLayout
 import com.whatcode.R
+import com.whatcode.adaptive.WindowSize
 import com.whatcode.settings.AppearanceSettings
 import java.util.concurrent.ConcurrentHashMap
 
@@ -182,7 +183,7 @@ object AppTheme {
 
     /** Keeps settings and secondary pages readable on tablets instead of stretching controls edge to edge. */
     fun scrollContentParams(context: Context, maxWidthDp: Int = 720): FrameLayout.LayoutParams {
-        val width = if (context.resources.configuration.screenWidthDp >= 760) {
+        val width = if (WindowSize.readableColumn(context.resources.configuration.screenWidthDp)) {
             (maxWidthDp * context.resources.displayMetrics.density).toInt()
         } else {
             ViewGroup.LayoutParams.MATCH_PARENT

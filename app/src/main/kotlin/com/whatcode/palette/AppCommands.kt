@@ -13,12 +13,14 @@ class AppCommands(
     private val host: SidebarHost,
     private val openPanel: (Sidebar.Panel) -> Unit,
     private val toggleTerminalPanel: () -> Unit,
+    private val toggleSidebar: () -> Unit,
     private val folder: () -> String?,
 ) {
 
     fun commands(): List<Command> = screens() + settings()
 
     private fun screens(): List<Command> = buildList {
+        add(Command("app.sidebar", "Show or hide the sidebar", needsEditor = true, run = toggleSidebar))
         for (panel in Sidebar.Panel.values()) panelCommand(panel)?.let { add(it) }
         if (host.terminalEnabled()) {
             add(Command("app.terminalpanel", "Show or hide the terminal panel", "Ctrl+`", true, toggleTerminalPanel))

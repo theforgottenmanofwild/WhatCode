@@ -304,6 +304,11 @@ class EditorSettings(context: Context) {
         get() = prefs.getBoolean("split_view", DEFAULT_SPLIT_VIEW)
         set(v) = prefs.edit().putBoolean("split_view", v).apply()
 
+    /** On wide windows (tablets, an unfolded foldable) the sidebar stays open beside the editor instead of covering it. */
+    var dockSidebar: Boolean
+        get() = prefs.getBoolean("dock_sidebar", DEFAULT_DOCK_SIDEBAR)
+        set(v) = prefs.edit().putBoolean("dock_sidebar", v).apply()
+
     /** Journals unsaved buffers for crash recovery on startup. */
     var crashRecovery: Boolean
         get() = prefs.getBoolean("crash_recovery", DEFAULT_CRASH_RECOVERY)
@@ -349,7 +354,7 @@ class EditorSettings(context: Context) {
     /** Puts the choices of the Tabs page back to its default. */
     fun resetTabs() {
         prefs.edit().remove("open_in_tabs").remove("reopen_last")
-            .remove("crash_recovery").remove("watch_external_changes").remove("split_view").remove("preview_javascript").remove("console_history").apply()
+            .remove("crash_recovery").remove("watch_external_changes").remove("split_view").remove("dock_sidebar").remove("preview_javascript").remove("console_history").apply()
     }
 
     companion object {
@@ -423,6 +428,7 @@ class EditorSettings(context: Context) {
         const val DEFAULT_PREVIEW_JS = false
         const val DEFAULT_CONSOLE_HISTORY = false
         const val DEFAULT_SPLIT_VIEW = true
+        const val DEFAULT_DOCK_SIDEBAR = true
         const val DEFAULT_CRASH_RECOVERY = true
         const val DEFAULT_WATCH_EXTERNAL = true
     }

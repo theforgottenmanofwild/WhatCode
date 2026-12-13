@@ -72,4 +72,14 @@ class CommandRegistryTest {
         Command("id", "Title") { ran++ }.run()
         assertEquals(1, ran)
     }
+
+    @Test
+    fun aCommandWithHardwareKeysShowsThemUnlessItHasItsOwn() {
+        val registry = CommandRegistry()
+        registry.register("a") { listOf(Command("menu.run", "Run") {}, Command("panel.SEARCH", "Search", "Mine") {}, cmd("x")) }
+        val listed = registry.commands().associate { it.id to it.shortcut }
+        assertEquals("F5", listed["menu.run"])
+        assertEquals("Mine", listed["panel.SEARCH"])
+        assertEquals(null, listed["x"])
+    }
 }

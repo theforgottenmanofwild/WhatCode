@@ -19,6 +19,7 @@ import android.widget.BaseAdapter
 import android.widget.LinearLayout
 import android.widget.ListView
 import android.widget.TextView
+import com.whatcode.adaptive.WindowSize
 import com.whatcode.editor.Highlighter
 import com.whatcode.editor.Lang
 import com.whatcode.editor.SyntaxScheme
@@ -264,7 +265,7 @@ class GitDiffActivity : Activity() {
     private fun sideBySide(): Boolean = when (layoutMode) {
         1 -> false
         2 -> true
-        else -> resources.configuration.screenWidthDp >= 600
+        else -> WindowSize.canSplit(resources.configuration.screenWidthDp)
     }
 
     private fun menu() {

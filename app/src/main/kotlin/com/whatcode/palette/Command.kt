@@ -1,5 +1,7 @@
 package com.whatcode.palette
 
+import com.whatcode.adaptive.HardwareShortcuts
+
 /**
  * One thing the person can do, as the command palette lists it. [id] stays the same from run to run: it is what the
  * list of recent commands remembers. [needsEditor] says that it acts on the editor, whose screen is shown first.
@@ -10,11 +12,19 @@ class Command(
     val shortcut: String? = null,
     val needsEditor: Boolean = false,
     val run: () -> Unit,
-)
+) {
+    /** The same command with the keys [labelOf] gives for its id written beside it, unless it already shows some. */
+    fun labelled(labelOf: (String) -> String?): Command {
+        if (shortcut != null) return this
+        val label = labelOf(id) ?: return this
+        return Command(id, title, label, needsEditor, run)
+    }
+}
 
 /**
  * Where each area of the app puts its actions. A source is asked each time the palette opens, so it lists only what
- * applies just then. Registering again under the same name replaces the earlier source. No Android here (unit tested).
+ * applies just then. Registering again under the same name replaces the earlier source. The keys of a hardware
+ * keyboard ([HardwareShortcuts]) are written beside the commands that have them. No Android here (unit tested).
  */
 class CommandRegistry {
 
@@ -32,5 +42,5 @@ class CommandRegistry {
             onError(owner, e)
             emptyList()
         }
-    }.distinctBy { it.id }
+    }.distinctBy { it.id }.map { it.labelled(HardwareShortcuts::labelFor) }
 }

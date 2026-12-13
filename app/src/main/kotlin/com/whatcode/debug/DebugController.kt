@@ -94,6 +94,12 @@ class DebugController(
             if (session != null) {
                 add(Entry("debug.details", "Debugging details") { details.show() })
                 add(Entry("debug.stop", "Stop debugging") { stop() })
+                if (session?.status == DapSession.Status.STOPPED) {
+                    add(Entry("debug.continue", "Continue debugging") { session?.resume() })
+                    add(Entry("debug.over", "Step over") { session?.stepOver() })
+                    add(Entry("debug.into", "Step into") { session?.stepInto() })
+                    add(Entry("debug.out", "Step out of this function") { session?.stepOut() })
+                }
             } else if (debuggable) {
                 add(Entry("debug.start", "Debug this file") { start() })
             }
