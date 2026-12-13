@@ -1,27 +1,48 @@
-package main
+package fsview
 
 import (
 	"bytes"
 	"encoding/base64"
 	"encoding/json"
+	"net/http"
+	"net/http/httptest"
 	"os"
 	"path/filepath"
 	"strings"
 	"testing"
 	"time"
+
+	"whatcode/terminal-server/internal/wstest"
 )
+
+// noLive stands in for the server, which a test of the file view does not need.
+type noLive struct{}
+
+func (noLive) Touch()       {}
+func (noLive) Hold() func() { return func() {} }
+
+// fsServer serves the file view of a Termux that lives in a temporary folder.
+func fsServer(t *testing.T) (cfg Config, ts *httptest.Server) {
+	t.Helper()
+	root := t.TempDir()
+	cfg = Config{home: filepath.Join(root, "home"), prefix: filepath.Join(root, "usr"), tmp: filepath.Join(root, "usr", "tmp"), version: "test", live: noLive{}}
+	if err := os.MkdirAll(cfg.home, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	mux := http.NewServeMux()
+	mux.HandleFunc("/fs", cfg.ServeWS)
+	ts = httptest.NewServer(mux)
+	t.Cleanup(ts.Close)
+	return cfg, ts
+}
 
 // fsClient opens the file view of a test server whose Termux lives in a temporary folder, and returns a function that
 // sends one request and gives the answer.
-func fsClient(t *testing.T) (root string, ask func(req map[string]any) map[string]any, srv *Server) {
+func fsClient(t *testing.T) (root string, ask func(req map[string]any) map[string]any, cfg Config) {
 	t.Helper()
-	srv, ts := testServer(t)
-	root = t.TempDir()
-	srv.fs = fsConfig{home: filepath.Join(root, "home"), prefix: filepath.Join(root, "usr"), tmp: filepath.Join(root, "usr", "tmp")}
-	if err := os.MkdirAll(srv.fs.home, 0o755); err != nil {
-		t.Fatal(err)
-	}
-	c, status := dialPath(t, ts, "/fs?token="+testToken, nil)
+	cfg, ts := fsServer(t)
+	root = filepath.Dir(cfg.home)
+	c, status := wstest.Dial(t, ts, "/fs", nil)
 	if c == nil {
 		t.Fatalf("handshake gave %d", status)
 	}
@@ -30,13 +51,13 @@ func fsClient(t *testing.T) (root string, ask func(req map[string]any) map[strin
 		t.Helper()
 		id++
 		req["id"] = id
-		c.control(req)
+		c.Control(req)
 		for {
-			op, payload, err := c.next(5 * time.Second)
+			op, payload, err := c.Next(5 * time.Second)
 			if err != nil {
 				t.Fatalf("no answer: %v", err)
 			}
-			if op != opText {
+			if op != wstest.OpText {
 				continue
 			}
 			var out map[string]any
@@ -52,7 +73,7 @@ func fsClient(t *testing.T) (root string, ask func(req map[string]any) map[strin
 			return out
 		}
 	}
-	return root, ask, srv
+	return root, ask, cfg
 }
 
 func names(out map[string]any) []string {
@@ -61,16 +82,6 @@ func names(out map[string]any) []string {
 		list = append(list, e.(map[string]any)["name"].(string))
 	}
 	return list
-}
-
-func TestFileViewNeedsTheToken(t *testing.T) {
-	_, ts := testServer(t)
-	if c, status := dialPath(t, ts, "/fs", nil); c != nil || status != 403 {
-		t.Fatalf("got %d, wanted 403", status)
-	}
-	if c, status := dialPath(t, ts, "/fs?token="+testToken, map[string]string{"Origin": "https://example.com"}); c != nil || status != 403 {
-		t.Fatalf("a web page got %d, wanted 403", status)
-	}
 }
 
 func TestInfoSaysWhereTermuxLives(t *testing.T) {
@@ -285,8 +296,8 @@ func TestRefusesToReadASpecialFile(t *testing.T) {
 }
 
 func TestAHugeFolderIsCutShort(t *testing.T) {
-	_, ask, srv := fsClient(t)
-	dir := filepath.Join(srv.fs.home, "many")
+	_, ask, cfg := fsClient(t)
+	dir := filepath.Join(cfg.home, "many")
 	os.Mkdir(dir, 0o755)
 	for i := 0; i < maxListEntries+50; i++ {
 		os.WriteFile(filepath.Join(dir, "f"+strings.Repeat("0", 6)+itoa(i)), nil, 0o600)
@@ -297,25 +308,11 @@ func TestAHugeFolderIsCutShort(t *testing.T) {
 	}
 }
 
-func TestOpenFileViewsKeepTheServerAlive(t *testing.T) {
-	_, ask, srv := fsClient(t)
-	ask(map[string]any{"op": "info"})
-	if srv.mgr.fsOpen.Load() != 1 {
-		t.Fatalf("fsOpen = %d", srv.mgr.fsOpen.Load())
-	}
-	later := srv.mgr.now().Add(2 * time.Hour)
-	srv.mgr.now = func() time.Time { return later }
-	if srv.mgr.reap(time.Minute) {
-		t.Fatal("the server would exit while the file view is open")
-	}
-}
-
 func TestFileViewPingIsAnswered(t *testing.T) {
-	srv, ts := testServer(t)
-	_ = srv
-	c, _ := dialPath(t, ts, "/fs?token="+testToken, nil)
-	c.control(map[string]any{"type": "ping"})
-	_, payload, err := c.next(3 * time.Second)
+	_, ts := fsServer(t)
+	c, _ := wstest.Dial(t, ts, "/fs", nil)
+	c.Control(map[string]any{"type": "ping"})
+	_, payload, err := c.Next(3 * time.Second)
 	if err != nil || !strings.Contains(string(payload), "pong") {
 		t.Fatalf("got %q, %v", payload, err)
 	}

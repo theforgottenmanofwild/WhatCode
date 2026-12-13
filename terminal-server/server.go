@@ -8,31 +8,41 @@ import (
 	"net/http"
 	"os"
 	"path/filepath"
-	"regexp"
-	"strconv"
-	"strings"
 	"sync"
 	"time"
+
+	"whatcode/terminal-server/internal/fsview"
+	"whatcode/terminal-server/internal/gitview"
+	"whatcode/terminal-server/internal/jobs"
+	"whatcode/terminal-server/internal/shell"
+	"whatcode/terminal-server/internal/wire"
 )
 
+// Server is the HTTP face of the program: it checks every request, then hands it to the package that serves it.
 type Server struct {
 	token    string
 	port     int
-	mgr      *Manager
-	jobs     *jobTable
-	fs       fsConfig
+	mgr      *shell.Manager
+	jobs     *jobs.Table
+	fs       fsview.Config
+	git      *gitview.Git
 	started  time.Time
 	stopOnce sync.Once
 	stop     chan struct{}
 }
 
-func newServer(token string, port int, mgr *Manager) *Server {
-	return &Server{token: token, port: port, mgr: mgr, jobs: newJobTable(mgr, filepath.Join(os.TempDir(), "wcterm-jobs")), fs: defaultFsConfig(), started: time.Now(), stop: make(chan struct{})}
+func newServer(token string, port int, mgr *shell.Manager) *Server {
+	started := time.Now()
+	t := jobs.NewTable(mgr, filepath.Join(os.TempDir(), "wcterm-jobs"), started)
+	fs := fsview.NewConfig(version, mgr)
+	return &Server{
+		token: token, port: port, mgr: mgr, jobs: t, fs: fs,
+		git:     gitview.New(mgr.Env(), fs.Resolve, t.Track, mgr),
+		started: started, stop: make(chan struct{}),
+	}
 }
 
 func (s *Server) shutdown() { s.stopOnce.Do(func() { close(s.stop) }) }
-
-var sessionID = regexp.MustCompile(`^[A-Za-z0-9_-]{1,64}$`)
 
 func (s *Server) authorized(r *http.Request) bool {
 	got := r.URL.Query().Get("token")
@@ -67,33 +77,28 @@ func (s *Server) handler() http.Handler {
 				http.Error(w, "forbidden", http.StatusForbidden)
 				return
 			}
-			s.jobs.touch()
+			s.jobs.Touch()
 			h(w, r)
 		}
 	}
-	mux.HandleFunc("/ws", guard(s.handleWS))
-	mux.HandleFunc("/fs", guard(s.handleFS))
-	mux.HandleFunc("/git", guard(s.handleGit))
+	mux.HandleFunc("/ws", guard(s.mgr.ServeWS))
+	mux.HandleFunc("/fs", guard(s.fs.ServeWS))
+	mux.HandleFunc("/git", guard(s.git.ServeWS))
 	mux.HandleFunc("/status", guard(s.handleStatus))
 	mux.HandleFunc("/close-all", guard(s.handleCloseAll))
 	mux.HandleFunc("/shutdown", guard(s.handleShutdown))
 	mux.HandleFunc("/config", guard(s.handleConfig))
-	mux.HandleFunc("/job", guard(s.handleJobWS))
-	mux.HandleFunc("/jobs", guard(s.handleJobsList))
-	mux.HandleFunc("/jobs/run", guard(s.handleJobsRun))
-	mux.HandleFunc("/jobs/stop", guard(s.handleJobsStop))
-	mux.HandleFunc("/jobs/log", guard(s.handleJobsLog))
+	mux.HandleFunc("/job", guard(s.jobs.ServeWS))
+	mux.HandleFunc("/jobs", guard(s.jobs.ServeList))
+	mux.HandleFunc("/jobs/run", guard(s.jobs.ServeRun))
+	mux.HandleFunc("/jobs/stop", guard(s.jobs.ServeStop))
+	mux.HandleFunc("/jobs/log", guard(s.jobs.ServeLog))
 	return mux
 }
 
-func writeJSON(w http.ResponseWriter, v any) {
-	w.Header().Set("Content-Type", "application/json")
-	_ = json.NewEncoder(w).Encode(v)
-}
-
 func (s *Server) handleStatus(w http.ResponseWriter, r *http.Request) {
-	writeJSON(w, map[string]any{
-		"version": version, "sessions": s.mgr.count(), "keepSeconds": s.mgr.keepSecs.Load(),
+	wire.WriteJSON(w, map[string]any{
+		"version": version, "sessions": s.mgr.Count(), "keepSeconds": s.mgr.KeepSecs.Load(),
 		"uptimeSeconds": int(time.Since(s.started).Seconds()),
 	})
 }
@@ -103,7 +108,7 @@ func (s *Server) handleCloseAll(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "POST only", http.StatusMethodNotAllowed)
 		return
 	}
-	writeJSON(w, map[string]any{"closed": s.mgr.closeAll()})
+	wire.WriteJSON(w, map[string]any{"closed": s.mgr.CloseAll()})
 }
 
 func (s *Server) handleShutdown(w http.ResponseWriter, r *http.Request) {
@@ -111,8 +116,8 @@ func (s *Server) handleShutdown(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "POST only", http.StatusMethodNotAllowed)
 		return
 	}
-	s.mgr.closeAll()
-	writeJSON(w, map[string]any{"ok": true})
+	s.mgr.CloseAll()
+	wire.WriteJSON(w, map[string]any{"ok": true})
 	go func() {
 		time.Sleep(100 * time.Millisecond)
 		s.shutdown()
@@ -136,85 +141,7 @@ func (s *Server) handleConfig(w http.ResponseWriter, r *http.Request) {
 			http.Error(w, "keepSeconds must not be negative", http.StatusBadRequest)
 			return
 		}
-		s.mgr.keepSecs.Store(*body.KeepSeconds)
+		s.mgr.KeepSecs.Store(*body.KeepSeconds)
 	}
 	s.handleStatus(w, r)
-}
-
-func clampInt(v string, def, lo, hi int) int {
-	n, err := strconv.Atoi(v)
-	if err != nil {
-		return def
-	}
-	if n < lo {
-		return lo
-	}
-	if n > hi {
-		return hi
-	}
-	return n
-}
-
-type control struct {
-	Type string `json:"type"`
-	Cols int    `json:"cols"`
-	Rows int    `json:"rows"`
-}
-
-func (s *Server) handleWS(w http.ResponseWriter, r *http.Request) {
-	q := r.URL.Query()
-	id := q.Get("session")
-	if !sessionID.MatchString(id) {
-		http.Error(w, "bad session id", http.StatusBadRequest)
-		return
-	}
-	cols := clampInt(q.Get("cols"), 80, 1, 1000)
-	rows := clampInt(q.Get("rows"), 24, 1, 1000)
-	offset, offErr := strconv.ParseUint(q.Get("offset"), 10, 64)
-	conn, err := upgrade(w, r)
-	if err != nil {
-		return
-	}
-	login := q.Get("login") != "0"
-	sess, created, err := s.mgr.getOrCreate(id, spawnOpts{Cols: cols, Rows: rows, Cwd: q.Get("cwd"), Shell: q.Get("shell"), Login: login})
-	if err != nil {
-		msg, _ := json.Marshal(map[string]any{"type": "error", "message": err.Error()})
-		_ = conn.writeText(string(msg))
-		conn.close()
-		return
-	}
-	if err := sess.attach(conn, created, cols, rows, offset, offErr == nil); err != nil {
-		conn.close()
-		return
-	}
-	defer func() {
-		sess.detach(conn)
-		conn.close()
-	}()
-	for {
-		op, data, err := conn.readMessage()
-		if err != nil {
-			return
-		}
-		switch op {
-		case opBinary:
-			sess.input(data)
-		case opText:
-			var c control
-			if json.Unmarshal(data, &c) != nil {
-				continue
-			}
-			switch strings.ToLower(c.Type) {
-			case "resize":
-				if c.Cols >= 1 && c.Cols <= 1000 && c.Rows >= 1 && c.Rows <= 1000 {
-					sess.resize(c.Cols, c.Rows)
-				}
-			case "ping":
-				_ = conn.writeText(`{"type":"pong"}`)
-			case "close":
-				sess.close()
-				return
-			}
-		}
-	}
 }

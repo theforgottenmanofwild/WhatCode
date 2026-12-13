@@ -1,4 +1,4 @@
-package main
+package fsview
 
 import (
 	"encoding/base64"
@@ -6,12 +6,14 @@ import (
 	"os"
 	"path/filepath"
 	"testing"
+
+	"whatcode/terminal-server/internal/wire"
 )
 
-func editConfig(t *testing.T) (fsConfig, string) {
+func editConfig(t *testing.T) (Config, string) {
 	t.Helper()
 	root := t.TempDir()
-	c := fsConfig{home: filepath.Join(root, "home"), prefix: filepath.Join(root, "usr"), tmp: filepath.Join(root, "usr", "tmp")}
+	c := Config{home: filepath.Join(root, "home"), prefix: filepath.Join(root, "usr"), tmp: filepath.Join(root, "usr", "tmp")}
 	for _, d := range []string{c.home, c.prefix, c.tmp} {
 		if err := os.MkdirAll(d, 0o755); err != nil {
 			t.Fatal(err)
@@ -44,20 +46,20 @@ func readText(t *testing.T, p string) string {
 	return string(b)
 }
 
-func wantCode(t *testing.T, bad *fsFailure, code string) {
+func wantCode(t *testing.T, bad *wire.Failure, code string) {
 	t.Helper()
 	if bad == nil {
 		t.Fatalf("wanted the failure %q, got none", code)
 	}
-	if bad.code != code {
-		t.Fatalf("wanted the failure %q, got %q (%s)", code, bad.code, bad.msg)
+	if bad.Code != code {
+		t.Fatalf("wanted the failure %q, got %q (%s)", code, bad.Code, bad.Msg)
 	}
 }
 
-func wantNone(t *testing.T, bad *fsFailure) {
+func wantNone(t *testing.T, bad *wire.Failure) {
 	t.Helper()
 	if bad != nil {
-		t.Fatalf("unexpected failure %q: %s", bad.code, bad.msg)
+		t.Fatalf("unexpected failure %q: %s", bad.Code, bad.Msg)
 	}
 }
 

@@ -1,4 +1,4 @@
-package main
+package shell
 
 import (
 	"encoding/json"
@@ -9,6 +9,9 @@ import (
 	"sync/atomic"
 	"syscall"
 	"time"
+
+	"whatcode/terminal-server/internal/wire"
+	"whatcode/terminal-server/internal/ws"
 )
 
 const (
@@ -37,7 +40,7 @@ type Session struct {
 	started    time.Time
 	mu         sync.Mutex
 	ring       *ring
-	client     *wsConn
+	client     *ws.Conn
 	exited     bool
 	exitStatus int
 	exitedAt   time.Time
@@ -46,7 +49,7 @@ type Session struct {
 }
 
 func (m *Manager) spawn(id string, o spawnOpts) (*Session, error) {
-	env := buildEnv(m.baseEnv)
+	env := BuildEnv(m.baseEnv)
 	shell := resolveShell(o.Shell, env)
 	ptmx, cmd, err := startShell(shell, o.Login, env, resolveDir(o.Cwd, env), o.Cols, o.Rows)
 	if err != nil {
@@ -65,10 +68,10 @@ func (s *Session) pump() {
 			s.mu.Lock()
 			s.ring.write(buf[:n])
 			if c := s.client; c != nil {
-				if werr := c.writeBinary(buf[:n]); werr != nil {
+				if werr := c.WriteBinary(buf[:n]); werr != nil {
 					s.client = nil
 					s.detachedAt = s.mgr.now()
-					go c.close()
+					go c.Close()
 				}
 			}
 			s.mu.Unlock()
@@ -77,33 +80,28 @@ func (s *Session) pump() {
 			break
 		}
 	}
-	code := exitCode(s.cmd)
+	code := ExitCode(s.cmd)
 	s.mu.Lock()
 	s.exited = true
 	s.exitStatus = code
 	s.exitedAt = s.mgr.now()
 	if c := s.client; c != nil {
-		_ = c.writeText(exitMessage(code))
+		_ = c.WriteText(wire.ExitMessage(code))
 	}
 	s.mu.Unlock()
 	_ = s.ptmx.Close()
 }
 
-func exitMessage(code int) string {
-	b, _ := json.Marshal(map[string]any{"type": "exit", "code": code})
-	return string(b)
-}
-
 // attach connects [c] to the session: it is told what it missed, then gets everything new. A client that was
 // connected before is dropped.
-func (s *Session) attach(c *wsConn, created bool, cols, rows int, offset uint64, hasOffset bool) error {
+func (s *Session) attach(c *ws.Conn, created bool, cols, rows int, offset uint64, hasOffset bool) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	if s.gone {
 		return errors.New("session closed")
 	}
 	if old := s.client; old != nil && old != c {
-		go old.close()
+		go old.Close()
 	}
 	if !s.exited {
 		_ = setWinsize(s.ptmx, cols, rows)
@@ -112,23 +110,23 @@ func (s *Session) attach(c *wsConn, created bool, cols, rows int, offset uint64,
 	hello, _ := json.Marshal(map[string]any{
 		"type": "hello", "session": s.id, "created": created, "replay": mode, "offset": from, "total": s.ring.total,
 	})
-	if err := c.writeText(string(hello)); err != nil {
+	if err := c.WriteText(string(hello)); err != nil {
 		return err
 	}
 	if len(data) > 0 {
-		if err := c.writeBinary(data); err != nil {
+		if err := c.WriteBinary(data); err != nil {
 			return err
 		}
 	}
 	if s.exited {
-		_ = c.writeText(exitMessage(s.exitStatus))
+		_ = c.WriteText(wire.ExitMessage(s.exitStatus))
 	}
 	s.client = c
 	return nil
 }
 
 // detach forgets [c] if it is still the connected client.
-func (s *Session) detach(c *wsConn) {
+func (s *Session) detach(c *ws.Conn) {
 	s.mu.Lock()
 	if s.client == c {
 		s.client = nil
@@ -187,13 +185,13 @@ func (s *Session) close() {
 	s.mu.Unlock()
 	s.mgr.remove(s)
 	if c != nil {
-		go c.close()
+		go c.Close()
 	}
 	if !exited {
-		killGroup(s.cmd, syscall.SIGHUP)
+		KillGroup(s.cmd, syscall.SIGHUP)
 		go func() {
 			time.Sleep(time.Second)
-			killGroup(s.cmd, syscall.SIGKILL)
+			KillGroup(s.cmd, syscall.SIGKILL)
 		}()
 	}
 }
@@ -206,14 +204,14 @@ type Manager struct {
 	mu         sync.Mutex
 	sessions   map[string]*Session
 	lastActive time.Time
-	// fsOpen counts the open connections of the file view, which keep the server alive like a terminal does.
-	fsOpen atomic.Int32
-	// activeJobs counts the running jobs (see jobs.go), which keep the server alive too.
-	activeJobs atomic.Int32
-	keepSecs   atomic.Int64 // 0: sessions are never closed for lack of a client
+	// holds counts what keeps the server alive besides a terminal: an open file or git view, a running job.
+	holds atomic.Int32
+	// KeepSecs is how long a session nobody is connected to is kept; 0: for ever.
+	KeepSecs atomic.Int64
 }
 
-func newManager(env []string) *Manager {
+// NewManager makes a manager whose shells start with env (Termux's own, see BuildEnv).
+func NewManager(env []string) *Manager {
 	m := &Manager{baseEnv: env, now: time.Now, sessions: map[string]*Session{}}
 	m.lastActive = m.now()
 	return m
@@ -247,24 +245,71 @@ func (m *Manager) remove(s *Session) {
 	m.mu.Unlock()
 }
 
-// snapshotSessions is the sessions as they are now, for the list of processes.
-func (m *Manager) snapshotSessions() []*Session {
+// SessionInfo is what the list of processes shows about a session.
+type SessionInfo struct {
+	ID       string
+	Pid      int
+	Started  time.Time
+	Exited   bool
+	ExitCode int
+	// Busy is true while a command runs in the shell.
+	Busy bool
+}
+
+// Sessions is the sessions as they are now, for the list of processes.
+func (m *Manager) Sessions() []SessionInfo {
 	m.mu.Lock()
-	defer m.mu.Unlock()
 	list := make([]*Session, 0, len(m.sessions))
 	for _, s := range m.sessions {
 		list = append(list, s)
 	}
-	return list
+	m.mu.Unlock()
+	out := make([]SessionInfo, 0, len(list))
+	for _, s := range list {
+		s.mu.Lock()
+		info := SessionInfo{ID: s.id, Pid: s.cmd.Process.Pid, Started: s.started, Exited: s.exited, ExitCode: s.exitStatus}
+		s.mu.Unlock()
+		info.Busy = !info.Exited && s.busy()
+		out = append(out, info)
+	}
+	return out
 }
 
-func (m *Manager) count() int {
+// CloseSession ends the session called id, at once when force is set, and says whether there was one.
+func (m *Manager) CloseSession(id string, force bool) bool {
+	m.mu.Lock()
+	s := m.sessions[id]
+	m.mu.Unlock()
+	if s == nil {
+		return false
+	}
+	if force {
+		KillGroup(s.cmd, syscall.SIGKILL)
+	}
+	s.close()
+	return true
+}
+
+// Env is the environment the manager's shells start from, before BuildEnv.
+func (m *Manager) Env() []string { return m.baseEnv }
+
+// Hold keeps the server alive until the function it returns is called: an open file or git view and a running job
+// do this, as a terminal does. The function may be called more than once.
+func (m *Manager) Hold() (release func()) {
+	m.holds.Add(1)
+	var once sync.Once
+	return func() { once.Do(func() { m.holds.Add(-1) }) }
+}
+
+// Count is the number of sessions.
+func (m *Manager) Count() int {
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	return len(m.sessions)
 }
 
-func (m *Manager) closeAll() int {
+// CloseAll ends every session and says how many there were.
+func (m *Manager) CloseAll() int {
 	m.mu.Lock()
 	list := make([]*Session, 0, len(m.sessions))
 	for _, s := range m.sessions {
@@ -277,18 +322,18 @@ func (m *Manager) closeAll() int {
 	return len(list)
 }
 
-// touch records that the server is in use.
-func (m *Manager) touch() {
+// Touch records that the server is in use.
+func (m *Manager) Touch() {
 	m.mu.Lock()
 	m.lastActive = m.now()
 	m.mu.Unlock()
 }
 
-// reap closes the sessions nobody has come back to within the keep time and the ones that ended long ago. It
+// Reap closes the sessions nobody has come back to within the keep time and the ones that ended long ago. It
 // returns true once the server has had no session and no client for [idle].
-func (m *Manager) reap(idle time.Duration) bool {
+func (m *Manager) Reap(idle time.Duration) bool {
 	now := m.now()
-	keep := time.Duration(m.keepSecs.Load()) * time.Second
+	keep := time.Duration(m.KeepSecs.Load()) * time.Second
 	m.mu.Lock()
 	list := make([]*Session, 0, len(m.sessions))
 	for _, s := range m.sessions {
@@ -311,7 +356,7 @@ func (m *Manager) reap(idle time.Duration) bool {
 	}
 	m.mu.Lock()
 	defer m.mu.Unlock()
-	if len(m.sessions) > 0 || anyClient || m.fsOpen.Load() > 0 || m.activeJobs.Load() > 0 {
+	if len(m.sessions) > 0 || anyClient || m.holds.Load() > 0 {
 		m.lastActive = now
 		return false
 	}

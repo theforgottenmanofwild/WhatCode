@@ -1,4 +1,6 @@
-package main
+// Package shell runs the shells of the terminal tabs: the environment a shell starts in, the pseudo terminal it runs
+// on, the sessions that keep its output for a client that comes back, and the manager that holds the sessions.
+package shell
 
 import (
 	"os"
@@ -12,9 +14,9 @@ const (
 	defaultHome   = "/data/data/com.termux/files/home"
 )
 
-// buildEnv is the environment of a new shell: what the server itself runs with (Termux started it, so that is
+// BuildEnv is the environment of a new shell: what the server itself runs with (Termux started it, so that is
 // Termux's), with the terminal type set and HOME, PREFIX, PATH and LANG filled in when they are missing.
-func buildEnv(base []string) []string {
+func BuildEnv(base []string) []string {
 	m := map[string]string{}
 	for _, kv := range base {
 		if i := strings.IndexByte(kv, '='); i > 0 {
@@ -46,7 +48,8 @@ func buildEnv(base []string) []string {
 	return out
 }
 
-func envValue(env []string, key string) string {
+// EnvValue is the value of key in an environment list, or "".
+func EnvValue(env []string, key string) string {
 	for _, kv := range env {
 		if strings.HasPrefix(kv, key+"=") {
 			return kv[len(key)+1:]
@@ -55,7 +58,8 @@ func envValue(env []string, key string) string {
 	return ""
 }
 
-func isExecutableFile(path string) bool {
+// IsExecutableFile says whether path is a regular file that can be run.
+func IsExecutableFile(path string) bool {
 	st, err := os.Stat(path)
 	return err == nil && st.Mode().IsRegular() && st.Mode()&0o111 != 0
 }
@@ -63,12 +67,12 @@ func isExecutableFile(path string) bool {
 // resolveShell is the shell to run: the one asked for if it is a real program, else Termux's bash, sh, or whatever
 // sh the system has.
 func resolveShell(asked string, env []string) string {
-	if strings.HasPrefix(asked, "/") && isExecutableFile(asked) {
+	if strings.HasPrefix(asked, "/") && IsExecutableFile(asked) {
 		return asked
 	}
-	prefix := envValue(env, "PREFIX")
+	prefix := EnvValue(env, "PREFIX")
 	for _, p := range []string{prefix + "/bin/bash", prefix + "/bin/sh", "/system/bin/sh", "/bin/sh"} {
-		if isExecutableFile(p) {
+		if IsExecutableFile(p) {
 			return p
 		}
 	}
@@ -85,7 +89,7 @@ func resolveDir(asked string, env []string) string {
 			return asked
 		}
 	}
-	home := envValue(env, "HOME")
+	home := EnvValue(env, "HOME")
 	if st, err := os.Stat(home); err == nil && st.IsDir() {
 		return home
 	}

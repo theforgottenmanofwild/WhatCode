@@ -41,4 +41,4 @@ A color that would be hard to read on the editor background is shown in the near
 
 ## Return to default
 
-**Return to default** at the bottom of the page puts everything back: System mode, Blue, normal black, the default font, size and spacing, line numbers and whitespace marks off, syntax highlighting on, and every syntax color. It asks you to confirm first. The same button on the **Syntax colors** page only resets the colors. Your files and your other settings are not touched.
+**Return to default** at the bottom of the page puts everything back: System mode, Blue, normal black, the default font, size and spacing, line numbers, whitespace marks, indent guides and the ruler off, syntax highlighting on, and every syntax color. It asks you to confirm first. The same button on the **Syntax colors** page only resets the colors. Your files and your other settings are not touched.

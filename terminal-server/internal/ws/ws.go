@@ -1,4 +1,6 @@
-package main
+// Package ws is a small WebSocket (RFC 6455) server side: the handshake, frames, fragmented messages, ping, pong and
+// close. The server only talks to the app on the same phone, so this is all that is needed and nothing is imported.
+package ws
 
 import (
 	"bufio"
@@ -14,18 +16,16 @@ import (
 	"time"
 )
 
-// A small WebSocket (RFC 6455) server side: the handshake, frames, fragmented messages, ping, pong and close.
-// The server only talks to the app on the same phone, so this is all that is needed and nothing is imported.
-
 const wsGUID = "258EAFA5-E914-47DA-95CA-C5AB0DC85B11"
 
+// The opcodes of the frames the server reads and writes.
 const (
-	opCont   = 0x0
-	opText   = 0x1
-	opBinary = 0x2
-	opClose  = 0x8
-	opPing   = 0x9
-	opPong   = 0xA
+	OpCont   = 0x0
+	OpText   = 0x1
+	OpBinary = 0x2
+	OpClose  = 0x8
+	OpPing   = 0x9
+	OpPong   = 0xA
 )
 
 const (
@@ -39,7 +39,9 @@ var (
 	errTooBig   = errors.New("websocket: message too big")
 )
 
-type wsConn struct {
+// Conn is one WebSocket connection, taken over from an HTTP request by Upgrade. Writes may come from several
+// goroutines; reading is for one.
+type Conn struct {
 	c      net.Conn
 	br     *bufio.Reader
 	wmu    sync.Mutex
@@ -62,8 +64,8 @@ func acceptKey(key string) string {
 	return base64.StdEncoding.EncodeToString(sum[:])
 }
 
-// upgrade answers a WebSocket handshake and takes the connection over.
-func upgrade(w http.ResponseWriter, r *http.Request) (*wsConn, error) {
+// Upgrade answers a WebSocket handshake and takes the connection over.
+func Upgrade(w http.ResponseWriter, r *http.Request) (*Conn, error) {
 	if r.Method != http.MethodGet || !headerHas(r.Header, "Connection", "upgrade") || !headerHas(r.Header, "Upgrade", "websocket") {
 		http.Error(w, "websocket upgrade required", http.StatusBadRequest)
 		return nil, errProtocol
@@ -94,10 +96,10 @@ func upgrade(w http.ResponseWriter, r *http.Request) (*wsConn, error) {
 		return nil, err
 	}
 	_ = c.SetWriteDeadline(time.Time{})
-	return &wsConn{c: c, br: rw.Reader}, nil
+	return &Conn{c: c, br: rw.Reader}, nil
 }
 
-func (c *wsConn) readFrame() (fin bool, op byte, payload []byte, err error) {
+func (c *Conn) readFrame() (fin bool, op byte, payload []byte, err error) {
 	var h [2]byte
 	if _, err = io.ReadFull(c.br, h[:]); err != nil {
 		return
@@ -124,7 +126,7 @@ func (c *wsConn) readFrame() (fin bool, op byte, payload []byte, err error) {
 		}
 		n = binary.BigEndian.Uint64(b[:])
 	}
-	if op >= opClose && (!fin || n > 125) {
+	if op >= OpClose && (!fin || n > 125) {
 		err = errProtocol
 		return
 	}
@@ -151,7 +153,7 @@ func (c *wsConn) readFrame() (fin bool, op byte, payload []byte, err error) {
 }
 
 // readMessage returns the next text or binary message. Ping, pong and close are handled here; a close ends with io.EOF.
-func (c *wsConn) readMessage() (op byte, data []byte, err error) {
+func (c *Conn) ReadMessage() (op byte, data []byte, err error) {
 	var msg []byte
 	var msgOp byte
 	started := false
@@ -161,24 +163,24 @@ func (c *wsConn) readMessage() (op byte, data []byte, err error) {
 			return 0, nil, e
 		}
 		switch o {
-		case opPing:
-			if e := c.write(opPong, p); e != nil {
+		case OpPing:
+			if e := c.Write(OpPong, p); e != nil {
 				return 0, nil, e
 			}
 			continue
-		case opPong:
+		case OpPong:
 			continue
-		case opClose:
-			_ = c.write(opClose, p)
+		case OpClose:
+			_ = c.Write(OpClose, p)
 			return 0, nil, io.EOF
-		case opText, opBinary:
+		case OpText, OpBinary:
 			if started {
 				return 0, nil, errProtocol
 			}
 			started = true
 			msgOp = o
 			msg = append(msg[:0], p...)
-		case opCont:
+		case OpCont:
 			if !started {
 				return 0, nil, errProtocol
 			}
@@ -195,7 +197,7 @@ func (c *wsConn) readMessage() (op byte, data []byte, err error) {
 	}
 }
 
-func (c *wsConn) write(op byte, payload []byte) error {
+func (c *Conn) Write(op byte, payload []byte) error {
 	c.wmu.Lock()
 	defer c.wmu.Unlock()
 	if c.closed {
@@ -229,19 +231,22 @@ func (c *wsConn) write(op byte, payload []byte) error {
 	return nil
 }
 
-func (c *wsConn) writeBinary(p []byte) error { return c.write(opBinary, p) }
-func (c *wsConn) writeText(s string) error   { return c.write(opText, []byte(s)) }
+func (c *Conn) WriteBinary(p []byte) error { return c.Write(OpBinary, p) }
+func (c *Conn) WriteText(s string) error   { return c.Write(OpText, []byte(s)) }
 
 // close sends a close frame once and drops the connection.
-func (c *wsConn) close() {
+func (c *Conn) Close() {
 	c.wmu.Lock()
 	if c.closed {
 		c.wmu.Unlock()
 		return
 	}
 	_ = c.c.SetWriteDeadline(time.Now().Add(time.Second))
-	_, _ = c.c.Write([]byte{0x80 | opClose, 0})
+	_, _ = c.c.Write([]byte{0x80 | OpClose, 0})
 	c.closed = true
 	c.wmu.Unlock()
 	_ = c.c.Close()
 }
+
+// SetReadDeadline limits how long the next read may wait; the zero time takes the limit away.
+func (c *Conn) SetReadDeadline(t time.Time) error { return c.c.SetReadDeadline(t) }

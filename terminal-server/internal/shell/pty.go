@@ -1,4 +1,4 @@
-package main
+package shell
 
 import (
 	"errors"
@@ -96,7 +96,8 @@ func startShell(shell string, login bool, env []string, dir string, cols, rows i
 	return master, cmd, nil
 }
 
-func exitCode(cmd *exec.Cmd) int {
+// ExitCode waits for the command to end and gives its exit code, or 128 plus the signal that ended it.
+func ExitCode(cmd *exec.Cmd) int {
 	err := cmd.Wait()
 	if cmd.ProcessState == nil {
 		return -1
@@ -108,7 +109,8 @@ func exitCode(cmd *exec.Cmd) int {
 	return cmd.ProcessState.ExitCode()
 }
 
-func killGroup(cmd *exec.Cmd, sig syscall.Signal) {
+// KillGroup sends sig to the command's whole process group.
+func KillGroup(cmd *exec.Cmd, sig syscall.Signal) {
 	if cmd.Process != nil {
 		if syscall.Kill(-cmd.Process.Pid, sig) != nil {
 			_ = cmd.Process.Signal(sig)

@@ -1,4 +1,4 @@
-package main
+package shell
 
 // ring keeps the last bytes a session printed, so a client that comes back can be given what it missed.
 // total counts every byte ever written; a client remembers how many it has received and asks to continue from there.

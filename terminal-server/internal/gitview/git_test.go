@@ -1,21 +1,51 @@
-package main
+package gitview
 
 import (
 	"encoding/json"
+	"net/http"
+	"net/http/httptest"
 	"os"
 	"os/exec"
 	"path/filepath"
 	"strings"
 	"testing"
 	"time"
+
+	"whatcode/terminal-server/internal/wire"
+	"whatcode/terminal-server/internal/wstest"
 )
+
+// noLive stands in for the server, which a test of the git view does not need.
+type noLive struct{}
+
+func (noLive) Touch()       {}
+func (noLive) Hold() func() { return func() {} }
+
+// resolve is what the file view does for the server: only an absolute path is a folder.
+func resolve(p string) (string, *wire.Failure) {
+	if !filepath.IsAbs(p) {
+		return "", wire.Fail("bad", "The path must start with /")
+	}
+	return filepath.Clean(p), nil
+}
+
+// gitServer serves the git view with the environment of the test process.
+func gitServer(t *testing.T) (*Git, *httptest.Server) {
+	t.Helper()
+	g := New(os.Environ(), resolve, func(string, string, *exec.Cmd) func() { return func() {} }, noLive{})
+	mux := http.NewServeMux()
+	mux.HandleFunc("/git", g.ServeWS)
+	ts := httptest.NewServer(mux)
+	t.Cleanup(ts.Close)
+	return g, ts
+}
 
 // gitClient opens the git view and returns a function that sends one request and returns its final answer; log
 // messages that come first are collected in the second result.
-func gitClient(t *testing.T) (ask func(req map[string]any) (map[string]any, string), srv *Server) {
+func gitClient(t *testing.T) (ask func(req map[string]any) (map[string]any, string), g *Git) {
 	t.Helper()
-	srv, ts := testServer(t)
-	c, status := dialPath(t, ts, "/git?token="+testToken, nil)
+	g, ts := gitServer(t)
+	c, status := wstest.Dial(t, ts, "/git", nil)
 	if c == nil {
 		t.Fatalf("git view refused: %d", status)
 	}
@@ -24,14 +54,14 @@ func gitClient(t *testing.T) (ask func(req map[string]any) (map[string]any, stri
 		t.Helper()
 		next++
 		req["id"] = next
-		c.control(req)
+		c.Control(req)
 		var logs strings.Builder
 		for {
-			op, payload, err := c.next(30 * time.Second)
+			op, payload, err := c.Next(30 * time.Second)
 			if err != nil {
 				t.Fatal(err)
 			}
-			if op != opText {
+			if op != wstest.OpText {
 				continue
 			}
 			var m map[string]any
@@ -46,20 +76,13 @@ func gitClient(t *testing.T) (ask func(req map[string]any) (map[string]any, stri
 				return m, logs.String()
 			}
 		}
-	}, srv
+	}, g
 }
 
 func needGit(t *testing.T) {
 	t.Helper()
 	if _, err := exec.LookPath("git"); err != nil {
 		t.Skip("git is not installed here")
-	}
-}
-
-func TestGitViewRefusesARequestWithoutTheToken(t *testing.T) {
-	_, ts := testServer(t)
-	if c, status := dialPath(t, ts, "/git", nil); c != nil || status != 403 {
-		t.Fatalf("no token: client=%v status=%d", c, status)
 	}
 }
 
@@ -178,9 +201,9 @@ func TestGitProbeSaysWhetherGitIsThere(t *testing.T) {
 }
 
 func TestGitInstallNeedsPkg(t *testing.T) {
-	ask, srv := gitClient(t)
+	ask, g := gitClient(t)
 	// A server whose environment has no pkg cannot install anything, and says so.
-	srv.mgr.baseEnv = []string{"PREFIX=" + t.TempDir(), "HOME=" + t.TempDir(), "PATH=/nonexistent"}
+	g.env = []string{"PREFIX=" + t.TempDir(), "HOME=" + t.TempDir(), "PATH=/nonexistent"}
 	r, _ := ask(map[string]any{"op": "install"})
 	if r["ok"] != false || r["code"] != "nopkg" {
 		t.Fatalf("install: %v", r)
@@ -188,14 +211,14 @@ func TestGitInstallNeedsPkg(t *testing.T) {
 }
 
 func TestGitInstallStreamsWhatPkgPrints(t *testing.T) {
-	ask, srv := gitClient(t)
+	ask, g := gitClient(t)
 	prefix := t.TempDir()
 	os.MkdirAll(filepath.Join(prefix, "bin"), 0o755)
 	// A stand-in pkg that prints two lines and then "installs" a git program.
 	script := "#!/bin/sh\necho 'Reading package lists...'\necho \"args: $*\"\nprintf '#!/bin/sh\\necho git version 9.9\\n' > \"" +
 		filepath.Join(prefix, "bin", "git") + "\"\nchmod +x \"" + filepath.Join(prefix, "bin", "git") + "\"\n"
 	os.WriteFile(filepath.Join(prefix, "bin", "pkg"), []byte(script), 0o755)
-	srv.mgr.baseEnv = []string{"PREFIX=" + prefix, "HOME=" + t.TempDir(), "PATH=" + filepath.Join(prefix, "bin") + ":/usr/bin:/bin"}
+	g.env = []string{"PREFIX=" + prefix, "HOME=" + t.TempDir(), "PATH=" + filepath.Join(prefix, "bin") + ":/usr/bin:/bin"}
 	r, logs := ask(map[string]any{"op": "install"})
 	if r["ok"] != true {
 		t.Fatalf("install: %v (log %q)", r, logs)
@@ -210,7 +233,7 @@ func TestGitInstallStreamsWhatPkgPrints(t *testing.T) {
 }
 
 func TestGitInstallUpdatesTheListsAndTriesAgain(t *testing.T) {
-	ask, srv := gitClient(t)
+	ask, g := gitClient(t)
 	prefix := t.TempDir()
 	bin := filepath.Join(prefix, "bin")
 	os.MkdirAll(bin, 0o755)
@@ -221,7 +244,7 @@ func TestGitInstallUpdatesTheListsAndTriesAgain(t *testing.T) {
 		"printf '#!/bin/sh\\necho git version 9.9\\n' > \"" + git + "\"\nchmod +x \"" + git + "\"\n"
 	os.WriteFile(filepath.Join(bin, "pkg"), []byte(pkg), 0o755)
 	os.WriteFile(filepath.Join(bin, "apt-get"), []byte("#!/bin/sh\necho \"apt-get $*\"\n: > \""+updated+"\"\n"), 0o755)
-	srv.mgr.baseEnv = []string{"PREFIX=" + prefix, "HOME=" + t.TempDir(), "PATH=" + bin + ":/usr/bin:/bin"}
+	g.env = []string{"PREFIX=" + prefix, "HOME=" + t.TempDir(), "PATH=" + bin + ":/usr/bin:/bin"}
 	r, logs := ask(map[string]any{"op": "install", "ssh": true})
 	if r["ok"] != true {
 		t.Fatalf("install: %v (log %q)", r, logs)
@@ -234,12 +257,12 @@ func TestGitInstallUpdatesTheListsAndTriesAgain(t *testing.T) {
 }
 
 func TestGitInstallThatKeepsFailingSaysSo(t *testing.T) {
-	ask, srv := gitClient(t)
+	ask, g := gitClient(t)
 	prefix := t.TempDir()
 	bin := filepath.Join(prefix, "bin")
 	os.MkdirAll(bin, 0o755)
 	os.WriteFile(filepath.Join(bin, "pkg"), []byte("#!/bin/sh\necho \"args: $*\"\nexit 100\n"), 0o755)
-	srv.mgr.baseEnv = []string{"PREFIX=" + prefix, "HOME=" + t.TempDir(), "PATH=" + bin + ":/usr/bin:/bin"}
+	g.env = []string{"PREFIX=" + prefix, "HOME=" + t.TempDir(), "PATH=" + bin + ":/usr/bin:/bin"}
 	r, logs := ask(map[string]any{"op": "install"})
 	if r["ok"] != false || r["code"] != "failed" {
 		t.Fatalf("install: %v (log %q)", r, logs)
@@ -269,8 +292,8 @@ func TestGitAskpassAnswersForTheUserNameAndThePassword(t *testing.T) {
 	t.Setenv("WCGIT_USER", "octo")
 	t.Setenv("WCGIT_PASS", "s3cret")
 	var b strings.Builder
-	askpass(&b, []string{"Username for 'https://github.com': "})
-	askpass(&b, []string{"Password for 'https://octo@github.com': "})
+	Askpass(&b, []string{"Username for 'https://github.com': "})
+	Askpass(&b, []string{"Password for 'https://octo@github.com': "})
 	if b.String() != "octo\ns3cret\n" {
 		t.Fatalf("got %q", b.String())
 	}
@@ -278,13 +301,13 @@ func TestGitAskpassAnswersForTheUserNameAndThePassword(t *testing.T) {
 
 func TestGitHandsCredentialsToGitThroughTheEnvironment(t *testing.T) {
 	needGit(t)
-	ask, srv := gitClient(t)
+	ask, g := gitClient(t)
 	// The stand-in "git" prints the variables it was started with, so the test sees what git would get.
 	prefix := t.TempDir()
 	os.MkdirAll(filepath.Join(prefix, "bin"), 0o755)
 	fake := "#!/bin/sh\necho \"user=$WCGIT_USER pass=$WCGIT_PASS askpass=$WCGIT_ASKPASS\"\necho \"helper=$GIT_ASKPASS\"\n"
 	os.WriteFile(filepath.Join(prefix, "bin", "git"), []byte(fake), 0o755)
-	srv.mgr.baseEnv = []string{"PREFIX=" + prefix, "HOME=" + t.TempDir(), "PATH=" + filepath.Join(prefix, "bin") + ":/usr/bin:/bin"}
+	g.env = []string{"PREFIX=" + prefix, "HOME=" + t.TempDir(), "PATH=" + filepath.Join(prefix, "bin") + ":/usr/bin:/bin"}
 	r, _ := ask(map[string]any{"op": "run", "cwd": t.TempDir(), "user": "octo", "pass": "s3cret", "args": []string{"fetch"}})
 	out, _ := r["out"].(string)
 	if !strings.Contains(out, "user=octo pass=s3cret askpass=1") || !strings.Contains(out, "helper=/") {

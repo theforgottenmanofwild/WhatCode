@@ -1,4 +1,4 @@
-package main
+package ws
 
 import (
 	"bufio"
@@ -37,10 +37,10 @@ func maskedFrame(fin bool, op byte, payload []byte) []byte {
 	return b.Bytes()
 }
 
-// pipeConn is a wsConn on one end of an in-memory connection, with the other end given back for the test to use.
-func pipeConn() (*wsConn, net.Conn) {
+// pipeConn is a Conn on one end of an in-memory connection, with the other end given back for the test to use.
+func pipeConn() (*Conn, net.Conn) {
 	a, b := net.Pipe()
-	return &wsConn{c: a, br: bufio.NewReader(a)}, b
+	return &Conn{c: a, br: bufio.NewReader(a)}, b
 }
 
 func TestAcceptKeyMatchesTheRFCExample(t *testing.T) {
@@ -53,9 +53,9 @@ func TestReadsShortMediumAndLongMessages(t *testing.T) {
 	for _, n := range []int{0, 5, 125, 126, 1000, 65535, 65536, 200000} {
 		c, peer := pipeConn()
 		payload := bytes.Repeat([]byte("x"), n)
-		go peer.Write(maskedFrame(true, opBinary, payload))
-		op, data, err := c.readMessage()
-		if err != nil || op != opBinary || !bytes.Equal(data, payload) {
+		go peer.Write(maskedFrame(true, OpBinary, payload))
+		op, data, err := c.ReadMessage()
+		if err != nil || op != OpBinary || !bytes.Equal(data, payload) {
 			t.Fatalf("n=%d: op %d len %d err %v", n, op, len(data), err)
 		}
 		peer.Close()
@@ -66,11 +66,11 @@ func TestReadsShortMediumAndLongMessages(t *testing.T) {
 func TestJoinsFragmentedMessages(t *testing.T) {
 	c, peer := pipeConn()
 	go func() {
-		peer.Write(maskedFrame(false, opText, []byte("hel")))
-		peer.Write(maskedFrame(true, opCont, []byte("lo")))
+		peer.Write(maskedFrame(false, OpText, []byte("hel")))
+		peer.Write(maskedFrame(true, OpCont, []byte("lo")))
 	}()
-	op, data, err := c.readMessage()
-	if err != nil || op != opText || string(data) != "hello" {
+	op, data, err := c.ReadMessage()
+	if err != nil || op != OpText || string(data) != "hello" {
 		t.Fatalf("got %d %q %v", op, data, err)
 	}
 }
@@ -79,17 +79,17 @@ func TestAnswersPingWithPongAndKeepsReading(t *testing.T) {
 	c, peer := pipeConn()
 	got := make(chan []byte, 1)
 	go func() {
-		peer.Write(maskedFrame(true, opPing, []byte("hi")))
+		peer.Write(maskedFrame(true, OpPing, []byte("hi")))
 		reply := make([]byte, 4)
 		io.ReadFull(peer, reply)
 		got <- reply
-		peer.Write(maskedFrame(true, opText, []byte("after")))
+		peer.Write(maskedFrame(true, OpText, []byte("after")))
 	}()
-	op, data, err := c.readMessage()
-	if err != nil || op != opText || string(data) != "after" {
+	op, data, err := c.ReadMessage()
+	if err != nil || op != OpText || string(data) != "after" {
 		t.Fatalf("got %d %q %v", op, data, err)
 	}
-	if r := <-got; r[0] != 0x80|opPong || r[1] != 2 || string(r[2:]) != "hi" {
+	if r := <-got; r[0] != 0x80|OpPong || r[1] != 2 || string(r[2:]) != "hi" {
 		t.Fatalf("pong %v", r)
 	}
 }
@@ -97,10 +97,10 @@ func TestAnswersPingWithPongAndKeepsReading(t *testing.T) {
 func TestCloseFrameEndsTheReading(t *testing.T) {
 	c, peer := pipeConn()
 	go func() {
-		peer.Write(maskedFrame(true, opClose, nil))
+		peer.Write(maskedFrame(true, OpClose, nil))
 		io.Copy(io.Discard, peer)
 	}()
-	if _, _, err := c.readMessage(); err != io.EOF {
+	if _, _, err := c.ReadMessage(); err != io.EOF {
 		t.Fatalf("err %v", err)
 	}
 }
@@ -108,7 +108,7 @@ func TestCloseFrameEndsTheReading(t *testing.T) {
 func TestRefusesAnUnmaskedFrame(t *testing.T) {
 	c, peer := pipeConn()
 	go peer.Write([]byte{0x81, 0x02, 'h', 'i'})
-	if _, _, err := c.readMessage(); err != errProtocol {
+	if _, _, err := c.ReadMessage(); err != errProtocol {
 		t.Fatalf("err %v", err)
 	}
 }
@@ -116,15 +116,15 @@ func TestRefusesAnUnmaskedFrame(t *testing.T) {
 func TestRefusesATooBigFrame(t *testing.T) {
 	c, peer := pipeConn()
 	go peer.Write([]byte{0x82, 0x80 | 127, 0, 0, 0, 0, 0xff, 0xff, 0xff, 0xff})
-	if _, _, err := c.readMessage(); err != errTooBig {
+	if _, _, err := c.ReadMessage(); err != errTooBig {
 		t.Fatalf("err %v", err)
 	}
 }
 
 func TestRefusesALongControlFrame(t *testing.T) {
 	c, peer := pipeConn()
-	go peer.Write(maskedFrame(true, opPing, bytes.Repeat([]byte("x"), 126)))
-	if _, _, err := c.readMessage(); err != errProtocol {
+	go peer.Write(maskedFrame(true, OpPing, bytes.Repeat([]byte("x"), 126)))
+	if _, _, err := c.ReadMessage(); err != errProtocol {
 		t.Fatalf("err %v", err)
 	}
 }
@@ -133,10 +133,10 @@ func TestWritesFramesWithTheRightLengthForm(t *testing.T) {
 	for _, n := range []int{3, 126, 70000} {
 		c, peer := pipeConn()
 		payload := bytes.Repeat([]byte("y"), n)
-		go c.writeBinary(payload)
+		go c.WriteBinary(payload)
 		var head [2]byte
 		io.ReadFull(peer, head[:])
-		if head[0] != 0x80|opBinary {
+		if head[0] != 0x80|OpBinary {
 			t.Fatalf("first byte %x", head[0])
 		}
 		var length int

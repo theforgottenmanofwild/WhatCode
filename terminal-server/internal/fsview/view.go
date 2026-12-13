@@ -1,22 +1,24 @@
-package main
+// Package fsview is the file view of the server: the files the Termux user can reach, listed, read, written, copied,
+// moved, deleted and kept in a Trash, answered one JSON request at a time over a WebSocket.
+package fsview
 
 import (
 	"encoding/base64"
 	"encoding/json"
-	"errors"
 	"io"
 	"io/fs"
-	"net/http"
 	"os"
 	"path/filepath"
 	"strings"
 	"syscall"
+
+	"whatcode/terminal-server/internal/wire"
 )
 
 // The file view: the files the Termux user can reach, over a WebSocket of its own (/fs). The app
 // sends one JSON request per message, {"id":1,"op":"list","path":"/some/folder"}, and gets one JSON answer with the
 // same id, {"id":1,"ok":true,...} or {"id":1,"ok":false,"code":"denied","error":"..."}. Listing and reading change
-// nothing; the requests that do are in fsedit.go.
+// nothing; the requests that do are in edit.go and trash.go.
 
 const (
 	maxListEntries = 20000
@@ -24,14 +26,17 @@ const (
 	maxChunk       = 512 << 10
 )
 
-// fsConfig is where Termux lives, which the app shows as the places to start from.
-type fsConfig struct {
-	home   string
-	prefix string
-	tmp    string
+// Config is where Termux lives, which the app shows as the places to start from.
+type Config struct {
+	home    string
+	prefix  string
+	tmp     string
+	version string // the server's version, which the info request gives back
+	live    Live   // the server, which the view tells that it is in use
 }
 
-func defaultFsConfig() fsConfig {
+// NewConfig finds Termux's home, prefix and temporary folder from the server's own environment.
+func NewConfig(version string, live Live) Config {
 	home := os.Getenv("HOME")
 	if home == "" {
 		home, _ = os.UserHomeDir()
@@ -44,7 +49,7 @@ func defaultFsConfig() fsConfig {
 	if tmp == "" && prefix != "" {
 		tmp = filepath.Join(prefix, "tmp")
 	}
-	return fsConfig{home: home, prefix: prefix, tmp: tmp}
+	return Config{home: home, prefix: prefix, tmp: tmp, version: version, live: live}
 }
 
 type fsRequest struct {
@@ -54,7 +59,7 @@ type fsRequest struct {
 	Offset int64  `json:"offset"`
 	Length int64  `json:"length"`
 
-	// Used by the requests that change things (see fsedit.go).
+	// Used by the requests that change things (see edit.go).
 	Data     string `json:"data"`
 	Dest     string `json:"dest"`
 	Clash    string `json:"clash"`
@@ -78,38 +83,10 @@ type fsEntry struct {
 	Owner      int    `json:"uid"`
 }
 
-type fsFailure struct {
-	code string
-	msg  string
-}
-
-func (f *fsFailure) Error() string { return f.msg }
-
-// failure turns a system error into a short code the app can word for a person, and the system's own message.
-func failure(err error) *fsFailure {
-	code := "failed"
-	switch {
-	case errors.Is(err, fs.ErrNotExist):
-		code = "missing"
-	case errors.Is(err, fs.ErrPermission):
-		code = "denied"
-	case errors.Is(err, syscall.ENOTDIR):
-		code = "notdir"
-	case errors.Is(err, syscall.ELOOP):
-		code = "loop"
-	}
-	msg := err.Error()
-	var pe *fs.PathError
-	if errors.As(err, &pe) {
-		msg = pe.Err.Error()
-	}
-	return &fsFailure{code, msg}
-}
-
-// resolve gives the absolute, cleaned path a request means: an empty path or ~ is the home folder, and ~/x is inside it.
-func (c fsConfig) resolve(p string) (string, *fsFailure) {
+// Resolve gives the absolute, cleaned path a request means: an empty path or ~ is the home folder, and ~/x is inside it.
+func (c Config) Resolve(p string) (string, *wire.Failure) {
 	if strings.ContainsRune(p, 0) {
-		return "", &fsFailure{"bad", "A path cannot hold a NUL character"}
+		return "", wire.Fail("bad", "A path cannot hold a NUL character")
 	}
 	switch {
 	case p == "" || p == "~":
@@ -118,7 +95,7 @@ func (c fsConfig) resolve(p string) (string, *fsFailure) {
 		p = filepath.Join(c.home, p[2:])
 	}
 	if p == "" || !filepath.IsAbs(p) {
-		return "", &fsFailure{"bad", "The path must start with /"}
+		return "", wire.Fail("bad", "The path must start with /")
 	}
 	return filepath.Clean(p), nil
 }
@@ -178,20 +155,20 @@ func describe(name, full string, info fs.FileInfo) fsEntry {
 	return e
 }
 
-func (c fsConfig) list(path string) (map[string]any, *fsFailure) {
-	dir, bad := c.resolve(path)
+func (c Config) list(path string) (map[string]any, *wire.Failure) {
+	dir, bad := c.Resolve(path)
 	if bad != nil {
 		return nil, bad
 	}
 	f, err := os.Open(dir)
 	if err != nil {
-		return nil, failure(err)
+		return nil, wire.Failed(err)
 	}
 	defer f.Close()
 	if st, err := f.Stat(); err != nil {
-		return nil, failure(err)
+		return nil, wire.Failed(err)
 	} else if !st.IsDir() {
-		return nil, &fsFailure{"notdir", "Not a folder"}
+		return nil, wire.Fail("notdir", "Not a folder")
 	}
 	entries := make([]fsEntry, 0, 64)
 	truncated := false
@@ -211,7 +188,7 @@ func (c fsConfig) list(path string) (map[string]any, *fsFailure) {
 		}
 		if truncated || err != nil {
 			if err != nil && err != io.EOF {
-				return nil, failure(err)
+				return nil, wire.Failed(err)
 			}
 			break
 		}
@@ -219,21 +196,21 @@ func (c fsConfig) list(path string) (map[string]any, *fsFailure) {
 	return map[string]any{"path": dir, "entries": entries, "truncated": truncated}, nil
 }
 
-func (c fsConfig) stat(path string) (map[string]any, *fsFailure) {
-	full, bad := c.resolve(path)
+func (c Config) stat(path string) (map[string]any, *wire.Failure) {
+	full, bad := c.Resolve(path)
 	if bad != nil {
 		return nil, bad
 	}
 	info, err := os.Lstat(full)
 	if err != nil {
-		return nil, failure(err)
+		return nil, wire.Failed(err)
 	}
 	name := filepath.Base(full)
 	return map[string]any{"path": full, "entry": describe(name, full, info)}, nil
 }
 
-func (c fsConfig) read(path string, offset, length int64) (map[string]any, *fsFailure) {
-	full, bad := c.resolve(path)
+func (c Config) read(path string, offset, length int64) (map[string]any, *wire.Failure) {
+	full, bad := c.Resolve(path)
 	if bad != nil {
 		return nil, bad
 	}
@@ -248,29 +225,29 @@ func (c fsConfig) read(path string, offset, length int64) (map[string]any, *fsFa
 	}
 	// Look before opening: opening a pipe with nobody on the other end would wait for ever.
 	if pre, err := os.Stat(full); err != nil {
-		return nil, failure(err)
+		return nil, wire.Failed(err)
 	} else if pre.IsDir() {
-		return nil, &fsFailure{"isdir", "This is a folder"}
+		return nil, wire.Fail("isdir", "This is a folder")
 	} else if !pre.Mode().IsRegular() {
 		// A device, a pipe or a socket could block for ever or never end.
-		return nil, &fsFailure{"special", "This is not a regular file"}
+		return nil, wire.Fail("special", "This is not a regular file")
 	}
 	f, err := os.OpenFile(full, os.O_RDONLY|syscall.O_NONBLOCK, 0)
 	if err != nil {
-		return nil, failure(err)
+		return nil, wire.Failed(err)
 	}
 	defer f.Close()
 	st, err := f.Stat()
 	if err != nil {
-		return nil, failure(err)
+		return nil, wire.Failed(err)
 	}
 	if !st.Mode().IsRegular() {
-		return nil, &fsFailure{"special", "This is not a regular file"}
+		return nil, wire.Fail("special", "This is not a regular file")
 	}
 	buf := make([]byte, length)
 	n, err := f.ReadAt(buf, offset)
 	if err != nil && err != io.EOF {
-		return nil, failure(err)
+		return nil, wire.Failed(err)
 	}
 	buf = buf[:n]
 	eof := err == io.EOF || (st.Size() > 0 && offset+int64(n) >= st.Size())
@@ -282,18 +259,18 @@ func (c fsConfig) read(path string, offset, length int64) (map[string]any, *fsFa
 	}, nil
 }
 
-func (c fsConfig) info() map[string]any {
-	return map[string]any{"home": c.home, "prefix": c.prefix, "tmp": c.tmp, "version": version}
+func (c Config) info() map[string]any {
+	return map[string]any{"home": c.home, "prefix": c.prefix, "tmp": c.tmp, "version": c.version}
 }
 
 // answer handles one request and returns the JSON to send back.
-func (c fsConfig) answer(raw []byte) []byte {
+func (c Config) answer(raw []byte) []byte {
 	var req fsRequest
 	if err := json.Unmarshal(raw, &req); err != nil {
-		return encodeReply(0, nil, &fsFailure{"bad", "Not a request"})
+		return wire.EncodeReply(0, nil, wire.Fail("bad", "Not a request"))
 	}
 	var out map[string]any
-	var bad *fsFailure
+	var bad *wire.Failure
 	switch strings.ToLower(req.Op) {
 	case "info":
 		out = c.info()
@@ -326,56 +303,7 @@ func (c fsConfig) answer(raw []byte) []byte {
 	case "trashdelete":
 		out, bad = c.trashDelete(req.Item)
 	default:
-		bad = &fsFailure{"bad", "Unknown request"}
+		bad = wire.Fail("bad", "Unknown request")
 	}
-	return encodeReply(req.ID, out, bad)
-}
-
-func encodeReply(id int64, out map[string]any, bad *fsFailure) []byte {
-	if out == nil {
-		out = map[string]any{}
-	}
-	out["id"] = id
-	if bad != nil {
-		out["ok"] = false
-		out["code"] = bad.code
-		out["error"] = bad.msg
-	} else {
-		out["ok"] = true
-	}
-	b, err := json.Marshal(out)
-	if err != nil {
-		b, _ = json.Marshal(map[string]any{"id": id, "ok": false, "code": "failed", "error": "The answer could not be written"})
-	}
-	return b
-}
-
-func (s *Server) handleFS(w http.ResponseWriter, r *http.Request) {
-	conn, err := upgrade(w, r)
-	if err != nil {
-		return
-	}
-	s.mgr.fsOpen.Add(1)
-	defer func() {
-		s.mgr.fsOpen.Add(-1)
-		conn.close()
-	}()
-	for {
-		op, data, err := conn.readMessage()
-		if err != nil {
-			return
-		}
-		if op != opText {
-			continue
-		}
-		s.mgr.touch()
-		var c control
-		if json.Unmarshal(data, &c) == nil && strings.EqualFold(c.Type, "ping") {
-			_ = conn.writeText(`{"type":"pong"}`)
-			continue
-		}
-		if err := conn.write(opText, s.fs.answer(data)); err != nil {
-			return
-		}
-	}
+	return wire.EncodeReply(req.ID, out, bad)
 }

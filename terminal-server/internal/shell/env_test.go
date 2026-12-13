@@ -1,4 +1,4 @@
-package main
+package shell
 
 import (
 	"strings"
@@ -6,13 +6,13 @@ import (
 )
 
 func TestEnvSetsTheTerminalAndFillsGaps(t *testing.T) {
-	env := buildEnv([]string{"FOO=bar", "WCTERM_TOKEN=secret", "TERM=dumb"})
+	env := BuildEnv([]string{"FOO=bar", "WCTERM_TOKEN=secret", "TERM=dumb"})
 	want := map[string]string{
 		"TERM": "xterm-256color", "COLORTERM": "truecolor", "FOO": "bar",
 		"PREFIX": defaultPrefix, "HOME": defaultHome, "PATH": defaultPrefix + "/bin", "LANG": "en_US.UTF-8",
 	}
 	for k, v := range want {
-		if got := envValue(env, k); got != v {
+		if got := EnvValue(env, k); got != v {
 			t.Errorf("%s = %q, want %q", k, got, v)
 		}
 	}
@@ -24,9 +24,9 @@ func TestEnvSetsTheTerminalAndFillsGaps(t *testing.T) {
 }
 
 func TestEnvKeepsWhatTermuxSet(t *testing.T) {
-	env := buildEnv([]string{"PREFIX=/p", "HOME=/h", "PATH=/a:/b", "LANG=de_DE.UTF-8"})
+	env := BuildEnv([]string{"PREFIX=/p", "HOME=/h", "PATH=/a:/b", "LANG=de_DE.UTF-8"})
 	for k, v := range map[string]string{"PREFIX": "/p", "HOME": "/h", "PATH": "/a:/b", "LANG": "de_DE.UTF-8"} {
-		if got := envValue(env, k); got != v {
+		if got := EnvValue(env, k); got != v {
 			t.Errorf("%s = %q, want %q", k, got, v)
 		}
 	}
@@ -34,7 +34,7 @@ func TestEnvKeepsWhatTermuxSet(t *testing.T) {
 
 func TestResolveDirFallsBackToHome(t *testing.T) {
 	env := []string{"HOME=" + t.TempDir()}
-	if got := resolveDir("/no/such/folder", env); got != envValue(env, "HOME") {
+	if got := resolveDir("/no/such/folder", env); got != EnvValue(env, "HOME") {
 		t.Fatal(got)
 	}
 	d := t.TempDir()
@@ -44,8 +44,8 @@ func TestResolveDirFallsBackToHome(t *testing.T) {
 }
 
 func TestResolveShellIgnoresAMissingOne(t *testing.T) {
-	got := resolveShell("/no/such/shell", buildEnv(nil))
-	if !isExecutableFile(got) {
+	got := resolveShell("/no/such/shell", BuildEnv(nil))
+	if !IsExecutableFile(got) {
 		t.Fatalf("%q is not a program", got)
 	}
 }

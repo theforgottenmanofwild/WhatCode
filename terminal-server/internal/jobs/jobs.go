@@ -1,8 +1,7 @@
-package main
+package jobs
 
 import (
 	"errors"
-	"fmt"
 	"io"
 	"os"
 	"os/exec"
@@ -14,14 +13,20 @@ import (
 	"sync/atomic"
 	"syscall"
 	"time"
+
+	"whatcode/terminal-server/internal/shell"
+	"whatcode/terminal-server/internal/wire"
 )
 
-// Jobs are programs the app asks this server to run without a terminal: a language server with plain pipes for its
+// Package jobs runs the programs the app asks the server to run without a terminal, and lists everything the server
+// runs. Jobs are programs the app asks this server to run without a terminal: a language server with plain pipes for its
 // input and output (the stream goes to the app over a WebSocket), or an install that only writes a log. The command,
 // its environment and its folder are given whole by the app, which knows what environment (Termux or the built-in
 // Linux) the program belongs in; nothing is inherited from this server. Every job runs in a process group of its own
 // that is ended as a whole, and every job ends when the app lets go of it (its connection drops, or it has not been
 // heard from for the job's lease).
+
+const pumpBufferSize = 32 * 1024
 
 const (
 	maxJobs      = 32
@@ -34,7 +39,7 @@ const (
 
 var jobKinds = map[string]bool{"lsp": true, "install": true, "other": true}
 
-type jobSpec struct {
+type Spec struct {
 	ID        string            `json:"id"`
 	Kind      string            `json:"kind"`
 	Name      string            `json:"name"`
@@ -46,8 +51,8 @@ type jobSpec struct {
 	Lease int `json:"leaseSeconds"`
 }
 
-func (sp *jobSpec) validate() error {
-	if !sessionID.MatchString(sp.ID) {
+func (sp *Spec) validate() error {
+	if !wire.ValidID(sp.ID) {
 		return errors.New("bad job id")
 	}
 	if !jobKinds[sp.Kind] {
@@ -56,7 +61,7 @@ func (sp *jobSpec) validate() error {
 	if len(sp.Argv) == 0 || len(sp.Argv) > maxArgs {
 		return errors.New("bad command")
 	}
-	if !strings.HasPrefix(sp.Argv[0], "/") || !isExecutableFile(sp.Argv[0]) {
+	if !strings.HasPrefix(sp.Argv[0], "/") || !shell.IsExecutableFile(sp.Argv[0]) {
 		return errors.New("the program is not an executable file with a full path")
 	}
 	for _, a := range sp.Argv {
@@ -128,7 +133,7 @@ func (c *cappedFile) close() {
 }
 
 type job struct {
-	spec       jobSpec
+	spec       Spec
 	mode       string // "stdio", "headless" or "tracked"
 	cmd        *exec.Cmd
 	pid        int
@@ -139,6 +144,7 @@ type job struct {
 	stdin      io.WriteCloser
 	stdout     io.ReadCloser
 	stdinMu    sync.Mutex
+	release    func() // lets the server exit again; nil for a tracked process
 
 	mu     sync.Mutex
 	exited bool
@@ -154,10 +160,12 @@ func (j *job) writeStdin(p []byte) {
 	}
 }
 
-type jobTable struct {
-	mgr    *Manager
-	logDir string
-	now    func() time.Time
+// Table is the jobs of the server and the way to list and stop everything it runs.
+type Table struct {
+	mgr     *shell.Manager
+	logDir  string
+	started time.Time // when the server started
+	now     func() time.Time
 
 	mu   sync.Mutex
 	jobs map[string]*job
@@ -166,51 +174,23 @@ type jobTable struct {
 	appSeen atomic.Int64
 }
 
-func newJobTable(mgr *Manager, logDir string) *jobTable {
-	t := &jobTable{mgr: mgr, logDir: logDir, now: time.Now, jobs: map[string]*job{}}
-	t.touch()
+// NewTable makes the table of jobs. Its jobs keep mgr's server alive while they run, its logs go to logDir, and
+// started is when the server started, for the list of processes.
+func NewTable(mgr *shell.Manager, logDir string, started time.Time) *Table {
+	t := &Table{mgr: mgr, logDir: logDir, started: started, now: time.Now, jobs: map[string]*job{}}
+	t.Touch()
 	return t
 }
 
-func (t *jobTable) touch() { t.appSeen.Store(t.now().UnixNano()) }
-
-// procStartTicks is the moment a process started, in clock ticks since boot (field 22 of /proc/<pid>/stat), which
-// tells it apart from another process that later gets the same number.
-func procStartTicks(pid int) uint64 {
-	b, err := os.ReadFile("/proc/" + strconv.Itoa(pid) + "/stat")
-	if err != nil {
-		return 0
-	}
-	s := string(b)
-	i := strings.LastIndexByte(s, ')')
-	if i < 0 {
-		return 0
-	}
-	f := strings.Fields(s[i+1:])
-	if len(f) < 20 {
-		return 0
-	}
-	n, _ := strconv.ParseUint(f[19], 10, 64)
-	return n
+// SetLogDir says where the logs of jobs go from now on.
+func (t *Table) SetLogDir(dir string) {
+	t.mu.Lock()
+	t.logDir = dir
+	t.mu.Unlock()
 }
 
-// procRssKb is the resident memory of a process in kB, or 0 when it cannot be read.
-func procRssKb(pid int) int64 {
-	b, err := os.ReadFile("/proc/" + strconv.Itoa(pid) + "/status")
-	if err != nil {
-		return 0
-	}
-	for _, line := range strings.Split(string(b), "\n") {
-		if strings.HasPrefix(line, "VmRSS:") {
-			f := strings.Fields(strings.TrimPrefix(line, "VmRSS:"))
-			if len(f) > 0 {
-				n, _ := strconv.ParseInt(f[0], 10, 64)
-				return n
-			}
-		}
-	}
-	return 0
-}
+// Touch records that the app made a request, which keeps the jobs with a lease alive.
+func (t *Table) Touch() { t.appSeen.Store(t.now().UnixNano()) }
 
 func envList(m map[string]string) []string {
 	out := make([]string, 0, len(m))
@@ -221,7 +201,7 @@ func envList(m map[string]string) []string {
 	return out
 }
 
-func (t *jobTable) running() int {
+func (t *Table) running() int {
 	n := 0
 	for _, j := range t.jobs {
 		if !j.exited && j.mode != "tracked" {
@@ -231,8 +211,8 @@ func (t *jobTable) running() int {
 	return n
 }
 
-// start runs a job. With stdio the program's input and output are kept for the caller; without, both outputs go to the log.
-func (t *jobTable) start(spec jobSpec, stdio bool) (*job, error) {
+// Start runs a job. With stdio the program's input and output are kept for the caller; without, both outputs go to the log.
+func (t *Table) Start(spec Spec, stdio bool) (*job, error) {
 	if err := spec.validate(); err != nil {
 		return nil, err
 	}
@@ -286,11 +266,11 @@ func (t *jobTable) start(spec jobSpec, stdio bool) (*job, error) {
 		return nil, err
 	}
 	j.pid = cmd.Process.Pid
-	j.startTicks = procStartTicks(j.pid)
+	j.startTicks = shell.StartTicks(j.pid)
 	t.jobs[spec.ID] = j
-	t.mgr.activeJobs.Add(1)
+	j.release = t.mgr.Hold()
 	if !stdio {
-		go func() { t.finish(j, exitCode(cmd)) }()
+		go func() { t.finish(j, shell.ExitCode(cmd)) }()
 	}
 	return j, nil
 }
@@ -301,7 +281,7 @@ var (
 )
 
 // finish records the end of a job.
-func (t *jobTable) finish(j *job, code int) {
+func (t *Table) finish(j *job, code int) {
 	j.mu.Lock()
 	if j.exited {
 		j.mu.Unlock()
@@ -314,30 +294,30 @@ func (t *jobTable) finish(j *job, code int) {
 	if j.log != nil {
 		j.log.close()
 	}
-	if j.mode != "tracked" {
-		t.mgr.activeJobs.Add(-1)
+	if j.release != nil {
+		j.release()
 	}
 }
 
-// track lists a process another part of the server started (a git command), so that it shows on the Processes page
+// Track lists a process another part of the server started (a git command), so that it shows on the Processes page
 // and can be stopped. The returned function ends the entry.
-func (t *jobTable) track(name, belongsTo string, cmd *exec.Cmd) func() {
+func (t *Table) Track(name, belongsTo string, cmd *exec.Cmd) func() {
 	if cmd.Process == nil {
 		return func() {}
 	}
 	t.mu.Lock()
 	t.seq++
 	id := "git-" + strconv.FormatInt(t.seq, 10)
-	j := &job{spec: jobSpec{ID: id, Kind: "other", Name: name, BelongsTo: belongsTo}, mode: "tracked", cmd: cmd,
-		pid: cmd.Process.Pid, startTicks: procStartTicks(cmd.Process.Pid), started: t.now()}
+	j := &job{spec: Spec{ID: id, Kind: "other", Name: name, BelongsTo: belongsTo}, mode: "tracked", cmd: cmd,
+		pid: cmd.Process.Pid, startTicks: shell.StartTicks(cmd.Process.Pid), started: t.now()}
 	t.jobs[id] = j
 	t.mu.Unlock()
 	return func() { t.finish(j, 0) }
 }
 
-// stop ends a job: with force at once, otherwise it is asked to end and killed when it has not after stopGrace.
+// Stop ends a job: with force at once, otherwise it is asked to end and killed when it has not after stopGrace.
 // It returns false when there is no running job with this id (a job that has ended is never signalled).
-func (t *jobTable) stop(id string, force bool) bool {
+func (t *Table) Stop(id string, force bool) bool {
 	t.mu.Lock()
 	j := t.jobs[id]
 	t.mu.Unlock()
@@ -350,9 +330,9 @@ func (t *jobTable) stop(id string, force bool) bool {
 		return false
 	}
 	if force {
-		killGroup(j.cmd, syscall.SIGKILL)
+		shell.KillGroup(j.cmd, syscall.SIGKILL)
 	} else {
-		killGroup(j.cmd, syscall.SIGTERM)
+		shell.KillGroup(j.cmd, syscall.SIGTERM)
 	}
 	j.mu.Unlock()
 	if !force {
@@ -360,7 +340,7 @@ func (t *jobTable) stop(id string, force bool) bool {
 			time.Sleep(stopGrace)
 			j.mu.Lock()
 			if !j.exited {
-				killGroup(j.cmd, syscall.SIGKILL)
+				shell.KillGroup(j.cmd, syscall.SIGKILL)
 			}
 			j.mu.Unlock()
 		}()
@@ -368,8 +348,8 @@ func (t *jobTable) stop(id string, force bool) bool {
 	return true
 }
 
-// reap ends jobs whose lease ran out and forgets the ones that ended long ago.
-func (t *jobTable) reap() {
+// Reap ends jobs whose lease ran out and forgets the ones that ended long ago.
+func (t *Table) Reap() {
 	now := t.now()
 	silent := now.Sub(time.Unix(0, t.appSeen.Load()))
 	t.mu.Lock()
@@ -390,94 +370,6 @@ func (t *jobTable) reap() {
 	}
 	t.mu.Unlock()
 	for _, id := range expire {
-		t.stop(id, false)
+		t.Stop(id, false)
 	}
-}
-
-// jobRow is one line of the list the app shows on the Processes page.
-type jobRow struct {
-	ID         string `json:"id"`
-	Kind       string `json:"kind"`
-	Name       string `json:"name"`
-	BelongsTo  string `json:"belongsTo"`
-	Pid        int    `json:"pid"`
-	StartTicks uint64 `json:"startTicks"`
-	StartedAt  int64  `json:"startedAt"`
-	Status     string `json:"status"`
-	ExitCode   int    `json:"exitCode"`
-	RssKb      int64  `json:"rssKb"`
-	HasLog     bool   `json:"hasLog"`
-	Busy       bool   `json:"busy"`
-}
-
-// list is everything this server runs: its jobs, its terminal sessions and itself.
-func (s *Server) listProcesses() []jobRow {
-	rows := []jobRow{{
-		ID: "server", Kind: "terminal-server", Name: "Terminal server", Pid: os.Getpid(), StartTicks: procStartTicks(os.Getpid()),
-		StartedAt: s.started.UnixMilli(), Status: "running", RssKb: procRssKb(os.Getpid()),
-	}}
-	t := s.jobs
-	t.mu.Lock()
-	for _, j := range t.jobs {
-		j.mu.Lock()
-		exited, code := j.exited, j.code
-		j.mu.Unlock()
-		kind := j.spec.Kind
-		if j.mode == "tracked" {
-			kind = "job"
-		}
-		if kind == "other" {
-			kind = "job"
-		}
-		row := jobRow{ID: "job:" + j.spec.ID, Kind: kind, Name: j.spec.Name, BelongsTo: j.spec.BelongsTo, Pid: j.pid,
-			StartTicks: j.startTicks, StartedAt: j.started.UnixMilli(), Status: "running", ExitCode: code, HasLog: j.logPath != ""}
-		if exited {
-			row.Status = "exited"
-		} else {
-			row.RssKb = procRssKb(j.pid)
-		}
-		rows = append(rows, row)
-	}
-	t.mu.Unlock()
-	for _, sess := range s.mgr.snapshotSessions() {
-		sess.mu.Lock()
-		exited, code, exitedAt := sess.exited, sess.exitStatus, sess.exitedAt
-		sess.mu.Unlock()
-		pid := sess.cmd.Process.Pid
-		row := jobRow{ID: "session:" + sess.id, Kind: "terminal", Name: "Terminal " + sess.id, BelongsTo: sess.id, Pid: pid,
-			StartTicks: procStartTicks(pid), StartedAt: sess.started.UnixMilli(), Status: "running", ExitCode: code}
-		if exited {
-			row.Status = "exited"
-			_ = exitedAt
-		} else {
-			row.RssKb = procRssKb(pid)
-			row.Busy = sess.busy()
-		}
-		rows = append(rows, row)
-	}
-	sort.Slice(rows, func(a, b int) bool { return rows[a].StartedAt < rows[b].StartedAt })
-	return rows
-}
-
-// stopProcess stops something from the list by its id. The server itself is not stopped this way (it has /shutdown).
-func (s *Server) stopProcess(id string, force bool) (found bool, err error) {
-	switch {
-	case id == "server":
-		return false, errors.New("use /shutdown to stop the server")
-	case strings.HasPrefix(id, "job:"):
-		return s.jobs.stop(strings.TrimPrefix(id, "job:"), force), nil
-	case strings.HasPrefix(id, "session:"):
-		s.mgr.mu.Lock()
-		sess := s.mgr.sessions[strings.TrimPrefix(id, "session:")]
-		s.mgr.mu.Unlock()
-		if sess == nil {
-			return false, nil
-		}
-		if force {
-			killGroup(sess.cmd, syscall.SIGKILL)
-		}
-		sess.close()
-		return true, nil
-	}
-	return false, fmt.Errorf("unknown id")
 }

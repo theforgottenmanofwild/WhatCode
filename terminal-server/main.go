@@ -11,15 +11,18 @@ import (
 	"os/signal"
 	"syscall"
 	"time"
+
+	"whatcode/terminal-server/internal/gitview"
+	"whatcode/terminal-server/internal/shell"
 )
 
 // version is the number the app compares with the one it ships; scripts/build-terminal-server.sh sets it from VERSION.
 var version = "1"
 
 func main() {
-	// Git runs this same program to ask for a user name or a password (see askpass in git.go).
+	// Git runs this same program to ask for a user name or a password (see gitview.Askpass).
 	if os.Getenv("WCGIT_ASKPASS") == "1" {
-		askpass(os.Stdout, os.Args[1:])
+		gitview.Askpass(os.Stdout, os.Args[1:])
 		return
 	}
 	port := flag.Int("port", 0, "port on 127.0.0.1 (0 picks a free one)")
@@ -43,17 +46,17 @@ func main() {
 		os.Exit(1)
 	}
 	signal.Ignore(syscall.SIGHUP)
-	mgr := newManager(os.Environ())
-	mgr.keepSecs.Store(int64(*keep))
+	mgr := shell.NewManager(os.Environ())
+	mgr.KeepSecs.Store(int64(*keep))
 	srv := newServer(*token, ln.Addr().(*net.TCPAddr).Port, mgr)
 	if *logs != "" {
-		srv.jobs.logDir = *logs
+		srv.jobs.SetLogDir(*logs)
 	}
 	fmt.Printf("wcterm %s listening 127.0.0.1:%d\n", version, srv.port)
 	go func() {
 		for range time.Tick(time.Second) {
-			srv.jobs.reap()
-			if mgr.reap(time.Duration(*idle) * time.Second) {
+			srv.jobs.Reap()
+			if mgr.Reap(time.Duration(*idle) * time.Second) {
 				srv.shutdown()
 				return
 			}
@@ -61,8 +64,8 @@ func main() {
 	}()
 	go func() {
 		<-srv.stop
-		srv.jobs.stopAll()
-		mgr.closeAll()
+		srv.jobs.StopAll()
+		mgr.CloseAll()
 		ln.Close()
 	}()
 	if err := http.Serve(ln, srv.handler()); err != nil {

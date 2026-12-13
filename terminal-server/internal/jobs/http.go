@@ -1,4 +1,4 @@
-package main
+package jobs
 
 import (
 	"encoding/json"
@@ -9,10 +9,14 @@ import (
 	"strings"
 	"syscall"
 	"time"
+
+	"whatcode/terminal-server/internal/shell"
+	"whatcode/terminal-server/internal/wire"
+	"whatcode/terminal-server/internal/ws"
 )
 
-// stopAll ends every running job (the server is shutting down).
-func (t *jobTable) stopAll() {
+// StopAll ends every running job (the server is shutting down).
+func (t *Table) StopAll() {
 	t.mu.Lock()
 	list := make([]*job, 0, len(t.jobs))
 	for _, j := range t.jobs {
@@ -22,7 +26,7 @@ func (t *jobTable) stopAll() {
 	for _, j := range list {
 		j.mu.Lock()
 		if !j.exited && j.mode != "tracked" {
-			killGroup(j.cmd, syscall.SIGKILL)
+			shell.KillGroup(j.cmd, syscall.SIGKILL)
 		}
 		j.mu.Unlock()
 	}
@@ -38,61 +42,42 @@ func jobStatusFor(err error) int {
 	return http.StatusBadRequest
 }
 
-// handleJobsRun starts a headless job (an install): POST a jobSpec, get its number back. What it prints goes to its log.
-func (s *Server) handleJobsRun(w http.ResponseWriter, r *http.Request) {
+// ServeRun starts a headless job (an install): POST a Spec, get its number back. What it prints goes to its log.
+func (t *Table) ServeRun(w http.ResponseWriter, r *http.Request) {
 	if r.Method != http.MethodPost {
 		http.Error(w, "POST only", http.StatusMethodNotAllowed)
 		return
 	}
-	var spec jobSpec
+	var spec Spec
 	if err := json.NewDecoder(io.LimitReader(r.Body, 256<<10)).Decode(&spec); err != nil {
 		http.Error(w, "bad body", http.StatusBadRequest)
 		return
 	}
-	j, err := s.jobs.start(spec, false)
+	j, err := t.Start(spec, false)
 	if err != nil {
 		http.Error(w, err.Error(), jobStatusFor(err))
 		return
 	}
-	writeJSON(w, map[string]any{"id": "job:" + j.spec.ID, "pid": j.pid, "startTicks": j.startTicks})
+	wire.WriteJSON(w, map[string]any{"id": "job:" + j.spec.ID, "pid": j.pid, "startTicks": j.startTicks})
 }
 
-// handleJobsList lists everything the server runs: {"processes":[...]}.
-func (s *Server) handleJobsList(w http.ResponseWriter, r *http.Request) {
-	writeJSON(w, map[string]any{"processes": s.listProcesses()})
-}
-
-// handleJobsStop stops one thing from the list: POST /jobs/stop?id=job:x&force=1.
-func (s *Server) handleJobsStop(w http.ResponseWriter, r *http.Request) {
-	if r.Method != http.MethodPost {
-		http.Error(w, "POST only", http.StatusMethodNotAllowed)
-		return
-	}
-	found, err := s.stopProcess(r.URL.Query().Get("id"), r.URL.Query().Get("force") == "1")
-	if err != nil {
-		http.Error(w, err.Error(), http.StatusBadRequest)
-		return
-	}
-	writeJSON(w, map[string]any{"found": found})
-}
-
-// handleJobsLog sends a part of a job's log: GET /jobs/log?id=job:x&offset=0&max=65536. The header X-Log-Size is the
+// ServeLog sends a part of a job's log: GET /jobs/log?id=job:x&offset=0&max=65536. The header X-Log-Size is the
 // size of the log now, so the app can ask for more from there.
-func (s *Server) handleJobsLog(w http.ResponseWriter, r *http.Request) {
+func (t *Table) ServeLog(w http.ResponseWriter, r *http.Request) {
 	id := r.URL.Query().Get("id")
 	if !strings.HasPrefix(id, "job:") {
 		http.Error(w, "no log", http.StatusNotFound)
 		return
 	}
-	s.jobs.mu.Lock()
-	j := s.jobs.jobs[strings.TrimPrefix(id, "job:")]
-	s.jobs.mu.Unlock()
+	t.mu.Lock()
+	j := t.jobs[strings.TrimPrefix(id, "job:")]
+	t.mu.Unlock()
 	if j == nil || j.logPath == "" {
 		http.Error(w, "no log", http.StatusNotFound)
 		return
 	}
 	offset, _ := strconv.ParseInt(r.URL.Query().Get("offset"), 10, 64)
-	max := int64(clampInt(r.URL.Query().Get("max"), 64<<10, 1, 1<<20))
+	max := int64(wire.ClampInt(r.URL.Query().Get("max"), 64<<10, 1, 1<<20))
 	f, err := os.Open(j.logPath)
 	if err != nil {
 		http.Error(w, "no log", http.StatusNotFound)
@@ -116,38 +101,38 @@ func (s *Server) handleJobsLog(w http.ResponseWriter, r *http.Request) {
 	_, _ = io.Copy(w, io.NewSectionReader(f, offset, n))
 }
 
-// handleJobWS runs a program with plain pipes and relays them over a WebSocket: the first message the app sends is the
-// jobSpec as text; after that, binary messages go to the program's input and what it writes comes back as binary
+// ServeWS runs a program with plain pipes and relays them over a WebSocket: the first message the app sends is the
+// Spec as text; after that, binary messages go to the program's input and what it writes comes back as binary
 // messages. The program ends when the connection does. Text messages from the server: started, exit, error.
-func (s *Server) handleJobWS(w http.ResponseWriter, r *http.Request) {
-	conn, err := upgrade(w, r)
+func (t *Table) ServeWS(w http.ResponseWriter, r *http.Request) {
+	conn, err := ws.Upgrade(w, r)
 	if err != nil {
 		return
 	}
-	defer conn.close()
-	_ = conn.c.SetReadDeadline(time.Now().Add(10 * time.Second))
-	op, data, err := conn.readMessage()
-	_ = conn.c.SetReadDeadline(time.Time{})
+	defer conn.Close()
+	_ = conn.SetReadDeadline(time.Now().Add(10 * time.Second))
+	op, data, err := conn.ReadMessage()
+	_ = conn.SetReadDeadline(time.Time{})
 	fail := func(msg string) {
 		b, _ := json.Marshal(map[string]any{"type": "error", "message": msg})
-		_ = conn.writeText(string(b))
+		_ = conn.WriteText(string(b))
 	}
-	if err != nil || op != opText {
+	if err != nil || op != ws.OpText {
 		fail("the first message must be the job")
 		return
 	}
-	var spec jobSpec
+	var spec Spec
 	if json.Unmarshal(data, &spec) != nil {
 		fail("bad job")
 		return
 	}
-	j, err := s.jobs.start(spec, true)
+	j, err := t.Start(spec, true)
 	if err != nil {
 		fail(err.Error())
 		return
 	}
 	hello, _ := json.Marshal(map[string]any{"type": "started", "id": "job:" + spec.ID, "pid": j.pid, "startTicks": j.startTicks})
-	_ = conn.writeText(string(hello))
+	_ = conn.WriteText(string(hello))
 
 	done := make(chan struct{})
 	go func() {
@@ -157,38 +142,38 @@ func (s *Server) handleJobWS(w http.ResponseWriter, r *http.Request) {
 		for {
 			n, rerr := j.stdout.Read(buf)
 			if n > 0 && !dead {
-				if conn.writeBinary(buf[:n]) != nil {
+				if conn.WriteBinary(buf[:n]) != nil {
 					dead = true
-					s.jobs.stop(spec.ID, false)
+					t.Stop(spec.ID, false)
 				}
 			}
 			if rerr != nil {
 				break
 			}
 		}
-		code := exitCode(j.cmd)
-		s.jobs.finish(j, code)
-		_ = conn.writeText(exitMessage(code))
-		conn.close()
+		code := shell.ExitCode(j.cmd)
+		t.finish(j, code)
+		_ = conn.WriteText(wire.ExitMessage(code))
+		conn.Close()
 	}()
 	for {
-		op, data, err := conn.readMessage()
+		op, data, err := conn.ReadMessage()
 		if err != nil {
 			break
 		}
 		switch op {
-		case opBinary:
+		case ws.OpBinary:
 			j.writeStdin(data)
-		case opText:
-			var c control
+		case ws.OpText:
+			var c wire.Control
 			if json.Unmarshal(data, &c) != nil {
 				continue
 			}
 			switch strings.ToLower(c.Type) {
 			case "ping":
-				_ = conn.writeText(`{"type":"pong"}`)
+				_ = conn.WriteText(`{"type":"pong"}`)
 			case "close":
-				s.jobs.stop(spec.ID, false)
+				t.Stop(spec.ID, false)
 			}
 		}
 	}
@@ -198,7 +183,7 @@ func (s *Server) handleJobWS(w http.ResponseWriter, r *http.Request) {
 		_ = j.stdin.Close()
 	}
 	j.stdinMu.Unlock()
-	s.jobs.stop(spec.ID, false)
+	t.Stop(spec.ID, false)
 	select {
 	case <-done:
 	case <-time.After(stopGrace + 3*time.Second):
