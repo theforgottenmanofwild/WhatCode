@@ -121,6 +121,7 @@ import com.whatcode.settings.AppearanceSettings
 import com.whatcode.settings.EditorSettings
 import com.whatcode.settings.LargeFileActivity
 import com.whatcode.settings.LargeFileSettings
+import com.whatcode.settings.sync.SettingsSync
 import com.whatcode.settings.SettingsActivity
 import com.whatcode.ui.AppTheme
 import com.whatcode.ui.BusyDialog
@@ -468,6 +469,7 @@ class MainActivity : Activity() {
         discardingOnExit = false
         updates.refresh()
         updates.autoCheckIfAway()
+        SettingsSync.onAppShown(this)
         // Typing, keys and tabs may have been changed in Settings > Tools > Code editor.
         if (::keyBar.isInitialized) applySettings()
         // The servers may have been switched on or off, or given another address, in Settings > Tools > Language servers.
@@ -519,6 +521,7 @@ class MainActivity : Activity() {
         super.onPause()
         com.whatcode.background.BackgroundKeeper.unwatch()
         lsp?.dismissPopups()
+        SettingsSync.onScreenLeft(this)
         // Leaving the app (or opening another screen of it): save now if autosave is set to. Not after the person
         // chose Discard in the "Unsaved changes" question, or the changes they threw away would be written anyway.
         if (autosave.enabled && autosave.saveOnLeave && !discardingOnExit) autosaveAll()

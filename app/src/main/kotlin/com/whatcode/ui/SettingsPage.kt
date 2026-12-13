@@ -17,6 +17,7 @@ import android.widget.ScrollView
 import android.widget.Switch
 import android.widget.TextView
 import android.widget.Toast
+import com.whatcode.settings.sync.SettingsSync
 
 /**
  * The one frame every settings screen is built on (the Settings hub, Appearance, Typing, Tabs, Autosave, the Key
@@ -58,6 +59,12 @@ abstract class SettingsPage(private val title: String) : Activity() {
 
     /** Called once, after the window is set up and before the page is built. For what [render] needs to find ready. */
     protected open fun onPrepare() {}
+
+    override fun onPause() {
+        super.onPause()
+        // Settings may have changed on this page: settings sync saves them if it is on.
+        SettingsSync.onScreenLeft(this)
+    }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         AppTheme.applyActivityTheme(this)

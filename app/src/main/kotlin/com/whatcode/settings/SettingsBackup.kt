@@ -3,6 +3,7 @@ package com.whatcode.settings
 import com.whatcode.git.GitPrefs
 import com.whatcode.assistant.AssistantSettings
 import com.whatcode.assistant.Endpoint
+import com.whatcode.settings.sync.SyncSettings
 import com.whatcode.hosting.HostProject
 import com.whatcode.hosting.HostSettings
 import com.whatcode.bigfile.LargeFileConfig
@@ -364,6 +365,8 @@ object SettingsBackup {
                 else -> null
             }
         },
+        // Only the switch is kept: the place is an address the system gave this device, and the rest is bookkeeping.
+        Section(SyncSettings.FILE, "Settings sync") { key -> if (key == SyncSettings.ENABLED) Kind.Flag else null },
         Section(GitPrefs.FILE, "Git") { key ->
             when (key) {
                 GitPrefs.PULL_MODE -> Kind.Choice(GitPrefs.PULL_MODES)

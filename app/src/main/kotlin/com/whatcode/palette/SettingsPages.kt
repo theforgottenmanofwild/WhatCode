@@ -41,6 +41,7 @@ object SettingsPages {
         ".settings.EnvCheckActivity" to "Environment check",
         ".settings.ProcessesActivity" to "Processes",
         ".settings.BackupActivity" to "Import and export",
+        ".settings.SettingsSyncActivity" to "Settings sync",
         ".update.UpdateAppActivity" to "Update App",
     )
 }

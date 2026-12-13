@@ -80,6 +80,9 @@ class SettingsActivity : SettingsHubPage("Settings") {
             settingRow(SettingsGlyph.BACKUP, "Import and export", "Save or restore your settings as JSON") {
                 startActivity(Intent(this, BackupActivity::class.java))
             },
+            settingRow(SettingsGlyph.BACKUP, "Settings sync", "Keep settings and snippets in step through a folder or file") {
+                startActivity(Intent(this, SettingsSyncActivity::class.java))
+            },
         ))
 
         content.addView(groupTitle("ABOUT APP"))
