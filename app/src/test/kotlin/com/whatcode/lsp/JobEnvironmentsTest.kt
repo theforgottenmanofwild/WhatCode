@@ -57,6 +57,8 @@ class JobEnvironmentsTest {
         assertEquals("/data/data/com.termux/files/usr/bin/bash", s.argv[0])
         assertEquals("exec 'gopls' '-remote=a b'", s.argv[2])
         assertEquals("/data/data/com.termux/files/home/p", s.cwd)
+        // Without it a server installed by npm cannot start: there is no /usr/bin/env.
+        assertEquals("/data/data/com.termux/files/usr/lib/libtermux-exec.so", s.env["LD_PRELOAD"])
     }
 
     // --- runner

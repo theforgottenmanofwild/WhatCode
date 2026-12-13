@@ -62,6 +62,8 @@ class TermuxJobEnvironment : JobEnvironment {
         full["TMPDIR"] = "$PREFIX/tmp"
         full["LANG"] = "en_US.UTF-8"
         full["DEBIAN_FRONTEND"] = "noninteractive"
+        // Termux has no /usr/bin/env: this library is what lets a script that starts with `#!/usr/bin/env node` run.
+        full["LD_PRELOAD"] = "$PREFIX/lib/libtermux-exec.so"
         full.putAll(env)
         return JobSpec(id, kind, name, belongsTo, argv, full, cwd.ifEmpty { ServerFiles.TERMUX_HOME }, leaseSeconds)
     }
