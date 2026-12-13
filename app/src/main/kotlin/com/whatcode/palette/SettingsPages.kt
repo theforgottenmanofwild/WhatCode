@@ -42,6 +42,7 @@ object SettingsPages {
         ".settings.ProcessesActivity" to "Processes",
         ".settings.BackupActivity" to "Import and export",
         ".settings.SettingsSyncActivity" to "Settings sync",
+        ".settings.DiagnosticsActivity" to "Share diagnostics",
         ".update.UpdateAppActivity" to "Update App",
     )
 }

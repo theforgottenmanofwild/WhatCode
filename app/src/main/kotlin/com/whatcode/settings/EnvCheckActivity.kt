@@ -3,11 +3,11 @@ package com.whatcode.settings
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
-import android.os.Build
 import android.view.ViewGroup
 import android.widget.LinearLayout
 import android.widget.TextView
 import android.widget.Toast
+import com.whatcode.diagnostics.Diagnostics
 import com.whatcode.processes.AppProcesses
 import com.whatcode.terminal.BuiltinEnv
 import com.whatcode.terminal.EnvCheck
@@ -46,7 +46,7 @@ class EnvCheckActivity : SettingsPage("Environment check") {
         if (steps.isEmpty()) return
         content.addView(sectionTitle("RESULT"))
         content.addView(TextView(this).apply {
-            text = EnvCheck.report(facts(), steps)
+            text = EnvCheck.report(Diagnostics.facts(this@EnvCheckActivity), steps)
             setTextColor(colorText)
             textSize = 12f
             typeface = android.graphics.Typeface.MONOSPACE
@@ -72,6 +72,7 @@ class EnvCheckActivity : SettingsPage("Environment check") {
             } catch (e: Exception) {
                 runOnUiThread {
                     steps.add(EnvCheck.Step("Start the check", EnvCheck.Status.FAIL, e.message ?: "unknown error"))
+                    Diagnostics.keepEnvCheck(app, EnvCheck.report(Diagnostics.facts(app), steps))
                     running = null
                     if (!isDestroyed) render()
                 }
@@ -80,6 +81,7 @@ class EnvCheckActivity : SettingsPage("Environment check") {
             val each = { step: EnvCheck.Step ->
                 runOnUiThread {
                     steps.add(step)
+                    Diagnostics.keepEnvCheck(app, EnvCheck.report(Diagnostics.facts(app), steps))
                     if (!isDestroyed) render()
                 }
             }
@@ -95,18 +97,9 @@ class EnvCheckActivity : SettingsPage("Environment check") {
         }.start()
     }
 
-    private fun facts(): List<Pair<String, String>> = listOf(
-        "Device" to "${Build.MANUFACTURER} ${Build.MODEL}",
-        "Android" to "${Build.VERSION.RELEASE} (API ${Build.VERSION.SDK_INT})",
-        "App targets API" to applicationInfo.targetSdkVersion.toString(),
-        "ABIs" to Build.SUPPORTED_ABIS.joinToString(),
-        "Alpine" to (BuiltinEnv.installedRelease(this) ?: "not installed"),
-        "proot" to runCatching { assets.open("proot/VERSION").use { it.readBytes().toString(Charsets.UTF_8).trim() } }.getOrDefault("unknown"),
-    )
-
     private fun copy() {
         val clipboard = getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
-        clipboard.setPrimaryClip(ClipData.newPlainText("Environment check", EnvCheck.report(facts(), steps)))
+        clipboard.setPrimaryClip(ClipData.newPlainText("Environment check", EnvCheck.report(Diagnostics.facts(this), steps)))
         Toast.makeText(this, "Copied", Toast.LENGTH_SHORT).show()
     }
 }

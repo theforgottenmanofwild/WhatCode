@@ -92,6 +92,9 @@ class SettingsActivity : SettingsHubPage("Settings") {
         updateTitle = updateRow.tag as TextView
         content.addView(group(
             updateRow,
+            settingRow(SettingsGlyph.ABOUT, "Share diagnostics", "The error log and environment check in one file, with secrets taken out") {
+                startActivity(Intent(this, DiagnosticsActivity::class.java))
+            },
             settingRow(SettingsGlyph.ABOUT, "About", "Version, what's new and community") {
                 startActivity(Intent(this, ReleaseActivity::class.java).putExtra(ReleaseActivity.EXTRA_MODE, ReleaseActivity.MODE_ABOUT))
             },
