@@ -22,6 +22,7 @@ import com.whatcode.terminal.TerminalSession
 import com.whatcode.terminal.TerminalPane
 import com.whatcode.terminal.TerminalSetup
 import com.whatcode.tasks.TaskController
+import com.whatcode.debug.DebugController
 import com.whatcode.termuxfiles.TermuxDocument
 import com.whatcode.termuxfiles.TermuxFilesScreen
 import android.app.Activity
@@ -217,6 +218,17 @@ class MainActivity : Activity() {
     private val runner by lazy { RunController(this, runHost) }
     private val tasks by lazy {
         TaskController(this, workspace, runner, open = { openUri(it) { showEditorScreen() } }, showProblemList = { lsp?.showAllProblems() })
+    }
+
+    /** Breakpoints and debugging sessions. */
+    private val debug by lazy {
+        DebugController(this, object : DebugController.Host {
+            override fun editor() = this@MainActivity.editor
+            override fun path(): String? = pathOf(fileUri)
+            override fun folder(): String? = workspace.localPath
+            override fun whenReady(then: () -> Unit) = runner.whenReady(then)
+            override fun show(path: String, line: Int) = showLine(path, line)
+        })
     }
 
     private var fileUri: Uri? = null
@@ -627,6 +639,7 @@ class MainActivity : Activity() {
     override fun onDestroy() {
         if (GitHub.openFile === gitOpener) GitHub.openFile = null
         gitMarks.stop()
+        if (::editor.isInitialized) debug.stop()
         // Nothing queued (highlighting, autosave) may run against a screen that is gone.
         handler.removeCallbacksAndMessages(null)
         jobCancelled?.set(true)
@@ -1035,6 +1048,7 @@ class MainActivity : Activity() {
         editor.onHistoryChanged = { keyBar.refreshStates() }
         editor.lang = lang
         keyBar.setLanguage(lang)
+        root.addView(debug.view, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
         root.addView(keyBar.view, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
 
         root.addView(status.view, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
@@ -1351,6 +1365,16 @@ class MainActivity : Activity() {
         u.authority == "com.android.externalstorage.documents" || u.authority == "com.termux.documents" ->
             runCatching { TerminalFolders.fromDocumentId(DocumentsContract.getDocumentId(u)) }.getOrNull()
         else -> null
+    }
+
+    /** Opens [path], in the tab that has it when one does, and puts the cursor on [line]. */
+    private fun showLine(path: String, line: Int) {
+        val uri = tabs.mapNotNull { it.uri }.firstOrNull { pathOf(it) == path }
+            ?: if (pathOf(fileUri) == path) fileUri!! else Uri.fromFile(java.io.File(path))
+        openUri(uri) {
+            showEditorScreen()
+            editor.post { com.whatcode.editor.BreakpointGutter.offsetOfLine(editor.text, line)?.let { editor.jumpTo(it) } }
+        }
     }
 
     /** What Run needs from this screen. */
@@ -1790,6 +1814,7 @@ class MainActivity : Activity() {
         }
         // What the language server of this file offers: go to definition, information, format, rename, problems.
         for (entry in lsp?.menuEntries().orEmpty()) item("lsp.${entry.title}", entry.title) { entry.run() }
+        for (entry in debug.entries()) item(entry.id, entry.title) { entry.run() }
         item("readonly", if (readOnly) "Turn off Read-only" else "Read-only") { toggleReadOnly() }
         if (editorSettings.splitView && tabs.size > 1 && resources.configuration.screenWidthDp >= 600) {
             item("split", if (splitTabIndex >= 0) "Close split view" else "Split view") {
@@ -1843,6 +1868,7 @@ class MainActivity : Activity() {
         refreshStatus()
         handler.removeCallbacks(highlightTask)
         handler.postDelayed(highlightTask, 50)
+        if (::editor.isInitialized) debug.fileShown()
         // The file on screen, or what is saved of it, is different: read what git has of it again.
         if (::editor.isInitialized) gitMarks.refresh()
         // The language server of the file on screen, and the files it has open.

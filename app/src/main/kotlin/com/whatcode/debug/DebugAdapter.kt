@@ -41,6 +41,12 @@ enum class DebugAdapter(val label: String, val download: String, val extensions:
         }.joinToString("\n")
     }
 
+    /** Removes the debugger. The program it runs on stays, as other things may use it. */
+    fun removeScript(): String = when (this) {
+        PYTHON -> "pip uninstall -y --break-system-packages debugpy"
+        NODE -> "rm -rf \"$FOLDER/js-debug\""
+    }
+
     /** Runs the adapter. Python's talks over its pipes; Node's says which port of this phone it listens on. */
     fun runScript(): String = when (this) {
         PYTHON -> "exec python3 -m debugpy.adapter"

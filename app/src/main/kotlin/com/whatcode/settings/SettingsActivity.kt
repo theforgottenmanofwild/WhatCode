@@ -55,6 +55,9 @@ class SettingsActivity : SettingsHubPage("Settings") {
             settingRow(SettingsGlyph.LSP, "Language servers", "Errors, suggestions, hover, go to definition, format and rename from a server") {
                 startActivity(Intent(this, LspActivity::class.java))
             },
+            settingRow(SettingsGlyph.PROCESSES, "Debuggers", "Install or remove the Python and Node.js debuggers") {
+                startActivity(Intent(this, DebuggersActivity::class.java))
+            },
             settingRow(SettingsGlyph.REMOTE, "Remote connections", "FTP, FTPS, SFTP and SSH servers, and your SSH keys") {
                 startActivity(Intent(this, RemoteActivity::class.java))
             },

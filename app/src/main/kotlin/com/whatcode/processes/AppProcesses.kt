@@ -4,6 +4,7 @@ import android.content.Context
 import android.os.Handler
 import android.os.Looper
 import com.whatcode.lsp.LspInstalls
+import com.whatcode.debug.DebugHost
 import com.whatcode.lsp.ServerJobs
 import com.whatcode.tasks.TaskRunner
 import com.whatcode.terminal.JobClient
@@ -109,6 +110,9 @@ object AppProcesses {
     }
 }
 
+/** How the ids of the jobs the app starts for itself begin: project tasks and debuggers. */
+private val OWN_JOBS = listOf(TaskRunner.JOB_PREFIX, DebugHost.JOB_PREFIX)
+
 /**
  * What the terminal server runs (itself, terminal sessions, language servers, installs and git commands), with the
  * SSH shells of the terminal, and for each the way to stop it so that the rest of the app learns of it.
@@ -130,7 +134,7 @@ private class ServerProcesses(private val context: Context, private val client: 
                 "terminal-server" -> Kind.TERMINAL_SERVER
                 "job" -> Kind.JOB
                 // A project's background task is work to keep alive, like a build.
-                else -> if (r.id.startsWith("job:" + TaskRunner.JOB_PREFIX)) Kind.JOB else Kind.OTHER
+                else -> if (OWN_JOBS.any { r.id.startsWith("job:$it") }) Kind.JOB else Kind.OTHER
             }
             val tab = if (kind == Kind.TERMINAL) tabs.firstOrNull { "session:" + it.id == r.id } else null
             ProcessInfo(

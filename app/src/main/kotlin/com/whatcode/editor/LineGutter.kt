@@ -147,6 +147,7 @@ internal class LineGutter(private val view: TextView) {
         foldColor: Int,
         foldedColor: Int,
         foldState: (Int) -> Int,
+        onRow: (Canvas, Int, Float, Float, Float) -> Unit = { _, _, _, _, _ -> },
     ) {
         if (!numbers && !markers) return
         val t = view.text
@@ -169,6 +170,7 @@ internal class LineGutter(private val view: TextView) {
             val bottom = l.getLineBottom(row)
             if (bottom <= top) return@label
             if (numbers) {
+                onRow(canvas, n, (top + offset).toFloat(), (bottom + offset).toFloat(), right)
                 val baseline = (l.getLineBaseline(row) + offset).toFloat()
                 canvas.drawText(n.toString(), right, baseline, if (n == current) currentNumberPaint else numberPaint)
             }

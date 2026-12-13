@@ -32,6 +32,7 @@ object SettingsPages {
         ".settings.explorer.ExplorerRowMenuActivity" to "Explorer row menu",
         ".settings.explorer.ExplorerApkActivity" to "Explorer APK files",
         ".settings.LspActivity" to "Language servers",
+        ".settings.DebuggersActivity" to "Debuggers",
         ".settings.RemoteActivity" to "Remote connections",
         ".settings.TerminalActivity" to "Terminal",
         ".settings.EnvCheckActivity" to "Environment check",

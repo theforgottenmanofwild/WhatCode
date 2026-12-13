@@ -318,6 +318,7 @@ class CodeEditText(context: Context) : EditText(context) {
             lineRect.set(scrollX, top, scrollX + width, bottom)
             canvas.drawRect(lineRect, currentLinePaint.apply { color = currentLineColor })
         }
+        breakpoints.drawStopped(canvas)
         if (l != null && rulerColumn > 0) guides.drawRuler(canvas, rulerColumn, guideColor)
         if (l != null && showIndentGuides && !longLines) guides.drawGuides(canvas, l, guideStep(), guideColor)
         super.onDraw(canvas)
@@ -328,6 +329,7 @@ class CodeEditText(context: Context) : EditText(context) {
             gutter.draw(
                 canvas, l, showLineNumbers, markers, super.getCompoundPaddingLeft(),
                 gutterColor, gutterCurrentColor, gutterDividerColor, gutterColor, foldedColor, ::foldStateAtLine,
+                breakpoints::drawDot,
             )
         }
         if (l != null && codeFolding && !longLines && navigation.folds.count > 0) drawFoldPills(canvas, l) else foldPills.clear()
@@ -400,6 +402,9 @@ class CodeEditText(context: Context) : EditText(context) {
     // ------------------------------------------------------------------ line numbers and whitespace marks
 
     private val gutter = LineGutter(this)
+
+    /** Breakpoints and the line the program is stopped on; see [BreakpointGutter]. */
+    internal val breakpoints = BreakpointGutter(this)
     private val whitespace = WhitespacePainter(this)
 
     /**
@@ -1000,6 +1005,12 @@ class CodeEditText(context: Context) : EditText(context) {
     }
 
     override fun onTouchEvent(event: MotionEvent): Boolean {
+        val onNumber = showLineNumbers && breakpoints.touch(event, gutter.numbersRight(super.getCompoundPaddingLeft())) {
+            val cancel = MotionEvent.obtain(it).apply { action = MotionEvent.ACTION_CANCEL }
+            super.onTouchEvent(cancel)
+            cancel.recycle()
+        }
+        if (onNumber) return true
         val handled = handleTouch(event)
         watchTap(event)
         return handled
@@ -1308,8 +1319,11 @@ class CodeEditText(context: Context) : EditText(context) {
     /** The change beside the row at ([x], [y]), when the touch is on the gutter. */
     private fun changeAt(x: Float, y: Float): GitMark? {
         val l = layout ?: return null
-        val zone = if (markersShown) gutter.numbersRight(super.getCompoundPaddingLeft()) else compoundPaddingLeft.toFloat()
-        if (x >= zone) return null
+        val numbersRight = gutter.numbersRight(super.getCompoundPaddingLeft())
+        // Where a line number sets a breakpoint, a change is opened from the strip between the numbers and the text.
+        val debugging = breakpoints.onTap != null && showLineNumbers
+        val zone = if (markersShown && !debugging) numbersRight else compoundPaddingLeft.toFloat()
+        if (x >= zone || (debugging && x < numbersRight)) return null
         val row = l.getLineForVertical((y + scrollY - totalPaddingTop).toInt())
         val start = l.getLineStart(row)
         return changeMarks.firstOrNull { m -> m.from <= text.length && start >= m.from && start <= endOfLine(m.to.coerceIn(m.from, text.length)) }
@@ -1797,6 +1811,7 @@ class CodeEditText(context: Context) : EditText(context) {
             override fun beforeTextChanged(s: CharSequence, start: Int, count: Int, after: Int) {
                 expander.reset()
                 gutter.beforeChange(s, start, count)
+                breakpoints.beforeChange(s, start, count)
                 if (navigation.folds.openTouched(start, start + count).isNotEmpty()) foldsNeedSync = true
                 foldRegions = FoldRegions.shifted(foldRegions, start, count, after)
                 if (serverFolds.isNotEmpty()) serverFolds = FoldRegions.shifted(serverFolds, start, count, after)
@@ -1815,6 +1830,7 @@ class CodeEditText(context: Context) : EditText(context) {
             override fun onTextChanged(s: CharSequence, start: Int, before: Int, count: Int) {
                 multiField?.textChanged()
                 gutter.afterChange(s, start, count)
+                breakpoints.afterChange(s, start, count)
                 // A gutter that has to grow or shrink for one more or one less digit lays the text out again.
                 if (showLineNumbers && gutter.digitsChanged()) requestLayout()
                 if (replaying) {
@@ -1900,6 +1916,7 @@ class CodeEditText(context: Context) : EditText(context) {
         scopeTree = null
         docLinks = emptyList()
         foldPills.clear()
+        breakpoints.clear()
         markersMayHaveChanged()
         replaying = true
         try {
