@@ -21,6 +21,8 @@ import android.view.MenuItem
 import android.view.MotionEvent
 import android.view.ScaleGestureDetector
 import android.view.View
+import android.view.accessibility.AccessibilityNodeInfo
+import com.whatcode.accessibility.AccessibilityText
 import android.view.inputmethod.BaseInputConnection
 import android.view.inputmethod.EditorInfo
 import android.view.inputmethod.InputConnection
@@ -103,7 +105,17 @@ class TerminalView(context: Context) : View(context) {
     init {
         isFocusable = true
         isFocusableInTouchMode = true
-        contentDescription = "Terminal"
+    }
+
+    /** A screen reader gets the rows that are on screen. */
+    override fun onInitializeAccessibilityNodeInfo(info: AccessibilityNodeInfo) {
+        super.onInitializeAccessibilityNodeInfo(info)
+        val em = session?.emulator
+        val rows = if (em == null) emptyList() else {
+            val top = (em.historySize - scrolled).coerceAtLeast(0)
+            em.textBetween(top, 0, top + em.rows - 1, em.cols - 1).split('\n')
+        }
+        info.text = AccessibilityText.terminal(rows)
     }
 
     // ------------------------------------------------------------------ what the owner sets

@@ -228,7 +228,7 @@ internal class LspPopup(
             typeface = Typeface.DEFAULT_BOLD
             gravity = Gravity.CENTER_VERTICAL
             setPadding(0, dp(2), dp(16), dp(2))
-            minHeight = dp(40)
+            minHeight = dp(48)
             setOnClickListener {
                 expanded = !expanded
                 applyExpanded()
@@ -248,7 +248,7 @@ internal class LspPopup(
                 setTextColor(p.muted)
                 setTextSize(TypedValue.COMPLEX_UNIT_SP, 13f)
                 gravity = Gravity.CENTER
-                minHeight = dp(40)
+                minHeight = dp(48)
                 setPadding(dp(16), dp(2), dp(4), dp(2))
                 setOnClickListener { dismiss() }
             })
@@ -292,7 +292,7 @@ internal class LspPopup(
                 setSingleLine()
                 ellipsize = TextUtils.TruncateAt.END
                 maxWidth = dp(240)
-                minHeight = dp(40)
+                minHeight = dp(48)
                 setPadding(dp(12), 0, dp(12), 0)
                 if (a.primary) {
                     setTextColor(p.onAccent)
@@ -306,7 +306,7 @@ internal class LspPopup(
                     a.run()
                 }
             }
-            actionsRow.addView(b, LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, dp(40)).apply {
+            actionsRow.addView(b, LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, dp(48)).apply {
                 rightMargin = dp(8)
                 topMargin = dp(2)
                 bottomMargin = dp(4)

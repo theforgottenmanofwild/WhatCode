@@ -1,5 +1,6 @@
 package com.whatcode.ui
 
+import com.whatcode.accessibility.TouchTargets
 import android.app.Activity
 import android.app.AlertDialog
 import android.content.Context
@@ -304,6 +305,7 @@ object AppTheme {
         dialog.getButton(AlertDialog.BUTTON_POSITIVE)?.setTextColor(p.accent)
         dialog.getButton(AlertDialog.BUTTON_NEGATIVE)?.setTextColor(p.muted)
         dialog.getButton(AlertDialog.BUTTON_NEUTRAL)?.setTextColor(p.accent)
+        dialog.window?.decorView?.let(TouchTargets::watch)
     }
 
     fun applyCard(view: View, context: Context, palette: Palette, radiusDp: Float = 16f) {

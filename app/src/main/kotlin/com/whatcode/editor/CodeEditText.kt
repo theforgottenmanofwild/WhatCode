@@ -21,6 +21,7 @@ import android.view.inputmethod.EditorInfo
 import android.view.inputmethod.InputConnection
 import android.view.inputmethod.InputConnectionWrapper
 import android.widget.EditText
+import com.whatcode.accessibility.EditorAccessibility
 import com.whatcode.bigfile.LargeFileConfig
 import com.whatcode.bigfile.Plan
 import com.whatcode.bigfile.Saving
@@ -1803,6 +1804,7 @@ class CodeEditText(context: Context) : EditText(context) {
         // (TransactionTooLargeException) and the app crashes as it is closed. The open files are remembered by
         // SessionStore instead (see MainActivity.saveSession).
         freezesText = false
+        EditorAccessibility.install(this)
         // Autofill would hand the whole text to the system each time the editor gets focus. For a big file that is
         // too much for the system to take (DeadSystemException), and the app crashes as the file opens. A code
         // editor has nothing to autofill anyway.

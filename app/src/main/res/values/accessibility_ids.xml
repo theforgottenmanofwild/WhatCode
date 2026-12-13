@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <item name="accessibility_breakpoint" type="id" />
+    <item name="accessibility_bookmark" type="id" />
+    <item name="accessibility_fold" type="id" />
+</resources>

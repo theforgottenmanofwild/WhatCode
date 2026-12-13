@@ -29,6 +29,8 @@ class QuickPanel(context: Context, palette: AppTheme.Palette, private val screen
     private val handle = FrameLayout(context).apply {
         setBackgroundColor(palette.surface)
         contentDescription = "Drag to resize the terminal"
+        // Counted as something to tap, so that it is tall enough to take hold of.
+        isClickable = true
         addView(
             View(context).apply { background = AppTheme.rounded(context, palette.muted, 2f) },
             FrameLayout.LayoutParams(dp(40), dp(4), Gravity.CENTER),

@@ -9,6 +9,7 @@ import android.view.ViewGroup
 import android.widget.HorizontalScrollView
 import android.widget.LinearLayout
 import android.widget.TextView
+import com.whatcode.accessibility.AccessibilityText
 import com.whatcode.ui.AppTheme
 
 /**
@@ -75,6 +76,8 @@ internal class TabStrip(
                     ellipsize = TextUtils.TruncateAt.MIDDLE
                     gravity = Gravity.CENTER_VERTICAL
                     setPadding(dp(12), 0, dp(4), 0)
+                    contentDescription = AccessibilityText.tab(label.name, i, labels.size, label.modified)
+                    isSelected = isActive
                     setOnClickListener { onSelect(i) }
                     setOnLongClickListener {
                         onMenu(i, this)

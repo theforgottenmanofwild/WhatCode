@@ -15,6 +15,7 @@ import android.widget.FrameLayout
 import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.TextView
+import com.whatcode.accessibility.Modal
 import com.whatcode.files.Workspace
 import com.whatcode.palette.Command
 import com.whatcode.run.RunController
@@ -226,6 +227,7 @@ class Sidebar(
         view.visibility = View.GONE
         scrim.setBackgroundColor(0x99000000.toInt())
         scrim.setOnClickListener { close() }
+        scrim.contentDescription = "Close the sidebar"
         view.addView(scrim, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
 
         drawer.orientation = LinearLayout.HORIZONTAL
@@ -282,6 +284,7 @@ class Sidebar(
         drawer.requestLayout()
         closing = false
         view.visibility = View.VISIBLE
+        Modal.cover(view, true)
         drawer.translationX = -drawerWidth.toFloat()
         scrim.alpha = 0f
         drawer.animate().translationX(0f).setDuration(180).start()
@@ -295,6 +298,7 @@ class Sidebar(
         if (view.visibility != View.VISIBLE || closing) return
         closing = true
         hideKeyboard()
+        Modal.cover(view, false)
         drawer.animate().translationX(-drawerWidth.toFloat()).setDuration(160).start()
         scrim.animate().alpha(0f).setDuration(160).withEndAction {
             if (closing) view.visibility = View.GONE

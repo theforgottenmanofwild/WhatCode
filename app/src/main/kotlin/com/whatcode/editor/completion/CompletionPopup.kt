@@ -15,6 +15,7 @@ import android.widget.LinearLayout
 import android.widget.PopupWindow
 import android.widget.ScrollView
 import android.widget.TextView
+import com.whatcode.accessibility.AccessibilityText
 import com.whatcode.editor.CodeEditText
 import com.whatcode.lsp.CompletionEntry
 import com.whatcode.ui.AppTheme
@@ -63,7 +64,7 @@ internal class CompletionPopup(private val editor: CodeEditText, private val onP
     private var items: List<Suggestion> = emptyList()
     private var prefixLength = 0
     private var look = Look()
-    private val rowHeight get() = dp(40)
+    private val rowHeight get() = dp(AccessibilityText.MIN_TARGET_DP)
 
     /** The line that Tab or Enter would take. */
     var selected = 0
