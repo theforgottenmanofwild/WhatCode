@@ -16,6 +16,24 @@ A lightweight dev tool app for Android with a file explorer, a code editor and a
 Builds and documentation are on the project website (`site/`): a **stable**
 release published by hand, and a **nightly** build from every commit to `main`.
 
+## Plugins
+Plugins add commands, panels, screens, key row buttons, status items, themes, syntax colors, snippets, tasks and
+language servers. They run in a sandboxed script engine with limits on time and memory, and each one can only do what
+the permissions you have seen on its review screen allow.
+
+- **Find and install**: open the Plugins screen from the sidebar or **Settings > Tools > Plugins** and search the public
+  list, or give a GitHub repository, a zip address, a zip file or an install link. Nothing is installed until you have
+  read what the plugin asks for and pressed **Install**.
+- **Versions and updates**: pick a release or go back to an older one. A plugin updates by itself only when the new
+  version asks for nothing more.
+- **Write your own**: developer mode loads a plugin straight from a folder, reads it again when you save a file, and
+  starts you off with a template and TypeScript definitions of the API.
+
+The [Plugins page](https://theforgottenmanofwild.github.io/WhatCode/plugins) on the website lists the public plugins,
+with search, permissions, versions and a button that opens the review in the app. The list itself is kept in
+[whatcode-plugins](https://github.com/theforgottenmanofwild/whatcode-plugins); the website picks up changes within
+about six hours.
+
 ## Community
 Questions, ideas and help: join the [Discord server](https://discord.gg/bJxwDj492x).
 WhatCode doesn't accept outside contributions. See [CONTRIBUTING.md](CONTRIBUTING.md).
@@ -89,6 +107,7 @@ app/src/main/kotlin/com/whatcode/
   adaptive/            wide-screen docked sidebar and hardware keyboard shortcuts (AdaptiveLayout, Chord, HardwareKeys, HardwareShortcuts, SidebarDock, WindowSize)
   accessibility/       48dp touch targets, modal focus and screen reader support for editor, gutter actions, tabs and terminal (AccessibilityText, EditorAccessibility, Modal, TouchTargets, WhatCodeApp)
   diagnostics/         Share diagnostics report combining error log and environment check with redaction (Diagnostics, DiagnosticsRedactor, DiagnosticsReport)
+  plugins/             plugins: the manifest and permissions, installing with its review screen and storage (the folder itself), the sandboxed script engine and its limits (runtime/), the API plugins call (api/, data/), their panels, screens and status items (ui/), installing from GitHub and updates (web/), developer mode (dev/) and search in the public list (registry/)
   processes/           the list of what the app runs, with the rules for stopping each (plain logic, unit tested)
   keys/                the extra keys above the keyboard
     KeyBar.kt            the key rows
@@ -177,7 +196,7 @@ app/src/main/kotlin/com/whatcode/
 app/src/test/            unit tests, in the same folders as the code they test
 terminal-server/       the small Go server that runs in the built-in Linux or in Termux and serves the shells, the file view, git, and the jobs (language servers and installs run without a terminal); `main.go` and `server.go` check each request and hand it to a package in `internal/` (`ws`, `shell`, `fsview`, `gitview`, `jobs`, and `wire` and `wstest` shared by them and their tests) (built by scripts/build-terminal-server.sh into the app's assets)
 docs/                  user documentation, shown on the website and readable here
-site/                  React website (Vite): downloads, docs, Forums and Source
+site/                  React website (Vite): downloads, docs, Forums, Plugins and Source
 .github/               workflows: nightly.yml (every push to main), release.yml (stable, manual),
                        site.yml, and the shared build-apk action
 scripts/release-notes.py   turns RELEASE_NOTES.md into the release description
