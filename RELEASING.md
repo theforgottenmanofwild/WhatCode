@@ -16,7 +16,7 @@ The app updates itself from these same releases (see `app/src/main/kotlin/com/wh
 - The repository is passed to the build as `-PgithubRepo=owner/name` and read by the app from its manifest.
 - A **nightly** app reads the release tagged `nightly`. The build number comes from the release title, `Nightly X.Y.Z-nightly.N`, and is compared with the installed build number.
 - A **stable** app reads the latest non-pre-release. The version comes from its `vX.Y.Z` tag and is compared with the installed version name.
-- Each release carries one `.apk` and, next to it, a `.apk.sha256` file in `sha256sum` format. The app checks the download against it.
+- Each release carries a universal `.apk` and one for each processor type (`-arm64-v8a`, `-armeabi-v7a`, `-x86_64`, `-x86`), each with a `.apk.sha256` file in `sha256sum` format next to it. The app updates from the universal one and checks the download against its file.
 - The release description (Markdown) is what the app shows as the release notes. Plain Markdown is fine; the app renders headings, lists, bold, code and links.
 
 The website (`site/`) is deployed by `.github/workflows/site.yml` on every push to `main` (so the Source pages stay up to date), as well as on GitHub Discussions events, every six hours and when run manually. It reads the releases from the GitHub API in the visitor's browser, so publishing a release needs no site rebuild.

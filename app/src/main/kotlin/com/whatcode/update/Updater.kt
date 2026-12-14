@@ -201,12 +201,10 @@ class Updater(context: Context) {
         val rel = JSONObject(getText(url, api = true) ?: return null)
         val assets = rel.optJSONArray("assets") ?: return null
 
-        var apk: JSONObject? = null
-        for (i in 0 until assets.length()) {
-            val a = assets.getJSONObject(i)
-            if (a.optString("name").endsWith(".apk")) apk = a
-        }
-        if (apk == null) return null
+        val names = List(assets.length()) { assets.getJSONObject(it).optString("name") }
+        val picked = pickApk(names, if (nightly) "WhatCode-nightly.apk" else "WhatCode.apk", Build.SUPPORTED_ABIS.toList())
+        if (picked < 0) return null
+        val apk = assets.getJSONObject(picked)
         val apkName = apk.getString("name")
         var shaUrl: String? = null
         for (i in 0 until assets.length()) {

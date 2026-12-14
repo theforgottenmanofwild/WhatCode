@@ -518,6 +518,12 @@ class MainActivity : Activity() {
         }
     }
 
+    override fun onWindowFocusChanged(hasFocus: Boolean) {
+        super.onWindowFocusChanged(hasFocus)
+        // An update found while another dialog was in front is shown once this screen has the focus again.
+        if (hasFocus && ::updates.isInitialized) updates.showIfDue()
+    }
+
     override fun onResume() {
         super.onResume()
         // A plugin with settings.write may change a setting while this screen is in front.

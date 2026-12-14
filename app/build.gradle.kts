@@ -41,6 +41,16 @@ android {
         }
     }
 
+    // CI passes -PabiSplits: one APK for each processor type, and the universal one with all of them.
+    splits {
+        abi {
+            isEnable = hasProperty("abiSplits")
+            reset()
+            include("arm64-v8a", "armeabi-v7a", "x86_64", "x86")
+            isUniversalApk = true
+        }
+    }
+
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17

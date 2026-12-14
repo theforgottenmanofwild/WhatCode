@@ -57,10 +57,15 @@ jobs:
             > "$RUNNER_TEMP/notes.md"
           # Recreate rather than edit, so the release date and tag always match this commit.
           gh release delete nightly --cleanup-tag --yes || true
+          # Installed copies of the app take the last APK of a release, so the universal one is uploaded last,
+          # and the release stays a draft until everything is there.
           gh release create nightly \
-            build/WhatCode-nightly.apk \
-            build/WhatCode-nightly.apk.sha256 \
+            build/WhatCode-nightly-*.apk \
+            build/WhatCode-nightly-*.apk.sha256 \
+            --draft \
             --target "$GITHUB_SHA" \
             --prerelease \
             --title "Nightly ${VERSION_NAME}" \
             --notes-file "$RUNNER_TEMP/notes.md"
+          gh release upload nightly build/WhatCode-nightly.apk build/WhatCode-nightly.apk.sha256
+          gh release edit nightly --draft=false --prerelease

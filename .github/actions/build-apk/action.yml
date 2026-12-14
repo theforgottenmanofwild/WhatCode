@@ -1,5 +1,5 @@
 name: Build APK
-description: Builds and signs WhatCode with Gradle and writes build/<apk-name> plus its SHA-256 file.
+description: Builds and signs WhatCode with Gradle and writes build/<apk-name> (universal) and one APK for each processor type, each with its SHA-256 file.
 
 inputs:
   version-name:
@@ -9,7 +9,7 @@ inputs:
     description: Integer build number; must only ever increase
     required: true
   apk-name:
-    description: File name of the APK to produce
+    description: File name of the universal APK; the others add the processor type before .apk
     required: true
   keystore-base64:
     description: Release keystore, base64-encoded. If empty, the debug key is used.
@@ -66,14 +66,19 @@ runs:
         chmod +x gradlew
         ./gradlew --no-daemon :app:assembleRelease \
           "-PversionName=$VERSION_NAME" "-PversionCode=$VERSION_CODE" \
-          "-PgithubRepo=$GITHUB_REPOSITORY"
+          "-PgithubRepo=$GITHUB_REPOSITORY" -PabiSplits
         mkdir -p build
-        cp app/build/outputs/apk/release/app-release.apk "build/$APK_NAME"
-        (cd build && sha256sum "$APK_NAME" > "$APK_NAME.sha256")
+        out=app/build/outputs/apk/release
+        base="${APK_NAME%.apk}"
+        cp "$out/app-universal-release.apk" "build/$APK_NAME"
+        for abi in arm64-v8a armeabi-v7a x86_64 x86; do
+          cp "$out/app-$abi-release.apk" "build/$base-$abi.apk"
+        done
+        (cd build && for f in "$base"*.apk; do sha256sum "$f" > "$f.sha256"; done)
         {
-          echo "### $APK_NAME"
+          echo "### $APK_NAME and one APK for each processor type"
           echo "Version \`$VERSION_NAME\` (build $VERSION_CODE)"
           echo '```'
-          cat "build/$APK_NAME.sha256"
+          cat build/*.sha256
           echo '```'
         } >> "$GITHUB_STEP_SUMMARY"

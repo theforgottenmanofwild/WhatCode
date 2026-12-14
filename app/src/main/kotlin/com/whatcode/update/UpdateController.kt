@@ -26,6 +26,7 @@ class UpdateController(private val activity: Activity, private val onChanged: ()
     private val ui = Handler(Looper.getMainLooper())
     private var checking = false
     private var lastAttempt = 0L
+    private var promptDue = false
     private var prompt: AlertDialog? = null
 
     private fun toast(msg: String) = Toast.makeText(activity, msg, Toast.LENGTH_LONG).show()
@@ -71,6 +72,16 @@ class UpdateController(private val activity: Activity, private val onChanged: ()
     /** Coming back from another app counts as opening it again, unless it was only away for moments. */
     fun autoCheckIfAway() {
         if (System.currentTimeMillis() - lastAttempt > 10L * 60 * 1000) autoCheck()
+    }
+
+    /**
+     * Call when this screen gains the window focus. A quiet check that finished while something else was in front
+     * (another dialog, a permission box) left the update page waiting; this opens it now.
+     */
+    fun showIfDue() {
+        if (!promptDue || !alive() || !activity.hasWindowFocus()) return
+        promptDue = false
+        if (updater.available() != null) openUpdatePage()
     }
 
     // ------------------------------------------------------- the Update App page
@@ -141,8 +152,9 @@ class UpdateController(private val activity: Activity, private val onChanged: ()
                         updater.setAvailable(release)
                         onChanged()
                         // Shown every time it is found, not just once: "Later" only postpones it to the next time the app opens.
-                        // A quiet check does not cover another screen the person has moved on to; the menu dot still shows.
-                        if (manual || activity.hasWindowFocus()) openUpdatePage()
+                        // If another window (a dialog, a permission box) has the focus right now, the page waits for it
+                        // instead of being dropped: showIfDue() opens it as soon as this screen is in front again.
+                        if (manual || activity.hasWindowFocus()) openUpdatePage() else promptDue = true
                     }
                     else -> {
                         updater.setAvailable(null)

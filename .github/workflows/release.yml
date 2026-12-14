@@ -70,13 +70,17 @@ jobs:
           VERSION: ${{ inputs.version }}
         run: |
           set -euo pipefail
+          # Installed copies of the app take the last APK of a release, so the universal one is uploaded last,
+          # and the release stays a draft until everything is there.
           gh release create "v$VERSION" \
-            build/WhatCode.apk \
-            build/WhatCode.apk.sha256 \
+            build/WhatCode-*.apk \
+            build/WhatCode-*.apk.sha256 \
+            --draft \
             --target "$GITHUB_SHA" \
             --title "WhatCode $VERSION" \
-            --latest \
             --notes-file "$RUNNER_TEMP/notes.md"
+          gh release upload "v$VERSION" build/WhatCode.apk build/WhatCode.apk.sha256
+          gh release edit "v$VERSION" --draft=false --latest
 
       # The notes are published, so start the next version with the empty template.
       - name: Reset RELEASE_NOTES.md for the next release
