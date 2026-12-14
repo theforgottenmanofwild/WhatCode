@@ -73,7 +73,14 @@ data class PluginManifest(
     val source: PluginSource,
     /** Themes, snippets, tasks and language servers that the manifest declares. */
     val contributes: Contributions = Contributions.NONE,
+    /** The settings the plugin declares; the app draws a settings page from them. */
+    val settings: List<PluginSettingDecl> = emptyList(),
 ) {
+    /** A plugin holding one of these can make a program run, so whoever can write the sync file must not feed it. */
+    val runsPrograms: Boolean get() = permission("terminal.run") != null || permission("settings.write") != null
+
+    fun setting(key: String): PluginSettingDecl? = settings.firstOrNull { it.key == key }
+
     fun permission(name: String): DeclaredPermission? = permissions.firstOrNull { it.name == name }
 }
 
@@ -172,6 +179,11 @@ object PluginManifestFile {
                 ContributesFile.parse(m["contributes"], permissions)
             } catch (e: ContributesError) {
                 throw Bad(e.message ?: "\"contributes\" cannot be used.")
+            },
+            settings = try {
+                PluginSettingsFile.parse(m["settings"])
+            } catch (e: PluginSettingsError) {
+                throw Bad(e.message ?: "\"settings\" cannot be used.")
             },
         )
     }

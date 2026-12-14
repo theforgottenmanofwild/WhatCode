@@ -1,5 +1,6 @@
 package com.whatcode.settings.sync
 
+import com.whatcode.settings.BackupZip
 import com.whatcode.settings.SettingsBackup
 import java.io.IOException
 
@@ -29,20 +30,23 @@ class SyncResult(val outcome: Outcome, val words: String, val error: Throwable? 
 
 /** The settings of this device. */
 interface SyncLocal {
-    /** The JSON text of a backup of the settings as they are now. */
-    fun export(): String
+    /** A backup of the settings as they are now, as the bytes of its file. */
+    fun export(): ByteArray
 
     /** Puts the settings of [backup] in place of the ones here. */
     fun import(backup: SettingsBackup.Backup)
+
+    /** The plugins that can run programs here: what they saved is sent to the file and never taken from it. */
+    fun ownPlugins(): Set<String> = emptySet()
 }
 
 /** The place the sync file is kept. Both calls may throw [IOException] with words for the person. */
 interface SyncTarget {
-    /** The text of the file, or null when there is no file yet. */
-    fun read(): String?
+    /** What is in the file, or null when there is no file yet. */
+    fun read(): ByteArray?
 
-    /** Writes [text] as the whole file, making the file when there is none. */
-    fun write(text: String)
+    /** Writes [bytes] as the whole file, making the file when there is none. */
+    fun write(bytes: ByteArray)
 }
 
 /** What a pass was told to do whatever the rules say, for the buttons that settle a conflict. */
@@ -67,14 +71,15 @@ class SyncEngine(private val local: SyncLocal, private val target: SyncTarget, p
 
     private fun pass(force: Force): SyncResult {
         val mine = local.export()
-        val mineBackup = SettingsBackup.parse(mine).backup ?: return SyncResult(Outcome.FAILED, "Your settings could not be read to be saved.")
-        val mineDigest = SyncPlan.digest(mineBackup)
+        val mineBackup = BackupZip.read(mine).backup ?: return SyncResult(Outcome.FAILED, "Your settings could not be read to be saved.")
+        val own = local.ownPlugins()
+        val mineDigest = SyncPlan.digest(mineBackup, own)
 
-        val text = target.read()
+        val bytes = target.read()
         var remote: SettingsBackup.Backup? = null
         var unusable: String? = null
-        if (text != null && text.isNotBlank()) {
-            val parsed = SettingsBackup.parse(text)
+        if (bytes != null && bytes.any { it.toInt().toChar() !in " \t\r\n" }) {
+            val parsed = BackupZip.read(bytes)
             remote = parsed.backup
             if (remote == null) unusable = parsed.error ?: "It is not a settings backup."
         }
@@ -90,7 +95,7 @@ class SyncEngine(private val local: SyncLocal, private val target: SyncTarget, p
             return SyncResult(Outcome.BLOCKED, "The file is not a WhatCode settings file, so it was left as it is. $unusable")
         }
 
-        val remoteDigest = remote?.let(SyncPlan::digest)
+        val remoteDigest = remote?.let { SyncPlan.digest(it, own) }
         if (remoteDigest == mineDigest) {
             settings.base = SyncPlan.Base(mineDigest, mineDigest)
             return SyncResult(Outcome.IN_SYNC, "The settings here and in the file are the same.")
@@ -106,18 +111,19 @@ class SyncEngine(private val local: SyncLocal, private val target: SyncTarget, p
         }
     }
 
-    private fun send(text: String, digest: String): SyncResult {
-        target.write(text)
+    private fun send(bytes: ByteArray, digest: String): SyncResult {
+        target.write(bytes)
         settings.base = SyncPlan.Base(digest, digest)
         return SyncResult(Outcome.SENT, "Saved your settings to the file.")
     }
 
     private fun receive(remote: SettingsBackup.Backup): SyncResult {
-        val take = SyncPlan.toTake(remote, SettingsBackup.parse(local.export()).backup)
+        val own = local.ownPlugins()
+        val take = SyncPlan.toTake(remote, BackupZip.read(local.export()).backup, own)
         local.import(take)
         // What is here now may differ from the file (a section the file does not have is left alone), and that is not a change.
-        val after = SettingsBackup.parse(local.export()).backup?.let(SyncPlan::digest) ?: SyncPlan.digest(remote)
-        settings.base = SyncPlan.Base(after, SyncPlan.digest(remote))
+        val after = BackupZip.read(local.export()).backup?.let { SyncPlan.digest(it, own) } ?: SyncPlan.digest(remote, own)
+        settings.base = SyncPlan.Base(after, SyncPlan.digest(remote, own))
         val skipped = if (remote.skipped == 0) "" else " ${remote.skipped} entries in it are not settings of this version and were ignored."
         return SyncResult(Outcome.RECEIVED, "Took ${take.count} settings from the file.$skipped")
     }

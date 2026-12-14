@@ -31,6 +31,9 @@ interface PluginApp {
     /** Runs [work] on the screen's thread with the open files, or with null when there is no screen with an editor. */
     fun editor(work: (EditorSurface?) -> Unit) = work(null)
 
+    /** The app's settings, or null when they cannot be reached. */
+    fun appSettings(): AppSettingsStore? = null
+
     /** Asks the person to approve a risky permission on its first use: true, false, or null when nobody could be asked. */
     fun askFirstUse(plugin: PluginManifest, permission: DeclaredPermission, reply: (Boolean?) -> Unit)
 }

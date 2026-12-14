@@ -7,6 +7,8 @@ import android.os.SystemClock
 import android.widget.Toast
 import com.whatcode.ErrorLog
 import com.whatcode.hosting.savedValues
+import com.whatcode.plugins.PluginHub
+import com.whatcode.settings.BackupZip
 import com.whatcode.settings.SettingsBackup
 import com.whatcode.settings.SettingsBackupStore
 import java.util.concurrent.Executors
@@ -73,10 +75,14 @@ object SettingsSync {
         } else {
             val local = object : SyncLocal {
                 override fun export() = SettingsBackupStore.export(app, version(app))
-                override fun import(backup: SettingsBackup.Backup) = SettingsBackupStore.import(app, backup)
+                override fun import(backup: SettingsBackup.Backup) = SettingsBackupStore.import(app, backup, fromSync = true)
+                override fun ownPlugins() = PluginHub.store(app).list()
+                    .filter { it.manifest.runsPrograms }
+                    .map { it.manifest.id }
+                    .toSet()
             }
             if (onlyIfChanged) {
-                val mine = SettingsBackup.parse(local.export()).backup?.let(SyncPlan::digest)
+                val mine = BackupZip.read(local.export()).backup?.let { SyncPlan.digest(it, local.ownPlugins()) }
                 if (mine != null && mine == s.base?.local) return
             }
             SyncEngine(local, SafTarget(app, place), s).run(force)

@@ -2,7 +2,9 @@ package com.whatcode.settings.sync
 
 import com.whatcode.lsp.LspServerSettings
 import com.whatcode.lsp.LspSettings
+import com.whatcode.plugins.data.PluginSaved
 import com.whatcode.remote.RemoteDevSettings
+import com.whatcode.settings.BackupZip
 import com.whatcode.settings.SettingsBackup
 import com.whatcode.settings.ValueStore
 import org.junit.Assert.assertEquals
@@ -28,13 +30,13 @@ class SyncTest {
     private class Device(var wrap: Boolean = false, var hide: Boolean = false) : SyncLocal {
         var imports = 0
         var syncOn = false
-        override fun export(): String = SettingsBackup.toJson(
+        override fun export(): ByteArray = SettingsBackup.toJson(
             "1.0",
             mapOf(
                 "editor" to mapOf<String, Any?>("word_wrap" to wrap, "hide_keys" to hide),
                 "settings_sync" to mapOf<String, Any?>("enabled" to syncOn),
             ),
-        )
+        ).toByteArray()
 
         override fun import(backup: SettingsBackup.Backup) {
             imports++
@@ -52,16 +54,16 @@ class SyncTest {
         var writes = 0
         var failRead = false
         var failWrite = false
-        override fun read(): String? {
+        override fun read(): ByteArray? {
             reads++
             if (failRead) throw IOException("No access.")
-            return text
+            return text?.toByteArray()
         }
 
-        override fun write(text: String) {
+        override fun write(bytes: ByteArray) {
             if (failWrite) throw IOException("Disk full.")
             writes++
-            this.text = text
+            text = String(bytes)
         }
     }
 
@@ -147,7 +149,7 @@ class SyncTest {
         val r = engine(device, target).run()
         assertEquals(Outcome.SENT, r.outcome)
         assertEquals(1, target.writes)
-        assertEquals(digestOf(device.export()), digestOf(target.text!!))
+        assertEquals(digestOf(String(device.export())), digestOf(target.text!!))
     }
 
     @Test
@@ -180,7 +182,7 @@ class SyncTest {
         device.wrap = true
         assertEquals(Outcome.SENT, e.run().outcome)
         assertEquals(2, target.writes)
-        assertEquals(digestOf(device.export()), digestOf(target.text!!))
+        assertEquals(digestOf(String(device.export())), digestOf(target.text!!))
 
         // Another device changes the file.
         target.text = file(wrap = true, hide = true)
@@ -209,7 +211,7 @@ class SyncTest {
 
         // Choosing this device's settings writes them; afterwards the two are the same.
         assertEquals(Outcome.SENT, e.run(Force.SEND).outcome)
-        assertEquals(digestOf(device.export()), digestOf(target.text!!))
+        assertEquals(digestOf(String(device.export())), digestOf(target.text!!))
         assertEquals(Outcome.IN_SYNC, e.run().outcome)
     }
 
@@ -295,12 +297,36 @@ class SyncTest {
     @Test
     fun anUnexpectedErrorBecomesAFailureWithTheErrorToLog() {
         val broken = object : SyncLocal {
-            override fun export(): String = throw IllegalStateException("boom")
+            override fun export(): ByteArray = throw IllegalStateException("boom")
             override fun import(backup: SettingsBackup.Backup) {}
         }
         val r = SyncEngine(broken, FakeFile(), SyncSettings(Values())).run()
         assertEquals(Outcome.FAILED, r.outcome)
         assertNotNull(r.error)
+    }
+
+    @Test
+    fun pluginDataIsTakenFromTheFileUnlessThisDeviceKeepsItsOwn() {
+        val id = "com.example.a"
+        fun zip(wrap: Boolean, value: String) =
+            BackupZip.write(file(wrap), mapOf(id to PluginSaved(emptyMap(), mapOf("k" to "\"$value\""))))
+        for (own in listOf(emptySet(), setOf(id))) {
+            var taken: SettingsBackup.Backup? = null
+            val local = object : SyncLocal {
+                override fun export() = zip(wrap = false, value = "mine")
+                override fun import(backup: SettingsBackup.Backup) {
+                    taken = backup
+                }
+
+                override fun ownPlugins() = own
+            }
+            val target = object : SyncTarget {
+                override fun read() = zip(wrap = true, value = "theirs")
+                override fun write(bytes: ByteArray) = throw AssertionError("nothing is written when receiving")
+            }
+            assertEquals(Outcome.RECEIVED, SyncEngine(local, target, SyncSettings(Values())).run(Force.RECEIVE).outcome)
+            assertEquals(if (own.isEmpty()) setOf(id) else emptySet<String>(), taken!!.plugins.keys)
+        }
     }
 
     // ------------------------------------------------------------------ the saved choices

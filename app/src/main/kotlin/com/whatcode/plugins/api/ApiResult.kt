@@ -50,6 +50,9 @@ object ApiError {
     /** The file is open read-only. */
     const val READ_ONLY = "read_only"
 
+    /** The plugin's own storage is full, or the value is too large for it. */
+    const val QUOTA_EXCEEDED = "quota_exceeded"
+
     /** The app has no call of that name. */
     const val UNKNOWN_METHOD = "unknown_method"
 

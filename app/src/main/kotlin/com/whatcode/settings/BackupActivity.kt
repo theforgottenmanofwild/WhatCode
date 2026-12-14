@@ -8,13 +8,15 @@ import android.net.Uri
 import android.view.ViewGroup
 import android.widget.LinearLayout
 import android.widget.Toast
+import com.whatcode.plugins.PluginHub
+import com.whatcode.settings.sync.SafTarget
 import com.whatcode.ui.AppTheme
 import com.whatcode.ui.SettingsPage
 
 /**
- * The "Import and export" page, opened from Settings. It saves every setting as one JSON text, to a file or to the
- * clipboard, and reads such a text back from a file or the clipboard after asking. The rules for what a backup holds
- * and how it is checked are in [SettingsBackup]; the settings themselves are read and written by [SettingsBackupStore].
+ * The "Import and export" page, opened from Settings. It saves every setting and what the plugins saved to a zip file,
+ * or the app's settings alone to the clipboard as text, and reads either back after asking. The rules for what a backup
+ * holds and how it is checked are in [SettingsBackup] and [BackupZip]; [SettingsBackupStore] reads and writes it.
  */
 class BackupActivity : SettingsPage("Import and export") {
 
@@ -26,9 +28,11 @@ class BackupActivity : SettingsPage("Import and export") {
 
         content.addView(
             muted(
-                "Save your settings as a JSON file, and load them again on this or another device. A backup holds " +
-                    "the Appearance choices including the syntax colors, Typing, Tabs, Autosave, the key rows and the " +
-                    "update check. It does not hold your files, your folder or your open tabs."
+                "Save your settings as a zip file, and load them again on this or another device. A backup holds " +
+                    "the Appearance choices including the syntax colors, Typing, Tabs, Autosave, the key rows, the " +
+                    "other settings pages, and the settings and data of your plugins. It does not hold the plugins " +
+                    "themselves, what you allowed them to do, your files, your folder or your open tabs. The clipboard " +
+                    "carries the app's settings only."
             )
         )
 
@@ -57,7 +61,7 @@ class BackupActivity : SettingsPage("Import and export") {
 
     private fun toast(msg: String) = Toast.makeText(this, msg, Toast.LENGTH_SHORT).show()
 
-    private fun json(): String = SettingsBackupStore.export(this, appVersion())
+    private fun json(): String = SettingsBackupStore.exportText(this, appVersion())
 
     /** The version of the app, written into the backup so a file can be traced to the build that made it. */
     private fun appVersion(): String = try {
@@ -71,8 +75,8 @@ class BackupActivity : SettingsPage("Import and export") {
     private fun saveFile() {
         val i = Intent(Intent.ACTION_CREATE_DOCUMENT).apply {
             addCategory(Intent.CATEGORY_OPENABLE)
-            type = "application/json"
-            putExtra(Intent.EXTRA_TITLE, "whatcode-settings.json")
+            type = SafTarget.MIME
+            putExtra(Intent.EXTRA_TITLE, SafTarget.FILE_NAME)
         }
         try {
             startActivityForResult(i, REQ_SAVE)
@@ -96,7 +100,7 @@ class BackupActivity : SettingsPage("Import and export") {
     private fun writeFile(uri: Uri) {
         try {
             val out = contentResolver.openOutputStream(uri, "wt") ?: throw java.io.IOException("The file could not be opened")
-            out.use { it.write(json().toByteArray(Charsets.UTF_8)) }
+            out.use { it.write(SettingsBackupStore.export(this, appVersion())) }
             result = "Saved your settings to a file."
             toast("Saved")
         } catch (e: Exception) {
@@ -128,40 +132,23 @@ class BackupActivity : SettingsPage("Import and export") {
             render()
             return
         }
-        confirm(text)
+        confirm(SettingsBackup.parse(text))
     }
 
     private fun readFile(uri: Uri) {
-        val text = try {
+        val parsed = try {
             val input = contentResolver.openInputStream(uri) ?: throw java.io.IOException("The file could not be opened")
-            input.use { stream ->
-                // Stop as soon as the file is longer than a backup can be, without reading the rest of it.
-                val bytes = java.io.ByteArrayOutputStream()
-                val chunk = ByteArray(8192)
-                while (true) {
-                    val n = stream.read(chunk)
-                    if (n < 0) break
-                    if (bytes.size() + n > SettingsBackup.MAX_BYTES) return@use null
-                    bytes.write(chunk, 0, n)
-                }
-                String(bytes.toByteArray(), Charsets.UTF_8)
-            }
+            input.use { BackupZip.read(it) }
         } catch (e: Exception) {
             result = "Could not open the file: ${e.message ?: e.javaClass.simpleName}"
             render()
             return
         }
-        if (text == null) {
-            result = "The file is too big to be a settings backup."
-            render()
-            return
-        }
-        confirm(text)
+        confirm(parsed)
     }
 
-    /** Checks [text] and, if it is a backup, asks before it replaces the settings. */
-    private fun confirm(text: String) {
-        val parsed = SettingsBackup.parse(text)
+    /** If [parsed] is a backup, asks before it replaces the settings. */
+    private fun confirm(parsed: SettingsBackup.Parsed) {
         val backup = parsed.backup
         if (backup == null) {
             result = parsed.error ?: "This is not a settings backup."
@@ -169,11 +156,17 @@ class BackupActivity : SettingsPage("Import and export") {
             return
         }
         val skipped = if (backup.skipped == 0) "" else "\n\n${backup.skipped} entries it holds are not settings of this version and are ignored."
+        val installed = PluginHub.store(this).list().map { it.manifest.id }.toSet()
+        val replaced = backup.plugins.keys.count { it in installed }
+        val waiting = backup.plugins.count { (id, saved) -> id !in installed && !saved.isEmpty }
+        val plugins =
+            (if (replaced == 0) "" else "\n\nThe settings and data of $replaced installed plugins are replaced as well.") +
+                (if (waiting == 0) "" else "\n\nData of $waiting plugins that are not installed is kept until you install them.")
         AppTheme.dialogBuilder(this)
             .setTitle("Import settings?")
             .setMessage(
                 "This replaces your settings with the ${backup.count} in the backup. On the pages the backup covers, " +
-                    "settings it does not mention go back to their defaults.$skipped"
+                    "settings it does not mention go back to their defaults.$plugins$skipped"
             )
             .setPositiveButton("Import") { _, _ ->
                 SettingsBackupStore.import(this, backup)

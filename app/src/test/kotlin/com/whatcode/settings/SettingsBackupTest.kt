@@ -236,7 +236,7 @@ class SettingsBackupTest {
 
     @Test
     fun aTooBigTextIsRefusedBeforeItIsRead() {
-        val r = SettingsBackup.parse(" ".repeat(SettingsBackup.MAX_BYTES + 1))
+        val r = SettingsBackup.parse(" ".repeat(101), limit = 100)
         assertNull(r.backup)
         assertTrue(r.error!!.contains("too big"))
     }

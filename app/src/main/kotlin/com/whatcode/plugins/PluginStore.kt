@@ -1,6 +1,8 @@
 package com.whatcode.plugins
 
 import com.whatcode.lsp.Json
+import com.whatcode.plugins.data.PluginData
+import com.whatcode.plugins.data.PluginSaved
 import com.whatcode.plugins.runtime.LimitChoices
 import java.io.File
 import java.io.InputStream
@@ -60,6 +62,64 @@ class PluginStore(private val root: File, private val now: () -> Long = System::
         val manifest = PluginManifestFile.parse(manifestFile.readText()).manifest ?: return null
         if (manifest.id != dir.name) return null
         return InstalledPlugin(manifest, state, version)
+    }
+
+    // ------------------------------------------------------------------ what plugins saved
+
+    /** The storage and setting values of the plugin [id], which must be a valid id. */
+    fun data(id: String): PluginData {
+        require(validId(id))
+        return PluginData.of(File(root, id))
+    }
+
+    /** Data restored from a backup for plugins that are not installed, waiting for the plugin. */
+    private fun parked(id: String) = File(File(root, RESTORED), id)
+
+    /**
+     * What a backup holds, by plugin: every installed plugin, also one that saved nothing (so that restoring clears
+     * what was saved since), and what is waiting for a plugin that is not installed.
+     */
+    fun saved(): Map<String, PluginSaved> {
+        val out = sortedMapOf<String, PluginSaved>()
+        for (plugin in list()) out[plugin.manifest.id] = data(plugin.manifest.id).snapshot()
+        File(root, RESTORED).listFiles { f -> f.isDirectory && validId(f.name) }.orEmpty().forEach { dir ->
+            if (dir.name !in out) {
+                val waiting = PluginData.of(dir).snapshot()
+                if (!waiting.isEmpty) out[dir.name] = waiting
+            }
+        }
+        return out
+    }
+
+    /**
+     * Puts what a backup holds in place of what is saved, for each plugin it mentions. For a plugin that is not
+     * installed it is kept aside and handed over when the plugin is installed, after the usual review. What came
+     * [fromSync] is marked, and is not handed to a plugin that can run programs.
+     */
+    fun restore(all: Map<String, PluginSaved>, fromSync: Boolean = false) = synchronized(LOCK) {
+        for ((id, saved) in all) {
+            if (!validId(id)) continue
+            val installed = get(id) != null
+            val data = if (installed) data(id) else PluginData.of(parked(id))
+            data.replace(saved)
+            data.flush()
+            if (!installed) {
+                val mark = File(parked(id), FROM_SYNC)
+                if (fromSync && !saved.isEmpty) mark.createNewFile() else mark.delete()
+            }
+        }
+    }
+
+    /** Hands what was waiting for [id] to the plugin that has just been installed, when it has no data of its own. */
+    private fun adopt(manifest: PluginManifest) {
+        val id = manifest.id
+        val from = parked(id)
+        val file = File(from, PluginData.FILE)
+        val to = File(File(root, id), PluginData.FILE)
+        PluginData.forget(from)
+        val refused = manifest.runsPrograms && File(from, FROM_SYNC).exists()
+        if (!refused && file.isFile && !to.exists() && !file.renameTo(to)) file.copyTo(to)
+        from.deleteRecursively()
     }
 
     // ------------------------------------------------------------------ installing
@@ -122,6 +182,7 @@ class PluginStore(private val root: File, private val now: () -> Long = System::
         }.orEmpty()
         val state = PluginState(manifest.version, old?.state?.enabled ?: true, slack, kept, old?.state?.limits ?: LimitChoices(), old?.state?.installedAt ?: now())
         writeState(pluginDir, state)
+        if (old == null) synchronized(LOCK) { adopt(manifest) }
         return InstalledPlugin(manifest, state, target)
     }
 
@@ -158,6 +219,9 @@ class PluginStore(private val root: File, private val now: () -> Long = System::
     fun remove(id: String): Boolean {
         if (!validId(id)) return false
         val dir = File(root, id)
+        PluginData.forget(dir)
+        PluginData.forget(parked(id))
+        parked(id).deleteRecursively()
         return dir.isDirectory && dir.deleteRecursively()
     }
 
@@ -215,6 +279,8 @@ class PluginStore(private val root: File, private val now: () -> Long = System::
         private val LOCK = Any()
         const val STATE = "state.json"
         const val STAGING = ".staging"
+        const val RESTORED = ".restored"
+        private const val FROM_SYNC = "from-sync"
         private const val STATE_FORMAT = 1L
         private const val MAX_STATE_BYTES = 64 * 1024L
         private val TOKEN = Regex("""[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}""")

@@ -118,7 +118,11 @@ object PermissionCatalog {
         PermissionDef("ui.status", "Add status items") { "Show items in the status bar" },
         PermissionDef("ui.theme", "Change colors") { "Add themes and syntax colors" },
         PermissionDef("settings.read", "Read the app's settings", ScopeKind.CHOICE, listOf("app")) { "Read the settings of the app" },
-        PermissionDef("settings.write", "Change the app's settings", ScopeKind.CHOICE, listOf("app")) { "Change the settings of the app" },
+        PermissionDef(
+            "settings.write", "Change the app's settings", ScopeKind.CHOICE, listOf("app"),
+            alwaysStrong = true,
+            warning = "It can change any setting of the app, including ones that start programs on this device or change where your code is sent.",
+        ) { "Change the settings of the app" },
         PermissionDef("config.snippets", "Add snippets") { "Add and change snippets" },
         PermissionDef(
             "config.tasks", "Add project tasks",

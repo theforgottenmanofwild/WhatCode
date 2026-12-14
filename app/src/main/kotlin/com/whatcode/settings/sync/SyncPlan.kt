@@ -2,6 +2,7 @@ package com.whatcode.settings.sync
 
 import com.whatcode.lsp.LspServerSettings
 import com.whatcode.lsp.LspSettings
+import com.whatcode.plugins.data.PluginDataFile
 import com.whatcode.remote.RemoteDevSettings
 import com.whatcode.settings.SettingsBackup
 import java.security.MessageDigest
@@ -46,15 +47,18 @@ object SyncPlan {
         else -> false
     }
 
-    /** What to import from [theirs]: its settings, with those that stay on a device as they are in [mine]. */
-    fun toTake(theirs: SettingsBackup.Backup, mine: SettingsBackup.Backup?): SettingsBackup.Backup {
+    /**
+     * What to import from [theirs]: its settings, with those that stay on a device as they are in [mine]. [own] are the
+     * plugins whose saved data each device keeps to itself, because they can run programs (see [SyncLocal.ownPlugins]).
+     */
+    fun toTake(theirs: SettingsBackup.Backup, mine: SettingsBackup.Backup?, own: Set<String> = emptySet()): SettingsBackup.Backup {
         var count = 0
         val sections = theirs.sections.filterKeys { it != SyncSettings.FILE }.mapValues { (file, values) ->
             val taken = values.filterKeys { !staysHere(file, it) }
             count += taken.size
             taken + mine?.sections?.get(file).orEmpty().filterKeys { staysHere(file, it) }
         }
-        return SettingsBackup.Backup(sections, count, theirs.skipped)
+        return SettingsBackup.Backup(sections, count, theirs.skipped, theirs.plugins.filterKeys { it !in own })
     }
 
     /**
@@ -62,7 +66,7 @@ object SyncPlan {
      * whichever version of the app wrote them, when, and in what order; the entries a newer app adds and this one
      * does not know are not in [backup] and so not in it either. What [staysHere] does not count.
      */
-    fun digest(backup: SettingsBackup.Backup): String {
+    fun digest(backup: SettingsBackup.Backup, own: Set<String> = emptySet()): String {
         val md = MessageDigest.getInstance("SHA-256")
         for (file in backup.sections.keys.sorted()) {
             val values = backup.sections.getValue(file)
@@ -71,6 +75,9 @@ object SyncPlan {
                 val v = values.getValue(key)
                 md.update("$file\u0000$key\u0000${v.javaClass.simpleName}\u0000$v\u0001".toByteArray(Charsets.UTF_8))
             }
+        }
+        for (id in backup.plugins.keys.sorted()) {
+            if (id !in own) md.update(PluginDataFile.fingerprint(id, backup.plugins.getValue(id)).toByteArray(Charsets.UTF_8))
         }
         return md.digest().joinToString("") { "%02x".format(it) }
     }

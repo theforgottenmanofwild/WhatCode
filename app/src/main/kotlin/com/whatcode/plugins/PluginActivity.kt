@@ -6,6 +6,7 @@ import android.view.ViewGroup
 import android.widget.LinearLayout
 import android.widget.TextView
 import android.widget.Toast
+import com.whatcode.plugins.data.PluginData
 import com.whatcode.plugins.runtime.LimitChoices
 import com.whatcode.plugins.runtime.PluginHost
 import com.whatcode.plugins.runtime.PluginLimits
@@ -102,6 +103,16 @@ class PluginActivity : SettingsPage("Plugin") {
                 )
             }
         }
+
+        content.addView(sectionTitle("SETTINGS AND DATA"))
+        if (m.settings.isNotEmpty()) {
+            content.addView(
+                wide("Settings of this plugin") { startActivity(PluginSettingsActivity.intentFor(this, m.id)) },
+                LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(48)).apply { setMargins(0, dp(4), 0, dp(4)) },
+            )
+        }
+        val data = store.data(m.id)
+        content.addView(muted("Saved data: ${data.keyCount()} keys, ${(data.usedBytes() + 1023) / 1024} of ${PluginData.MAX_BYTES / 1024} KB."))
 
         content.addView(sectionTitle("WHEN IT STARTS"))
         m.whenItStarts().forEach { content.addView(muted("• $it")) }

@@ -128,7 +128,7 @@ class SettingsSyncActivity : SettingsPage("Settings sync") {
     private fun pickNewFile() = start(
         Intent(Intent.ACTION_CREATE_DOCUMENT).apply {
             addCategory(Intent.CATEGORY_OPENABLE)
-            type = "application/json"
+            type = SafTarget.MIME
             putExtra(Intent.EXTRA_TITLE, SafTarget.FILE_NAME)
         },
         REQ_NEW,

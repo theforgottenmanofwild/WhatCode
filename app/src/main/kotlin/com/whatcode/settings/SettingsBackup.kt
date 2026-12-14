@@ -16,11 +16,13 @@ import com.whatcode.keys.KeyLayout
 import com.whatcode.lsp.LspServerSettings
 import com.whatcode.lsp.LspSettings
 import com.whatcode.lsp.LspUiSettings
+import com.whatcode.plugins.data.PluginSaved
 import com.whatcode.ui.AccentColor
 import com.whatcode.ui.ThemeMode
 
 /**
- * What a settings backup holds and how one is written and checked. A backup is one JSON text:
+ * What a settings backup holds and how one is written and checked. The app's own settings are one JSON text (the file
+ * of a backup is a zip that holds it beside what each plugin saved; see [BackupZip]):
  *
  *     { "app": "WhatCode", "format": 1, "version": "0.0.5", "settings": { "editor": { "word_wrap": true, ... }, ... } }
  *
@@ -38,8 +40,13 @@ object SettingsBackup {
     /** Raised when the layout of the file changes in a way an older app cannot read. */
     const val FORMAT = 1
 
-    /** The longest text that is read as a backup. A real one is a few kilobytes. */
-    const val MAX_BYTES = 256 * 1024
+    /**
+     * The most bytes of a backup that are read, counted unpacked. A backup has no fixed size limit; this only refuses a
+     * file that this device could not hold in memory.
+     */
+    fun readLimit(): Long = maxOf(MIN_READ_LIMIT, Runtime.getRuntime().maxMemory() / 8)
+
+    private const val MIN_READ_LIMIT = 8L * 1024 * 1024
 
     private const val MAX_DEPTH = 8
 
@@ -388,13 +395,19 @@ object SettingsBackup {
      * written (a row of keys is its JSON text). [count] is how many settings that is in all, and [skipped] how many
      * entries were left out because this version has no such setting, or the value is not one it can take.
      */
-    class Backup(val sections: Map<String, Map<String, Any>>, val count: Int, val skipped: Int)
+    class Backup(
+        val sections: Map<String, Map<String, Any>>,
+        val count: Int,
+        val skipped: Int,
+        /** What each plugin saved, by id; only a zip has it. */
+        val plugins: Map<String, PluginSaved> = emptyMap(),
+    )
 
     /** The outcome of [parse]: the [backup], or if it could not be read, [error] in words for the person. */
     class Parsed(val backup: Backup?, val error: String?)
 
-    fun parse(text: String): Parsed {
-        if (text.length > MAX_BYTES) return Parsed(null, "The file is too big to be a settings backup.")
+    fun parse(text: String, limit: Long = readLimit()): Parsed {
+        if (text.length > limit) return Parsed(null, "The file is too big to be read on this device.")
         val root = try {
             Json.parse(text)
         } catch (e: IllegalArgumentException) {

@@ -32,6 +32,7 @@
   var hooks = new Map();
   var uiAction = null;
   var uiPage = null;
+  var configChanged = null;
   var timers = new Map();
   var nextTimer = 1;
   var started = false;
@@ -319,6 +320,35 @@
       onPageMessage: function (fn) { uiPage = typeof fn === 'function' ? fn : null; },
     },
 
+    // What the plugin keeps: any JSON value under a text key, within a quota. It needs no permission.
+    storage: {
+      // The value of the key, or null when there is none.
+      get: function (key) { return call('storage.get', { key: key }); },
+      set: function (key, value) { return call('storage.set', { key: key, value: value }); },
+      delete: function (key) { return call('storage.delete', { key: key }); },
+      // The keys that start with prefix (all of them without one), in order.
+      keys: function (prefix) { return call('storage.keys', { prefix: prefix === undefined ? '' : String(prefix) }); },
+      clear: function () { return call('storage.clear', {}); },
+    },
+
+    // The plugin's own settings, as "settings" in plugin.json declares them; the app draws their page.
+    config: {
+      get: function (key) { return call('config.get', { key: key }); },
+      all: function () { return call('config.all', {}); },
+      set: function (key, value) { return call('config.set', { key: key, value: value }); },
+      // fn(values) when the person changes a setting; values holds all of them.
+      onChange: function (fn) { configChanged = typeof fn === 'function' ? fn : null; },
+    },
+
+    // The app's settings, by the sections a settings backup has. list and get need settings.read, set settings.write.
+    settings: {
+      // { section: { key: value } } of what was changed; anything not there is at its default.
+      list: function () { return call('settings.list', {}); },
+      get: function (section, key) { return call('settings.get', { section: section, key: key }); },
+      // A value of null puts the setting back to its default.
+      set: function (section, key, value) { return call('settings.set', { section: section, key: key, value: value }); },
+    },
+
     log: {
       debug: function () { logAll('debug', arguments); },
       info: function () { logAll('info', arguments); },
@@ -369,6 +399,9 @@
           action: String(message.action), kind: String(message.kind), source: String(message.source),
           item: message.item === null || message.item === undefined ? null : String(message.item), values: message.values || {},
         });
+        break;
+      case 'config':
+        callBack(configChanged, 'a settings change', message.values || {});
         break;
       case 'page':
         callBack(uiPage, 'a page message', { screen: String(message.screen), data: message.data });
@@ -439,6 +472,9 @@
   Object.freeze(whatcode.editor);
   Object.freeze(whatcode.hooks);
   Object.freeze(whatcode.ui);
+  Object.freeze(whatcode.storage);
+  Object.freeze(whatcode.config);
+  Object.freeze(whatcode.settings);
   Object.freeze(whatcode.log);
   Object.freeze(console);
   Object.defineProperty(globalThis, 'whatcode', { value: whatcode, writable: false, configurable: false, enumerable: false });

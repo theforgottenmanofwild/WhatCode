@@ -152,6 +152,14 @@ class PluginRunner(
         host.runCommand(command)
     }
 
+    /** The settings of [plugin] were changed outside it; a running one is told. */
+    fun configChanged(plugin: String) {
+        hosts[plugin]?.configChanged()
+    }
+
+    /** The plugins that declare settings, with their names, for the commands that open their settings pages. */
+    fun settingsPage(plugin: String): String? = installed.firstOrNull { it.manifest.id == plugin && it.manifest.settings.isNotEmpty() }?.manifest?.name
+
     /** The person did something with a piece of a plugin's screen; see [PluginHost.action]. */
     fun action(plugin: String, kind: String, source: String, action: String, item: String?, values: Map<String, Any>) {
         hosts[plugin]?.action(kind, source, action, item, values)
@@ -189,6 +197,7 @@ class PluginRunner(
             changed = changed,
             graceMs = graceMs,
             surfaces = surfaces,
+            data = store.data(id),
         )
         hosts[id] = host
         host.start()

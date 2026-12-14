@@ -108,6 +108,7 @@ import com.whatcode.plugins.ContributesFile
 import com.whatcode.plugins.PluginApprovals
 import com.whatcode.plugins.PluginContributions
 import com.whatcode.plugins.PluginScreens
+import com.whatcode.plugins.PluginSettingsActivity
 import com.whatcode.plugins.PluginShell
 import com.whatcode.plugins.api.ActiveFile
 import com.whatcode.plugins.api.EditorCalls
@@ -518,6 +519,8 @@ class MainActivity : Activity() {
 
     override fun onResume() {
         super.onResume()
+        // A plugin with settings.write may change a setting while this screen is in front.
+        PluginHub.settingsChanged = ::pluginChangedSettings
         // Light / Dark / System, the accent, fonts, spacing and syntax colours are all read when the screen is built.
         if (themeAtCreate != AppTheme.mode(this) || appearanceAtCreate != AppearanceSettings.signature(this)) {
             preserveTabsForThemeRecreation()
@@ -545,6 +548,17 @@ class MainActivity : Activity() {
         if (::editor.isInitialized) gitMarks.refresh()
         // Files may have changed while the app was away, and the access to all files may have been given.
         if (explorerShowing) explorer.onResume() else if (!terminalShowing && !termuxShowing) checkDiskChanged()
+    }
+
+    /** The part of [onResume] that reads the settings again, for a change made while this screen is in front. */
+    private fun pluginChangedSettings() {
+        if (themeAtCreate != AppTheme.mode(this) || appearanceAtCreate != AppearanceSettings.signature(this)) {
+            preserveTabsForThemeRecreation()
+            recreate()
+            return
+        }
+        if (::keyBar.isInitialized) applySettings()
+        lsp?.refresh(force = true)
     }
 
     private fun preserveTabsForThemeRecreation() {
@@ -591,6 +605,7 @@ class MainActivity : Activity() {
         com.whatcode.background.BackgroundKeeper.unwatch()
         // A plugin's screen opens over the editor's screen or another of its own, never over some other page.
         PluginScreens.gone(this)
+        PluginHub.settingsChanged = null
         lsp?.dismissPopups()
         SettingsSync.onScreenLeft(this)
         // Leaving the app (or opening another screen of it): save now if autosave is set to. Not after the person
@@ -2026,9 +2041,14 @@ class MainActivity : Activity() {
         commands.unregister("plugin:")
         for (id in plugins.installedIds()) {
             commands.register("plugin:$id") {
-                plugins.commands(id).map { c ->
+                val own = plugins.commands(id).map { c ->
                     Command("plugin.$id.${c.command}", "${c.pluginName}: ${c.title}", needsEditor = true) { plugins.run(id, c.command) }
                 }
+                // Named "settings." so that, like the app's own settings, no plugin can step in front of it.
+                val page = plugins.settingsPage(id)?.let { name ->
+                    Command("settings.plugin.$id", "$name: Settings") { startActivity(PluginSettingsActivity.intentFor(this, id)) }
+                }
+                own + listOfNotNull(page)
             }
         }
     }

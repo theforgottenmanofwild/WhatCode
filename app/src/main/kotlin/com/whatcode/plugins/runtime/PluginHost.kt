@@ -6,13 +6,17 @@ import com.whatcode.plugins.InstalledPlugin
 import com.whatcode.plugins.PermissionCatalog
 import com.whatcode.plugins.PermissionGate
 import com.whatcode.plugins.PermissionMode
+import com.whatcode.plugins.PluginConfig
 import com.whatcode.plugins.PluginState
 import com.whatcode.plugins.api.ActiveFile
 import com.whatcode.plugins.api.ApiError
 import com.whatcode.plugins.api.ApiResult
+import com.whatcode.plugins.api.AppSettingsCalls
 import com.whatcode.plugins.api.EditorCalls
 import com.whatcode.plugins.api.EditorEvent
 import com.whatcode.plugins.api.PluginApp
+import com.whatcode.plugins.api.StorageCalls
+import com.whatcode.plugins.data.PluginData
 import com.whatcode.plugins.ui.PluginRef
 import com.whatcode.plugins.ui.PluginSurfaces
 import java.io.File
@@ -42,6 +46,8 @@ class PluginHost(
     private val changed: () -> Unit,
     private val graceMs: Long = 1_000,
     private val surfaces: PluginSurfaces? = null,
+    /** What the plugin keeps for itself; by default in the plugin's folder, two above the folder of its version. */
+    private val data: PluginData = PluginData.of(plugin.dir.absoluteFile.parentFile!!.parentFile!!),
 ) {
     enum class Status { STARTING, RUNNING, STOPPED }
 
@@ -125,6 +131,11 @@ class PluginHost(
     fun pageMessage(screen: String, data: Any?) = postUi {
         if (status != Status.RUNNING || surfaces?.exists(id, "screen", screen) != true) return@postUi
         turn(PluginProtocol.page(screen, data))
+    }
+
+    /** The person changed the plugin's settings, or restored them from a backup. */
+    fun configChanged() = post {
+        if (status == Status.RUNNING) turn(PluginProtocol.config(PluginConfig(plugin.manifest, data).all()))
     }
 
     fun runCommand(command: String) = post {
@@ -343,6 +354,8 @@ class PluginHost(
                 dispatch(call)
             }
         }
+        // Once for all the writes of this turn.
+        data.flush()
     }
 
     private fun hookNumber(call: PluginCall): Long? = (call.args as? Map<*, *>)?.get("id") as? Long
@@ -376,7 +389,10 @@ class PluginHost(
             "hooks.register", "hooks.unregister" -> hookSubscription(call)
             "ui.setPanel", "ui.removePanel", "ui.setScreen", "ui.removeScreen", "ui.openScreen", "ui.postToPage",
             "ui.setKey", "ui.removeKey", "ui.setStatus", "ui.removeStatus" -> uiCall(call)
-            else -> {
+            "settings.list", "settings.get", "settings.set" -> settingsCall(call)
+            else -> if (StorageCalls.handles(call.method)) {
+                answer(call.id, StorageCalls.run(call.method, call.args, data, PluginConfig(plugin.manifest, data)))
+            } else {
                 val permission = EditorCalls.permission(call.method)
                 if (permission == null) {
                     answer(call.id, ApiResult.Err(ApiError.UNKNOWN_METHOD, "WhatCode has no call named \"${call.method.take(80)}\"."))
@@ -385,6 +401,22 @@ class PluginHost(
                 }
             }
         }
+    }
+
+    // ------------------------------------------------------------------ the app's settings
+
+    private fun settingsCall(call: PluginCall) {
+        val permission = AppSettingsCalls.permission(call.method) ?: return
+        need(permission, {
+            val store = app.appSettings()
+            val result = try {
+                if (store == null) ApiResult.Err(ApiError.UNAVAILABLE, "The app's settings cannot be reached.")
+                else AppSettingsCalls.run(call.method, call.args, store)
+            } catch (e: Exception) {
+                ApiResult.Err(ApiError.INTERNAL, "WhatCode could not do that (${e.javaClass.simpleName}).")
+            }
+            answer(call.id, result)
+        }, { message -> answer(call.id, ApiResult.denied(permission, message.orEmpty())) })
     }
 
     // ------------------------------------------------------------------ the screen

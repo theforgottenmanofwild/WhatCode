@@ -59,7 +59,9 @@ class PermissionCatalogTest {
         assertFalse(def("fs.read").isStrong(listOf("project")))
         assertFalse(def("fs.write").isStrong(listOf("project")))
         assertFalse(def("ui.commands").isStrong(emptyList()))
-        assertFalse(def("settings.write").isStrong(listOf("app")))
+        assertFalse(def("settings.read").isStrong(listOf("app")))
+        assertTrue(def("settings.write").isStrong(listOf("app")))
+        assertTrue(def("settings.write").warningFor(listOf("app"))!!.contains("start programs"))
     }
 
     @Test

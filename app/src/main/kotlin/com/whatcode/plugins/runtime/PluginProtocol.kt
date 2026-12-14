@@ -42,6 +42,9 @@ object PluginProtocol {
 
     fun reply(id: Long, result: ApiResult): String = Json.write(mapOf("t" to "reply", "id" to id, "r" to result.toJson()))
 
+    /** The plugin's settings were changed by the person; [values] is every one of them. */
+    fun config(values: Map<String, Any>): String = Json.write(mapOf("t" to "config", "values" to values))
+
     fun command(id: String): String = Json.write(mapOf("t" to "command", "id" to id))
 
     fun event(event: EditorEvent): String = Json.write(

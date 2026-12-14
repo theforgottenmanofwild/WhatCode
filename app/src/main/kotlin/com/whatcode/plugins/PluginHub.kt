@@ -11,6 +11,7 @@ import android.widget.LinearLayout
 import android.widget.Switch
 import android.widget.TextView
 import com.whatcode.plugins.api.ActiveFile
+import com.whatcode.plugins.api.AppSettingsStore
 import com.whatcode.plugins.api.EditorSurface
 import com.whatcode.plugins.api.EditorWatch
 import com.whatcode.plugins.api.PluginApp
@@ -18,6 +19,7 @@ import com.whatcode.plugins.runtime.HookClock
 import com.whatcode.plugins.runtime.NativeJsEngine
 import com.whatcode.plugins.runtime.PluginLogs
 import com.whatcode.plugins.runtime.PluginRunner
+import com.whatcode.settings.SavedAppSettings
 import com.whatcode.ui.AppTheme
 import java.io.File
 
@@ -39,6 +41,22 @@ object PluginHub {
 
     private var runner: PluginRunner? = null
 
+    private val main by lazy { Handler(Looper.getMainLooper()) }
+
+    /** Set by the editor's screen while it is in front, to put in force what a plugin changed in the app's settings. */
+    var settingsChanged: (() -> Unit)? = null
+
+    private val applySettings = Runnable { settingsChanged?.invoke() }
+
+    @Volatile
+    private var appSettings: AppSettingsStore? = null
+
+    /** A backup or the sync file put other data in place; running plugins are told. Safe to call from any thread. */
+    fun dataRestored(plugins: Collection<String>) {
+        if (plugins.isEmpty()) return
+        main.post { plugins.forEach { runner?.configChanged(it) } }
+    }
+
     /** What was last seen of the editor. It outlives the screen, so that a screen built again reports only what changed. */
     val watch = EditorWatch { runner?.editorEvent(it) }
 
@@ -52,6 +70,8 @@ object PluginHub {
             val s = screen
             if (s == null) work(null) else s.editor(work)
         }
+
+        override fun appSettings(): AppSettingsStore? = this@PluginHub.appSettings
 
         override fun askFirstUse(plugin: PluginManifest, permission: DeclaredPermission, reply: (Boolean?) -> Unit) {
             val s = overlay ?: screen
@@ -75,6 +95,11 @@ object PluginHub {
 
     /** The one runner of this process. Call it from the screen's thread only. */
     fun runner(context: Context): PluginRunner = runner ?: context.applicationContext.let { c ->
+        // Many writes in a row are put in force once.
+        appSettings = SavedAppSettings(c) {
+            main.removeCallbacks(applySettings)
+            main.postDelayed(applySettings, 300)
+        }
         PluginRunner(
             store(c),
             prelude = { c.assets.open("plugins/prelude.js").bufferedReader().use { it.readText() } },
