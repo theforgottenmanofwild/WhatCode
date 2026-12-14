@@ -53,6 +53,9 @@ class PluginHost(
 
     val id: String = plugin.manifest.id
     val version: String = plugin.manifest.version
+
+    /** Which putting of the plugin's files in place this host was started from; see [com.whatcode.plugins.PluginState.revision]. */
+    val revision: Long = plugin.state.revision
     val choices: LimitChoices = plugin.state.limits
     private val limits = choices.resolve()
 

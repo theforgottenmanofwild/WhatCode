@@ -65,6 +65,7 @@ class PluginsActivity : SettingsHubPage("Plugins") {
                         val parts = buildList {
                             add("Version ${p.manifest.version}")
                             add(if (p.state.enabled) "On" else "Off")
+                            if (p.state.origin?.dev != null) add("From a folder")
                             if (strong > 0) add(if (strong == 1) "1 strong warning" else "$strong strong warnings")
                             if (store.pending(p.manifest.id) != null) add("Update waits for you")
                             else if (p.state.available != null) add("Update available")
@@ -109,6 +110,15 @@ class PluginsActivity : SettingsHubPage("Plugins") {
         content.addView(
             wide("Install from GitHub or a link") { askLink() },
             LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(48)).apply { setMargins(0, dp(8), 0, 0) },
+        )
+
+        content.addView(groupTitle("WRITE A PLUGIN"))
+        content.addView(
+            muted(
+                "In Files, open the menu of a folder and choose Load as plugin. A folder without a plugin.json can be given the " +
+                    "template of a small plugin to start from. A plugin loaded this way is read again each time you save a file in " +
+                    "its folder, and its log is on its page.",
+            ),
         )
     }
 

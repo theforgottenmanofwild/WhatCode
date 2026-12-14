@@ -48,6 +48,9 @@ android {
 
     val wctermJniDir = layout.buildDirectory.dir("generated/wctermJniLibs").get().asFile
     sourceSets.getByName("main").jniLibs.directories.add(wctermJniDir.absolutePath)
+    // The plugin SDK (plugin-sdk/ at the top of the repository) ships in the assets: see preparePluginSdk below.
+    val pluginSdkDir = layout.buildDirectory.dir("generated/pluginSdkAssets").get().asFile
+    sourceSets.getByName("main").assets.directories.add(pluginSdkDir.absolutePath)
 
     packaging {
         jniLibs {
@@ -128,6 +131,16 @@ val prepareWctermJniLibs = tasks.register("prepareWctermJniLibs") {
     }
 }
 
+// The TypeScript definitions and the template that the file explorer starts a plugin from. They live in plugin-sdk/ only;
+// this puts a copy in the assets (assets/plugin-sdk/), so that nothing is kept twice by hand.
+val preparePluginSdk = tasks.register<Sync>("preparePluginSdk") {
+    from(rootProject.layout.projectDirectory.dir("plugin-sdk")) {
+        into("plugin-sdk")
+    }
+    into(layout.buildDirectory.dir("generated/pluginSdkAssets"))
+}
+
 tasks.named("preBuild") {
     dependsOn(prepareWctermJniLibs)
+    dependsOn(preparePluginSdk)
 }

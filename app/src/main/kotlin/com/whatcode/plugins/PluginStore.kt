@@ -13,9 +13,15 @@ import java.util.UUID
  * Where a plugin was installed from: a GitHub repository (`owner/name`) with the tag that was taken, or the address of
  * a zip. A plugin from a file has none.
  */
-data class PluginOrigin(val repo: String? = null, val url: String? = null, val ref: String? = null) {
+data class PluginOrigin(
+    val repo: String? = null,
+    val url: String? = null,
+    val ref: String? = null,
+    /** The folder a developer loads the plugin from; it is read again when a file in it is saved. */
+    val dev: String? = null,
+) {
     /** The same for every version from one place; updates are taken only from the place the plugin came from. */
-    val place: String? get() = repo?.lowercase() ?: url
+    val place: String? get() = repo?.lowercase() ?: url ?: dev
 }
 
 /**
@@ -37,6 +43,8 @@ data class PluginState(
     val available: String? = null,
     /** A version the person turned down, which is not offered again. */
     val skipped: String? = null,
+    /** Goes up every time files are put in place, so that a plugin whose files changed under the same version starts afresh. */
+    val revision: Long = 0,
 )
 
 /** A plugin that is installed: its manifest, the person's decisions and the folder of the version that runs. */
@@ -155,8 +163,16 @@ class PluginStore(private val root: File, private val now: () -> Long = System::
     fun stage(input: InputStream, origin: PluginOrigin? = null, pin: Boolean = false): StageResult {
         val read = PluginZip.read(input)
         val pack = read.pack ?: return StageResult(null, read.error)
+        return stagePack(pack, origin, pin)
+    }
+
+    /**
+     * Keeps a package that has been read and checked, as [stage] keeps a zip. A plugin loaded from a developer's folder
+     * may have the version that is installed, since its files change while its version does not.
+     */
+    fun stagePack(pack: PluginPackage, origin: PluginOrigin?, pin: Boolean = false): StageResult {
         val existing = get(pack.manifest.id)
-        if (existing != null && existing.manifest.version == pack.manifest.version) {
+        if (existing != null && existing.manifest.version == pack.manifest.version && origin?.dev == null) {
             return StageResult(null, "Version ${pack.manifest.version} of ${existing.manifest.name} is already installed.")
         }
         val token = UUID.randomUUID().toString()
@@ -239,7 +255,7 @@ class PluginStore(private val root: File, private val now: () -> Long = System::
         }.orEmpty()
         val state = PluginState(
             manifest.version, old?.state?.enabled ?: true, slack, kept, old?.state?.limits ?: LimitChoices(), old?.state?.installedAt ?: now(),
-            origin = staged.origin, pinned = staged.pin,
+            origin = staged.origin, pinned = staged.pin, revision = (old?.state?.revision ?: 0) + 1,
         )
         writeState(pluginDir, state)
         sidecar(staged.dir).delete()
@@ -292,7 +308,9 @@ class PluginStore(private val root: File, private val now: () -> Long = System::
         change(id) { it.copy(skipped = version, available = null) }
     }
 
-    private fun dropPending(id: String) {
+    /** Throws away the update of [id] that waits, if there is one. */
+    fun dropPending(id: String) {
+        if (!validId(id)) return
         pendingDir(id).deleteRecursively()
         sidecar(pendingDir(id)).delete()
     }
@@ -321,6 +339,17 @@ class PluginStore(private val root: File, private val now: () -> Long = System::
 
     fun setPinned(id: String, pinned: Boolean): Boolean = change(id) { it.copy(pinned = pinned) }
 
+    /**
+     * Stops reading the plugin from its developer's folder: what is installed stays, as if it came from a file, and the
+     * update that waited for a review (which came from the folder) is thrown away.
+     */
+    fun detach(id: String): Boolean {
+        val plugin = get(id) ?: return false
+        if (plugin.state.origin?.dev == null) return false
+        dropPending(id)
+        return change(id) { it.copy(origin = null) }
+    }
+
     fun setAvailable(id: String, ref: String?): Boolean = change(id) { it.copy(available = ref) }
 
     // ------------------------------------------------------------------ the note beside a staged folder
@@ -331,11 +360,12 @@ class PluginStore(private val root: File, private val now: () -> Long = System::
         o.repo?.let { put("repo", it) }
         o.url?.let { put("url", it) }
         o.ref?.let { put("ref", it) }
+        o.dev?.let { put("dev", it) }
     }
 
     private fun origin(v: Any?): PluginOrigin? {
         val m = v as? Map<*, *> ?: return null
-        return PluginOrigin(m["repo"] as? String, m["url"] as? String, m["ref"] as? String).takeIf { it.place != null }
+        return PluginOrigin(m["repo"] as? String, m["url"] as? String, m["ref"] as? String, m["dev"] as? String).takeIf { it.place != null }
     }
 
     private fun writeNote(file: File, origin: PluginOrigin?, pin: Boolean, build: Boolean) {
@@ -409,6 +439,7 @@ class PluginStore(private val root: File, private val now: () -> Long = System::
                 state.skipped?.let { "skipped" to it },
             ).toMap() + mapOf(
                 "pinned" to state.pinned,
+                "revision" to state.revision,
                 "format" to STATE_FORMAT,
                 "version" to state.version,
                 "installedAt" to state.installedAt,
@@ -446,6 +477,7 @@ class PluginStore(private val root: File, private val now: () -> Long = System::
         return PluginState(
             version, m["enabled"] as? Boolean ?: true, names("slackOff"), names("firstUse"), limits, installedAt,
             origin(m["origin"]), m["pinned"] == true, m["available"] as? String, m["skipped"] as? String,
+            (m["revision"] as? Long)?.coerceAtLeast(0) ?: 0,
         )
     }
 

@@ -50,6 +50,7 @@ import com.whatcode.files.NotTextException
 import com.whatcode.files.SharedFiles
 import com.whatcode.files.TextFile
 import com.whatcode.files.StorageAccess
+import com.whatcode.plugins.dev.PluginDevHost
 import com.whatcode.settings.ApkSettings
 import com.whatcode.ui.AppTheme
 import com.whatcode.ui.BusyDialog
@@ -1026,6 +1027,7 @@ class FileExplorer(
             RowMenu.Action.COPY_PATH -> copyText(files.joinToString("\n") { it.absolutePath })
             RowMenu.Action.OPEN_WITH -> one?.let { openWith(File(it.path)) }
             RowMenu.Action.OPEN_IN_EDITOR -> one?.let { if (it.isDir) host.openFolderInEditor(File(it.path)) }
+            RowMenu.Action.PLUGIN_DEV -> one?.let { if (it.isDir) PluginDevHost.loadFolder(activity, File(it.path)) }
             RowMenu.Action.OPEN_VIEWER -> one?.let { openInViewer(File(it.path)) }
             RowMenu.Action.HEX_VIEWER -> one?.let { HexViewerActivity.launch(activity, File(it.path)) }
             RowMenu.Action.BOOKMARK -> one?.let { toggleBookmark(it.path, it.name) }

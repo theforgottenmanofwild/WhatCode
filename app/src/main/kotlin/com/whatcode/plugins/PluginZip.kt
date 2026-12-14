@@ -25,10 +25,11 @@ object PluginZip {
     private const val MAX_NAME = 200
     private const val MAX_DEPTH = 12
 
-    private class Bad(message: String) : java.io.IOException(message)
+    /** What is wrong with a package, in words for the person. */
+    internal class Bad(message: String) : java.io.IOException(message)
 
     fun read(input: InputStream): ReadPackage = try {
-        ReadPackage(pack(unpack(input, MAX_FILES, MAX_TOTAL_BYTES.toLong(), MAX_FILE_BYTES)))
+        ReadPackage(packOf(unpack(input, MAX_FILES, MAX_TOTAL_BYTES.toLong(), MAX_FILE_BYTES)))
     } catch (e: Bad) {
         ReadPackage(null, e.message)
     } catch (e: java.util.zip.ZipException) {
@@ -83,7 +84,11 @@ object PluginZip {
         return name
     }
 
-    private fun pack(all: LinkedHashMap<String, ByteArray>): PluginPackage {
+    /**
+     * The package that [all] (files by their paths) make, or a refusal: the manifest is read and checked, and the file
+     * it names as its main one must be there. Also used for a plugin that is read from a folder.
+     */
+    internal fun packOf(all: LinkedHashMap<String, ByteArray>): PluginPackage {
         val folder = when {
             all.containsKey(PluginManifestFile.NAME) -> ""
             else -> {

@@ -117,6 +117,7 @@ import com.whatcode.plugins.runtime.HookOutcome
 import com.whatcode.plugins.runtime.HookSubject
 import com.whatcode.plugins.api.EditorEvent
 import com.whatcode.plugins.api.EditorSurface
+import com.whatcode.plugins.dev.PluginDevHost
 import com.whatcode.plugins.api.PluginFile
 import com.whatcode.plugins.api.TextSpan
 import com.whatcode.editor.TextTool
@@ -2099,6 +2100,8 @@ class MainActivity : Activity() {
         if (!pluginsUp) return
         pluginFilesChanged()
         PluginHub.watch.saved(t.docId)
+        // A file in the folder of a plugin that is loaded from a folder (developer mode): read the folder again.
+        pluginFile(t).path?.let { PluginDevHost.saved(this, plugins, it) }
     }
 
     private fun pluginCursorMoved() {

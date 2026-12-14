@@ -8,6 +8,7 @@ import com.whatcode.plugins.PluginStore
 import com.whatcode.plugins.api.EditorEvent
 import com.whatcode.plugins.api.EditorSurface
 import com.whatcode.plugins.api.PluginApp
+import com.whatcode.plugins.dev.PluginDev
 import com.whatcode.plugins.ui.PluginSurfaces
 import java.util.concurrent.Executors
 
@@ -113,7 +114,7 @@ class PluginRunner(
         val byId = installed.associateBy { it.manifest.id }
         for ((id, host) in hosts.entries.toList()) {
             val now = byId[id]
-            if (now == null || !now.state.enabled || now.manifest.version != host.version || now.state.limits != host.choices) {
+            if (now == null || !now.state.enabled || now.manifest.version != host.version || now.state.revision != host.revision || now.state.limits != host.choices) {
                 host.close()
                 hosts.remove(id)
             } else {
@@ -173,6 +174,20 @@ class PluginRunner(
     fun status(plugin: String): PluginHost.Status? = hosts[plugin]?.status
 
     fun stopReason(plugin: String): String? = hosts[plugin]?.stopReason
+
+    /**
+     * The files of [plugin] were put in place again, as developer mode does while the version stays the same. A plugin
+     * that was loaded (running, or stopped for going over a limit) starts afresh from the new files at once; one that was
+     * not loaded stays so until what starts it happens, as it would after an update.
+     */
+    fun reloaded(plugin: String) {
+        val was = hosts.containsKey(plugin)
+        sync()
+        if (was && plugin !in hosts) installed.firstOrNull { it.manifest.id == plugin && it.state.enabled }?.let { start(it) }
+    }
+
+    /** The developer plugins whose folder holds the file at [path], which has just been saved. */
+    fun devTargets(path: String): List<String> = PluginDev.affected(installed, path)
 
     /** Forgets that a plugin was stopped. One that starts with the app starts at once. */
     fun restart(plugin: String) {

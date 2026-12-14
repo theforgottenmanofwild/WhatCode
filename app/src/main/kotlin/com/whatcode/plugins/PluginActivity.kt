@@ -7,6 +7,7 @@ import android.widget.LinearLayout
 import android.widget.TextView
 import android.widget.Toast
 import com.whatcode.plugins.data.PluginData
+import com.whatcode.plugins.dev.PluginDevHost
 import com.whatcode.plugins.runtime.LimitChoices
 import com.whatcode.plugins.runtime.PluginHost
 import com.whatcode.plugins.runtime.PluginLimits
@@ -144,6 +145,7 @@ class PluginActivity : SettingsPage("Plugin") {
                 when {
                     repo != null -> "From github.com/${repo.slug}" + (origin.ref?.let { " at $it" } ?: "")
                     origin?.url != null -> "From ${origin.url}"
+                    origin?.dev != null -> "Developer mode: read from the folder ${origin.dev}. It is read again each time you save a file in it."
                     else -> "Installed from a file. It is updated by installing a newer file."
                 },
             ),
@@ -156,6 +158,16 @@ class PluginActivity : SettingsPage("Plugin") {
                 store.openPending(id)?.let { startActivity(PluginReviewActivity.intentFor(this, it)) }
             }
             action("Skip version ${pending.version}") { store.skip(id, pending.version); render() }
+        }
+        if (origin?.dev != null) {
+            action("Read the folder again now") {
+                PluginDevHost.reloadNow(this, PluginHub.runner(this), id) { if (!isDestroyed) render() }
+            }
+            action("Stop reading the folder") {
+                store.detach(id)
+                render()
+            }
+            content.addView(muted("Stopping keeps what is installed. A newer version has to be installed again, as from a file."))
         }
         val available = state.available
         if (repo != null && available != null) {

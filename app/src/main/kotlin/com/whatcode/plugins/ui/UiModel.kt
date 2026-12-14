@@ -114,6 +114,9 @@ object UiParser {
 
     private val NAME = Regex("""[A-Za-z0-9][A-Za-z0-9_.:-]{0,63}""")
 
+    /** Every `type` a piece of a screen can have. The TypeScript definitions list the same, and a test checks both. */
+    val TYPES = listOf("column", "row", "card", "text", "icon", "button", "input", "switch", "choice", "list", "progress", "divider", "spacer")
+
     /** The names of the icons a plugin may use: the icons of the app, in lower case. */
     val ICONS: Set<String> by lazy { Icon.values().map { it.name.lowercase() }.toSet() }
 
