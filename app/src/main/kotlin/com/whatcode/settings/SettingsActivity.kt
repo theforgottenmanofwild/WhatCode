@@ -70,6 +70,9 @@ class SettingsActivity : SettingsHubPage("Settings") {
             settingRow(SettingsGlyph.TERMINAL, "Terminal", "Termux, the server, sessions, look and keys") {
                 startActivity(Intent(this, TerminalActivity::class.java))
             },
+            settingRow(SettingsGlyph.PLUGINS, "Plugins", "JavaScript plugins, and what each one may do") {
+                startActivity(Intent(this, PluginsActivity::class.java))
+            },
             settingRow(SettingsGlyph.PROCESSES, "Processes", "See and stop everything the app is running") {
                 startActivity(Intent(this, ProcessesActivity::class.java))
             },

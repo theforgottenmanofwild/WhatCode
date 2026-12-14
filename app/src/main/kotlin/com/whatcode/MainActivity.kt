@@ -77,6 +77,7 @@ import com.whatcode.explorer.ExplorerSettings
 import com.whatcode.explorer.FileExplorer
 import com.whatcode.explorer.Sidebar
 import com.whatcode.explorer.SidebarHost
+import com.whatcode.settings.PluginsActivity
 import com.whatcode.explorer.logic.ExplorerBookmarks
 import com.whatcode.explorer.logic.ExplorerPaths
 import com.whatcode.files.CrashRecovery
@@ -1153,6 +1154,10 @@ class MainActivity : Activity() {
 
         override fun showRemoteFiles() {
             startActivityForResult(Intent(this@MainActivity, RemoteFilesActivity::class.java), REQ_REMOTE)
+        }
+
+        override fun showPlugins() {
+            startActivity(Intent(this@MainActivity, PluginsActivity::class.java))
         }
 
         override fun explorerAction(action: ExplorerAction) {

@@ -8,7 +8,7 @@ import android.graphics.Typeface
 import android.view.View
 
 /** The small pictures shown at the start of each row on the Settings screen. */
-enum class SettingsGlyph { APPEARANCE, KEYS, TYPING, TABS, AUTOSAVE, BACKUP, UPDATE, ABOUT, EXPLORER, VIEW, SORT, START, TAPS, SAFETY, ROW_MENU, APK, LARGE_FILES, NAVIGATION, TEXT_TOOLS, SNIPPETS, COMPLETION, MULTI_CURSOR, TERMINAL, CODE_EDITOR, LSP, REMOTE, PROCESSES }
+enum class SettingsGlyph { APPEARANCE, KEYS, TYPING, TABS, AUTOSAVE, BACKUP, UPDATE, ABOUT, EXPLORER, VIEW, SORT, START, TAPS, SAFETY, ROW_MENU, APK, LARGE_FILES, NAVIGATION, TEXT_TOOLS, SNIPPETS, COMPLETION, MULTI_CURSOR, TERMINAL, CODE_EDITOR, LSP, REMOTE, PROCESSES, PLUGINS }
 
 /** A rounded tile with one [SettingsGlyph] drawn in [tint] on top of it. */
 class SettingsGlyphView(
@@ -36,6 +36,13 @@ class SettingsGlyphView(
         paint.strokeCap = Paint.Cap.ROUND
         paint.strokeJoin = Paint.Join.ROUND
         when (glyph) {
+            // A plug: a block with two prongs on top.
+            SettingsGlyph.PLUGINS -> {
+                paint.style = Paint.Style.STROKE
+                canvas.drawRoundRect(RectF(cx - 8f * d, cy - 3f * d, cx + 8f * d, cy + 8f * d), 2f * d, 2f * d, paint)
+                canvas.drawLine(cx - 3.5f * d, cy - 3f * d, cx - 3.5f * d, cy - 8f * d, paint)
+                canvas.drawLine(cx + 3.5f * d, cy - 3f * d, cx + 3.5f * d, cy - 8f * d, paint)
+            }
             // Three bars of a monitor, each with its dot.
             SettingsGlyph.PROCESSES -> {
                 paint.style = Paint.Style.FILL

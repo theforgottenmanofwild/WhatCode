@@ -37,6 +37,7 @@ object SettingsPages {
         ".settings.AssistantActivity" to "Assistant",
         ".settings.RemoteActivity" to "Remote connections",
         ".settings.RemoteServersActivity" to "Language servers on a server",
+        ".settings.PluginsActivity" to "Plugins",
         ".settings.TerminalActivity" to "Terminal",
         ".settings.EnvCheckActivity" to "Environment check",
         ".settings.ProcessesActivity" to "Processes",

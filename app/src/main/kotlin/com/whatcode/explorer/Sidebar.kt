@@ -71,6 +71,9 @@ interface SidebarHost {
     /** Opens the Remote files screen: the saved FTP, FTPS, SFTP and SSH connections. */
     fun showRemoteFiles()
 
+    /** Opens the Plugins screen. Plugins are for the whole app, so it has its own button on the strip. */
+    fun showPlugins()
+
     /** Does what a row of the explorer's options asks for. */
     fun explorerAction(action: ExplorerAction)
 
@@ -138,7 +141,8 @@ enum class ExplorerAction { OPEN, OPEN_FOLDER, FIND_FILE, BOOKMARK_CURRENT, TRAS
  * every file of the opened folder) and Run and terminal (run the open file, the terminal, the project's tools).
  * Tapping outside it, or Back, closes it.
  *
- * The strip can also show options that switch the screen (File explorer, Code editor and Terminal): in
+ * The strip can also show options that switch the screen (File explorer, Code editor and Terminal),
+ * with Plugins under them: in
  * the editor the "<" at the top of the strip brings them in place of Files and Search. On the file explorer's screen the strip
  * shows them from the start, and the panel beside it holds the explorer's options: how the list looks (details,
  * compact or tiles, hidden files), the order it is in, and Open, Open folder, Find file and Settings.
@@ -401,7 +405,7 @@ class Sidebar(
         item(Panel.RUN, Icon.TERMINAL, "Run and terminal")
         item(Panel.GIT, Icon.GIT, "Git")
 
-        fun option(screen: Screen, icon: Icon, description: String, caption: String) {
+        fun option(icon: Icon, description: String, caption: String, tap: () -> Unit): Triple<FrameLayout, ImageView, TextView> {
             val img = ImageView(activity).apply {
                 setImageDrawable(VectorIcon(icon, dp(22)))
                 setColorFilter(colorMuted)
@@ -421,17 +425,26 @@ class Sidebar(
             val bar = View(activity).apply { setBackgroundColor(colorAccent) }
             val cell = FrameLayout(activity).apply {
                 contentDescription = description
-                setOnClickListener { switchScreen(screen) }
+                setOnClickListener { tap() }
             }
             cell.addView(column, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
             cell.addView(bar, FrameLayout.LayoutParams(dp(3), ViewGroup.LayoutParams.MATCH_PARENT, Gravity.START))
             cell.tag = bar
-            switchItems[screen] = Triple(cell, img, label)
             railSwitch.addView(cell, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(68)))
+            return Triple(cell, img, label)
         }
-        option(Screen.EXPLORER, Icon.FOLDER, "File explorer", "File\nexplorer")
-        option(Screen.EDITOR, Icon.CODE, "Code editor", "Code\neditor")
-        option(Screen.TERMINAL, Icon.TERMINAL, "Terminal", "Terminal")
+        fun screenOption(screen: Screen, icon: Icon, description: String, caption: String) {
+            switchItems[screen] = option(icon, description, caption) { switchScreen(screen) }
+        }
+        screenOption(Screen.EXPLORER, Icon.FOLDER, "File explorer", "File\nexplorer")
+        screenOption(Screen.EDITOR, Icon.CODE, "Code editor", "Code\neditor")
+        screenOption(Screen.TERMINAL, Icon.TERMINAL, "Terminal", "Terminal")
+        // Not one of the screens the strip switches between: it opens over whichever of them is showing.
+        val plugins = option(Icon.PLUGINS, "Plugins", "Plugins") {
+            close()
+            host.showPlugins()
+        }
+        (plugins.first.tag as View).visibility = View.INVISIBLE
 
         rail.addView(railEditor, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
         rail.addView(railSwitch, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))

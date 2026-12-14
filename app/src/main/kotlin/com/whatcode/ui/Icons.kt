@@ -32,6 +32,9 @@ enum class Icon {
     // the command palette
     COMMANDS,
 
+    // plugins
+    PLUGINS,
+
     // file explorer: the add button, the layouts, hidden files and the orders
     PLUS, VIEW_DETAILED, VIEW_COMPACT, VIEW_GRID, HIDDEN, SORT_NAME, SORT_SIZE, SORT_DATE, SORT_DESC,
 }
@@ -73,6 +76,7 @@ class VectorIcon(private val icon: Icon, private val sizePx: Int) : Drawable() {
         canvas.translate(b.left + (b.width() - 24 * s) / 2f, b.top + (b.height() - 24 * s) / 2f)
         canvas.scale(s, s)
         when (icon) {
+            Icon.PLUGINS -> plug(canvas)
             Icon.PREVIOUS -> arrow(canvas, 180f)
             Icon.TERMINAL -> terminal(canvas)
             Icon.RUN -> run(canvas)
@@ -270,6 +274,14 @@ class VectorIcon(private val icon: Icon, private val sizePx: Int) : Drawable() {
             lineTo(20f, 17.5f)
         }
         c.drawPath(p, line)
+    }
+
+    /** A plug: two prongs, a rounded body and the start of its cord. */
+    private fun plug(c: Canvas) {
+        c.drawRoundRect(5.5f, 8f, 18.5f, 17f, 2.5f, 2.5f, line)
+        c.drawLine(9f, 8f, 9f, 3.5f, line)
+        c.drawLine(15f, 8f, 15f, 3.5f, line)
+        c.drawLine(12f, 17f, 12f, 21f, line)
     }
 
     /** A folder with a tab. */
