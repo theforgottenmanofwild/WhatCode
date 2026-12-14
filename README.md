@@ -28,6 +28,8 @@ the permissions you have seen on its review screen allow.
   version asks for nothing more.
 - **Write your own**: developer mode loads a plugin straight from a folder, reads it again when you save a file, and
   starts you off with a template and TypeScript definitions of the API.
+  On a computer, the same files are in the
+  [whatcode-plugin-sdk](https://www.npmjs.com/package/whatcode-plugin-sdk) package on npm.
 
 The [Plugins page](https://theforgottenmanofwild.github.io/WhatCode/plugins) on the website lists the public plugins,
 with search, permissions, versions and a button that opens the review in the app. The list itself is kept in
