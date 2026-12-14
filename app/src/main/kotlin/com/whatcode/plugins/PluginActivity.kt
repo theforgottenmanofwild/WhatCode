@@ -6,6 +6,9 @@ import android.view.ViewGroup
 import android.widget.LinearLayout
 import android.widget.TextView
 import android.widget.Toast
+import com.whatcode.plugins.runtime.LimitChoices
+import com.whatcode.plugins.runtime.PluginHost
+import com.whatcode.plugins.runtime.PluginLimits
 import com.whatcode.ui.AppTheme
 import com.whatcode.ui.SettingsPage
 
@@ -51,6 +54,7 @@ class PluginActivity : SettingsPage("Plugin") {
         content.addView(sectionTitle("STATE"))
         switchRow("On", plugin.state.enabled, "A plugin that is off does not start and cannot use any permission.") { on ->
             store.setEnabled(m.id, on)
+            PluginHub.runner(this).sync()
             render()
         }
 
@@ -73,6 +77,7 @@ class PluginActivity : SettingsPage("Plugin") {
             review.optional.forEach { line ->
                 val sw = toggle("Allowed", PermissionGate.granted(plugin, line.permission)) { on ->
                     store.setSlack(m.id, line.name, on)
+                    PluginHub.runner(this).sync()
                     render()
                 }
                 sw.background = null
@@ -84,12 +89,73 @@ class PluginActivity : SettingsPage("Plugin") {
         content.addView(sectionTitle("WHEN IT STARTS"))
         m.whenItStarts().forEach { content.addView(muted("• $it")) }
 
+        running(m.id)
+        limits(plugin)
+
         content.addView(sectionTitle("REMOVE"))
         content.addView(muted("Removing a plugin deletes it and everything it saved."))
         content.addView(
             wide("Remove plugin") { confirmRemove(m.name, m.id) },
             LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(48)).apply { setMargins(0, dp(8), 0, 0) },
         )
+    }
+
+    /** Whether it runs, why it was stopped, and the way to its log. */
+    private fun running(id: String) {
+        val runner = PluginHub.runner(this)
+        content.addView(sectionTitle("NOW"))
+        val status = runner.status(id)
+        content.addView(
+            muted(
+                when (status) {
+                    PluginHost.Status.RUNNING -> "Running."
+                    PluginHost.Status.STARTING -> "Starting."
+                    PluginHost.Status.STOPPED -> runner.stopReason(id) ?: "Stopped."
+                    null -> "Not started. It starts when one of the things above happens."
+                },
+            ),
+        )
+        if (status == PluginHost.Status.STOPPED) {
+            content.addView(
+                wide("Start again") { runner.restart(id); render() },
+                LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(48)).apply { setMargins(0, dp(4), 0, dp(4)) },
+            )
+        }
+        content.addView(
+            wide("Log and errors (${PluginHub.logs.count(id)})") { startActivity(PluginLogActivity.intentFor(this, id)) },
+            LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(48)).apply { setMargins(0, dp(4), 0, dp(4)) },
+        )
+    }
+
+    private fun limits(plugin: InstalledPlugin) {
+        val id = plugin.manifest.id
+        val choices = plugin.state.limits
+        val now = choices.resolve()
+        fun save(next: LimitChoices) {
+            store.setLimits(id, next)
+            // A new limit starts the plugin afresh.
+            PluginHub.runner(this).sync()
+        }
+        content.addView(sectionTitle("LIMITS"))
+        content.addView(muted("A plugin that goes over a limit is stopped, and its log says why."))
+        numberRow(
+            "Time for one step", now.timeMs, PluginLimits.TIME_PRESETS,
+            PluginLimits.TIME_RANGE.first, PluginLimits.TIME_RANGE.last, { "$it ms" },
+        ) { save(choices.copy(timeMs = it)) }
+        numberRow(
+            "Memory", now.memoryMb, PluginLimits.MEMORY_PRESETS,
+            PluginLimits.MEMORY_RANGE.first, PluginLimits.MEMORY_RANGE.last, { "$it MB" },
+        ) { save(choices.copy(memoryMb = it)) }
+        numberRow(
+            "Calls in a second", now.callsPerSecond, PluginLimits.CALLS_PRESETS,
+            PluginLimits.CALLS_RANGE.first, PluginLimits.CALLS_RANGE.last,
+        ) { save(choices.copy(callsPerSecond = it)) }
+        if (!choices.isDefault) {
+            content.addView(
+                wide("Return to the default limits") { save(LimitChoices()); render() },
+                LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(48)).apply { setMargins(0, dp(4), 0, dp(4)) },
+            )
+        }
     }
 
     private fun waitsForFirstUse(plugin: InstalledPlugin, line: ReviewLine) =
@@ -101,6 +167,8 @@ class PluginActivity : SettingsPage("Plugin") {
             .setMessage("The plugin, its older versions and everything it saved are deleted. This cannot be undone.")
             .setPositiveButton("Remove") { _, _ ->
                 store.remove(id)
+                PluginHub.runner(this).sync()
+                PluginHub.logs.clear(id)
                 Toast.makeText(this, "$name removed", Toast.LENGTH_SHORT).show()
                 finish()
             }

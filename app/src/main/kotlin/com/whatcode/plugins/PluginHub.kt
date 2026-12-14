@@ -8,6 +8,11 @@ import android.view.ViewGroup
 import android.widget.LinearLayout
 import android.widget.Switch
 import android.widget.TextView
+import com.whatcode.plugins.api.ActiveFile
+import com.whatcode.plugins.api.PluginApp
+import com.whatcode.plugins.runtime.NativeJsEngine
+import com.whatcode.plugins.runtime.PluginLogs
+import com.whatcode.plugins.runtime.PluginRunner
 import com.whatcode.ui.AppTheme
 import java.io.File
 
@@ -15,6 +20,38 @@ import java.io.File
 object PluginHub {
 
     fun store(context: Context): PluginStore = PluginStore(File(context.applicationContext.filesDir, "plugins"))
+
+    /** The logs of every plugin, for as long as the app runs. */
+    val logs = PluginLogs()
+
+    /** The screen with the editor, while there is one. */
+    @Volatile
+    var screen: PluginApp? = null
+
+    private var runner: PluginRunner? = null
+
+    private val app = object : PluginApp {
+        override fun activeFile(reply: (ActiveFile?) -> Unit) {
+            val s = screen
+            if (s == null) reply(null) else s.activeFile(reply)
+        }
+
+        override fun askFirstUse(plugin: PluginManifest, permission: DeclaredPermission, reply: (Boolean?) -> Unit) {
+            val s = screen
+            if (s == null) reply(null) else s.askFirstUse(plugin, permission, reply)
+        }
+    }
+
+    /** The one runner of this process. Call it from the screen's thread only. */
+    fun runner(context: Context): PluginRunner = runner ?: context.applicationContext.let { c ->
+        PluginRunner(
+            store(c),
+            prelude = { c.assets.open("plugins/prelude.js").bufferedReader().use { it.readText() } },
+            factory = NativeJsEngine,
+            app = app,
+            logs = logs,
+        ).also { runner = it }
+    }
 }
 
 /**

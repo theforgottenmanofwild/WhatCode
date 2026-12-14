@@ -1,0 +1,4 @@
+quickjs-ng 0.18.0
+https://github.com/quickjs-ng/quickjs (MIT)
+Only the library sources are kept: no CLI, standard library module, tests or docs.
+28bcd89aa3683fd2a946537e5ce3f11cc46b5cbf3383c7561aaef3df5ff9f1dd

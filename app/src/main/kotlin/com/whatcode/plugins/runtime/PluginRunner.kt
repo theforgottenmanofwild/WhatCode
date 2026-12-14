@@ -1,0 +1,126 @@
+package com.whatcode.plugins.runtime
+
+import com.whatcode.plugins.InstalledPlugin
+import com.whatcode.plugins.PermissionGate
+import com.whatcode.plugins.PluginStore
+import com.whatcode.plugins.api.PluginApp
+import java.util.concurrent.Executors
+
+/** A command of a plugin, as the command palette lists it. */
+class PluginCommandEntry(val plugin: String, val pluginName: String, val command: String, val title: String)
+
+/**
+ * All the plugins: it starts each one when something in its activation list happens, and keeps the running ones in step
+ * with what the person chose. A plugin that matches nothing is never loaded. Call it from one thread (the screen's).
+ * No Android here (unit tested).
+ */
+class PluginRunner(
+    private val store: PluginStore,
+    private val prelude: () -> String,
+    private val factory: JsEngineFactory,
+    private val app: PluginApp,
+    private val logs: PluginLogs,
+    private val changed: () -> Unit = {},
+    private val graceMs: Long = 1_000,
+) {
+    private val hosts = LinkedHashMap<String, PluginHost>()
+    private var installed: List<InstalledPlugin> = emptyList()
+    private var started = false
+    private var file: Pair<String, String>? = null
+
+    private val watchdog = Executors.newSingleThreadScheduledExecutor { r ->
+        Thread(r, "plugin-watchdog").apply { isDaemon = true }
+    }
+
+    /** The app is up: plugins that start with it start now. */
+    fun appStarted() {
+        started = true
+        sync()
+    }
+
+    /** A file came on screen. Telling the same one twice does nothing. */
+    fun fileShown(path: String, language: String) {
+        val now = path to language
+        if (now == file) return
+        file = now
+        installed.filter { it.state.enabled && it.manifest.id !in hosts && ActivationMatch.file(it.manifest, path, language) }
+            .forEach { start(it) }
+    }
+
+    /** Reads the installed plugins again: after an install, a removal, a switch or a new limit. */
+    fun sync() {
+        installed = store.list()
+        val byId = installed.associateBy { it.manifest.id }
+        for ((id, host) in hosts.entries.toList()) {
+            val now = byId[id]
+            if (now == null || !now.state.enabled || now.manifest.version != host.version || now.state.limits != host.choices) {
+                host.close()
+                hosts.remove(id)
+            } else {
+                host.update(now)
+            }
+        }
+        if (!started) return
+        for (plugin in installed) {
+            if (!plugin.state.enabled || plugin.manifest.id in hosts) continue
+            val shown = file
+            if (ActivationMatch.startup(plugin.manifest) || (shown != null && ActivationMatch.file(plugin.manifest, shown.first, shown.second))) {
+                start(plugin)
+            }
+        }
+    }
+
+    /** What the palette lists: what a running plugin registered, and what would start a plugin that is not loaded. */
+    fun commands(plugin: String): List<PluginCommandEntry> {
+        val p = installed.firstOrNull { it.manifest.id == plugin } ?: return emptyList()
+        val permission = p.manifest.permission("ui.commands") ?: return emptyList()
+        if (!p.state.enabled || !PermissionGate.granted(p, permission)) return emptyList()
+        val host = hosts[plugin]
+        return p.manifest.commands
+            .filter { c -> if (host == null) ActivationMatch.command(p.manifest, c.id) else c.id in host.registered }
+            .map { PluginCommandEntry(plugin, p.manifest.name, it.id, it.title) }
+    }
+
+    fun installedIds(): List<String> = installed.map { it.manifest.id }
+
+    fun run(plugin: String, command: String) {
+        val host = hosts[plugin] ?: run {
+            val p = installed.firstOrNull { it.manifest.id == plugin && it.state.enabled } ?: return
+            if (!ActivationMatch.command(p.manifest, command)) return
+            start(p)
+        }
+        host.runCommand(command)
+    }
+
+    fun status(plugin: String): PluginHost.Status? = hosts[plugin]?.status
+
+    fun stopReason(plugin: String): String? = hosts[plugin]?.stopReason
+
+    /** Forgets that a plugin was stopped. One that starts with the app starts at once. */
+    fun restart(plugin: String) {
+        hosts.remove(plugin)?.close()
+        sync()
+    }
+
+    /** Waits for every plugin to finish what it was given; for tests. */
+    fun await() = hosts.values.toList().forEach { it.await() }
+
+    fun close() {
+        hosts.values.forEach { it.close() }
+        hosts.clear()
+        watchdog.shutdownNow()
+    }
+
+    private fun start(plugin: InstalledPlugin): PluginHost {
+        val id = plugin.manifest.id
+        val host = PluginHost(
+            plugin, prelude(), factory, app, logs, watchdog,
+            approve = { store.approveFirstUse(id, it) },
+            changed = changed,
+            graceMs = graceMs,
+        )
+        hosts[id] = host
+        host.start()
+        return host
+    }
+}

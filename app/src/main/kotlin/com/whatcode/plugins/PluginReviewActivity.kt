@@ -108,6 +108,7 @@ class PluginReviewActivity : SettingsPage("Review plugin") {
             null
         }
         done = true
+        if (installed != null) PluginHub.runner(this).sync()
         if (installed == null) {
             Toast.makeText(this, "The plugin could not be installed.", Toast.LENGTH_LONG).show()
         } else {

@@ -101,6 +101,9 @@ import com.whatcode.palette.AppCommands
 import com.whatcode.palette.Command
 import com.whatcode.palette.CommandPalette
 import com.whatcode.palette.CommandRegistry
+import com.whatcode.plugins.PluginHub
+import com.whatcode.plugins.PluginScreenBridge
+import com.whatcode.plugins.api.ActiveFile
 import com.whatcode.editor.TextTool
 import com.whatcode.editor.snippets.Abbreviations
 import com.whatcode.editor.snippets.SnippetSource
@@ -180,6 +183,8 @@ class MainActivity : Activity() {
     private lateinit var status: EditorStatus
     private lateinit var menuButton: Button
     private val commands = CommandRegistry()
+    private val plugins by lazy { PluginHub.runner(this) }
+    private val pluginBridge by lazy { PluginScreenBridge(this, ::pluginActiveFile) }
     private lateinit var adaptive: AdaptiveLayout
     private val hardwareKeys = HardwareKeys(object : HardwareKeys.Host {
         override fun enabled() = editorSettings.hardwareShortcuts
@@ -473,6 +478,15 @@ class MainActivity : Activity() {
         }
         updates.autoCheck()
         GitHub.openFile = gitOpener
+        PluginHub.screen = pluginBridge
+        // After the screen is up: plugins that start with the app must not slow its first drawing.
+        editor.post {
+            guard("plugins") {
+                plugins.appStarted()
+                registerPluginCommands()
+                pluginFileShown()
+            }
+        }
     }
 
     override fun onResume() {
@@ -485,6 +499,12 @@ class MainActivity : Activity() {
         }
         if (themeAtCreate == ThemeMode.SYSTEM) AppTheme.applyWindow(this)
         discardingOnExit = false
+        // A plugin may have been installed, removed or switched on the settings screens.
+        PluginHub.screen = pluginBridge
+        guard("plugins") {
+            plugins.sync()
+            registerPluginCommands()
+        }
         updates.refresh()
         updates.autoCheckIfAway()
         SettingsSync.onAppShown(this)
@@ -675,6 +695,8 @@ class MainActivity : Activity() {
 
     override fun onDestroy() {
         if (GitHub.openFile === gitOpener) GitHub.openFile = null
+        if (PluginHub.screen === pluginBridge) PluginHub.screen = null
+        pluginBridge.close()
         gitMarks.stop()
         if (::editor.isInitialized) debug.stop()
         // Nothing queued (highlighting, autosave) may run against a screen that is gone.
@@ -1919,6 +1941,36 @@ class MainActivity : Activity() {
         commands.register("app", AppCommands(this, sidebarHost, { sidebar.open(it) }, ::toggleQuickPanel, { sidebar.toggle() }) { workspace.localPath }::commands)
     }
 
+    /** One source of commands for each installed plugin; see [com.whatcode.plugins.runtime.PluginRunner.commands]. */
+    private fun registerPluginCommands() {
+        commands.unregister("plugin:")
+        for (id in plugins.installedIds()) {
+            commands.register("plugin:$id") {
+                plugins.commands(id).map { c ->
+                    Command("plugin.$id.${c.command}", "${c.pluginName}: ${c.title}", needsEditor = true) { plugins.run(id, c.command) }
+                }
+            }
+        }
+    }
+
+    /** The file in the editor, as a plugin with editor.read is given it. */
+    private fun pluginActiveFile(): ActiveFile? {
+        if (!::editor.isInitialized) return null
+        val t = tabs.getOrNull(activeTab) ?: return null
+        val length = editor.text.length
+        val text = if (length > ActiveFile.MAX_CHARS) null else editor.text.toString()
+        return ActiveFile(fileName, pathOf(fileUri) ?: termuxOf(t)?.path, lang.name, text, modified, length)
+    }
+
+    /** Starts the plugins that wait for a file like the one on screen. */
+    private fun pluginFileShown() {
+        val t = tabs.getOrNull(activeTab) ?: return
+        val path = pathOf(fileUri) ?: termuxOf(t)?.path
+        // The empty tab the app starts with is not a file that was opened.
+        if (path == null && fileUri == null && !modified) return
+        plugins.fileShown(path ?: fileName, lang.name)
+    }
+
     /** The commands for the server whose folder is open: a terminal there, when it speaks SSH. */
     private fun remoteCommands(): List<Command> {
         val source = workspace.folderSource as? FolderSource.Remote ?: return emptyList()
@@ -1943,6 +1995,7 @@ class MainActivity : Activity() {
         if (::editor.isInitialized) gitMarks.refresh()
         // The language server of the file on screen, and the files it has open.
         lsp?.refresh()
+        if (::editor.isInitialized) guard("plugins") { pluginFileShown() }
     }
 
     private fun toast(msg: String) = Toast.makeText(this, msg, Toast.LENGTH_SHORT).show()

@@ -34,6 +34,11 @@ class CommandRegistry {
         sources[owner] = source
     }
 
+    /** Takes away every source whose name starts with [prefix], for an area whose parts come and go. */
+    fun unregister(prefix: String) {
+        sources.keys.removeAll { it.startsWith(prefix) }
+    }
+
     /** Every command there is now. A source that fails is left out and told to [onError]; the first of an id wins. */
     fun commands(onError: (String, Exception) -> Unit = { _, _ -> }): List<Command> = sources.flatMap { (owner, source) ->
         try {

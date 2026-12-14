@@ -1,19 +1,21 @@
 package com.whatcode.plugins
 
 import com.whatcode.lsp.Json
+import com.whatcode.plugins.runtime.LimitChoices
 import java.io.File
 import java.io.InputStream
 import java.util.UUID
 
 /**
  * What the person has decided about an installed plugin. [slackOff] holds the slack permissions that are switched
- * off, [firstUse] the risky permissions that have been approved on their first use.
+ * off, [firstUse] the risky permissions that have been approved on their first use, [limits] the limits they changed.
  */
 data class PluginState(
     val version: String,
     val enabled: Boolean = true,
     val slackOff: Set<String> = emptySet(),
     val firstUse: Set<String> = emptySet(),
+    val limits: LimitChoices = LimitChoices(),
 )
 
 /** A plugin that is installed: its manifest, the person's decisions and the folder of the version that runs. */
@@ -116,7 +118,7 @@ class PluginStore(private val root: File, private val now: () -> Long = System::
                 before != null && after != null && before.scope == after.scope && before.mode == after.mode
             }.toSet()
         }.orEmpty()
-        val state = PluginState(manifest.version, old?.state?.enabled ?: true, slack, kept)
+        val state = PluginState(manifest.version, old?.state?.enabled ?: true, slack, kept, old?.state?.limits ?: LimitChoices())
         writeState(pluginDir, state)
         return InstalledPlugin(manifest, state, target)
     }
@@ -148,6 +150,8 @@ class PluginStore(private val root: File, private val now: () -> Long = System::
         return change(id) { it.copy(firstUse = it.firstUse + permission) }
     }
 
+    fun setLimits(id: String, limits: LimitChoices): Boolean = change(id) { it.copy(limits = limits) }
+
     /** Takes the plugin and everything of it away. */
     fun remove(id: String): Boolean {
         if (!validId(id)) return false
@@ -155,10 +159,11 @@ class PluginStore(private val root: File, private val now: () -> Long = System::
         return dir.isDirectory && dir.deleteRecursively()
     }
 
-    private fun change(id: String, edit: (PluginState) -> PluginState): Boolean {
+    /** One change at a time, in every store: the screens and the running plugins both write here. */
+    private fun change(id: String, edit: (PluginState) -> PluginState): Boolean = synchronized(LOCK) {
         val plugin = get(id) ?: return false
         writeState(File(root, id), edit(plugin.state))
-        return true
+        true
     }
 
     // ------------------------------------------------------------------ the state file
@@ -172,6 +177,11 @@ class PluginStore(private val root: File, private val now: () -> Long = System::
                 "enabled" to state.enabled,
                 "slackOff" to state.slackOff.sorted(),
                 "firstUse" to state.firstUse.sorted(),
+                "limits" to buildMap<String, Any> {
+                    state.limits.timeMs?.let { put("timeMs", it) }
+                    state.limits.memoryMb?.let { put("memoryMb", it) }
+                    state.limits.callsPerSecond?.let { put("callsPerSecond", it) }
+                },
             ),
         )
         val tmp = File(pluginDir, "$STATE.tmp")
@@ -191,10 +201,14 @@ class PluginStore(private val root: File, private val now: () -> Long = System::
         } ?: return null
         val version = m["version"] as? String ?: return null
         fun names(key: String) = (m[key] as? List<*>)?.filterIsInstance<String>()?.toSet().orEmpty()
-        return PluginState(version, m["enabled"] as? Boolean ?: true, names("slackOff"), names("firstUse"))
+        val saved = m["limits"] as? Map<*, *>
+        fun number(key: String) = (saved?.get(key) as? Long)?.takeIf { it in 0..Int.MAX_VALUE }?.toInt()
+        val limits = LimitChoices(number("timeMs"), number("memoryMb"), number("callsPerSecond"))
+        return PluginState(version, m["enabled"] as? Boolean ?: true, names("slackOff"), names("firstUse"), limits)
     }
 
     companion object {
+        private val LOCK = Any()
         const val STATE = "state.json"
         const val STAGING = ".staging"
         private const val STATE_FORMAT = 1L

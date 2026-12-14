@@ -1,0 +1,287 @@
+// The prelude of the plugin engine: the script that runs first in every plugin's context, before any of the plugin's
+// own code, and builds the plugin's whole world. A bare context holds only the JavaScript language; this adds
+// `whatcode`, `console` and timers, and nothing else. It never touches the device: every request goes to a queue
+// that the app empties after each turn, checks against the plugin's permissions and answers.
+//
+// The app talks to the function this script returns, with a message batch (a JSON array) and a mode:
+//   "message"   deliver the batch: init, permissions, reply, command, tick
+//   "drain"     hand back what the plugin wants done: {"calls":[...],"logs":[...],"wake":ms|null}
+//   "rejection" a promise was rejected and nothing handled it
+//
+// Every call of the whatcode API gives a Promise that resolves (never rejects) to { ok: true, value } or
+// { ok: false, error: { code, message, permission? } }, so that a plugin can prepare for every case.
+(function () {
+  'use strict';
+
+  var API_VERSION = 1;
+  var MAX_LOGS_PER_TURN = 500;
+  var MAX_LOG_CHARS = 4000;
+  var MAX_CALL_CHARS = 1024 * 1024;
+  var MAX_TIMERS = 200;
+  var MIN_DELAY = 10;
+
+  var calls = [];
+  var logs = [];
+  var droppedLogs = 0;
+  var nextCall = 1;
+  var pending = new Map();
+  var granted = new Set();
+  var declared = new Set();
+  var handlers = new Map();
+  var timers = new Map();
+  var nextTimer = 1;
+  var started = false;
+
+  // ---- results ----
+
+  function ok(value) {
+    return { ok: true, value: value === undefined ? null : value };
+  }
+
+  function fail(code, message, permission) {
+    var error = { code: code, message: message };
+    if (permission) error.permission = permission;
+    return { ok: false, error: error };
+  }
+
+  // ---- the log ----
+
+  function text(value) {
+    if (typeof value === 'string') return value;
+    if (value instanceof Error) return String(value.stack || value);
+    if (value === undefined) return 'undefined';
+    if (typeof value === 'function' || typeof value === 'symbol') return String(value);
+    try {
+      var json = JSON.stringify(value);
+      return json === undefined ? String(value) : json;
+    } catch (e) {
+      try { return String(value); } catch (e2) { return '[object]'; }
+    }
+  }
+
+  // thrown marks an error that the plugin did not log on purpose.
+  function log(level, message, thrown) {
+    if (logs.length >= MAX_LOGS_PER_TURN) { droppedLogs++; return; }
+    if (message.length > MAX_LOG_CHARS) message = message.slice(0, MAX_LOG_CHARS) + '… (cut)';
+    logs.push(thrown ? { l: level, m: message, e: true } : { l: level, m: message });
+  }
+
+  function logAll(level, args) {
+    var parts = [];
+    for (var i = 0; i < args.length; i++) parts.push(text(args[i]));
+    log(level, parts.join(' '));
+  }
+
+  var console = {
+    log: function () { logAll('info', arguments); },
+    info: function () { logAll('info', arguments); },
+    debug: function () { logAll('debug', arguments); },
+    warn: function () { logAll('warn', arguments); },
+    error: function () { logAll('error', arguments); },
+  };
+
+  // ---- calls to the app ----
+
+  function call(method, args) {
+    return new Promise(function (resolve) {
+      var json;
+      try {
+        json = JSON.stringify(args === undefined ? {} : args);
+      } catch (e) {
+        resolve(fail('invalid_argument', 'The arguments of ' + method + ' cannot be sent: ' + (e && e.message)));
+        return;
+      }
+      if (json === undefined) json = 'null';
+      if (json.length > MAX_CALL_CHARS) {
+        resolve(fail('invalid_argument', 'The arguments of ' + method + ' are too large.'));
+        return;
+      }
+      var id = nextCall++;
+      pending.set(id, resolve);
+      calls.push('{"id":' + id + ',"m":' + JSON.stringify(method) + ',"a":' + json + '}');
+    });
+  }
+
+  function reply(id, result) {
+    var resolve = pending.get(id);
+    if (!resolve) return;
+    pending.delete(id);
+    resolve(result);
+  }
+
+  // ---- timers ----
+
+  function addTimer(fn, delay, args, repeat) {
+    if (typeof fn !== 'function') throw new TypeError('The first argument must be a function.');
+    if (timers.size >= MAX_TIMERS) throw new RangeError('A plugin can have at most ' + MAX_TIMERS + ' timers.');
+    var wait = Math.max(MIN_DELAY, Number(delay) || 0);
+    var id = nextTimer++;
+    timers.set(id, { fn: fn, args: args, due: Date.now() + wait, every: repeat ? wait : 0 });
+    return id;
+  }
+
+  function runDueTimers() {
+    var now = Date.now();
+    var due = [];
+    timers.forEach(function (t, id) { if (t.due <= now) due.push({ id: id, t: t }); });
+    due.sort(function (a, b) { return a.t.due - b.t.due || a.id - b.id; });
+    for (var i = 0; i < due.length; i++) {
+      var entry = due[i];
+      if (timers.get(entry.id) !== entry.t) continue;
+      if (entry.t.every) entry.t.due = now + entry.t.every; else timers.delete(entry.id);
+      try {
+        entry.t.fn.apply(undefined, entry.t.args);
+      } catch (e) {
+        log('error', 'A timer failed: ' + text(e), true);
+      }
+    }
+  }
+
+  function nextWake() {
+    var soonest = null;
+    timers.forEach(function (t) { if (soonest === null || t.due < soonest) soonest = t.due; });
+    return soonest === null ? null : Math.max(0, soonest - Date.now());
+  }
+
+  // ---- the whatcode API ----
+
+  var whatcode = {
+    api: API_VERSION,
+    plugin: null,
+
+    permissions: {
+      // True while the permission is in force: declared, the plugin is on, and (for a slack one) its switch is on.
+      // A risky permission is still asked about, on its first use, when the plugin calls something that needs it.
+      has: function (name) { return granted.has(String(name)); },
+    },
+
+    commands: {
+      // Gives the app the function that runs when the command is chosen. The command must be listed in plugin.json.
+      register: function (id, handler) {
+        id = String(id);
+        if (typeof handler !== 'function') return Promise.resolve(fail('invalid_argument', 'register needs a function.'));
+        if (!declared.has(id)) {
+          return Promise.resolve(fail('not_declared', 'The command "' + id + '" is not listed in plugin.json.'));
+        }
+        handlers.set(id, handler);
+        return call('commands.register', { id: id }).then(function (result) {
+          if (!result.ok) handlers.delete(id);
+          return result;
+        });
+      },
+    },
+
+    editor: {
+      // The file being edited: { name, path, language, text, modified, length }. Needs editor.read.
+      getActiveFile: function () { return call('editor.getActiveFile', {}); },
+    },
+
+    log: {
+      debug: function () { logAll('debug', arguments); },
+      info: function () { logAll('info', arguments); },
+      warn: function () { logAll('warn', arguments); },
+      error: function () { logAll('error', arguments); },
+    },
+  };
+
+  // ---- messages from the app ----
+
+  function setGranted(names) {
+    granted = new Set();
+    if (Array.isArray(names)) for (var i = 0; i < names.length; i++) granted.add(String(names[i]));
+  }
+
+  function runCommand(id) {
+    var handler = handlers.get(id);
+    if (!handler) {
+      log('warn', 'The command "' + id + '" was chosen, but the plugin has not registered a function for it.');
+      return;
+    }
+    try {
+      var result = handler();
+      if (result && typeof result.then === 'function') {
+        result.then(undefined, function (e) { log('error', 'The command "' + id + '" failed: ' + text(e), true); });
+      }
+    } catch (e) {
+      log('error', 'The command "' + id + '" failed: ' + text(e), true);
+    }
+  }
+
+  function handle(message) {
+    switch (message.t) {
+      case 'init':
+        if (started) return;
+        started = true;
+        whatcode.plugin = Object.freeze({
+          id: String(message.plugin.id),
+          name: String(message.plugin.name),
+          version: String(message.plugin.version),
+        });
+        Object.freeze(whatcode);
+        declared = new Set((message.commands || []).map(String));
+        setGranted(message.granted);
+        break;
+      case 'permissions':
+        setGranted(message.granted);
+        break;
+      case 'reply':
+        reply(message.id, message.r);
+        break;
+      case 'command':
+        runCommand(String(message.id));
+        break;
+      case 'tick':
+        runDueTimers();
+        break;
+    }
+  }
+
+  function deliver(input) {
+    var batch = JSON.parse(input);
+    for (var i = 0; i < batch.length; i++) {
+      try {
+        handle(batch[i]);
+      } catch (e) {
+        log('error', 'A message from the app could not be handled: ' + text(e), true);
+      }
+    }
+  }
+
+  function drain() {
+    if (droppedLogs > 0) {
+      logs.push({ l: 'warn', m: droppedLogs + ' more messages were dropped because the plugin wrote too many at once.' });
+      droppedLogs = 0;
+    }
+    var out = '{"calls":[' + calls.join(',') + '],"logs":' + JSON.stringify(logs) + ',"wake":' + JSON.stringify(nextWake()) + '}';
+    calls = [];
+    logs = [];
+    return out;
+  }
+
+  // ---- the plugin's world ----
+
+  function define(name, value) {
+    Object.defineProperty(globalThis, name, { value: value, writable: false, configurable: false, enumerable: false });
+  }
+
+  Object.freeze(whatcode.permissions);
+  Object.freeze(whatcode.commands);
+  Object.freeze(whatcode.editor);
+  Object.freeze(whatcode.log);
+  Object.freeze(console);
+  Object.defineProperty(globalThis, 'whatcode', { value: whatcode, writable: false, configurable: false, enumerable: false });
+  define('console', console);
+  define('setTimeout', function (fn, delay) { return addTimer(fn, delay, Array.prototype.slice.call(arguments, 2), false); });
+  define('setInterval', function (fn, delay) { return addTimer(fn, delay, Array.prototype.slice.call(arguments, 2), true); });
+  define('clearTimeout', function (id) { timers.delete(id); });
+  define('clearInterval', function (id) { timers.delete(id); });
+  if (typeof globalThis.queueMicrotask !== 'function') {
+    define('queueMicrotask', function (fn) { Promise.resolve().then(fn); });
+  }
+
+  return function (input, mode) {
+    if (mode === 'message') { deliver(input); return ''; }
+    if (mode === 'rejection') { log('error', 'A promise was rejected and nothing handled it: ' + input, true); return ''; }
+    return drain();
+  };
+})()

@@ -63,6 +63,12 @@ android {
             val bench = System.getProperty("bench").orEmpty()
             it.inputs.property("bench", bench)
             it.systemProperty("bench", bench)
+            // On a 64-bit ARM Android system (Termux) the tests of the plugin runtime use the real script engine.
+            val engine = rootProject.file("js-engine/prebuilt/aarch64/libwcjs.so")
+            if (System.getProperty("os.arch") == "aarch64" && file("/system/bin/linker64").exists()) {
+                it.inputs.file(engine)
+                it.systemProperty("wcjs.path", engine.absolutePath)
+            }
         }
     }
 }
@@ -89,9 +95,12 @@ dependencies {
 val prepareWctermJniLibs = tasks.register("prepareWctermJniLibs") {
     val assetsDir = layout.projectDirectory.dir("src/main/assets/terminal-server")
     val prootDir = layout.projectDirectory.dir("src/main/assets/proot")
+    // The script engine for plugins, built from js-engine/ by scripts/build-js-engine.sh.
+    val engineDir = rootProject.layout.projectDirectory.dir("js-engine/prebuilt")
     val outDir = layout.buildDirectory.dir("generated/wctermJniLibs")
     inputs.dir(assetsDir)
     inputs.dir(prootDir)
+    inputs.dir(engineDir)
     outputs.dir(outDir)
     doLast {
         val abiMap = mapOf(
@@ -105,6 +114,7 @@ val prepareWctermJniLibs = tasks.register("prepareWctermJniLibs") {
             val dst = outDir.get().file("$abi/libwcterm.so").asFile
             dst.parentFile.mkdirs()
             src.copyTo(dst, overwrite = true)
+            engineDir.file("$srcArch/libwcjs.so").asFile.copyTo(outDir.get().file("$abi/libwcjs.so").asFile, overwrite = true)
             // proot and its libraries: programs and libraries the app starts, so they ship as native libraries.
             mapOf(
                 "proot" to "libproot.so",
