@@ -13,8 +13,9 @@ let stats = { saves: 0, last: "" };
 
 async function loadStats() {
   const stored = await whatcode.storage.get("stats");
-  if (stored.ok && stored.value && typeof stored.value.saves === "number") {
-    stats = { saves: stored.value.saves, last: String(stored.value.last || "") };
+  const saved = /** @type {{ saves?: unknown, last?: unknown } | null} */ (stored.ok ? stored.value : null);
+  if (saved && typeof saved.saves === "number") {
+    stats = { saves: saved.saves, last: String(saved.last || "") };
   }
 }
 
@@ -23,7 +24,10 @@ async function saveStats() {
   if (!result.ok) console.warn("The count could not be kept:", result.error.message);
 }
 
-/** The panel is described as data. The app draws it with its own colors and icons. */
+/**
+ * The panel is described as data. The app draws it with its own colors and icons.
+ * @returns {WhatCode.UiNode}
+ */
 function panelBody() {
   return {
     type: "column",

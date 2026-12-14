@@ -136,6 +136,8 @@ val prepareWctermJniLibs = tasks.register("prepareWctermJniLibs") {
 val preparePluginSdk = tasks.register<Sync>("preparePluginSdk") {
     from(rootProject.layout.projectDirectory.dir("plugin-sdk")) {
         into("plugin-sdk")
+        // The files of the npm package are not for the app.
+        exclude("package.json", "README.md", "LICENSE")
     }
     into(layout.buildDirectory.dir("generated/pluginSdkAssets"))
 }
