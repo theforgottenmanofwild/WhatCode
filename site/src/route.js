@@ -9,6 +9,8 @@
 //   /forums/c/q-a             one category
 //   /forums/12                one discussion
 //   /forums/12#comment-ID     a comment inside it
+//   /plugins                  the public list of plugins, searched in the page
+//   /plugins/com.a.todo-lens  one plugin: what it asks for, its versions and the button that opens it in the app
 //   /source                   the code: the files at the top, the README, the languages, tags and people
 //   /source/tree/app/src      one folder
 //   /source/blob/README.md    one file (#L10 or #L10-L20 marks lines)
@@ -42,6 +44,7 @@ export function parseRoute(address = '') {
     if (rest.length === 2 && rest[0] === 'c') return { ...forums, category: safe(rest[1]) }
     if (rest.length === 1 && /^[1-9]\d{0,8}$/.test(rest[0])) return { ...forums, thread: Number(rest[0]) }
   }
+  if (parts[0] === 'plugins' && parts.length <= 2) return { page: 'plugins', slug: parts[1] ? safe(parts[1]) : null, anchor: safe(anchor) }
   if (parts[0] === 'source') {
     const base = {
       page: 'source',

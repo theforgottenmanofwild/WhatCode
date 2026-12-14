@@ -23,16 +23,20 @@ const useIsomorphicLayoutEffect = typeof window !== 'undefined' ? useLayoutEffec
 
 // The forums bring in an HTML parser and sanitiser for post text; only people who open them download that.
 const loadForums = () => import('./components/Forums.jsx')
+// The plugin list reads the plugin snapshot; only people who open it download that.
+const loadPlugins = () => import('./components/Plugins.jsx')
 // The code browser brings in the file viewer and diff logic; only people who open Source download it.
 const loadSource = () => import('./components/Source.jsx')
 // The site map reads the same two snapshots, so it is split off for the same reason.
 const loadSiteMap = () => import('./components/SiteMap.jsx')
 
 const Forums = lazy(loadForums)
+const Plugins = lazy(loadPlugins)
 const Source = lazy(loadSource)
 const SiteMap = lazy(loadSiteMap)
 
 registerPrefetch('/forums', loadForums)
+registerPrefetch('/plugins', loadPlugins)
 registerPrefetch('/source', loadSource)
 registerPrefetch('/sitemap', loadSiteMap)
 
@@ -150,7 +154,8 @@ export default function App() {
   useEffect(() => {
     // The forums name the page after the discussion, which they only know once it has loaded.
     // The source pages name themselves after the file or commit, which they only know once the code has loaded.
-    if (route.page === 'forums' || route.page === 'source') return
+    // The plugin pages name themselves after the plugin, which they only know once the list has loaded.
+    if (route.page === 'forums' || route.page === 'source' || route.page === 'plugins') return
     const doc = route.page === 'docs' && route.slug ? docBySlug(route.slug) : null
     document.title = doc
       ? `${doc.title} - WhatCode`
@@ -222,6 +227,17 @@ export default function App() {
             >
               <Forums route={route} />
             </Suspense>
+          ) : route.page === 'plugins' ? (
+            <Suspense
+              fallback={
+                <section className="forum-missing">
+                  <h1>Plugins</h1>
+                  <p className="state" role="status">Loading…</p>
+                </section>
+              }
+            >
+              <Plugins route={route} />
+            </Suspense>
           ) : route.page === 'source' ? (
             <Suspense
               fallback={
@@ -264,6 +280,7 @@ export default function App() {
             <a href={to('/download')}>Download</a>
             <a href={to('/docs')}>Docs</a>
             <a href={to('/forums')}>Forums</a>
+            <a href={to('/plugins')}>Plugins</a>
             <a href={to('/changelog')}>Changelog</a>
             {repoUrl && <a href={`${repoUrl}/releases`}>All releases</a>}
             <a href={to('/source')}>Source</a>

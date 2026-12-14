@@ -12,6 +12,9 @@ function detectRepo() {
   return null
 }
 
+// Where the public list of plugins is kept: a plugin is listed by adding its GitHub address there.
+export const PLUGIN_REGISTRY_REPO_URL = 'https://github.com/theforgottenmanofwild/whatcode-plugins'
+
 // The community Discord server.
 export const DISCORD_URL = 'https://discord.gg/bJxwDj492x'
 

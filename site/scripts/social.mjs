@@ -9,6 +9,7 @@
 // so the build and the smoke test can both use it.
 import { existsSync, readdirSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
+import { entrySummary, validPluginId } from '../src/plugins.js'
 
 export const SITE_NAME = 'WhatCode'
 export const HOME_DESCRIPTION = 'Download WhatCode, a small dev tool app for Android with a file explorer, a code editor and a terminal, and read how to use it.'
@@ -109,7 +110,7 @@ export function parseDoc(raw) {
 
 const readJson = (file) => {
   try {
-    return existsSync(file) ? JSON.parse(readFileSync(file, 'utf8')) : null
+    return typeof file === 'string' && existsSync(file) ? JSON.parse(readFileSync(file, 'utf8')) : null
   } catch {
     return null
   }
@@ -129,7 +130,7 @@ export const encodePath = (parts) => `/${parts.map(encodeURIComponent).join('/')
  * What is missing (no forum snapshot, no source snapshot) is left out; the page then falls back to the home page's
  * tags, like any address that is not listed.
  */
-export function collectPages({ docsDir, discussionsFile, sourceFile }) {
+export function collectPages({ docsDir, discussionsFile, sourceFile, pluginsFile }) {
   const pages = [{ path: '/', title: SITE_NAME, description: HOME_DESCRIPTION }]
   const add = (parts, title, description) => {
     if (!parts) return
@@ -172,6 +173,19 @@ export function collectPages({ docsDir, discussionsFile, sourceFile }) {
       if (!Number.isInteger(d.number) || d.number < 1) continue
       const where = names.get(d.category)
       add(['forums', String(d.number)], d.title, excerpt(d.body) || (where ? `A discussion in ${where}.` : 'A discussion.'))
+    }
+  }
+
+  // ---- plugins
+  add(['plugins'], 'Plugins', `Plugins for ${SITE_NAME}: search the public list, see what each one asks for and install it in the app.`)
+  const plugins = readJson(pluginsFile)
+  // A build that could not read the registry (or has no snapshot) leaves the plugin pages out and says nothing about it.
+  if (plugins?.available && Array.isArray(plugins.plugins)) {
+    for (const p of plugins.plugins) {
+      if (!validPluginId(p?.id) || typeof p.name !== 'string' || !p.name || !Array.isArray(p.permissions)) continue
+      const by = [`Version ${p.version || 'unknown'}`, p.author ? `by ${p.author}` : ''].filter(Boolean).join(' ')
+      const about = p.description || `A plugin for ${SITE_NAME}.`
+      add(['plugins', p.id], `${p.name} plugin`, [/[.!?…]$/.test(about) ? about : `${about}.`, `${by}.`, entrySummary(p)].join(' '))
     }
   }
 
@@ -262,6 +276,9 @@ export function renderPage(html, page, { siteUrl = '', address = true } = {}) {
     root && meta('property', 'og:image:height', String(CARD_SIZE)),
     root && meta('property', 'og:image:alt', `${SITE_NAME} logo`),
     meta('name', 'twitter:card', 'summary'),
+    meta('name', 'twitter:title', home ? SITE_NAME : page.title),
+    meta('name', 'twitter:description', description),
+    root && meta('name', 'twitter:image', `${root}/${CARD_IMAGE}`),
   ].filter(Boolean)
 
   return html

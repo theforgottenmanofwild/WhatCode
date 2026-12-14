@@ -5,6 +5,8 @@ name: Website
 # The discussions are copied at build time, so the site is built again whenever a discussion or comment changes,
 # and every six hours to pick up reactions and upvotes, which GitHub sends no event for.
 # The Source pages show the whole repository, so every push to main publishes the site again.
+# The Plugins pages are a copy of the public plugin list, which sends no event either, so the six-hourly build picks up
+# new plugins; a link preview page is made for each of them.
 on:
   push:
     branches: [main]
@@ -53,6 +55,9 @@ jobs:
       - run: npm run discussions
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      # Writes public/plugin-data/ from the public plugin list. Needs no token. If the list cannot be read it writes an
+      # empty snapshot and succeeds: the site is built without the plugin pages and the build is not failed.
+      - run: npm run plugins
       # Tells the build where the site is published, for the full addresses a link preview needs.
       - id: pages
         uses: actions/configure-pages@v5

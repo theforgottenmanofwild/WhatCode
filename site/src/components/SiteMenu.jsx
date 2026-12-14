@@ -8,6 +8,7 @@ export const SECTIONS = [
   { page: 'home', path: '/download', title: 'Download', note: 'Get the Android app' },
   { page: 'docs', path: '/docs', title: 'Docs', note: 'Guides to using the app' },
   { page: 'forums', path: '/forums', title: 'Forums', note: 'Questions and discussions' },
+  { page: 'plugins', path: '/plugins', title: 'Plugins', note: 'Find plugins and open them in the app' },
   { page: 'changelog', path: '/changelog', title: 'Changelog', note: 'What changed in each release' },
   { page: 'source', path: '/source', title: 'Source', note: 'Browse the code and its history' },
 ]

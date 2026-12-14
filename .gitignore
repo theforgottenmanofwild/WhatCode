@@ -15,3 +15,5 @@ local.properties
 site/public/discussions.json
 # the Source snapshot is written by `npm run source` at build time
 site/public/source-data/
+# the Plugins snapshot is written by `npm run plugins` at build time
+site/public/plugin-data/

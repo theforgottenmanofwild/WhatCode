@@ -6,6 +6,7 @@
   "scripts": {
     "dev": "vite",
     "discussions": "node scripts/fetch-discussions.mjs",
+    "plugins": "node scripts/fetch-plugins.mjs",
     "source": "node scripts/fetch-source.mjs",
     "build": "vite build",
     "preview": "vite preview",

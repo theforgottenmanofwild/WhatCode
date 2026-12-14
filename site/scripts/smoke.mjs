@@ -9,6 +9,7 @@ import { forumSmoke } from './smoke-forum.mjs'
 import { sourceSmoke } from './smoke-source.mjs'
 import { socialSmoke } from './smoke-social.mjs'
 import { siteMapSmoke } from './smoke-sitemap.mjs'
+import { pluginsSmoke } from './smoke-plugins.mjs'
 import { readdirSync } from 'node:fs'
 import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -218,6 +219,7 @@ try {
 
   await forumSmoke(server)
   await sourceSmoke(server)
+  await pluginsSmoke(server)
   await socialSmoke(server)
   await siteMapSmoke(server)
 

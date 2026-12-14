@@ -58,6 +58,7 @@ export async function socialSmoke(server) {
     docsDir: here('../../docs'),
     discussionsFile: here('../public/discussions.json'),
     sourceFile: here('../public/source-data/index.json'),
+    pluginsFile: here('../public/plugin-data/index.json'),
   })
   const { parseRoute } = await server.ssrLoadModule('/src/route.js')
   const { docs } = await server.ssrLoadModule('/src/docs.js')
@@ -94,7 +95,7 @@ export async function socialSmoke(server) {
     assert.equal(p.title, d.title, `/docs/${d.slug} has the page's title`)
     if (d.summary) assert.equal(p.description, shorten(d.summary), `/docs/${d.slug} has the page's first paragraph`)
   }
-  for (const path of ['/docs', '/changelog', '/sitemap', '/forums', '/source', '/source/commits', '/source/tags']) {
+  for (const path of ['/docs', '/changelog', '/sitemap', '/forums', '/plugins', '/source', '/source/commits', '/source/tags']) {
     assert.ok(pages.some((x) => x.path === path), `${path} has a preview`)
   }
 
@@ -103,6 +104,10 @@ export async function socialSmoke(server) {
   if (forum?.available) {
     for (const d of forum.discussions) assert.ok(seen.has(`/forums/${d.number}`), `/forums/${d.number} has a preview`)
     for (const c of forum.categories) assert.ok(seen.has(`/forums/c/${c.slug}`), `/forums/c/${c.slug} has a preview`)
+  }
+  const plugins = await readJson(here('../public/plugin-data/index.json'))
+  if (plugins?.available) {
+    for (const p of plugins.plugins) assert.ok(seen.has(`/plugins/${encodeURIComponent(p.id)}`), `/plugins/${p.id} has a preview`)
   }
   const source = await readJson(here('../public/source-data/index.json'))
   if (source?.available) {

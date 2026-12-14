@@ -36,6 +36,7 @@ function pagesFallback() {
         docsDir: join(root, '..', 'docs'),
         discussionsFile: join(root, 'public', 'discussions.json'),
         sourceFile: join(root, 'public', 'source-data', 'index.json'),
+        pluginsFile: join(root, 'public', 'plugin-data', 'index.json'),
       })
       const render = (page) => renderPage(template, page, { siteUrl })
 
@@ -83,6 +84,7 @@ function sitemapServer() {
       docsDir: join(root, '..', 'docs'),
       discussionsFile: join(root, 'public', 'discussions.json'),
       sourceFile: join(root, 'public', 'source-data', 'index.json'),
+      pluginsFile: join(root, 'public', 'plugin-data', 'index.json'),
     })
     res.setHeader('Content-Type', 'application/xml; charset=utf-8')
     res.end(renderSitemap(pages, { siteUrl: origin }))
