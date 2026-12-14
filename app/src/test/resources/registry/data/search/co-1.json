@@ -1,0 +1,9 @@
+{
+  "format": 1,
+  "prefix": "co",
+  "tokens": {
+    "code": ["com.c.night-theme"],
+    "colours": ["com.c.night-theme"],
+    "com": ["com.a.todo-lens","com.b.word-count","com.c.night-theme","com.d.git-blame","com.e.todo-board","com.f.kanji-tools","com.g.old-helper"]
+  }
+}

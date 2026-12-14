@@ -1,0 +1,9 @@
+{
+  "format": 1,
+  "prefix": "co",
+  "tokens": {
+    "comments": ["com.a.todo-lens"],
+    "count": ["com.b.word-count"],
+    "counts": ["com.b.word-count"]
+  }
+}

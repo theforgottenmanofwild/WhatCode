@@ -1,0 +1,9 @@
+{
+  "format": 1,
+  "id": "com.e.todo-board",
+  "repo": "e/todo-board",
+  "versions": [
+    {"date":"2026-12-10","release":true,"tag":"v3.1.4"},
+    {"date":"2026-12-02","release":true,"tag":"v3.1.3"}
+  ]
+}

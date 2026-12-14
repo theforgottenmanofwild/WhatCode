@@ -1,0 +1,9 @@
+{
+  "format": 1,
+  "prefix": "wh",
+  "tokens": {
+    "who": ["com.d.git-blame"],
+    "whole": ["com.e.todo-board"],
+    "whose": ["com.g.old-helper"]
+  }
+}

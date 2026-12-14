@@ -45,6 +45,7 @@ class AppCommands(
             Sidebar.Panel.SEARCH -> side("Search in files")
             Sidebar.Panel.RUN -> side("Show the run panel")
             Sidebar.Panel.GIT -> side("Git")
+            Sidebar.Panel.REGISTRY -> side("Find plugins")
             Sidebar.Panel.EXPLORER -> Command("panel.EXPLORER", "Go to the file explorer") { host.showExplorer() }
             Sidebar.Panel.TERMINAL ->
                 if (host.terminalEnabled()) Command("panel.TERMINAL", "Go to the terminal") { host.showTerminal() } else null

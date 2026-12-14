@@ -15,20 +15,26 @@ import com.whatcode.plugins.PluginHub
 import com.whatcode.plugins.PluginReview
 import com.whatcode.plugins.PluginReviewActivity
 import com.whatcode.plugins.runtime.Hook
+import com.whatcode.plugins.registry.RegistryView
 import com.whatcode.plugins.runtime.HookOrder
 import com.whatcode.plugins.web.PluginLinks
 import com.whatcode.plugins.web.PluginUpdates
 import com.whatcode.ui.AppTheme
 
 /**
- * The Plugins screen, opened from the sidebar and from Settings > Tools: the installed plugins, and installing one from a
- * zip file, a GitHub repository or a link.
+ * The Plugins screen, opened from the sidebar and from Settings > Tools: the installed plugins, a search of the public
+ * list of plugins, and installing one from a zip file, a GitHub repository or a link.
  * A plugin is never installed
  * from here without its review screen, which lists every permission and every warning first.
  */
 class PluginsActivity : SettingsHubPage("Plugins") {
 
     private val store by lazy { PluginHub.store(this) }
+
+    /** Searching the public plugin list; what it found stays when the screen is drawn again. */
+    private val registry by lazy {
+        RegistryView(this, palette) { entry, tag -> startActivity(PluginAddActivity.intentFor(this, entry.repo.url, review = tag == null, version = tag)) }
+    }
 
     /** What the last attempt to install did, when it did not get as far as the review. */
     private var problem: String? = null
@@ -99,6 +105,10 @@ class PluginsActivity : SettingsHubPage("Plugins") {
                 LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(48)).apply { setMargins(0, dp(8), 0, 0) },
             )
         }
+
+        content.addView(groupTitle("FIND PLUGINS"))
+        content.addView(muted("Search the public list of plugins. Choosing one only opens its review; nothing is installed until you press Install there."))
+        content.addView(registry.view, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { setMargins(0, dp(8), 0, 0) })
 
         content.addView(groupTitle("INSTALL"))
         content.addView(muted("Choose a zip file with a plugin.json at its top. You see what the plugin asks for before anything is installed."))

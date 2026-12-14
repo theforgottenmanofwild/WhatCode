@@ -1,0 +1,8 @@
+{
+  "format": 1,
+  "plugins": [
+    {"author":"Dee","build":true,"description":"Shows who changed a line","id":"com.d.git-blame","name":"Git Blame","permissions":[{"mode":"strict","name":"terminal.run","scope":["git"],"strong":true}],"repo":"d/git-blame","tag":"v0.3.0","tags":["git"],"version":"1.0.0"},
+    {"author":"Eli","description":"A board of TODO notes for the whole project","id":"com.e.todo-board","name":"Todo Board","permissions":[{"mode":"strict","name":"fs.read","scope":["project"],"strong":false},{"mode":"strict","name":"net.fetch","scope":["api.example.com"],"strong":true},{"mode":"strict","name":"ui.panels","scope":[],"strong":false}],"repo":"e/todo-board","tag":"v3.1.4","tags":["todo","board"],"version":"1.0.0"},
+    {"author":"Yuki","description":"Japanese text tools","id":"com.f.kanji-tools","name":"日本語ツール","permissions":[],"repo":"f/kanji-tools","tag":"v1.0.0","tags":["text"],"version":"1.0.0"}
+  ]
+}

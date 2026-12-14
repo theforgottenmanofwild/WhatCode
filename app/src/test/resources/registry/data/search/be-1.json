@@ -1,0 +1,7 @@
+{
+  "format": 1,
+  "prefix": "be",
+  "tokens": {
+    "ben": ["com.b.word-count"]
+  }
+}

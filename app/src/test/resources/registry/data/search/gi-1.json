@@ -1,0 +1,7 @@
+{
+  "format": 1,
+  "prefix": "gi",
+  "tokens": {
+    "git": ["com.d.git-blame"]
+  }
+}

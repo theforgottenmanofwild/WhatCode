@@ -141,7 +141,8 @@ enum class ExplorerAction { OPEN, OPEN_FOLDER, FIND_FILE, BOOKMARK_CURRENT, TRAS
 /**
  * The sidebar, opened with the button at the top left. It slides over the editor with a narrow strip of
  * icons on its left edge and one panel beside it: Files (the opened folder as a tree), Search (text in
- * every file of the opened folder) and Run and terminal (run the open file, the terminal, the project's tools).
+ * every file of the opened folder), Run and terminal (run the open file, the terminal, the project's tools), Git and
+ * Find plugins (a search of the public plugin list).
  * Tapping outside it, or Back, closes it.
  *
  * The strip can also show options that switch the screen (File explorer, Code editor and Terminal),
@@ -156,7 +157,7 @@ class Sidebar(
     private val host: SidebarHost,
     private val palette: AppTheme.Palette,
 ) {
-    enum class Panel { FILES, SEARCH, RUN, GIT, EXPLORER, TERMINAL, TERMUX, PLUGIN }
+    enum class Panel { FILES, SEARCH, RUN, GIT, REGISTRY, EXPLORER, TERMINAL, TERMUX, PLUGIN }
 
     /** The screens the strip switches between. */
     private enum class Screen { EXPLORER, EDITOR, TERMINAL, TERMUX }
@@ -211,6 +212,7 @@ class Sidebar(
     private val explorerPanel = ExplorerOptionsPanel(activity, palette, host) { close() }
     private val runPanel = RunPanel(activity, palette, host) { close() }
     private val gitPanel = GitPanel(activity, palette, host) { close() }
+    private val registryPanel = RegistryPanel(activity, palette) { close() }
 
     /** The panel beside the strip on a screen with nothing of its own to offer but Settings: a title and Settings. */
     private fun simplePanel(heading: String) = LinearLayout(activity).apply {
@@ -264,6 +266,7 @@ class Sidebar(
         panels.addView(searchPanel.view, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
         panels.addView(runPanel.view, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
         panels.addView(gitPanel.view, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
+        panels.addView(registryPanel.view, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
         panels.addView(pluginView.view, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
         panels.addView(explorerPanel.view, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
         panels.addView(terminalPanel, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
@@ -451,6 +454,7 @@ class Sidebar(
         item(Panel.SEARCH, Icon.FIND, "Search in files")
         item(Panel.RUN, Icon.TERMINAL, "Run and terminal")
         item(Panel.GIT, Icon.GIT, "Git")
+        item(Panel.REGISTRY, Icon.PLUGINS, "Find plugins")
         railEditor.addView(pluginRail, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
 
         fun option(icon: Icon, description: String, caption: String, tap: () -> Unit): Triple<FrameLayout, ImageView, TextView> {
@@ -569,7 +573,7 @@ class Sidebar(
 
     private fun showPanel(panel: Panel) {
         current = panel
-        if (panel == Panel.FILES || panel == Panel.SEARCH || panel == Panel.RUN || panel == Panel.GIT || panel == Panel.PLUGIN) editorPanel = panel
+        if (panel == Panel.FILES || panel == Panel.SEARCH || panel == Panel.RUN || panel == Panel.GIT || panel == Panel.REGISTRY || panel == Panel.PLUGIN) editorPanel = panel
         pluginView.view.visibility = if (panel == Panel.PLUGIN) View.VISIBLE else View.GONE
         for ((id, item) in pluginRailItems) {
             val on = panel == Panel.PLUGIN && id == pluginShown
@@ -581,6 +585,7 @@ class Sidebar(
         searchPanel.view.visibility = if (panel == Panel.SEARCH) View.VISIBLE else View.GONE
         runPanel.view.visibility = if (panel == Panel.RUN) View.VISIBLE else View.GONE
         gitPanel.view.visibility = if (panel == Panel.GIT) View.VISIBLE else View.GONE
+        registryPanel.view.visibility = if (panel == Panel.REGISTRY) View.VISIBLE else View.GONE
         explorerPanel.view.visibility = if (panel == Panel.EXPLORER) View.VISIBLE else View.GONE
         terminalPanel.visibility = if (panel == Panel.TERMINAL) View.VISIBLE else View.GONE
         termuxPanel.visibility = if (panel == Panel.TERMUX) View.VISIBLE else View.GONE
@@ -602,6 +607,9 @@ class Sidebar(
             runPanel.render()
         } else if (panel == Panel.GIT) {
             if (shown) gitPanel.render()
+        } else if (panel == Panel.REGISTRY) {
+            // Nothing is read until Search is pressed, so there is nothing to draw but the field.
+            hideKeyboard()
         } else if (panel == Panel.FILES) {
             hideKeyboard()
             if (shown) files.render()

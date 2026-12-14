@@ -1,0 +1,8 @@
+{
+  "format": 1,
+  "plugins": [
+    {"author":"Ana","description":"Finds TODO comments in the open file","id":"com.a.todo-lens","name":"Todo Lens","permissions":[{"mode":"strict","name":"editor.read","scope":["open"],"strong":true},{"mode":"strict","name":"ui.commands","scope":[],"strong":false}],"repo":"a/todo-lens","tag":"v1.2.0","tags":["todo","lint"],"version":"1.2.0"},
+    {"author":"Ben","description":"Counts the words of the open file","id":"com.b.word-count","name":"Word Count","permissions":[{"mode":"slack","name":"editor.read","scope":["active"],"strong":false},{"mode":"strict","name":"ui.status","scope":[],"strong":false}],"repo":"b/word-count","tag":"v1.0.0","tags":["text"],"version":"1.0.0"},
+    {"author":"Cy","description":"Dark colours for code, easy on the eyes","id":"com.c.night-theme","name":"Night Theme","permissions":[{"mode":"strict","name":"ui.theme","scope":[],"strong":false}],"repo":"c/night-theme","tag":"v1.0.0","tags":["theme"],"version":"1.0.0"}
+  ]
+}

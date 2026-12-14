@@ -34,7 +34,8 @@ class PluginAddActivity : SettingsPage("Add plugin") {
         link = PluginLinks.typed(intent.getStringExtra(EXTRA_LINK).orEmpty())
         val repo = (link as? PluginLink.Repo)?.repo ?: return
         val review = intent.getBooleanExtra(EXTRA_REVIEW, false)
-        work("Looking for versions…", then = { if (review) reviewNewest() }) { versions = client.versions(repo) }
+        val wanted = intent.getStringExtra(EXTRA_VERSION)
+        work("Looking for versions…", then = { if (wanted != null) reviewVersion(wanted) else if (review) reviewNewest() }) { versions = client.versions(repo) }
     }
 
     override fun onResume() {
@@ -100,6 +101,15 @@ class PluginAddActivity : SettingsPage("Add plugin") {
         else RepoVersions.latest(found)?.let { fetch(repo, it, pin = false) }
     }
 
+    /** Opens the review of the version tagged [tag], which a plugin list chose; the list of versions stays when it has gone. */
+    private fun reviewVersion(tag: String) {
+        val repo = link as? PluginLink.Repo ?: return
+        val found = versions ?: return
+        val chosen = found.firstOrNull { it.tag == tag }
+        if (chosen == null) problem = "$tag is no longer one of the versions of ${repo.repo.slug}. Choose another."
+        else fetch(repo, chosen, pin = chosen != RepoVersions.latest(found))
+    }
+
     private fun row(label: String, onClick: () -> Unit) {
         content.addView(
             wide(label) { if (busy == null) onClick() },
@@ -153,8 +163,13 @@ class PluginAddActivity : SettingsPage("Add plugin") {
 
         private const val EXTRA_REVIEW = "review"
 
-        /** [link] is what [PluginLinks.typed] reads. With [review], the newest version of a repository is opened for review. */
-        fun intentFor(context: Context, link: String, review: Boolean = false): Intent =
-            Intent(context, PluginAddActivity::class.java).putExtra(EXTRA_LINK, link).putExtra(EXTRA_REVIEW, review)
+        private const val EXTRA_VERSION = "version"
+
+        /**
+         * [link] is what [PluginLinks.typed] reads. With [review], the newest version of a repository is opened for
+         * review; with [version], the one tagged so.
+         */
+        fun intentFor(context: Context, link: String, review: Boolean = false, version: String? = null): Intent =
+            Intent(context, PluginAddActivity::class.java).putExtra(EXTRA_LINK, link).putExtra(EXTRA_REVIEW, review).putExtra(EXTRA_VERSION, version)
     }
 }

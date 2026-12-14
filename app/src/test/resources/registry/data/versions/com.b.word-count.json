@@ -1,0 +1,8 @@
+{
+  "format": 1,
+  "id": "com.b.word-count",
+  "repo": "b/word-count",
+  "versions": [
+    {"date":"2026-09-14","release":true,"tag":"v1.0.0"}
+  ]
+}

@@ -1,0 +1,7 @@
+{
+  "format": 1,
+  "prefix": "bo",
+  "tokens": {
+    "board": ["com.e.todo-board"]
+  }
+}

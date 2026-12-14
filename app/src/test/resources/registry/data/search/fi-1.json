@@ -1,0 +1,8 @@
+{
+  "format": 1,
+  "prefix": "fi",
+  "tokens": {
+    "file": ["com.a.todo-lens","com.b.word-count"],
+    "finds": ["com.a.todo-lens"]
+  }
+}

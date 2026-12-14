@@ -1,0 +1,7 @@
+{
+  "format": 1,
+  "prefix": "te",
+  "tokens": {
+    "text": ["com.b.word-count","com.f.kanji-tools"]
+  }
+}

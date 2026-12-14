@@ -1,0 +1,7 @@
+{
+  "format": 1,
+  "prefix": "sh",
+  "tokens": {
+    "shows": ["com.d.git-blame"]
+  }
+}

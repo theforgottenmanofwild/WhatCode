@@ -1,0 +1,36 @@
+{
+  "count": 7,
+  "entries": [
+    {"count":3,"file":"entries/0001.json","first":"com.a.todo-lens"},
+    {"count":3,"file":"entries/0002.json","first":"com.d.git-blame"},
+    {"count":1,"file":"entries/0003.json","first":"com.g.old-helper"}
+  ],
+  "format": 1,
+  "permissions": {
+    "app.override": "Replace what the app does",
+    "config.lsp": "Add language servers",
+    "config.snippets": "Add snippets",
+    "config.tasks": "Add project tasks",
+    "editor.edit": "Change open files",
+    "editor.events": "Follow what happens in the editor",
+    "editor.intercept": "Stop or change actions before they happen",
+    "editor.read": "Read open files",
+    "fs.read": "Read files",
+    "fs.write": "Change files",
+    "net.fetch": "Use the internet",
+    "settings.read": "Read the app's settings",
+    "settings.write": "Change the app's settings",
+    "terminal.run": "Run commands",
+    "ui.commands": "Add commands",
+    "ui.keys": "Add key row buttons",
+    "ui.panels": "Add panels and screens",
+    "ui.status": "Add status items",
+    "ui.theme": "Change colors",
+    "ui.webview": "Show web pages"
+  },
+  "search": {
+    "prefixLength": 2,
+    "prefixes": {"an":["search/an-1.json"],"aw":["search/aw-1.json"],"be":["search/be-1.json"],"bl":["search/bl-1.json"],"bo":["search/bo-1.json"],"ch":["search/ch-1.json"],"co":["search/co-1.json","search/co-2.json"],"cy":["search/cy-1.json"],"da":["search/da-1.json"],"de":["search/de-1.json"],"ea":["search/ea-1.json"],"el":["search/el-1.json"],"ey":["search/ey-1.json"],"fi":["search/fi-1.json"],"fo":["search/fo-1.json"],"gi":["search/gi-1.json"],"gu":["search/gu-1.json"],"he":["search/he-1.json"],"in":["search/in-1.json"],"ja":["search/ja-1.json"],"ka":["search/ka-1.json"],"le":["search/le-1.json"],"li":["search/li-1.json"],"ni":["search/ni-1.json"],"no":["search/no-1.json"],"of":["search/of-1.json"],"ol":["search/ol-1.json"],"on":["search/on-1.json"],"op":["search/op-1.json"],"pr":["search/pr-1.json"],"re":["search/re-1.json"],"sh":["search/sh-1.json"],"te":["search/te-1.json"],"th":["search/th-1.json"],"to":["search/to-1.json"],"we":["search/we-1.json"],"wh":["search/wh-1.json"],"wo":["search/wo-1.json"],"yu":["search/yu-1.json"],"日本":["search/x65e5-672c-1.json"]}
+  },
+  "versions": "versions/"
+}

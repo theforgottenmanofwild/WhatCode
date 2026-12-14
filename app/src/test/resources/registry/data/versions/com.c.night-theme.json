@@ -1,0 +1,8 @@
+{
+  "format": 1,
+  "id": "com.c.night-theme",
+  "repo": "c/night-theme",
+  "versions": [
+    {"release":true,"tag":"v1.0.0"}
+  ]
+}

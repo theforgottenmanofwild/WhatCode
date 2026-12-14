@@ -1,0 +1,7 @@
+{
+  "format": 1,
+  "prefix": "de",
+  "tokens": {
+    "dee": ["com.d.git-blame"]
+  }
+}

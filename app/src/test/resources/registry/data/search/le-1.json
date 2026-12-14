@@ -1,0 +1,7 @@
+{
+  "format": 1,
+  "prefix": "le",
+  "tokens": {
+    "lens": ["com.a.todo-lens"]
+  }
+}

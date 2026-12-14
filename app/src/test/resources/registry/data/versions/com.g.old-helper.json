@@ -1,0 +1,8 @@
+{
+  "format": 1,
+  "id": "com.g.old-helper",
+  "repo": "g/old-helper",
+  "versions": [
+    {"release":true,"tag":"v1.0.0"}
+  ]
+}

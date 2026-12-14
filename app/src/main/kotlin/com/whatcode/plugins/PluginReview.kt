@@ -35,19 +35,20 @@ class PluginReview(
     val hasStrong: Boolean get() = strong.isNotEmpty() || buildCommand != null || adds.any { it.strong }
 
     /** One line that says what the plugin asks for. */
-    fun summary(): String {
-        val n = all.size
-        if (n == 0) return "It asks for no permissions."
-        val asks = if (n == 1) "It asks for 1 permission" else "It asks for $n permissions"
-        val s = strong.size
-        return when {
-            s == 0 -> "$asks, none with a strong warning."
-            s == 1 -> "$asks, 1 with a strong warning."
-            else -> "$asks, $s with a strong warning."
-        }
-    }
+    fun summary(): String = summaryOf(all.size, strong.size)
 
     companion object {
+        /** The sentence for [total] permissions, [strong] of them with a strong warning; a plugin list says it the same way. */
+        fun summaryOf(total: Int, strong: Int): String {
+            if (total == 0) return "It asks for no permissions."
+            val asks = if (total == 1) "It asks for 1 permission" else "It asks for $total permissions"
+            return when {
+                strong == 0 -> "$asks, none with a strong warning."
+                strong == 1 -> "$asks, 1 with a strong warning."
+                else -> "$asks, $strong with a strong warning."
+            }
+        }
+
         /** [willBuild] is true when installing runs [PluginSource.build] on the device. */
         fun of(manifest: PluginManifest, willBuild: Boolean = false): PluginReview {
             val build = manifest.source.takeIf { willBuild && it.kind == SourceKind.BUILD }?.build

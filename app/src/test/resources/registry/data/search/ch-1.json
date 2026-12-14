@@ -1,0 +1,7 @@
+{
+  "format": 1,
+  "prefix": "ch",
+  "tokens": {
+    "changed": ["com.d.git-blame"]
+  }
+}

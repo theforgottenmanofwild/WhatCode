@@ -1,0 +1,8 @@
+{
+  "format": 1,
+  "id": "com.f.kanji-tools",
+  "repo": "f/kanji-tools",
+  "versions": [
+    {"release":true,"tag":"v1.0.0"}
+  ]
+}

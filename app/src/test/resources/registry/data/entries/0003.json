@@ -1,0 +1,6 @@
+{
+  "format": 1,
+  "plugins": [
+    {"author":"Gus","description":"A helper whose repository went away","id":"com.g.old-helper","name":"Old Helper","permissions":[],"repo":"g/old-helper","stale":true,"tag":"v1.0.0","tags":["helper"],"version":"1.0.0"}
+  ]
+}

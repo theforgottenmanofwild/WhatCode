@@ -1,0 +1,8 @@
+{
+  "format": 1,
+  "prefix": "to",
+  "tokens": {
+    "todo": ["com.a.todo-lens","com.e.todo-board"],
+    "tools": ["com.f.kanji-tools"]
+  }
+}

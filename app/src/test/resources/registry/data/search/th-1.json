@@ -1,0 +1,8 @@
+{
+  "format": 1,
+  "prefix": "th",
+  "tokens": {
+    "the": ["com.a.todo-lens","com.b.word-count","com.c.night-theme","com.e.todo-board"],
+    "theme": ["com.c.night-theme"]
+  }
+}

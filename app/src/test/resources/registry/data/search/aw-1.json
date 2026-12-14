@@ -1,0 +1,7 @@
+{
+  "format": 1,
+  "prefix": "aw",
+  "tokens": {
+    "away": ["com.g.old-helper"]
+  }
+}
