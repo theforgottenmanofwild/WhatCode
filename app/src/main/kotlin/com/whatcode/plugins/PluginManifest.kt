@@ -1,5 +1,6 @@
 package com.whatcode.plugins
 
+import com.whatcode.plugins.api.EditorEvent
 import com.whatcode.lsp.Json
 
 /** One permission as a manifest declares it. */
@@ -97,7 +98,7 @@ object PluginManifestFile {
     /** The newest API this version of the app speaks. */
     const val API = 1
 
-    val EVENTS = listOf("file.opened", "file.closed", "file.saved", "text.changed", "cursor.moved", "selection.changed")
+    val EVENTS = EditorEvent.NAMES
 
     private const val MAX_PERMISSIONS = 40
     private const val MAX_ACTIVATION = 50

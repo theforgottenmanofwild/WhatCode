@@ -9,6 +9,8 @@ import android.widget.LinearLayout
 import android.widget.Switch
 import android.widget.TextView
 import com.whatcode.plugins.api.ActiveFile
+import com.whatcode.plugins.api.EditorSurface
+import com.whatcode.plugins.api.EditorWatch
 import com.whatcode.plugins.api.PluginApp
 import com.whatcode.plugins.runtime.NativeJsEngine
 import com.whatcode.plugins.runtime.PluginLogs
@@ -30,10 +32,18 @@ object PluginHub {
 
     private var runner: PluginRunner? = null
 
+    /** What was last seen of the editor. It outlives the screen, so that a screen built again reports only what changed. */
+    val watch = EditorWatch { runner?.editorEvent(it) }
+
     private val app = object : PluginApp {
         override fun activeFile(reply: (ActiveFile?) -> Unit) {
             val s = screen
             if (s == null) reply(null) else s.activeFile(reply)
+        }
+
+        override fun editor(work: (EditorSurface?) -> Unit) {
+            val s = screen
+            if (s == null) work(null) else s.editor(work)
         }
 
         override fun askFirstUse(plugin: PluginManifest, permission: DeclaredPermission, reply: (Boolean?) -> Unit) {

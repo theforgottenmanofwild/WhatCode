@@ -56,6 +56,12 @@ class CodeEditText(context: Context) : EditText(context) {
 
     var onCursorMoved: (() -> Unit)? = null
 
+    /** The view scrolled, got or lost the keyboard, or the number of folds or bookmarks may have changed. */
+    var onViewScrolled: (() -> Unit)? = null
+    var onFocusMoved: ((Boolean) -> Unit)? = null
+    var onFoldsChanged: (() -> Unit)? = null
+    var onBookmarksChanged: (() -> Unit)? = null
+
     /** A single character was typed on the soft keyboard. Return true to swallow it. */
     var onModifiedChar: ((Char) -> Boolean)? = null
 
@@ -752,6 +758,7 @@ class CodeEditText(context: Context) : EditText(context) {
     private fun packRange(start: Int, end: Int): Long = (start.toLong() shl 32) or (end.toLong() and 0xFFFFFFFFL)
 
     private fun syncFoldSpans() {
+        onFoldsChanged?.invoke()
         val t = text
         val existing = t.getSpans(0, t.length, FoldSpan::class.java)
         if (!codeFolding || longLines) {
@@ -1184,6 +1191,8 @@ class CodeEditText(context: Context) : EditText(context) {
     }
 
     /** Where the bookmarks are, for a change that rewrites the text but keeps its lines (see [setBookmarkOffsets]). */
+    val foldCount: Int get() = navigation.folds.count
+
     fun bookmarkOffsets(): IntArray = navigation.bookmarks.offsets()
 
     /** Puts the bookmarks at [offsets], in place of the ones there are. */
@@ -1221,6 +1230,7 @@ class CodeEditText(context: Context) : EditText(context) {
         if (!bookmarksOn) return null
         val added = navigation.bookmarks.toggle(text, selectionEnd.coerceAtLeast(0))
         invalidate()
+        onBookmarksChanged?.invoke()
         return added
     }
 
@@ -1229,6 +1239,7 @@ class CodeEditText(context: Context) : EditText(context) {
         val n = navigation.bookmarks.count
         navigation.bookmarks.clear()
         invalidate()
+        onBookmarksChanged?.invoke()
         return n
     }
 
@@ -1745,6 +1756,7 @@ class CodeEditText(context: Context) : EditText(context) {
 
     override fun onFocusChanged(focused: Boolean, direction: Int, previouslyFocusedRect: Rect?) {
         super.onFocusChanged(focused, direction, previouslyFocusedRect)
+        onFocusMoved?.invoke(focused)
         if (!focused) {
             completionField?.cancel()
             hintField?.cancel()
@@ -1756,6 +1768,7 @@ class CodeEditText(context: Context) : EditText(context) {
         completionField?.scrolled()
         if (hintField != null) abbreviationHint.scrolled()
         hooks?.scrolled()
+        onViewScrolled?.invoke()
     }
 
     override fun onDetachedFromWindow() {

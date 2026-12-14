@@ -162,6 +162,12 @@ internal class EditorStatus(
         }
     }
 
+    /** The line and column of [pos] in the showing text, both from 1. */
+    fun positionOf(pos: Int): Pair<Int, Int> {
+        val at = lineCounter.locate(editor().text, pos.coerceIn(0, editor().text.length))
+        return at.line to at.column
+    }
+
     fun refresh() {
         val text = editor().text
         val pos = editor().selectionStart.coerceIn(0, text.length)

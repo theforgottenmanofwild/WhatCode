@@ -44,6 +44,12 @@ object ApiError {
     /** What was asked for is not there right now (no file is open). */
     const val UNAVAILABLE = "unavailable"
 
+    /** The file changed since the version the plugin named. */
+    const val STALE = "stale"
+
+    /** The file is open read-only. */
+    const val READ_ONLY = "read_only"
+
     /** The app has no call of that name. */
     const val UNKNOWN_METHOD = "unknown_method"
 

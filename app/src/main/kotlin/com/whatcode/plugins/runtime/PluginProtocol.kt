@@ -3,6 +3,7 @@ package com.whatcode.plugins.runtime
 import com.whatcode.lsp.Json
 import com.whatcode.plugins.PluginManifest
 import com.whatcode.plugins.api.ApiResult
+import com.whatcode.plugins.api.EditorEvent
 
 /** One call of the `whatcode` API that a plugin made. [args] is whatever JSON it passed. */
 class PluginCall(val id: Long, val method: String, val args: Any?)
@@ -42,6 +43,14 @@ object PluginProtocol {
     fun reply(id: Long, result: ApiResult): String = Json.write(mapOf("t" to "reply", "id" to id, "r" to result.toJson()))
 
     fun command(id: String): String = Json.write(mapOf("t" to "command", "id" to id))
+
+    fun event(event: EditorEvent): String = Json.write(
+        mapOf(
+            "t" to "event",
+            "name" to event.name,
+            "e" to mapOf("name" to event.name, "file" to event.file.ref(), "active" to event.active) + event.data,
+        ),
+    )
 
     fun tick(): String = Json.write(mapOf("t" to "tick"))
 

@@ -17,7 +17,10 @@ internal class BreakpointGutter(private val view: CodeEditText) {
         set(v) {
             field = v
             view.invalidate()
+            onChanged?.invoke()
         }
+
+    var onChanged: (() -> Unit)? = null
 
     /** The line the program is stopped on, or 0. */
     var stopped = 0

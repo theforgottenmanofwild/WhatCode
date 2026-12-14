@@ -56,6 +56,7 @@ import android.widget.FrameLayout
 import android.widget.LinearLayout
 import android.widget.TextView
 import android.widget.Toast
+import com.whatcode.editor.BackgroundEdit
 import com.whatcode.editor.CodeEditText
 import com.whatcode.editor.EditorColouring
 import com.whatcode.editor.FindBar
@@ -104,6 +105,10 @@ import com.whatcode.palette.CommandRegistry
 import com.whatcode.plugins.PluginHub
 import com.whatcode.plugins.PluginScreenBridge
 import com.whatcode.plugins.api.ActiveFile
+import com.whatcode.plugins.api.EditorEvent
+import com.whatcode.plugins.api.EditorSurface
+import com.whatcode.plugins.api.PluginFile
+import com.whatcode.plugins.api.TextSpan
 import com.whatcode.editor.TextTool
 import com.whatcode.editor.snippets.Abbreviations
 import com.whatcode.editor.snippets.SnippetSource
@@ -184,7 +189,13 @@ class MainActivity : Activity() {
     private lateinit var menuButton: Button
     private val commands = CommandRegistry()
     private val plugins by lazy { PluginHub.runner(this) }
-    private val pluginBridge by lazy { PluginScreenBridge(this, ::pluginActiveFile) }
+    private val pluginBridge by lazy { PluginScreenBridge(this, ::pluginActiveFile) { if (::editor.isInitialized) pluginSurface else null } }
+
+    /** Set once the plugins have started, so that what they are told begins with the files open then. */
+    private var pluginsUp = false
+
+    /** The plugin whose edit is being made, so that the change can name it. */
+    private var pluginEditing: String? = null
     private lateinit var adaptive: AdaptiveLayout
     private val hardwareKeys = HardwareKeys(object : HardwareKeys.Host {
         override fun enabled() = editorSettings.hardwareShortcuts
@@ -484,6 +495,8 @@ class MainActivity : Activity() {
             guard("plugins") {
                 plugins.appStarted()
                 registerPluginCommands()
+                pluginsUp = true
+                pluginFilesChanged()
                 pluginFileShown()
             }
         }
@@ -527,6 +540,8 @@ class MainActivity : Activity() {
         pendingTermux = termuxShowing to termuxFromExplorer
         val snapshot = tabs.map { source ->
             Tab(source.uri, source.name).apply {
+                docId = source.docId
+                version = source.version
                 text = if (source === tabs.getOrNull(activeTab)) editor.text.toString() else source.text
                 modified = if (source === tabs.getOrNull(activeTab)) this@MainActivity.modified else source.modified
                 readOnly = if (source === tabs.getOrNull(activeTab)) this@MainActivity.readOnly else source.readOnly
@@ -1010,7 +1025,15 @@ class MainActivity : Activity() {
                 InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS
             wordWrap = editorSettings.wordWrap
             filters = arrayOf<InputFilter>(AutoIndentFilter)
-            onCursorMoved = { refreshStatus() }
+            onCursorMoved = {
+                refreshStatus()
+                pluginCursorMoved()
+            }
+            onViewScrolled = { pluginScrolled() }
+            onFocusMoved = { focused -> pluginTab()?.let { PluginHub.watch.focus(it.docId, focused) } }
+            onFoldsChanged = { pluginFoldsChanged() }
+            onBookmarksChanged = { pluginBookmarksChanged() }
+            breakpoints.onChanged = { pluginBreakpointsChanged() }
             onChangeTap = { offset ->
                 val line = text.subSequence(0, offset.coerceIn(0, text.length)).count { it == '\n' }
                 gitMarks.peek(line)
@@ -1022,6 +1045,7 @@ class MainActivity : Activity() {
 
                 override fun onTextChanged(s: CharSequence?, a: Int, b: Int, c: Int) {
                     status.onEdit(s, a, c)
+                    if (s != null) pluginTextChanged(s, a, b, c)
                 }
 
                 override fun afterTextChanged(s: Editable?) {
@@ -1281,7 +1305,9 @@ class MainActivity : Activity() {
             if (active) storeActive()
             try {
                 val (modifiedAt, size) = stampFor(uri)
+                val before = tab.text
                 tab.takeFromDisk(documents.readEncoded(uri, overrideEncoding = tab.encoding).text, modifiedAt, size)
+                if (tab.text != before) pluginReloaded(tab)
             } catch (e: Exception) {
                 ErrorLog.log(this, "reload", e)
             }
@@ -1418,6 +1444,7 @@ class MainActivity : Activity() {
         t.selEnd = t.selEnd.coerceIn(0, t.text.length)
         t.modified = true
         refreshTabs()
+        pluginReloaded(t)
         return true
     }
 
@@ -1959,7 +1986,141 @@ class MainActivity : Activity() {
         val t = tabs.getOrNull(activeTab) ?: return null
         val length = editor.text.length
         val text = if (length > ActiveFile.MAX_CHARS) null else editor.text.toString()
-        return ActiveFile(fileName, pathOf(fileUri) ?: termuxOf(t)?.path, lang.name, text, modified, length)
+        return ActiveFile(fileName, pathOf(fileUri) ?: termuxOf(t)?.path, lang.name, text, modified, length, t.docId, t.version)
+    }
+
+    // ------------------------------------------------------------------ what plugins see and change
+
+    /** The showing tab, when what happens to it may be told to plugins (not while a file is being put in the editor). */
+    private fun pluginTab(): Tab? = if (!pluginsUp || loading) null else tabs.getOrNull(activeTab)
+
+    private fun pluginFile(t: Tab): PluginFile {
+        val name = nameOf(t)
+        return PluginFile(
+            t.docId, name, pathOf(uriOf(t)) ?: termuxOf(t)?.path, Highlighter.languageFor(name).name, isModified(t),
+            if (isActive(t)) readOnly else t.readOnly,
+        )
+    }
+
+    private fun pluginFilesChanged() {
+        if (!pluginsUp) return
+        val active = tabs.getOrNull(activeTab) ?: return
+        PluginHub.watch.sync(tabs.map { pluginFile(it) }, active.docId)
+    }
+
+    private fun pluginTextChanged(s: CharSequence, start: Int, removed: Int, added: Int) {
+        if (loading) return
+        val t = tabs.getOrNull(activeTab) ?: return
+        t.version++
+        if (pluginsUp) PluginHub.watch.changed(t.docId, start, removed, s.subSequence(start, start + added), t.version, pluginEditing)
+    }
+
+    /** The whole text of [t] was replaced without being typed: read again, or changed while it was not showing. */
+    private fun pluginReloaded(t: Tab) {
+        t.version++
+        if (pluginsUp) PluginHub.watch.reloaded(t.docId, t.version)
+    }
+
+    private fun pluginSaved(t: Tab) {
+        if (!pluginsUp) return
+        pluginFilesChanged()
+        PluginHub.watch.saved(t.docId)
+    }
+
+    private fun pluginCursorMoved() {
+        val t = pluginTab() ?: return
+        if (!plugins.listens) return
+        PluginHub.watch.selection(t.docId, editor.selectionStart, editor.selectionEnd, status::positionOf)
+    }
+
+    private fun pluginScrolled() {
+        val t = pluginTab() ?: return
+        if (!plugins.listens) return
+        val layout = editor.layout ?: return
+        val first = layout.getLineForVertical(editor.scrollY)
+        val last = layout.getLineForVertical(editor.scrollY + editor.height)
+        PluginHub.watch.scrolled(t.docId, status.positionOf(layout.getLineStart(first)).first, status.positionOf(layout.getLineStart(last)).first)
+    }
+
+    private fun pluginFoldsChanged() {
+        val t = pluginTab() ?: return
+        val folded = editor.foldCount
+        PluginHub.watch.marks(EditorEvent.FOLDS, t.docId, if (folded == 0) emptyList() else listOf(folded), mapOf("folded" to folded))
+    }
+
+    private fun pluginBookmarksChanged() {
+        val t = pluginTab() ?: return
+        val lines = editor.bookmarkOffsets().map { status.positionOf(it).first }
+        PluginHub.watch.marks(EditorEvent.BOOKMARKS, t.docId, lines, mapOf("lines" to lines))
+    }
+
+    private fun pluginBreakpointsChanged() {
+        val t = pluginTab() ?: return
+        val lines = editor.breakpoints.lines.toList()
+        PluginHub.watch.marks(EditorEvent.BREAKPOINTS, t.docId, lines, mapOf("lines" to lines))
+    }
+
+    private fun pluginTabWith(id: Long): Tab? = tabs.firstOrNull { it.docId == id }
+
+    /** The open files as `whatcode.editor` reaches them. */
+    private val pluginSurface = object : EditorSurface {
+        override fun files(): List<PluginFile> = tabs.map { pluginFile(it) }
+
+        override fun activeId(): Long = tabs.getOrNull(activeTab)?.docId ?: -1L
+
+        override fun text(id: Long): CharSequence? = pluginTabWith(id)?.let { if (isActive(it)) editor.text else it.text }
+
+        override fun selection(id: Long): Pair<Int, Int>? = pluginTabWith(id)?.let {
+            if (isActive(it)) editor.selectionStart to editor.selectionEnd else it.selStart to it.selEnd
+        }
+
+        override fun version(id: Long): Long = pluginTabWith(id)?.version ?: -1L
+
+        override fun edit(id: Long, spans: List<TextSpan>, anchor: Int, head: Int, plugin: String): Boolean {
+            val t = pluginTabWith(id) ?: return false
+            if (isActive(t)) {
+                if (editor.readOnly) return false
+                pluginEditing = plugin
+                try {
+                    editor.applyJoined(spans.map { Triple(it.start, it.end, it.text) }, anchor, head)
+                } finally {
+                    pluginEditing = null
+                }
+            } else {
+                if (t.readOnly) return false
+                pluginEditBackground(t, spans, anchor, head, plugin)
+            }
+            return true
+        }
+
+        override fun select(id: Long, anchor: Int, head: Int): Boolean {
+            val t = pluginTabWith(id) ?: return false
+            if (isActive(t)) {
+                editor.reveal(minOf(anchor, head), maxOf(anchor, head))
+                editor.setSelection(anchor, head)
+            } else {
+                t.selStart = anchor
+                t.selEnd = head
+            }
+            return true
+        }
+    }
+
+    /** A plugin's edit of a file that is not showing: one undo step there too, with bookmarks and folds moving along. */
+    private fun pluginEditBackground(t: Tab, spans: List<TextSpan>, anchor: Int, head: Int, plugin: String) {
+        val edited = BackgroundEdit.apply(t.text, t.history, spans)
+        t.text = edited.text
+        t.history = edited.history
+        t.navigation?.let { nav -> for (s in spans.asReversed()) nav.edited(s.start, s.end - s.start, s.text.length) }
+        t.selStart = anchor.coerceIn(0, t.text.length)
+        t.selEnd = head.coerceIn(0, t.text.length)
+        t.modified = true
+        refreshTabs()
+        // From the end back, as they were made, so that the places in each change hold.
+        for (s in spans.asReversed()) {
+            t.version++
+            PluginHub.watch.changed(t.docId, s.start, s.end - s.start, s.text, t.version, plugin)
+        }
     }
 
     /** Starts the plugins that wait for a file like the one on screen. */
@@ -2012,6 +2173,7 @@ class MainActivity : Activity() {
     private fun refreshTabs() {
         if (!::tabStrip.isInitialized) return
         tabStrip.render(tabs.map { TabStrip.Label(nameOf(it), isModified(it)) }, activeTab)
+        guard("plugins") { pluginFilesChanged() }
     }
 
     private fun tabMenu(t: Tab, anchor: View) {
@@ -2179,6 +2341,8 @@ class MainActivity : Activity() {
         t.diskModified = stamp.first
         t.diskSize = stamp.second
         lspUriOf(t)?.let { lsp?.savedOther(it, text, trimmed) }
+        if (trimmed) pluginReloaded(t)
+        pluginSaved(t)
         true
     } catch (e: Exception) {
         toast("Save failed: ${reason(e)}")
@@ -2401,6 +2565,7 @@ class MainActivity : Activity() {
                 } finally {
                     loading = false
                 }
+                tabs.getOrNull(activeTab)?.renewDoc()
                 fileUri = null
                 termuxRef = ref
                 fileName = name
@@ -2526,6 +2691,7 @@ class MainActivity : Activity() {
                         t.modified = false
                         refreshTabs()
                     }
+                    pluginSaved(t)
                     toast("Saved")
                     then()
                 } else {
@@ -2595,6 +2761,7 @@ class MainActivity : Activity() {
                         t.modified = false
                         refreshTabs()
                     }
+                    pluginReloaded(t)
                 }
             } catch (e: Throwable) {
                 val f = (e as? RemoteException)?.failure ?: RemoteErrors.map(e, connection.host)
@@ -2619,6 +2786,7 @@ class MainActivity : Activity() {
                 if (trimmed != t.text) {
                     t.text = trimmed
                     t.history = null // its steps describe the text as it was
+                    pluginReloaded(t)
                 }
             }
         }
@@ -2667,6 +2835,7 @@ class MainActivity : Activity() {
                         t.modified = false
                         refreshTabs()
                     }
+                    pluginSaved(t)
                     toast("Saved")
                     then()
                 }
@@ -2735,6 +2904,7 @@ class MainActivity : Activity() {
                 t.modified = false
                 refreshTabs()
             }
+            pluginReloaded(t)
         }
     }
 
@@ -2794,6 +2964,7 @@ class MainActivity : Activity() {
         } finally {
             loading = false
         }
+        tabs.getOrNull(activeTab)?.renewDoc()
         fileUri = null
         fileName = "untitled.txt"
         lang = Highlighter.languageFor(fileName)
@@ -2820,6 +2991,7 @@ class MainActivity : Activity() {
                 } finally {
                     loading = false
                 }
+                tabs.getOrNull(activeTab)?.renewDoc()
                 fileUri = null
                 termuxRef = null
                 fileName = name
@@ -2996,6 +3168,7 @@ class MainActivity : Activity() {
             } finally {
                 loading = false
             }
+            tabs.getOrNull(activeTab)?.renewDoc()
             val stamp = stampFor(u)
             fileUri = u
             fileName = documents.displayName(u) ?: u.lastPathSegment ?: "file"
@@ -3143,6 +3316,7 @@ class MainActivity : Activity() {
                 saveRecoveryJournal()
                 refreshAll()
                 lsp?.saved()
+                tabs.getOrNull(activeTab)?.let { pluginSaved(it) }
                 toast("Saved")
             }
         }.start()
@@ -3222,6 +3396,7 @@ class MainActivity : Activity() {
                         saveRecoveryJournal()
                         refreshAll()
                         lsp?.saved()
+                        tabs.getOrNull(activeTab)?.let { pluginSaved(it) }
                     }
                     else -> scheduleAutosave() // typed meanwhile: what was written is already behind
                 }
@@ -3264,6 +3439,7 @@ class MainActivity : Activity() {
             saveRecoveryJournal()
             refreshAll()
             lsp?.saved()
+            tabs.getOrNull(activeTab)?.let { pluginSaved(it) }
             if (!quiet) toast("Saved")
             true
         } catch (e: Exception) {
@@ -3344,6 +3520,7 @@ class MainActivity : Activity() {
                                 activeEncoding = chosen
                                 status.encodingLabel = chosen.shortLabel
                                 modified = false
+                                tabs.getOrNull(activeTab)?.let { pluginReloaded(it) }
                                 refreshAll()
                             }
                         }
@@ -3506,6 +3683,7 @@ class MainActivity : Activity() {
                         loading = false
                     }
                     modified = false
+                    tabs.getOrNull(activeTab)?.let { pluginReloaded(it) }
                     refreshAll()
                 }
             }

@@ -79,7 +79,7 @@ object PermissionCatalog {
             warning = "It is told about every file you open, save, close and change, and sees the text that changed.",
         ) { s ->
             if (s.firstOrNull() == "open") "Be told when any open file is opened, closed, saved or changed, and when the cursor moves"
-            else "Be told when the file you are editing is saved or changed, and when the cursor moves"
+            else "Be told which file you are editing, when it is opened, closed, saved or changed, see the text that changes, and know where the cursor is"
         },
         PermissionDef(
             "editor.intercept", "Stop or change actions before they happen",

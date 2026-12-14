@@ -1,8 +1,11 @@
 package com.whatcode.plugins.runtime
 
+import com.whatcode.plugins.Activation
 import com.whatcode.plugins.InstalledPlugin
+import com.whatcode.plugins.PermissionCatalog
 import com.whatcode.plugins.PermissionGate
 import com.whatcode.plugins.PluginStore
+import com.whatcode.plugins.api.EditorEvent
 import com.whatcode.plugins.api.PluginApp
 import java.util.concurrent.Executors
 
@@ -47,9 +50,34 @@ class PluginRunner(
             .forEach { start(it) }
     }
 
+    /** True when some enabled plugin may be told what happens in the editor. */
+    var listens = false
+        private set
+
+    /**
+     * Something happened in the editor: hands it to the plugins that hold the permission for it, starting those that
+     * wait for an event of this name.
+     */
+    fun editorEvent(event: EditorEvent) {
+        if (!started) return
+        for (plugin in installed) {
+            if (!plugin.state.enabled) continue
+            val permission = plugin.manifest.permission("editor.events") ?: continue
+            if (!PermissionGate.granted(plugin, permission)) continue
+            if (!event.active && !PermissionCatalog.covers(permission.def, permission.scope, "open")) continue
+            val host = hosts[plugin.manifest.id]
+                ?: if (Activation.Event(event.name) in plugin.manifest.activation) start(plugin) else continue
+            host.offer(event)
+        }
+    }
+
     /** Reads the installed plugins again: after an install, a removal, a switch or a new limit. */
     fun sync() {
         installed = store.list()
+        listens = installed.any { p ->
+            val permission = p.manifest.permission("editor.events")
+            p.state.enabled && permission != null && PermissionGate.granted(p, permission)
+        }
         val byId = installed.associateBy { it.manifest.id }
         for ((id, host) in hosts.entries.toList()) {
             val now = byId[id]

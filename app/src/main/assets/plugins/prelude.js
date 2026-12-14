@@ -4,7 +4,7 @@
 // that the app empties after each turn, checks against the plugin's permissions and answers.
 //
 // The app talks to the function this script returns, with a message batch (a JSON array) and a mode:
-//   "message"   deliver the batch: init, permissions, reply, command, tick
+//   "message"   deliver the batch: init, permissions, reply, command, event, tick
 //   "drain"     hand back what the plugin wants done: {"calls":[...],"logs":[...],"wake":ms|null}
 //   "rejection" a promise was rejected and nothing handled it
 //
@@ -28,6 +28,7 @@
   var granted = new Set();
   var declared = new Set();
   var handlers = new Map();
+  var listeners = new Map();
   var timers = new Map();
   var nextTimer = 1;
   var started = false;
@@ -109,6 +110,54 @@
     resolve(result);
   }
 
+  // ---- editor calls and events ----
+
+  function pick(options, args) {
+    if (options && options.file !== undefined) args.file = options.file;
+    if (options && options.version !== undefined) args.version = options.version;
+    return args;
+  }
+
+  function subscribe(name, fn) {
+    if (typeof fn !== 'function') return Promise.resolve(fail('invalid_argument', 'on() needs a function.'));
+    var list = listeners.get(name);
+    if (!list) listeners.set(name, list = []);
+    // Kept before the app answers: the first event can arrive together with the answer.
+    list.push(fn);
+    return call('events.subscribe', { name: name }).then(function (result) {
+      if (!result.ok) remove(name, fn);
+      return result;
+    });
+  }
+
+  function remove(name, fn) {
+    var list = listeners.get(name);
+    if (!list) return;
+    var at = list.indexOf(fn);
+    if (at >= 0) list.splice(at, 1);
+    if (!list.length) listeners.delete(name);
+  }
+
+  function unsubscribe(name, fn) {
+    if (fn === undefined) listeners.delete(name); else remove(name, fn);
+    if (listeners.has(name)) return Promise.resolve(ok());
+    return call('events.unsubscribe', { name: name });
+  }
+
+  function emit(name, event) {
+    var list = listeners.get(name);
+    if (!list) return;
+    var failed = function (e) { log('error', 'A listener of "' + name + '" failed: ' + text(e), true); };
+    list.slice().forEach(function (fn) {
+      try {
+        var result = fn(event);
+        if (result && typeof result.then === 'function') result.then(undefined, failed);
+      } catch (e) {
+        failed(e);
+      }
+    });
+  }
+
   // ---- timers ----
 
   function addTimer(fn, delay, args, repeat) {
@@ -174,6 +223,21 @@
     editor: {
       // The file being edited: { name, path, language, text, modified, length }. Needs editor.read.
       getActiveFile: function () { return call('editor.getActiveFile', {}); },
+      // Every open file: [{ id, name, path, language, modified, readOnly, active }]. Needs editor.read with scope "open".
+      getOpenFiles: function () { return call('editor.getOpenFiles', {}); },
+      // { file, text, version, length } of the file being edited, or of the one with options.file. Needs editor.read.
+      getText: function (options) { return call('editor.getText', pick(options, {})); },
+      // { file, anchor, head, start, end, line, column, version, text }. Needs editor.read.
+      getSelection: function (options) { return call('editor.getSelection', pick(options, {})); },
+      // Selects from start to end (the cursor goes to end). Needs editor.edit.
+      setSelection: function (start, end, options) { return call('editor.setSelection', pick(options, { start: start, end: end })); },
+      // Makes [{ start, end, text }] as one undo step. With options.version it is refused if the file changed since.
+      edit: function (edits, options) { return call('editor.edit', pick(options, { edits: edits })); },
+      replaceSelection: function (value, options) { return call('editor.replaceSelection', pick(options, { text: value })); },
+      // Calls fn(event) each time the event happens. Needs editor.events. Ask at the top of the main script, so that
+      // the event that started the plugin is not missed.
+      on: function (name, fn) { return subscribe(String(name), fn); },
+      off: function (name, fn) { return unsubscribe(String(name), fn); },
     },
 
     log: {
@@ -226,6 +290,9 @@
         break;
       case 'reply':
         reply(message.id, message.r);
+        break;
+      case 'event':
+        emit(message.name, message.e);
         break;
       case 'command':
         runCommand(String(message.id));

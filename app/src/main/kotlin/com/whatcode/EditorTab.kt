@@ -11,6 +11,11 @@ import com.whatcode.termuxfiles.TermuxDocument
  * [MainActivity]; every other tab keeps its text, cursor and undo history here.
  */
 internal class Tab(var uri: Uri?, var name: String) {
+    /** How plugins name the open file; a different file loaded into the same tab gets a new one. */
+    var docId = newDocId()
+
+    /** Goes up with every change of the text, so that a plugin's edit made for older text can be turned away. */
+    var version = 1L
     var text: String = ""
     var modified = false
     var readOnly = false
@@ -26,6 +31,11 @@ internal class Tab(var uri: Uri?, var name: String) {
     var history: CodeEditText.History? = null
     var navigation: Navigation? = null
 
+    fun renewDoc() {
+        docId = newDocId()
+        version = 1L
+    }
+
     /** Takes what the file holds now. When the text differs, its undo history belongs to the old one and is dropped. */
     fun takeFromDisk(newText: String, modifiedAt: Long, size: Long) {
         diskModified = modifiedAt
@@ -36,3 +46,8 @@ internal class Tab(var uri: Uri?, var name: String) {
         navigation = null
     }
 }
+
+private var lastDocId = 0L
+
+/** Only the screen's thread makes tabs. */
+private fun newDocId(): Long = ++lastDocId

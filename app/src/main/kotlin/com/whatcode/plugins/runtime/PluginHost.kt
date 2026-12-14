@@ -3,12 +3,15 @@ package com.whatcode.plugins.runtime
 import com.whatcode.plugins.DeclaredPermission
 import com.whatcode.plugins.Gate
 import com.whatcode.plugins.InstalledPlugin
+import com.whatcode.plugins.PermissionCatalog
 import com.whatcode.plugins.PermissionGate
 import com.whatcode.plugins.PermissionMode
 import com.whatcode.plugins.PluginState
 import com.whatcode.plugins.api.ActiveFile
 import com.whatcode.plugins.api.ApiError
 import com.whatcode.plugins.api.ApiResult
+import com.whatcode.plugins.api.EditorCalls
+import com.whatcode.plugins.api.EditorEvent
 import com.whatcode.plugins.api.PluginApp
 import java.io.File
 import java.util.concurrent.ConcurrentHashMap
@@ -17,6 +20,7 @@ import java.util.concurrent.RejectedExecutionException
 import java.util.concurrent.ScheduledExecutorService
 import java.util.concurrent.ScheduledFuture
 import java.util.concurrent.TimeUnit
+import java.util.concurrent.atomic.AtomicBoolean
 
 /**
  * One running plugin: its engine, the thread that alone uses it, and the answers to its calls. Everything that changes
@@ -51,6 +55,8 @@ class PluginHost(
         private set
 
     private val commands: MutableSet<String> = ConcurrentHashMap.newKeySet()
+    private val events = EventQueue()
+    private val draining = AtomicBoolean(false)
 
     /** The commands the plugin has registered a function for. */
     val registered: Set<String> get() = commands
@@ -70,12 +76,52 @@ class PluginHost(
     private var wake: ScheduledFuture<*>? = null
     private val waiting = HashMap<String, MutableList<(String?) -> Unit>>()
     private val refused = HashSet<String>()
+    private val subscribed = HashSet<String>()
+    private var unanswered = 0
+    private var settling = true
 
     fun start() = post { boot() }
 
     fun runCommand(command: String) = post {
         if (status != Status.RUNNING) return@post
         need("ui.commands", { turn(PluginProtocol.command(command)) }, {})
+    }
+
+    /**
+     * Keeps [event] for the plugin and hands it over when the plugin is free. It reaches the plugin only if it has
+     * asked for events of that name and its permission covers the file.
+     */
+    fun offer(event: EditorEvent) {
+        if (status == Status.STOPPED) return
+        events.add(event)
+        scheduleDrain()
+    }
+
+    private fun scheduleDrain() {
+        if (draining.compareAndSet(false, true)) post { drain() }
+    }
+
+    /** One event for each entry of the plugin, so that the time limit is for each. */
+    private fun drain() {
+        draining.set(false)
+        // Held back while the plugin starts or waits for the person's answer; both drain when they are done.
+        if (status != Status.RUNNING || EVENTS_PERMISSION in waiting) return
+        // A plugin that has just started may ask for an event only after some other call was answered, and the event
+        // that started it must still reach it. So the first one waits until no call is left without an answer.
+        if (settling) {
+            if (unanswered > 0 || deliveryPosted) return
+            settling = false
+        }
+        val event = events.poll() ?: return
+        if (wanted(event)) turn(PluginProtocol.event(event))
+        if (!events.isEmpty) scheduleDrain()
+    }
+
+    private fun wanted(event: EditorEvent): Boolean {
+        if (event.name !in subscribed) return false
+        val declared = plugin.manifest.permission(EVENTS_PERMISSION) ?: return false
+        if (!plugin.state.enabled || !PermissionGate.granted(plugin, declared)) return false
+        return event.active || PermissionCatalog.covers(declared.def, declared.scope, "open")
     }
 
     /** The person changed a switch. */
@@ -90,6 +136,7 @@ class PluginHost(
     fun close() {
         status = Status.STOPPED
         commands.clear()
+        events.clear()
         engine?.interrupt()
         post {
             wake?.cancel(false)
@@ -153,6 +200,7 @@ class PluginHost(
         status = Status.RUNNING
         log(LogKind.SYSTEM, LogLevel.INFO, "Started version $version.")
         changed()
+        scheduleDrain()
     }
 
     private fun time() = limits.timeMs.toLong()
@@ -213,6 +261,7 @@ class PluginHost(
                 null
             }
         }
+        unanswered += box.calls.size
         for (call in box.calls) dispatch(call)
     }
 
@@ -235,7 +284,49 @@ class PluginHost(
             "editor.getActiveFile" -> need("editor.read", {
                 app.activeFile { file -> post { answer(call.id, fileResult(file)) } }
             }, refuse("editor.read"))
-            else -> answer(call.id, ApiResult.Err(ApiError.UNKNOWN_METHOD, "WhatCode has no call named \"${call.method.take(80)}\"."))
+            "events.subscribe", "events.unsubscribe" -> subscription(call)
+            else -> {
+                val permission = EditorCalls.permission(call.method)
+                if (permission == null) {
+                    answer(call.id, ApiResult.Err(ApiError.UNKNOWN_METHOD, "WhatCode has no call named \"${call.method.take(80)}\"."))
+                } else {
+                    need(permission, { editorCall(call, permission) }, refuse(permission))
+                }
+            }
+        }
+    }
+
+    private fun subscription(call: PluginCall) {
+        val name = (call.args as? Map<*, *>)?.get("name") as? String
+        if (name == null || name !in EditorEvent.NAMES) {
+            answer(call.id, ApiResult.invalid("There is no event of that name. The events are ${EditorEvent.NAMES.joinToString(", ")}."))
+        } else if (call.method == "events.unsubscribe") {
+            subscribed.remove(name)
+            answer(call.id, ApiResult.Ok())
+        } else {
+            need(EVENTS_PERMISSION, {
+                subscribed.add(name)
+                answer(call.id, ApiResult.Ok())
+            }, { message -> answer(call.id, ApiResult.denied(EVENTS_PERMISSION, message.orEmpty())) })
+        }
+    }
+
+    private fun editorCall(call: PluginCall, permission: String) {
+        val declared = plugin.manifest.permission(permission) ?: return
+        val wide = PermissionCatalog.covers(declared.def, declared.scope, "open")
+        app.editor { surface ->
+            // A plugin that was stopped in the meantime changes nothing.
+            if (status == Status.STOPPED) return@editor
+            val result = try {
+                if (surface == null) ApiResult.Err(ApiError.UNAVAILABLE, "There is no editor on screen.")
+                else EditorCalls.run(call.method, call.args, wide, surface, id)
+            } catch (e: Exception) {
+                ApiResult.Err(ApiError.INTERNAL, "WhatCode could not do that (${e.javaClass.simpleName}).")
+            }
+            post {
+                if (result is ApiResult.Err && result.code == ApiError.PERMISSION_DENIED) log(LogKind.DENIED, LogLevel.WARN, result.message)
+                answer(call.id, result)
+            }
         }
     }
 
@@ -244,6 +335,8 @@ class PluginHost(
         file.text == null -> ApiResult.Err(ApiError.UNAVAILABLE, "The file is too long to hand to a plugin.")
         else -> ApiResult.Ok(
             mapOf(
+                "id" to file.id,
+                "version" to file.version,
                 "name" to file.name,
                 "path" to file.path,
                 "language" to file.language,
@@ -308,11 +401,13 @@ class PluginHost(
             null -> why = "\"$name\" still has to be approved, and there was no screen to ask on."
         }
         queue.forEach { it(why) }
+        scheduleDrain()
     }
 
     /** Keeps an answer until the thread is free to deliver it, so that answers given together arrive together. */
     private fun answer(call: Long, result: ApiResult) {
         if (status == Status.STOPPED) return
+        unanswered--
         replies.add(PluginProtocol.reply(call, result))
         if (deliveryPosted) return
         deliveryPosted = true
@@ -321,6 +416,7 @@ class PluginHost(
             val input = PluginProtocol.batch(replies)
             replies.clear()
             take(entry { it.turn(input, time()) } ?: return@post)
+            if (!events.isEmpty) scheduleDrain()
         }
     }
 
@@ -335,6 +431,7 @@ class PluginHost(
         status = Status.STOPPED
         stopReason = reason
         commands.clear()
+        events.clear()
         log(kind, LogLevel.ERROR, reason)
         engine?.interrupt()
         post {
@@ -350,6 +447,7 @@ class PluginHost(
     private fun log(kind: LogKind, level: LogLevel, text: String) = logs.add(id, kind, level, text)
 
     private companion object {
+        const val EVENTS_PERMISSION = "editor.events"
         const val THREAD_STACK_BYTES = 2L * 1024 * 1024
         const val MIN_WAKE_MS = 10L
     }

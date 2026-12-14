@@ -6,11 +6,16 @@ import android.widget.FrameLayout
 import android.widget.ScrollView
 import com.whatcode.ErrorLog
 import com.whatcode.plugins.api.ActiveFile
+import com.whatcode.plugins.api.EditorSurface
 import com.whatcode.plugins.api.PluginApp
 import com.whatcode.ui.AppTheme
 
 /** What the running plugins ask of the screen with the editor. Plugin threads call it; it works on the screen's thread. */
-class PluginScreenBridge(private val activity: Activity, private val fileNow: () -> ActiveFile?) : PluginApp {
+class PluginScreenBridge(
+    private val activity: Activity,
+    private val fileNow: () -> ActiveFile?,
+    private val surfaceNow: () -> EditorSurface?,
+) : PluginApp {
 
     /** The questions on screen, each with how to say that it was never answered. */
     private val open = LinkedHashMap<AlertDialog, () -> Unit>()
@@ -27,6 +32,10 @@ class PluginScreenBridge(private val activity: Activity, private val fileNow: ()
             }
             reply(file)
         }
+    }
+
+    override fun editor(work: (EditorSurface?) -> Unit) {
+        activity.runOnUiThread { work(if (activity.isDestroyed) null else surfaceNow()) }
     }
 
     override fun askFirstUse(plugin: PluginManifest, permission: DeclaredPermission, reply: (Boolean?) -> Unit) {
