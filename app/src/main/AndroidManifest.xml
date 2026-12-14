@@ -108,6 +108,27 @@
             android:windowSoftInputMode="adjustResize"
             android:configChanges="orientation|screenSize|keyboardHidden|screenLayout|smallestScreenSize" />
 
+        <!--
+          The install link of a plugin's web page, whatcode://plugin/install?repo=owner/name. It only opens the list of
+          that repository's versions; a plugin is installed from its review screen and nowhere else.
+        -->
+        <activity
+            android:name=".plugins.PluginLinkActivity"
+            android:exported="true"
+            android:theme="@android:style/Theme.NoDisplay">
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data android:scheme="whatcode" android:host="plugin" android:path="/install" />
+            </intent-filter>
+        </activity>
+
+        <activity
+            android:name=".plugins.PluginAddActivity"
+            android:exported="false"
+            android:configChanges="orientation|screenSize|keyboardHidden|screenLayout|smallestScreenSize" />
+
         <activity
             android:name=".plugins.PluginSettingsActivity"
             android:exported="false"

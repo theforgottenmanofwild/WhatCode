@@ -25,10 +25,10 @@ object PluginZip {
     private const val MAX_NAME = 200
     private const val MAX_DEPTH = 12
 
-    private class Bad(message: String) : Exception(message)
+    private class Bad(message: String) : java.io.IOException(message)
 
     fun read(input: InputStream): ReadPackage = try {
-        ReadPackage(pack(entries(input)))
+        ReadPackage(pack(unpack(input, MAX_FILES, MAX_TOTAL_BYTES.toLong(), MAX_FILE_BYTES)))
     } catch (e: Bad) {
         ReadPackage(null, e.message)
     } catch (e: java.util.zip.ZipException) {
@@ -37,7 +37,11 @@ object PluginZip {
         ReadPackage(null, "The file could not be read: ${e.message ?: e.javaClass.simpleName}")
     }
 
-    private fun entries(input: InputStream): LinkedHashMap<String, ByteArray> {
+    /**
+     * The files of a zip by their checked names, within the limits given. Also used for the source of a plugin that
+     * is built on the device, which may be larger than a plugin itself.
+     */
+    internal fun unpack(input: InputStream, maxFiles: Int, maxTotal: Long, maxFile: Int): LinkedHashMap<String, ByteArray> {
         val files = LinkedHashMap<String, ByteArray>()
         val seen = HashSet<String>()
         var total = 0L
@@ -49,15 +53,15 @@ object PluginZip {
                 if (name.startsWith("__MACOSX/") || name.substringAfterLast('/') == ".DS_Store") continue
                 val path = clean(name)
                 if (!seen.add(path.lowercase())) throw Bad("The zip holds \"$path\" twice, or two files whose names differ only in capital letters.")
-                if (files.size >= MAX_FILES) throw Bad("The zip holds more than $MAX_FILES files.")
+                if (files.size >= maxFiles) throw Bad("The zip holds more than $maxFiles files.")
                 val out = ByteArrayOutputStream()
                 val chunk = ByteArray(16 * 1024)
                 while (true) {
                     val n = zip.read(chunk)
                     if (n < 0) break
-                    if (out.size() + n > MAX_FILE_BYTES) throw Bad("\"$path\" is larger than ${MAX_FILE_BYTES / (1024 * 1024)} MB.")
+                    if (out.size() + n > maxFile) throw Bad("\"$path\" is larger than ${maxFile / (1024 * 1024)} MB.")
                     total += n
-                    if (total > MAX_TOTAL_BYTES) throw Bad("The zip holds more than ${MAX_TOTAL_BYTES / (1024 * 1024)} MB of files.")
+                    if (total > maxTotal) throw Bad("The zip holds more than ${maxTotal / (1024 * 1024)} MB of files.")
                     out.write(chunk, 0, n)
                 }
                 files[path] = out.toByteArray()

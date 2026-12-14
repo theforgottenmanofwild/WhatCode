@@ -10,6 +10,8 @@ import com.whatcode.plugins.data.PluginData
 import com.whatcode.plugins.runtime.LimitChoices
 import com.whatcode.plugins.runtime.PluginHost
 import com.whatcode.plugins.runtime.PluginLimits
+import com.whatcode.plugins.web.PluginLinks
+import com.whatcode.plugins.web.PluginUpdates
 import com.whatcode.ui.AppTheme
 import com.whatcode.ui.SettingsPage
 
@@ -58,6 +60,8 @@ class PluginActivity : SettingsPage("Plugin") {
             PluginHub.runner(this).sync()
             render()
         }
+
+        updates(plugin)
 
         content.addView(sectionTitle("PERMISSIONS"))
         content.addView(muted(review.summary()))
@@ -125,6 +129,72 @@ class PluginActivity : SettingsPage("Plugin") {
         content.addView(
             wide("Remove plugin") { confirmRemove(m.name, m.id) },
             LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(48)).apply { setMargins(0, dp(8), 0, 0) },
+        )
+    }
+
+    /** Where it came from, a newer version that waits, staying on a version, and going back. */
+    private fun updates(plugin: InstalledPlugin) {
+        val id = plugin.manifest.id
+        val state = plugin.state
+        val origin = state.origin
+        val repo = origin?.repo?.let(PluginLinks::repo)
+        content.addView(sectionTitle("VERSIONS"))
+        content.addView(
+            muted(
+                when {
+                    repo != null -> "From github.com/${repo.slug}" + (origin.ref?.let { " at $it" } ?: "")
+                    origin?.url != null -> "From ${origin.url}"
+                    else -> "Installed from a file. It is updated by installing a newer file."
+                },
+            ),
+        )
+
+        val pending = store.pending(id)
+        if (pending != null) {
+            content.addView(muted("Version ${pending.version} asks for more than the one that runs. It waits for you.").apply { setTextColor(colorText) })
+            action("Review version ${pending.version}") {
+                store.openPending(id)?.let { startActivity(PluginReviewActivity.intentFor(this, it)) }
+            }
+            action("Skip version ${pending.version}") { store.skip(id, pending.version); render() }
+        }
+        val available = state.available
+        if (repo != null && available != null) {
+            content.addView(muted("Version $available is available.").apply { setTextColor(colorText) })
+            action("Get $available") { startActivity(PluginAddActivity.intentFor(this, repo.url)) }
+            action("Skip $available") { store.skip(id, available); render() }
+        }
+
+        if (repo != null) {
+            switchRow("Stay on this version", state.pinned, "No newer version is looked for while this is on.") { on ->
+                store.setPinned(id, on)
+                render()
+            }
+            action("All versions") { startActivity(PluginAddActivity.intentFor(this, repo.url)) }
+            if (!state.pinned) {
+                content.addView(
+                    muted(
+                        if (plugin.manifest.autoUpdate) "A newer version is looked for once a day. One that asks for nothing more installs by itself; a plugin built from source never does."
+                        else "Its developer turned automatic updates off. You are told when there is a newer version.",
+                    ),
+                )
+                action("Check for updates now") { PluginUpdates.check(this, asked = true) { if (!isDestroyed) render() } }
+            }
+        }
+
+        for (version in store.kept(id).take(5)) {
+            action("Go back to $version") {
+                val result = store.stageKept(id, version)
+                val token = result.staged?.token
+                if (token != null) startActivity(PluginReviewActivity.intentFor(this, token))
+                else Toast.makeText(this, result.error, Toast.LENGTH_LONG).show()
+            }
+        }
+    }
+
+    private fun action(label: String, onClick: () -> Unit) {
+        content.addView(
+            wide(label, onClick),
+            LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(48)).apply { setMargins(0, dp(4), 0, dp(4)) },
         )
     }
 

@@ -2,19 +2,27 @@ package com.whatcode.settings
 
 import android.content.Intent
 import android.net.Uri
+import android.text.InputType
 import android.view.ViewGroup
+import android.widget.EditText
+import android.widget.FrameLayout
 import android.widget.LinearLayout
 import android.widget.Toast
 import com.whatcode.ErrorLog
 import com.whatcode.plugins.PluginActivity
+import com.whatcode.plugins.PluginAddActivity
 import com.whatcode.plugins.PluginHub
 import com.whatcode.plugins.PluginReview
 import com.whatcode.plugins.PluginReviewActivity
 import com.whatcode.plugins.runtime.Hook
 import com.whatcode.plugins.runtime.HookOrder
+import com.whatcode.plugins.web.PluginLinks
+import com.whatcode.plugins.web.PluginUpdates
+import com.whatcode.ui.AppTheme
 
 /**
- * The Plugins screen, opened from the sidebar and from Settings > Tools: the installed plugins, and installing one from a zip file.
+ * The Plugins screen, opened from the sidebar and from Settings > Tools: the installed plugins, and installing one from a
+ * zip file, a GitHub repository or a link.
  * A plugin is never installed
  * from here without its review screen, which lists every permission and every warning first.
  */
@@ -58,6 +66,8 @@ class PluginsActivity : SettingsHubPage("Plugins") {
                             add("Version ${p.manifest.version}")
                             add(if (p.state.enabled) "On" else "Off")
                             if (strong > 0) add(if (strong == 1) "1 strong warning" else "$strong strong warnings")
+                            if (store.pending(p.manifest.id) != null) add("Update waits for you")
+                            else if (p.state.available != null) add("Update available")
                         }
                         settingRow(SettingsGlyph.PLUGINS, p.manifest.name, parts.joinToString(" · ")) {
                             startActivity(PluginActivity.intentFor(this, p.manifest.id))
@@ -82,6 +92,13 @@ class PluginsActivity : SettingsHubPage("Plugins") {
             }
         }
 
+        if (plugins.any { it.state.origin?.repo != null }) {
+            content.addView(
+                wide("Check for updates") { PluginUpdates.check(this, asked = true) { if (!isDestroyed) render() } },
+                LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(48)).apply { setMargins(0, dp(8), 0, 0) },
+            )
+        }
+
         content.addView(groupTitle("INSTALL"))
         content.addView(muted("Choose a zip file with a plugin.json at its top. You see what the plugin asks for before anything is installed."))
         content.addView(
@@ -89,6 +106,41 @@ class PluginsActivity : SettingsHubPage("Plugins") {
             LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(48)).apply { setMargins(0, dp(8), 0, 0) },
         )
         problem?.let { content.addView(muted(it).apply { setPadding(0, dp(12), 0, 0); setTextIsSelectable(true) }) }
+        content.addView(
+            wide("Install from GitHub or a link") { askLink() },
+            LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(48)).apply { setMargins(0, dp(8), 0, 0) },
+        )
+    }
+
+    private fun askLink() {
+        val input = EditText(this).apply {
+            setSingleLine()
+            hint = "github.com/owner/name"
+            inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_URI
+        }
+        val box = FrameLayout(this).apply {
+            setPadding(dp(20), dp(8), dp(20), 0)
+            addView(input, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
+        }
+        val dialog = AppTheme.dialogBuilder(this)
+            .setTitle("Install a plugin")
+            .setMessage("The address of a GitHub repository, or of a zip file.")
+            .setView(box)
+            .setPositiveButton("Continue", null)
+            .setNegativeButton("Cancel", null)
+            .create()
+        dialog.show()
+        AppTheme.styleDialog(dialog, this)
+        dialog.getButton(android.app.AlertDialog.BUTTON_POSITIVE).setOnClickListener {
+            val typed = input.text.toString().trim()
+            if (PluginLinks.typed(typed) == null) {
+                input.error = "A GitHub repository, or an https address that ends in .zip."
+            } else {
+                dialog.dismiss()
+                startActivity(PluginAddActivity.intentFor(this, typed))
+            }
+        }
+        input.requestFocus()
     }
 
     private fun pickZip() {

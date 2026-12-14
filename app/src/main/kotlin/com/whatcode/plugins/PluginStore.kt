@@ -4,9 +4,19 @@ import com.whatcode.lsp.Json
 import com.whatcode.plugins.data.PluginData
 import com.whatcode.plugins.data.PluginSaved
 import com.whatcode.plugins.runtime.LimitChoices
+import com.whatcode.plugins.web.SemVer
 import java.io.File
 import java.io.InputStream
 import java.util.UUID
+
+/**
+ * Where a plugin was installed from: a GitHub repository (`owner/name`) with the tag that was taken, or the address of
+ * a zip. A plugin from a file has none.
+ */
+data class PluginOrigin(val repo: String? = null, val url: String? = null, val ref: String? = null) {
+    /** The same for every version from one place; updates are taken only from the place the plugin came from. */
+    val place: String? get() = repo?.lowercase() ?: url
+}
 
 /**
  * What the person has decided about an installed plugin. [slackOff] holds the slack permissions that are switched
@@ -20,13 +30,30 @@ data class PluginState(
     val limits: LimitChoices = LimitChoices(),
     /** When the plugin was first installed; it keeps this through updates. 0 for one installed before this was kept. */
     val installedAt: Long = 0,
+    val origin: PluginOrigin? = null,
+    /** Stay on this version: no update is looked for. */
+    val pinned: Boolean = false,
+    /** The tag of a newer version that waits to be asked for. */
+    val available: String? = null,
+    /** A version the person turned down, which is not offered again. */
+    val skipped: String? = null,
 )
 
 /** A plugin that is installed: its manifest, the person's decisions and the folder of the version that runs. */
 class InstalledPlugin(val manifest: PluginManifest, val state: PluginState, val dir: File)
 
 /** A zip that has been read and checked and waits for the person to approve it. */
-class StagedPlugin(val token: String, val manifest: PluginManifest, val dir: File, val replaces: InstalledPlugin?) {
+class StagedPlugin(
+    val token: String,
+    val manifest: PluginManifest,
+    val dir: File,
+    val replaces: InstalledPlugin?,
+    val origin: PluginOrigin? = null,
+    /** Installing it keeps the plugin on this version. */
+    val pin: Boolean = false,
+    /** True while [dir] holds only the source, which has to be built before there is anything to install. */
+    val build: Boolean = false,
+) {
     /** True when this version is not the one that is installed. */
     val isUpdate: Boolean get() = replaces != null
 }
@@ -125,7 +152,7 @@ class PluginStore(private val root: File, private val now: () -> Long = System::
     // ------------------------------------------------------------------ installing
 
     /** Reads and checks a zip and puts its files in the staging folder. Nothing is installed yet. */
-    fun stage(input: InputStream): StageResult {
+    fun stage(input: InputStream, origin: PluginOrigin? = null, pin: Boolean = false): StageResult {
         val read = PluginZip.read(input)
         val pack = read.pack ?: return StageResult(null, read.error)
         val existing = get(pack.manifest.id)
@@ -144,23 +171,52 @@ class PluginStore(private val root: File, private val now: () -> Long = System::
             dir.deleteRecursively()
             return StageResult(null, "The plugin could not be unpacked: ${e.message ?: e.javaClass.simpleName}")
         }
-        return StageResult(StagedPlugin(token, pack.manifest, dir, existing))
+        writeNote(sidecar(dir), origin, pin, build = false)
+        return StageResult(StagedPlugin(token, pack.manifest, dir, existing, origin, pin))
     }
+
+    /**
+     * Keeps the source of a plugin that has to be built, with its `plugin.json`, so that the person can read what it
+     * asks for and the command that builds it before anything runs.
+     */
+    fun stageSource(sourceZip: ByteArray, manifest: ByteArray, origin: PluginOrigin?, pin: Boolean): StageResult {
+        if (manifest.size > PluginManifestFile.MAX_BYTES) return StageResult(null, "${PluginManifestFile.NAME} is too long.")
+        val parsed = PluginManifestFile.parse(String(manifest, Charsets.UTF_8))
+        val m = parsed.manifest ?: return StageResult(null, "${PluginManifestFile.NAME}: ${parsed.error}")
+        val existing = get(m.id)
+        if (existing != null && existing.manifest.version == m.version) {
+            return StageResult(null, "Version ${m.version} of ${existing.manifest.name} is already installed.")
+        }
+        val token = UUID.randomUUID().toString()
+        val dir = File(staging, token)
+        dir.mkdirs()
+        File(dir, PluginManifestFile.NAME).writeBytes(manifest)
+        File(dir, SOURCE).writeBytes(sourceZip)
+        writeNote(sidecar(dir), origin, pin, build = true)
+        return StageResult(StagedPlugin(token, m, dir, existing, origin, pin, build = true))
+    }
+
+    /** The source kept by [stageSource]. */
+    fun source(token: String): ByteArray? = staged(token)?.takeIf { it.build }?.let { File(it.dir, SOURCE).readBytes() }
 
     /** A staged plugin by the token that [stage] gave, or null when there is none (or the token is not one of ours). */
     fun staged(token: String): StagedPlugin? {
         if (!TOKEN.matches(token)) return null
         val dir = File(staging, token)
         val manifest = File(dir, PluginManifestFile.NAME).takeIf { it.isFile }?.let { PluginManifestFile.parse(it.readText()).manifest } ?: return null
-        return StagedPlugin(token, manifest, dir, get(manifest.id))
+        val note = readNote(sidecar(dir))
+        return StagedPlugin(
+            token, manifest, dir, get(manifest.id), origin(note?.get("origin")),
+            note?.get("pin") == true, note?.get("build") == true,
+        )
     }
 
     /**
      * Installs a staged plugin, with the slack permissions in [slackOff] switched off. A plugin that is already
      * installed is replaced by this version; its older versions stay. Returns null when the token is not a staged plugin.
      */
-    fun commit(token: String, slackOff: Set<String>): InstalledPlugin? {
-        val staged = staged(token) ?: return null
+    fun commit(token: String, slackOff: Set<String>): InstalledPlugin? = synchronized(LOCK) {
+        val staged = staged(token)?.takeIf { !it.build } ?: return null
         val manifest = staged.manifest
         val pluginDir = File(root, manifest.id)
         val target = File(pluginDir, "versions/${manifest.version}")
@@ -172,22 +228,131 @@ class PluginStore(private val root: File, private val now: () -> Long = System::
             staged.dir.deleteRecursively()
         }
         val slack = manifest.permissions.filter { it.mode == PermissionMode.SLACK && it.name in slackOff }.map { it.name }.toSet()
-        // What was approved on first use stays approved for a permission that is declared exactly as before.
-        val kept = old?.let { o ->
+        // What was approved on first use stays approved for a permission that is declared exactly as before, as long
+        // as the code still comes from the same place.
+        val kept = old?.takeIf { it.state.origin?.place == staged.origin?.place }?.let { o ->
             o.state.firstUse.filter { name ->
                 val before = o.manifest.permission(name)
                 val after = manifest.permission(name)
                 before != null && after != null && before.scope == after.scope && before.mode == after.mode
             }.toSet()
         }.orEmpty()
-        val state = PluginState(manifest.version, old?.state?.enabled ?: true, slack, kept, old?.state?.limits ?: LimitChoices(), old?.state?.installedAt ?: now())
+        val state = PluginState(
+            manifest.version, old?.state?.enabled ?: true, slack, kept, old?.state?.limits ?: LimitChoices(), old?.state?.installedAt ?: now(),
+            origin = staged.origin, pinned = staged.pin,
+        )
         writeState(pluginDir, state)
-        if (old == null) synchronized(LOCK) { adopt(manifest) }
+        sidecar(staged.dir).delete()
+        dropPending(manifest.id)
+        if (old == null) adopt(manifest)
         return InstalledPlugin(manifest, state, target)
     }
 
     fun discard(token: String) {
-        if (TOKEN.matches(token)) File(staging, token).deleteRecursively()
+        if (!TOKEN.matches(token)) return
+        File(staging, token).deleteRecursively()
+        sidecar(File(staging, token)).delete()
+    }
+
+    // ------------------------------------------------------------------ an update that waits for approval
+
+    private fun pendingDir(id: String) = File(File(root, PENDING), id)
+
+    /** Keeps a staged update until the person has looked at it; the installed version goes on running. */
+    fun hold(token: String): Boolean = synchronized(LOCK) {
+        val staged = staged(token)?.takeIf { !it.build } ?: return false
+        val to = pendingDir(staged.manifest.id)
+        dropPending(staged.manifest.id)
+        to.parentFile?.mkdirs()
+        if (!staged.dir.renameTo(to)) return false
+        sidecar(staged.dir).renameTo(sidecar(to))
+        true
+    }
+
+    /** The update of [id] that waits, or null. */
+    fun pending(id: String): PluginManifest? {
+        if (!validId(id)) return null
+        val file = File(pendingDir(id), PluginManifestFile.NAME).takeIf { it.isFile } ?: return null
+        return PluginManifestFile.parse(file.readText()).manifest
+    }
+
+    /** A copy of the waiting update to review; turning the review down leaves the update waiting. */
+    fun openPending(id: String): String? = synchronized(LOCK) {
+        if (pending(id) == null) return null
+        val token = UUID.randomUUID().toString()
+        val dir = File(staging, token)
+        pendingDir(id).copyRecursively(dir)
+        sidecar(pendingDir(id)).takeIf { it.isFile }?.copyTo(sidecar(dir))
+        token
+    }
+
+    /** Turns the waiting or available version of [id] down. */
+    fun skip(id: String, version: String) {
+        dropPending(id)
+        change(id) { it.copy(skipped = version, available = null) }
+    }
+
+    private fun dropPending(id: String) {
+        pendingDir(id).deleteRecursively()
+        sidecar(pendingDir(id)).delete()
+    }
+
+    // ------------------------------------------------------------------ going back
+
+    /** The other versions of [id] that are still on the device, newest first. */
+    fun kept(id: String): List<String> {
+        val plugin = get(id) ?: return emptyList()
+        return File(File(root, id), "versions").listFiles { f -> f.isDirectory && f.name != plugin.state.version }
+            .orEmpty().map { it.name }.sortedByDescending { SemVer.of(it) }
+    }
+
+    /** A kept version, ready to be reviewed again. Installing it keeps the plugin there. */
+    fun stageKept(id: String, version: String): StageResult {
+        val plugin = get(id)
+        if (plugin == null || version !in kept(id)) return StageResult(null, "That version is not on this device.")
+        val token = UUID.randomUUID().toString()
+        val dir = File(staging, token)
+        File(File(root, id), "versions/$version").copyRecursively(dir)
+        val origin = plugin.state.origin?.copy(ref = null)
+        writeNote(sidecar(dir), origin, pin = true, build = false)
+        return staged(token)?.takeIf { it.manifest.id == id }?.let { StageResult(it) }
+            ?: StageResult(null, "That version can no longer be read.")
+    }
+
+    fun setPinned(id: String, pinned: Boolean): Boolean = change(id) { it.copy(pinned = pinned) }
+
+    fun setAvailable(id: String, ref: String?): Boolean = change(id) { it.copy(available = ref) }
+
+    // ------------------------------------------------------------------ the note beside a staged folder
+
+    private fun sidecar(dir: File) = File(dir.parentFile, dir.name + ".json")
+
+    private fun originMap(o: PluginOrigin) = buildMap<String, Any> {
+        o.repo?.let { put("repo", it) }
+        o.url?.let { put("url", it) }
+        o.ref?.let { put("ref", it) }
+    }
+
+    private fun origin(v: Any?): PluginOrigin? {
+        val m = v as? Map<*, *> ?: return null
+        return PluginOrigin(m["repo"] as? String, m["url"] as? String, m["ref"] as? String).takeIf { it.place != null }
+    }
+
+    private fun writeNote(file: File, origin: PluginOrigin?, pin: Boolean, build: Boolean) {
+        file.writeText(Json.write(buildMap<String, Any> {
+            origin?.let { put("origin", originMap(it)) }
+            put("pin", pin)
+            put("build", build)
+        }))
+    }
+
+    private fun readNote(file: File): Map<*, *>? {
+        if (!file.isFile || file.length() > MAX_STATE_BYTES) return null
+        return try {
+            Json.parse(file.readText()) as? Map<*, *>
+        } catch (e: Json.ParseException) {
+            null
+        }
     }
 
     /** Removes staged plugins that were never approved or turned down, older than [maxAgeMillis]. */
@@ -222,6 +387,7 @@ class PluginStore(private val root: File, private val now: () -> Long = System::
         PluginData.forget(dir)
         PluginData.forget(parked(id))
         parked(id).deleteRecursively()
+        dropPending(id)
         return dir.isDirectory && dir.deleteRecursively()
     }
 
@@ -237,7 +403,12 @@ class PluginStore(private val root: File, private val now: () -> Long = System::
     private fun writeState(pluginDir: File, state: PluginState) {
         pluginDir.mkdirs()
         val json = Json.write(
-            mapOf(
+            listOfNotNull(
+                state.origin?.let { "origin" to originMap(it) },
+                state.available?.let { "available" to it },
+                state.skipped?.let { "skipped" to it },
+            ).toMap() + mapOf(
+                "pinned" to state.pinned,
                 "format" to STATE_FORMAT,
                 "version" to state.version,
                 "installedAt" to state.installedAt,
@@ -272,13 +443,18 @@ class PluginStore(private val root: File, private val now: () -> Long = System::
         fun number(key: String) = (saved?.get(key) as? Long)?.takeIf { it in 0..Int.MAX_VALUE }?.toInt()
         val limits = LimitChoices(number("timeMs"), number("memoryMb"), number("callsPerSecond"))
         val installedAt = (m["installedAt"] as? Long)?.coerceAtLeast(0) ?: 0
-        return PluginState(version, m["enabled"] as? Boolean ?: true, names("slackOff"), names("firstUse"), limits, installedAt)
+        return PluginState(
+            version, m["enabled"] as? Boolean ?: true, names("slackOff"), names("firstUse"), limits, installedAt,
+            origin(m["origin"]), m["pinned"] == true, m["available"] as? String, m["skipped"] as? String,
+        )
     }
 
     companion object {
         private val LOCK = Any()
         const val STATE = "state.json"
         const val STAGING = ".staging"
+        const val PENDING = ".pending"
+        private const val SOURCE = "source.zip"
         const val RESTORED = ".restored"
         private const val FROM_SYNC = "from-sync"
         private const val STATE_FORMAT = 1L

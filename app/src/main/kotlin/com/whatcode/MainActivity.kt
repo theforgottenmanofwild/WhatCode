@@ -521,6 +521,7 @@ class MainActivity : Activity() {
         super.onResume()
         // A plugin with settings.write may change a setting while this screen is in front.
         PluginHub.settingsChanged = ::pluginChangedSettings
+        com.whatcode.plugins.web.PluginUpdates.maybeCheck(this)
         // Light / Dark / System, the accent, fonts, spacing and syntax colours are all read when the screen is built.
         if (themeAtCreate != AppTheme.mode(this) || appearanceAtCreate != AppearanceSettings.signature(this)) {
             preserveTabsForThemeRecreation()
