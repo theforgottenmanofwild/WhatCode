@@ -38,8 +38,17 @@ object PluginFetch {
     }
 }
 
-/** What looking for an update of one plugin came to. */
-class UpdateOutcome(val id: String, val name: String, val kind: Kind, val detail: String) {
+/**
+ * What looking for an update of one plugin came to. [retryAt] is set (0 when unknown, else epoch milliseconds) only
+ * when GitHub's request limit stopped the look: the update is not lost, it is queued and looked for again later.
+ */
+class UpdateOutcome(val id: String, val name: String, val kind: Kind, val detail: String, val retryAt: Long = NOT_LIMITED) {
+    val limited: Boolean get() = retryAt != NOT_LIMITED
+
+    companion object {
+        const val NOT_LIMITED = -1L
+    }
+
     enum class Kind {
         /** The new version is installed. */
         UPDATED,
@@ -98,6 +107,8 @@ class PluginUpdater(private val store: PluginStore, private val client: RepoClie
             }
             store.commit(staged.token, current.state.slackOff) ?: return outcome(UpdateOutcome.Kind.FAILED, "The update could not be installed.")
             return outcome(UpdateOutcome.Kind.UPDATED, staged.manifest.version)
+        } catch (e: RateLimitedException) {
+            return UpdateOutcome(id, name, UpdateOutcome.Kind.FAILED, "GitHub's request limit is used up. It will look again by itself later.", e.retryAt)
         } catch (e: IOException) {
             return outcome(UpdateOutcome.Kind.FAILED, e.message ?: e.javaClass.simpleName)
         }

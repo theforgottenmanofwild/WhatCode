@@ -82,6 +82,15 @@ class RepoClientTest {
     }
 
     @Test
+    fun theRequestLimitSaysWhenItIsLifted() {
+        github.answers["https://a.example/p.zip"] = WebResponse(429, ByteArray(0), null, 1_700_000_000_000L)
+        val e = assertThrows(RateLimitedException::class.java) { client.download("https://a.example/p.zip", 10) }
+        assertEquals(1_700_000_000_000L, e.retryAt)
+        github.answers["https://a.example/p.zip"] = WebResponse(403, ByteArray(0))
+        assertEquals(0L, assertThrows(RateLimitedException::class.java) { client.download("https://a.example/p.zip", 10) }.retryAt)
+    }
+
+    @Test
     fun whatGoesWrongIsSaidInWords() {
         assertTrue(failure { client.download("http://example.com/p.zip", 10) }.contains("https"))
         assertTrue(github.asked.isEmpty())

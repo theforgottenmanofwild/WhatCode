@@ -39,7 +39,19 @@ object HttpsWeb : WebHttp {
             c.setRequestProperty("User-Agent", "WhatCode-plugins")
             if (accept != null) c.setRequestProperty("Accept", accept)
             val status = c.responseCode
-            if (status != 200) return WebResponse(status, ByteArray(0), c.getHeaderField("Location"))
+            if (status != 200) {
+                var retryAt = 0L
+                if (status == 403 || status == 429) {
+                    val reset = c.getHeaderField("X-RateLimit-Reset")?.toLongOrNull()
+                    val after = c.getHeaderField("Retry-After")?.toLongOrNull()
+                    retryAt = when {
+                        after != null -> System.currentTimeMillis() + after * 1000
+                        reset != null -> reset * 1000
+                        else -> 0L
+                    }
+                }
+                return WebResponse(status, ByteArray(0), c.getHeaderField("Location"), retryAt)
+            }
             val out = ByteArrayOutputStream()
             c.inputStream.use { input ->
                 val chunk = ByteArray(16 * 1024)
@@ -193,48 +205,93 @@ class JobBuild(context: Context) {
     }
 }
 
-/** Looks for updates: by itself at most once a day when the editor is opened, or when asked to. */
+/**
+ * Looks for updates: by itself at most once a day when the editor is opened, or when asked to. When GitHub's request
+ * limit stops a look, the plugins not looked at yet are queued and looked for again once the limit is lifted: when
+ * the editor is next opened, or by itself if it stays open. The queue survives closing the app.
+ */
 object PluginUpdates {
 
     private const val PREFS = "plugin_updates"
     private const val LAST = "last"
+    private const val QUEUE = "queue"
+    private const val QUEUE_AT = "queue_at"
     private const val EVERY_MS = 24 * 60 * 60_000L
     private const val RETRY_MS = 60 * 60_000L
+    private const val MAX_WAIT_MS = 2 * 60 * 60_000L
 
     private val running = AtomicBoolean()
     private val main = Handler(Looper.getMainLooper())
+    private var scheduled = false
 
     fun maybeCheck(context: Context) {
         val app = context.applicationContext
-        val last = app.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getLong(LAST, 0)
-        if (System.currentTimeMillis() - last >= EVERY_MS) check(app, asked = false)
+        val prefs = app.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+        val now = System.currentTimeMillis()
+        val queued = prefs.getStringSet(QUEUE, null)?.toSet().orEmpty()
+        if (queued.isNotEmpty()) {
+            val due = prefs.getLong(QUEUE_AT, 0)
+            if (now >= due) check(app, asked = false, only = queued) else scheduleRetry(app, due - now)
+            return
+        }
+        if (now - prefs.getLong(LAST, 0) >= EVERY_MS) check(app, asked = false)
     }
 
-    /** [done] runs on the screen's thread when the check has ended; false when one is already running. */
-    fun check(context: Context, asked: Boolean, done: () -> Unit = {}): Boolean {
+    /** Asks [maybeCheck] to run again after [delay], if the app is still open by then. Main thread only. */
+    private fun scheduleRetry(app: Context, delay: Long) {
+        if (scheduled) return
+        scheduled = true
+        main.postDelayed({
+            scheduled = false
+            maybeCheck(app)
+        }, delay.coerceIn(60_000L, MAX_WAIT_MS))
+    }
+
+    /**
+     * [only] limits the look to those plugins (the queue); null looks at all of them. [done] runs on the screen's
+     * thread when the check has ended; false when one is already running.
+     */
+    fun check(context: Context, asked: Boolean, only: Set<String>? = null, done: () -> Unit = {}): Boolean {
         val app = context.applicationContext
         if (!running.compareAndSet(false, true)) return false
         Thread({
             val outcomes = ArrayList<UpdateOutcome>()
+            val waiting = LinkedHashSet<String>()
+            var dueAt = 0L
             var looked = false
             try {
                 val store = PluginHub.store(app)
                 val updater = PluginUpdater(store, RepoClient(HttpsWeb))
-                for (plugin in store.list()) {
-                    if (plugin.state.origin?.repo == null) continue
+                val ids = store.list()
+                    .filter { it.state.origin?.repo != null }
+                    .map { it.manifest.id }
+                    .filter { only == null || it in only }
+                for ((i, id) in ids.withIndex()) {
                     looked = true
-                    updater.check(plugin.manifest.id)?.let { outcomes.add(it) }
+                    val outcome = updater.check(id) ?: continue
+                    outcomes.add(outcome)
+                    if (outcome.limited) {
+                        // The limit is for everything, so the plugins after this one would be refused too: they wait in the queue with it.
+                        waiting.addAll(ids.drop(i))
+                        val now = System.currentTimeMillis()
+                        dueAt = (if (outcome.retryAt > now) outcome.retryAt + 30_000 else now + RETRY_MS).coerceAtMost(now + MAX_WAIT_MS)
+                        break
+                    }
                 }
                 // Looked again in an hour, not a day, when nothing could be reached.
-                val offline = outcomes.isNotEmpty() && outcomes.all { it.kind == UpdateOutcome.Kind.FAILED }
+                val offline = waiting.isEmpty() && outcomes.isNotEmpty() && outcomes.all { it.kind == UpdateOutcome.Kind.FAILED }
                 val at = System.currentTimeMillis() - if (offline) EVERY_MS - RETRY_MS else 0
-                if (looked) app.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putLong(LAST, at).apply()
+                val edit = app.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit()
+                if (waiting.isEmpty()) edit.remove(QUEUE).remove(QUEUE_AT) else edit.putStringSet(QUEUE, waiting).putLong(QUEUE_AT, dueAt)
+                if (looked) edit.putLong(LAST, at)
+                edit.apply()
             } catch (e: Exception) {
                 ErrorLog.log(app, "Looking for plugin updates", e)
             }
             main.post {
                 running.set(false)
                 if (outcomes.any { it.kind == UpdateOutcome.Kind.UPDATED }) PluginHub.runner(app).sync()
+                if (waiting.isNotEmpty()) scheduleRetry(app, dueAt - System.currentTimeMillis())
                 val words = words(outcomes, asked)
                 if (words != null) Toast.makeText(app, words, Toast.LENGTH_LONG).show()
                 done()

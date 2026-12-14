@@ -7,8 +7,15 @@ import java.io.IOException
 import java.net.URI
 import java.net.URLEncoder
 
-/** One answer: [location] is where a redirect points. */
-class WebResponse(val status: Int, val body: ByteArray, val location: String? = null)
+/**
+ * One answer: [location] is where a redirect points. [retryAt] is when a refusal for too many requests is lifted
+ * (epoch milliseconds), or 0 when the server did not say.
+ */
+class WebResponse(val status: Int, val body: ByteArray, val location: String? = null, val retryAt: Long = 0L)
+
+/** GitHub (or its file servers) refused because of too many requests. [retryAt] is when to try again, or 0 if unknown. */
+class RateLimitedException(val retryAt: Long) :
+    IOException("Too many requests for now, or access was refused. Try again in an hour.")
 
 /**
  * Fetches one https address without following redirects, and throws [IOException] when the answer is longer than
@@ -114,7 +121,7 @@ class RepoClient(private val http: WebHttp) {
                     if (fromGitHub && at.host.lowercase() !in GITHUB_HOSTS) throw IOException("GitHub sent the download to another site.")
                 }
                 404 -> throw NotThere("Not found. Check the address, and that the repository is public.")
-                403, 429 -> throw IOException("Too many requests for now, or access was refused. Try again in an hour.")
+                403, 429 -> throw RateLimitedException(r.retryAt)
                 else -> throw IOException("The server answered with error ${r.status}.")
             }
         }
