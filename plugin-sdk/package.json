@@ -2,7 +2,7 @@
   "name": "whatcode-plugin-sdk",
   "version": "0.1.0",
   "description": "TypeScript definitions and a starter template for WhatCode plugins.",
-  "license": "AGPL-3.0-only",
+  "license": "MIT",
   "repository": {
     "type": "git",
     "url": "git+https://github.com/theforgottenmanofwild/WhatCode.git",
