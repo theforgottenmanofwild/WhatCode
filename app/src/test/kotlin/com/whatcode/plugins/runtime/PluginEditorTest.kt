@@ -58,7 +58,7 @@ class PluginEditorTest {
         val manifest = PluginTestData.manifest(permissions = permissions.joinToString(",", "[", "]"), activation = activation)
         val staged = store.stage(PluginTestData.stream(PluginTestData.zip("plugin.json" to manifest, "main.js" to code))).staged!!
         store.commit(staged.token, emptySet())
-        val r = PluginRunner(store, { File("src/main/assets/plugins/prelude.js").readText() }, NativeJsEngine, app, logs)
+        val r = PluginRunner(store, { File("src/main/assets/plugins/prelude.js").readText() }, NativeJsEngine, app, logs, clock = TestClock())
         runner = r
         r.appStarted()
         settle(r)

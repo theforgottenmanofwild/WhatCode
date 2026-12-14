@@ -84,8 +84,8 @@ object PermissionCatalog {
         PermissionDef(
             "editor.intercept", "Stop or change actions before they happen",
             alwaysStrong = true,
-            warning = "It can cancel or change what the app is about to do, such as a save, a command or an edit.",
-        ) { "Stop or change a save, a command or an edit before it happens" },
+            warning = "It can cancel or change a save or an edit that is about to happen.",
+        ) { "Stop or change a save or an edit before it happens" },
         PermissionDef(
             "fs.read", "Read files", ScopeKind.CHOICE, listOf("project", "any"),
             strongChoices = setOf("any"),
@@ -125,7 +125,7 @@ object PermissionCatalog {
         PermissionDef(
             "app.override", "Replace what the app does",
             alwaysStrong = true,
-            warning = "It can replace built-in behavior of the app with its own.",
+            warning = "It can stop a command of the app, or run something else in its place.",
         ) { "Replace built-in behavior of the app" },
     )
 

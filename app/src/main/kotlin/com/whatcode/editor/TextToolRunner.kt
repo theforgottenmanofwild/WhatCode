@@ -85,11 +85,13 @@ internal object TextToolRunner {
             toast(activity, TextTools.nothingToDo(tool))
             return
         }
-        val marks = editor.bookmarkOffsets()
-        val lines = if (tool.keepsLines && marks.isNotEmpty()) TextTools.lineNumbers(editor.text, marks) else null
-        editor.applyStep(edit)
-        if (lines != null) editor.setBookmarkOffsets(TextTools.lineOffsets(editor.text, lines))
-        editor.bringPointIntoView(editor.selectionEnd.coerceAtLeast(0))
+        editor.gated("textTool", listOf(Triple(edit.start, edit.end, edit.insert))) {
+            val marks = editor.bookmarkOffsets()
+            val lines = if (tool.keepsLines && marks.isNotEmpty()) TextTools.lineNumbers(editor.text, marks) else null
+            editor.applyStep(edit)
+            if (lines != null) editor.setBookmarkOffsets(TextTools.lineOffsets(editor.text, lines))
+            editor.bringPointIntoView(editor.selectionEnd.coerceAtLeast(0))
+        }
     }
 
     private fun toast(activity: Activity, message: String, long: Boolean = false) =

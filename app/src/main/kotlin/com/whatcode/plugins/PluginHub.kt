@@ -2,6 +2,8 @@ package com.whatcode.plugins
 
 import android.content.Context
 import android.graphics.Typeface
+import android.os.Handler
+import android.os.Looper
 import android.view.Gravity
 import android.view.View
 import android.view.ViewGroup
@@ -12,6 +14,7 @@ import com.whatcode.plugins.api.ActiveFile
 import com.whatcode.plugins.api.EditorSurface
 import com.whatcode.plugins.api.EditorWatch
 import com.whatcode.plugins.api.PluginApp
+import com.whatcode.plugins.runtime.HookClock
 import com.whatcode.plugins.runtime.NativeJsEngine
 import com.whatcode.plugins.runtime.PluginLogs
 import com.whatcode.plugins.runtime.PluginRunner
@@ -52,6 +55,20 @@ object PluginHub {
         }
     }
 
+    private val clock = object : HookClock {
+        private val handler = Handler(Looper.getMainLooper())
+
+        override fun post(block: () -> Unit) {
+            handler.post(block)
+        }
+
+        override fun later(ms: Long, block: () -> Unit): () -> Unit {
+            val task = Runnable(block)
+            handler.postDelayed(task, ms)
+            return { handler.removeCallbacks(task) }
+        }
+    }
+
     /** The one runner of this process. Call it from the screen's thread only. */
     fun runner(context: Context): PluginRunner = runner ?: context.applicationContext.let { c ->
         PluginRunner(
@@ -60,6 +77,7 @@ object PluginHub {
             factory = NativeJsEngine,
             app = app,
             logs = logs,
+            clock = clock,
         ).also { runner = it }
     }
 }

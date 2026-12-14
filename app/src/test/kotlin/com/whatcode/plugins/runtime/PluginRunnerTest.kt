@@ -64,7 +64,7 @@ class PluginRunnerTest {
     }
 
     private fun start(store: PluginStore): PluginRunner {
-        val r = PluginRunner(store, { prelude }, NativeJsEngine, app, logs)
+        val r = PluginRunner(store, { prelude }, NativeJsEngine, app, logs, clock = TestClock())
         runner = r
         r.appStarted()
         settle(r)
@@ -204,7 +204,7 @@ class PluginRunnerTest {
         for (code in listOf("new Array(200000000).indexOf(1);", "/(a+)+b/.test('a'.repeat(64));")) {
             val store = install(code)
             store.setLimits(id, LimitChoices(timeMs = 200))
-            val r = PluginRunner(store, { prelude }, NativeJsEngine, app, logs, graceMs = 200)
+            val r = PluginRunner(store, { prelude }, NativeJsEngine, app, logs, graceMs = 200, clock = TestClock())
             logs.clear(id)
             r.appStarted()
             val until = System.currentTimeMillis() + 5_000

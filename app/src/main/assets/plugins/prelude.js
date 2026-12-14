@@ -4,7 +4,7 @@
 // that the app empties after each turn, checks against the plugin's permissions and answers.
 //
 // The app talks to the function this script returns, with a message batch (a JSON array) and a mode:
-//   "message"   deliver the batch: init, permissions, reply, command, event, tick
+//   "message"   deliver the batch: init, permissions, reply, command, event, hook, tick
 //   "drain"     hand back what the plugin wants done: {"calls":[...],"logs":[...],"wake":ms|null}
 //   "rejection" a promise was rejected and nothing handled it
 //
@@ -29,6 +29,7 @@
   var declared = new Set();
   var handlers = new Map();
   var listeners = new Map();
+  var hooks = new Map();
   var timers = new Map();
   var nextTimer = 1;
   var started = false;
@@ -158,6 +159,38 @@
     });
   }
 
+  // ---- before-hooks ----
+
+  // A call that the app answers nothing to: the answer of a hook.
+  function send(method, args) {
+    var json = JSON.stringify(args);
+    if (json.length > MAX_CALL_CHARS) throw new RangeError('The answer of the hook is too large.');
+    calls.push('{"id":' + (nextCall++) + ',"m":' + JSON.stringify(method) + ',"a":' + json + '}');
+  }
+
+  function runHook(id, name, event) {
+    var failed = function (e) {
+      log('error', 'The "' + name + '" hook failed: ' + text(e), true);
+      send('hooks.answer', { id: id, failed: true });
+    };
+    var answer = function (value) {
+      try {
+        send('hooks.answer', { id: id, result: value === undefined ? null : value });
+      } catch (e) {
+        failed(e);
+      }
+    };
+    var fn = hooks.get(name);
+    if (!fn) { answer(null); return; }
+    try {
+      var result = fn(event);
+      if (result && typeof result.then === 'function') result.then(answer, failed);
+      else answer(result);
+    } catch (e) {
+      failed(e);
+    }
+  }
+
   // ---- timers ----
 
   function addTimer(fn, delay, args, repeat) {
@@ -240,6 +273,26 @@
       off: function (name, fn) { return unsubscribe(String(name), fn); },
     },
 
+    hooks: {
+      // Calls fn(event) before the action happens: "file.save" and "text.edit" need editor.intercept, "command.run"
+      // needs app.override. Return nothing to let it happen, { cancel: true, reason } to stop it, { edits: [...] } to
+      // change a save or an edit (needs editor.edit), or { command: id } to run another command instead.
+      on: function (name, fn) {
+        name = String(name);
+        if (typeof fn !== 'function') return Promise.resolve(fail('invalid_argument', 'on() needs a function.'));
+        hooks.set(name, fn);
+        return call('hooks.register', { name: name }).then(function (result) {
+          if (!result.ok && hooks.get(name) === fn) hooks.delete(name);
+          return result;
+        });
+      },
+      off: function (name) {
+        name = String(name);
+        hooks.delete(name);
+        return call('hooks.unregister', { name: name });
+      },
+    },
+
     log: {
       debug: function () { logAll('debug', arguments); },
       info: function () { logAll('info', arguments); },
@@ -294,6 +347,9 @@
       case 'event':
         emit(message.name, message.e);
         break;
+      case 'hook':
+        runHook(message.id, String(message.name), message.e);
+        break;
       case 'command':
         runCommand(String(message.id));
         break;
@@ -334,6 +390,7 @@
   Object.freeze(whatcode.permissions);
   Object.freeze(whatcode.commands);
   Object.freeze(whatcode.editor);
+  Object.freeze(whatcode.hooks);
   Object.freeze(whatcode.log);
   Object.freeze(console);
   Object.defineProperty(globalThis, 'whatcode', { value: whatcode, writable: false, configurable: false, enumerable: false });

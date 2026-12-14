@@ -21,6 +21,7 @@ import java.util.concurrent.ScheduledExecutorService
 import java.util.concurrent.ScheduledFuture
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicBoolean
+import java.util.concurrent.atomic.AtomicLong
 
 /**
  * One running plugin: its engine, the thread that alone uses it, and the answers to its calls. Everything that changes
@@ -55,11 +56,19 @@ class PluginHost(
         private set
 
     private val commands: MutableSet<String> = ConcurrentHashMap.newKeySet()
+    private val hooks: MutableSet<String> = ConcurrentHashMap.newKeySet()
+
+    /** The hooks asked and not yet answered, by number. */
+    private val asked = ConcurrentHashMap<Long, (HookReply?) -> Unit>()
+    private val hookNumbers = AtomicLong()
     private val events = EventQueue()
     private val draining = AtomicBoolean(false)
 
     /** The commands the plugin has registered a function for. */
     val registered: Set<String> get() = commands
+
+    /** True while the plugin runs and has a function for [hook]. */
+    fun hooked(hook: Hook): Boolean = status == Status.RUNNING && hook.key in hooks
 
     private val thread = Executors.newSingleThreadScheduledExecutor { r ->
         Thread(null, r, "plugin-$id", THREAD_STACK_BYTES).apply { isDaemon = true }
@@ -85,6 +94,25 @@ class PluginHost(
     fun runCommand(command: String) = post {
         if (status != Status.RUNNING) return@post
         need("ui.commands", { turn(PluginProtocol.command(command)) }, {})
+    }
+
+    /** Asks the plugin's function for [hook]. [reply] is called once, or never if the plugin does not answer. */
+    fun hook(hook: Hook, event: Map<String, Any?>, reply: (HookReply?) -> Unit) {
+        val number = hookNumbers.incrementAndGet()
+        asked[number] = reply
+        post {
+            if (status != Status.RUNNING || hook.key !in hooks) {
+                asked.remove(number)?.invoke(null)
+                return@post
+            }
+            turn(PluginProtocol.hook(number, hook.key, event))
+        }
+        // Stopped or closed in between: nothing will run the block above.
+        if (status == Status.STOPPED) giveUp()
+    }
+
+    private fun giveUp() {
+        for (number in asked.keys.toList()) asked.remove(number)?.invoke(null)
     }
 
     /**
@@ -136,7 +164,9 @@ class PluginHost(
     fun close() {
         status = Status.STOPPED
         commands.clear()
+        hooks.clear()
         events.clear()
+        giveUp()
         engine?.interrupt()
         post {
             wake?.cancel(false)
@@ -249,7 +279,10 @@ class PluginHost(
             return
         }
         for (line in box.lines) log(if (line.thrown) LogKind.ERROR else LogKind.CONSOLE, line.level, line.text)
-        if (box.calls.isNotEmpty() && !limiter.record(box.calls.size)) {
+        // The answer to a hook the app asked is not a call the plugin chose to make.
+        val answers = box.calls.filter { it.method == HOOK_ANSWER }.mapNotNull { hookNumber(it) }.filter { asked.containsKey(it) }.toSet()
+        val made = box.calls.size - answers.size
+        if (made > 0 && !limiter.record(made)) {
             stop(LogKind.LIMIT, "Stopped: it made more than ${limits.callsPerSecond} calls in one second.")
             return
         }
@@ -261,8 +294,22 @@ class PluginHost(
                 null
             }
         }
-        unanswered += box.calls.size
-        for (call in box.calls) dispatch(call)
+        for (call in box.calls) {
+            if (call.method == HOOK_ANSWER) {
+                hookAnswered(call)
+            } else {
+                unanswered++
+                dispatch(call)
+            }
+        }
+    }
+
+    private fun hookNumber(call: PluginCall): Long? = (call.args as? Map<*, *>)?.get("id") as? Long
+
+    private fun hookAnswered(call: PluginCall) {
+        val args = call.args as? Map<*, *> ?: return
+        val reply = asked.remove(hookNumber(call) ?: return) ?: return
+        reply(HookReply(args["result"], args["failed"] == true))
     }
 
     // ------------------------------------------------------------------ the calls
@@ -285,6 +332,7 @@ class PluginHost(
                 app.activeFile { file -> post { answer(call.id, fileResult(file)) } }
             }, refuse("editor.read"))
             "events.subscribe", "events.unsubscribe" -> subscription(call)
+            "hooks.register", "hooks.unregister" -> hookSubscription(call)
             else -> {
                 val permission = EditorCalls.permission(call.method)
                 if (permission == null) {
@@ -308,6 +356,22 @@ class PluginHost(
                 subscribed.add(name)
                 answer(call.id, ApiResult.Ok())
             }, { message -> answer(call.id, ApiResult.denied(EVENTS_PERMISSION, message.orEmpty())) })
+        }
+    }
+
+    private fun hookSubscription(call: PluginCall) {
+        val hook = Hook.of((call.args as? Map<*, *>)?.get("name") as? String)
+        if (hook == null) {
+            answer(call.id, ApiResult.invalid("There is no hook of that name. The hooks are ${Hook.values().joinToString(", ") { it.key }}."))
+        } else if (call.method == "hooks.unregister") {
+            hooks.remove(hook.key)
+            answer(call.id, ApiResult.Ok())
+        } else {
+            need(hook.permission, {
+                hooks.add(hook.key)
+                answer(call.id, ApiResult.Ok())
+                changed()
+            }, { message -> answer(call.id, ApiResult.denied(hook.permission, message.orEmpty())) })
         }
     }
 
@@ -431,7 +495,9 @@ class PluginHost(
         status = Status.STOPPED
         stopReason = reason
         commands.clear()
+        hooks.clear()
         events.clear()
+        giveUp()
         log(kind, LogLevel.ERROR, reason)
         engine?.interrupt()
         post {
@@ -448,6 +514,7 @@ class PluginHost(
 
     private companion object {
         const val EVENTS_PERMISSION = "editor.events"
+        const val HOOK_ANSWER = "hooks.answer"
         const val THREAD_STACK_BYTES = 2L * 1024 * 1024
         const val MIN_WAKE_MS = 10L
     }

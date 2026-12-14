@@ -52,6 +52,9 @@ object PluginProtocol {
         ),
     )
 
+    fun hook(id: Long, name: String, event: Map<String, Any?>): String =
+        Json.write(mapOf("t" to "hook", "id" to id, "name" to name, "e" to event))
+
     fun tick(): String = Json.write(mapOf("t" to "tick"))
 
     /** Messages that already are JSON, as one batch. An empty batch is the empty text, which delivers nothing. */

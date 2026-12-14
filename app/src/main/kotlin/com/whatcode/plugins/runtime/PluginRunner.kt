@@ -6,6 +6,7 @@ import com.whatcode.plugins.PermissionCatalog
 import com.whatcode.plugins.PermissionGate
 import com.whatcode.plugins.PluginStore
 import com.whatcode.plugins.api.EditorEvent
+import com.whatcode.plugins.api.EditorSurface
 import com.whatcode.plugins.api.PluginApp
 import java.util.concurrent.Executors
 
@@ -25,7 +26,10 @@ class PluginRunner(
     private val logs: PluginLogs,
     private val changed: () -> Unit = {},
     private val graceMs: Long = 1_000,
+    private val clock: HookClock,
+    hookDeadlineMs: Long = HookChain.DEADLINE_MS,
 ) {
+    private val chain = HookChain(clock, logs, hookDeadlineMs)
     private val hosts = LinkedHashMap<String, PluginHost>()
     private var installed: List<InstalledPlugin> = emptyList()
     private var started = false
@@ -71,9 +75,31 @@ class PluginRunner(
         }
     }
 
+    /** The running plugins that step into [hook], in the order they are asked. */
+    private fun participants(hook: Hook): List<HookParticipant> = installed.mapNotNull { p ->
+        val host = hosts[p.manifest.id] ?: return@mapNotNull null
+        val permission = p.manifest.permission(hook.permission) ?: return@mapNotNull null
+        if (!host.hooked(hook) || !p.state.enabled || !PermissionGate.granted(p, permission)) return@mapNotNull null
+        HookParticipant(p) { h, event, reply -> host.hook(h, event, reply) }
+    }
+
+    /** False when nothing has to be asked, so that the action can happen at once, as it does without plugins. */
+    fun hooked(hook: Hook): Boolean = participants(hook).isNotEmpty()
+
+    /**
+     * Asks the plugins before an action. [done] is told on this thread, at once when nothing steps in. A plugin that
+     * has not answered its first-use question yet, or has not started, is not asked.
+     */
+    fun intercept(subject: HookSubject, surface: EditorSurface?, done: (HookOutcome) -> Unit) {
+        // A first-use answer is kept by the store, so what may be read and changed is taken from it as it is now.
+        val now = participants(subject.hook).map { who -> HookParticipant(store.get(who.id) ?: who.plugin, who.ask) }
+        val own = (subject as? HookSubject.Run)?.command
+        chain.run(now.filterNot { who -> who.plugin.manifest.commands.any { own == "plugin.${who.id}.${it.id}" } }, subject, surface, done)
+    }
+
     /** Reads the installed plugins again: after an install, a removal, a switch or a new limit. */
     fun sync() {
-        installed = store.list()
+        installed = HookOrder.sort(store.list())
         listens = installed.any { p ->
             val permission = p.manifest.permission("editor.events")
             p.state.enabled && permission != null && PermissionGate.granted(p, permission)

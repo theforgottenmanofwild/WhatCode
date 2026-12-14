@@ -16,6 +16,8 @@ data class PluginState(
     val slackOff: Set<String> = emptySet(),
     val firstUse: Set<String> = emptySet(),
     val limits: LimitChoices = LimitChoices(),
+    /** When the plugin was first installed; it keeps this through updates. 0 for one installed before this was kept. */
+    val installedAt: Long = 0,
 )
 
 /** A plugin that is installed: its manifest, the person's decisions and the folder of the version that runs. */
@@ -118,7 +120,7 @@ class PluginStore(private val root: File, private val now: () -> Long = System::
                 before != null && after != null && before.scope == after.scope && before.mode == after.mode
             }.toSet()
         }.orEmpty()
-        val state = PluginState(manifest.version, old?.state?.enabled ?: true, slack, kept, old?.state?.limits ?: LimitChoices())
+        val state = PluginState(manifest.version, old?.state?.enabled ?: true, slack, kept, old?.state?.limits ?: LimitChoices(), old?.state?.installedAt ?: now())
         writeState(pluginDir, state)
         return InstalledPlugin(manifest, state, target)
     }
@@ -174,6 +176,7 @@ class PluginStore(private val root: File, private val now: () -> Long = System::
             mapOf(
                 "format" to STATE_FORMAT,
                 "version" to state.version,
+                "installedAt" to state.installedAt,
                 "enabled" to state.enabled,
                 "slackOff" to state.slackOff.sorted(),
                 "firstUse" to state.firstUse.sorted(),
@@ -204,7 +207,8 @@ class PluginStore(private val root: File, private val now: () -> Long = System::
         val saved = m["limits"] as? Map<*, *>
         fun number(key: String) = (saved?.get(key) as? Long)?.takeIf { it in 0..Int.MAX_VALUE }?.toInt()
         val limits = LimitChoices(number("timeMs"), number("memoryMb"), number("callsPerSecond"))
-        return PluginState(version, m["enabled"] as? Boolean ?: true, names("slackOff"), names("firstUse"), limits)
+        val installedAt = (m["installedAt"] as? Long)?.coerceAtLeast(0) ?: 0
+        return PluginState(version, m["enabled"] as? Boolean ?: true, names("slackOff"), names("firstUse"), limits, installedAt)
     }
 
     companion object {

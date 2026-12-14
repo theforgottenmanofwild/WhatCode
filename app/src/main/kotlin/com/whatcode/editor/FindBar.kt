@@ -506,9 +506,11 @@ class FindBar(
             refresh(false)
             return
         }
-        change { editor.replaceRaw(r.from, r.to, r.text) }
-        editor.setSelection((r.from + r.text.length).coerceAtMost(editor.text.length))
-        refresh(false)
-        Toast.makeText(activity, "Replaced ${r.count}", Toast.LENGTH_SHORT).show()
+        editor.gated("replaceAll", listOf(Triple(r.from, r.to, r.text.toString()))) {
+            change { editor.replaceRaw(r.from, r.to, r.text) }
+            editor.setSelection((r.from + r.text.length).coerceAtMost(editor.text.length))
+            refresh(false)
+            Toast.makeText(activity, "Replaced ${r.count}", Toast.LENGTH_SHORT).show()
+        }
     }
 }

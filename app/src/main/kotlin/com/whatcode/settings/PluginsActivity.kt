@@ -10,6 +10,8 @@ import com.whatcode.plugins.PluginActivity
 import com.whatcode.plugins.PluginHub
 import com.whatcode.plugins.PluginReview
 import com.whatcode.plugins.PluginReviewActivity
+import com.whatcode.plugins.runtime.Hook
+import com.whatcode.plugins.runtime.HookOrder
 
 /**
  * The Plugins screen, opened from the sidebar and from Settings > Tools: the installed plugins, and installing one from a zip file.
@@ -63,6 +65,21 @@ class PluginsActivity : SettingsHubPage("Plugins") {
                     }.toTypedArray(),
                 ),
             )
+        }
+
+        val stepping = Hook.values().map { it to HookOrder.of(plugins, it) }.filter { it.second.isNotEmpty() }
+        if (stepping.isNotEmpty()) {
+            content.addView(groupTitle("ORDER BEFORE ACTIONS"))
+            content.addView(
+                muted(
+                    "Plugins that step into the same action are asked in this order, the one installed first at the start, " +
+                        "so the last has the final word. One that does not answer within a second is passed over.",
+                ),
+            )
+            stepping.forEach { (hook, list) ->
+                val names = list.mapIndexed { i, p -> "${i + 1}. ${p.manifest.name}" }.joinToString("\n")
+                content.addView(muted("Before ${hook.label}:\n$names").apply { setPadding(0, dp(8), 0, 0) })
+            }
         }
 
         content.addView(groupTitle("INSTALL"))

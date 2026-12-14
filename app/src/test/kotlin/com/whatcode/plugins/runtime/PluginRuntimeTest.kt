@@ -56,6 +56,18 @@ class PluginRuntimeTest {
     }
 
     @Test
+    fun theSettingsCanNeverBeSteppedInto() {
+        val registry = CommandRegistry()
+        val ran = mutableListOf<String>()
+        registry.register("menu") {
+            listOf(Command("menu.new", "New") { ran.add("new") }, Command("menu.settings", "Settings") { ran.add("settings") })
+        }
+        registry.before = { command, _ -> ran.add("asked about ${command.id}") }
+        registry.commands().forEach { it.run() }
+        assertEquals(listOf("asked about menu.new", "settings"), ran)
+    }
+
+    @Test
     fun resultsHaveOneShape() {
         assertEquals(mapOf("ok" to true, "value" to 1), ApiResult.Ok(1).toJson())
         assertEquals(

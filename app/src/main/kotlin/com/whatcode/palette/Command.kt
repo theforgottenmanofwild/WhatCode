@@ -30,6 +30,21 @@ class CommandRegistry {
 
     private val sources = LinkedHashMap<String, () -> List<Command>>()
 
+    /**
+     * Stands between a command and what it does, for the plugins that step into commands: it is given the command and
+     * the way to run it as it is. Null runs every command at once. The commands that lead to the settings never go
+     * through it, so that a plugin cannot keep the person away from switching it off.
+     */
+    var before: ((Command, () -> Unit) -> Unit)? = null
+
+    /** [command] with [before] in front of it. */
+    fun guarded(command: Command): Command {
+        if (command.id == "menu.settings" || command.id.startsWith("settings.")) return command
+        return Command(command.id, command.title, command.shortcut, command.needsEditor) {
+            before?.invoke(command, command.run) ?: command.run()
+        }
+    }
+
     fun register(owner: String, source: () -> List<Command>) {
         sources[owner] = source
     }
@@ -47,5 +62,5 @@ class CommandRegistry {
             onError(owner, e)
             emptyList()
         }
-    }.distinctBy { it.id }.map { it.labelled(HardwareShortcuts::labelFor) }
+    }.distinctBy { it.id }.map { guarded(it.labelled(HardwareShortcuts::labelFor)) }
 }

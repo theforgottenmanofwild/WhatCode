@@ -74,7 +74,7 @@ object EditorCalls {
         else -> null
     }
 
-    private class Refused(val error: ApiResult.Err) : Exception()
+    class Refused(val error: ApiResult.Err) : Exception()
 
     private fun invalid(message: String): Nothing = throw Refused(ApiResult.invalid(message))
 
@@ -188,7 +188,7 @@ object EditorCalls {
     }
 
     /** The edits a plugin gave, checked, in text order, with those that touch joined into one. */
-    private fun spans(v: Any?, length: Int): List<TextSpan> {
+    fun spans(v: Any?, length: Int): List<TextSpan> {
         val list = v as? List<*> ?: invalid("\"edits\" must be a list.")
         if (list.isEmpty()) invalid("\"edits\" is empty.")
         if (list.size > MAX_EDITS) invalid("More than $MAX_EDITS edits at once.")

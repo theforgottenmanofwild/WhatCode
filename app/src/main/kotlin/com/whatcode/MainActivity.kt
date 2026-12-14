@@ -105,6 +105,10 @@ import com.whatcode.palette.CommandRegistry
 import com.whatcode.plugins.PluginHub
 import com.whatcode.plugins.PluginScreenBridge
 import com.whatcode.plugins.api.ActiveFile
+import com.whatcode.plugins.api.EditorCalls
+import com.whatcode.plugins.runtime.Hook
+import com.whatcode.plugins.runtime.HookOutcome
+import com.whatcode.plugins.runtime.HookSubject
 import com.whatcode.plugins.api.EditorEvent
 import com.whatcode.plugins.api.EditorSurface
 import com.whatcode.plugins.api.PluginFile
@@ -349,7 +353,10 @@ class MainActivity : Activity() {
             editor.refreshFoldRegions()
         }
     }
-    private val autosaveTask = Runnable { autosaveNow() }
+    private val autosaveTask = Runnable { timedAutosave() }
+
+    /** The files whose save is waiting for the plugins that step into saves. */
+    private val savesAsked = HashSet<Long>()
 
     /** Plugging in or removing a physical keyboard shows or hides the key rows (if that is turned on). */
     private val deviceListener = object : InputManager.InputDeviceListener {
@@ -988,7 +995,7 @@ class MainActivity : Activity() {
         bar.addView(commandButton(), LinearLayout.LayoutParams(dp(44), dp(40)))
         panelButton = Icons.button(this, Icon.TERMINAL, "Show or hide the terminal", colorText) { toggleQuickPanel() }
         bar.addView(panelButton, LinearLayout.LayoutParams(dp(44), dp(40)))
-        runButton = Icons.button(this, Icon.RUN, "Run (long-press to change the command)", colorAccent) { runner.run() }.apply {
+        runButton = Icons.button(this, Icon.RUN, "Run (long-press to change the command)", colorAccent) { commands.guarded(Command("menu.run", "Run") { runner.run() }).run() }.apply {
             setOnLongClickListener {
                 runner.run(change = true)
                 true
@@ -1133,6 +1140,7 @@ class MainActivity : Activity() {
         editor.onModifiedChar = { keyBar.onTypedChar(it) }
         editor.onShortcut = { c, ctrl, alt, shift -> keyBar.shortcut(c, ctrl, alt, shift) }
         editor.onHistoryChanged = { keyBar.refreshStates() }
+        editor.editGate = pluginEditGate
         editor.lang = lang
         keyBar.setLanguage(lang)
         root.addView(debug.view, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
@@ -1503,7 +1511,7 @@ class MainActivity : Activity() {
             if (!modified || readOnly) return then()
             if (fileUri == null) {
                 val t = tabs.getOrNull(activeTab)
-                return if (termuxRef != null && t != null) saveTermux(t, then = then) else then()
+                return if (termuxRef != null && t != null) beforeSave(t, "manual") { saveTermux(t, then = then) } else then()
             }
             save()
             var waits = 0
@@ -1511,8 +1519,8 @@ class MainActivity : Activity() {
                 override fun run() {
                     if (isFinishing || isDestroyed) return
                     when {
-                        !modified && !writing && busy == null && !formattingForSave -> then()
-                        (writing || busy != null || formattingForSave) && waits++ < 600 -> handler.postDelayed(this, 100)
+                        !modified && !writing && busy == null && !formattingForSave && savesAsked.isEmpty() -> then()
+                        (writing || busy != null || formattingForSave || savesAsked.isNotEmpty()) && waits++ < 600 -> handler.postDelayed(this, 100)
                         // The save failed or is waiting for an answer: Run is tapped again after that.
                     }
                 }
@@ -1943,7 +1951,7 @@ class MainActivity : Activity() {
         val items = menuCommands()
         items.forEachIndexed { i, command -> popup.menu.add(0, i, i, command.title) }
         popup.setOnMenuItemClickListener { item ->
-            items.getOrNull(item.itemId)?.run?.invoke()
+            items.getOrNull(item.itemId)?.let { commands.guarded(it).run() }
             true
         }
         popup.show()
@@ -1951,6 +1959,7 @@ class MainActivity : Activity() {
 
     /** Fills the command palette. A new area of the app registers its actions here. */
     private fun registerCommands() {
+        commands.before = ::runGuarded
         commands.register("menu") { menuCommands() }
         commands.register("editor") { keyBar.commands() }
         commands.register("search") { sidebar.searchCommands() }
@@ -2103,6 +2112,61 @@ class MainActivity : Activity() {
                 t.selEnd = head
             }
             return true
+        }
+    }
+
+    /** Lets the plugins that step into edits see a paste, a cut, a Replace all or a text tool before it is made. */
+    private val pluginEditGate = object : CodeEditText.EditGate {
+        override fun wanted() = pluginsUp && !loading && plugins.hooked(Hook.EDIT)
+
+        override fun ask(kind: String, spans: List<Triple<Int, Int, String>>?, original: () -> Unit) {
+            val t = tabs.getOrNull(activeTab) ?: return original()
+            val version = t.version
+            val start = editor.selectionStart
+            val end = editor.selectionEnd
+            val subject = HookSubject.Edit(t.docId, kind, spans?.map { TextSpan(it.first, it.second, it.third) })
+            plugins.intercept(subject, pluginSurface) { outcome ->
+                if (isFinishing || isDestroyed) return@intercept
+                val other = outcome.spans
+                when {
+                    outcome.cancelledBy != null -> pluginStopped(outcome, "Nothing changed")
+                    tabs.getOrNull(activeTab) !== t || t.version != version || editor.selectionStart != start || editor.selectionEnd != end ->
+                        toast("Nothing changed: the text or the cursor moved while plugins looked at it")
+                    other != null -> editor.applyJoined(other.map { Triple(it.start, it.end, it.text) }, EditorCalls.map(other.last().end, other))
+                    else -> original()
+                }
+            }
+        }
+    }
+
+    /** Runs a command, unless a plugin that steps into commands stops it or names another one for it. */
+    private fun runGuarded(command: Command, run: () -> Unit) {
+        if (!pluginsUp || !plugins.hooked(Hook.COMMAND)) return run()
+        plugins.intercept(HookSubject.Run(command.id, command.title), pluginSurface) { outcome ->
+            if (isFinishing || isDestroyed) return@intercept
+            try {
+                val other = outcome.command
+                when {
+                    outcome.cancelledBy != null -> pluginStopped(outcome, "\"${command.title}\" did not run")
+                    other == null || other == command.id -> run()
+                    else -> {
+                        // Run as it is, so that a command put in another's place is not asked about again.
+                        var chosen: Command? = null
+                        val asking = commands.before
+                        commands.before = { _, direct -> direct() }
+                        try {
+                            chosen = commands.commands().firstOrNull { it.id == other }
+                            chosen?.run?.invoke()
+                        } finally {
+                            commands.before = asking
+                        }
+                        if (chosen == null) toast("A plugin asked for a command that is not available: $other")
+                    }
+                }
+            } catch (e: Exception) {
+                ErrorLog.log(this, "Running the command ${command.id}", e)
+                toast("That did not work")
+            }
         }
     }
 
@@ -2286,7 +2350,9 @@ class MainActivity : Activity() {
         if (only != null && (uriOf(only) != null || termuxOf(only) != null)) {
             dialog.setMessage("Save changes to ${nameOf(only)} before closing it?")
                 .setPositiveButton("Save") { _, _ ->
-                    if (termuxOf(only) != null) saveTermux(only) { removeTabs(victims) } else if (saveTab(only)) removeTabs(victims)
+                    beforeSave(only, "manual") {
+                        if (termuxOf(only) != null) saveTermux(only) { removeTabs(victims) } else if (saveTab(only)) removeTabs(victims)
+                    }
                 }
                 .setNegativeButton("Discard") { _, _ -> removeTabs(victims) }
                 .setNeutralButton("Cancel", null)
@@ -3241,7 +3307,7 @@ class MainActivity : Activity() {
         if (formattingForSave) return
         val server = lsp
         if (server == null || readOnly || !server.formatsOnSave()) {
-            saveNow()
+            saveAsked()
             return
         }
         formattingForSave = true
@@ -3249,8 +3315,47 @@ class MainActivity : Activity() {
         server.formatThen {
             formattingForSave = false
             if (isFinishing || isDestroyed) return@formatThen
-            if (tabs.getOrNull(activeTab) === tab) saveNow() else toast("Not saved: another file was opened while it was formatted")
+            if (tabs.getOrNull(activeTab) === tab) saveAsked() else toast("Not saved: another file was opened while it was formatted")
         }
+    }
+
+    /** The person's save of the showing file, once the plugins that step into saves have had their say. */
+    private fun saveAsked() {
+        val t = tabs.getOrNull(activeTab) ?: return
+        beforeSave(t, "manual") {
+            if (tabs.getOrNull(activeTab) === t) saveNow() else toast("Not saved: another file was opened while plugins looked at it")
+        }
+    }
+
+    /**
+     * Runs [then] unless a plugin cancels the save of [t]. Plugins may change the text first. A save asked for again
+     * while they are still at it is dropped. Saving while the app is being left does not come through here.
+     */
+    private fun beforeSave(t: Tab, reason: String, then: () -> Unit) {
+        if (!pluginsUp || !plugins.hooked(Hook.SAVE)) return then()
+        val id = t.docId
+        if (!savesAsked.add(id)) return
+        plugins.intercept(HookSubject.Save(id, reason), pluginSurface) { outcome ->
+            savesAsked.remove(id)
+            if (isFinishing || isDestroyed) return@intercept
+            when {
+                outcome.cancelledBy != null -> {
+                    // A change made before the cancel must not start an autosave that makes it again, and again.
+                    handler.removeCallbacks(autosaveTask)
+                    pluginStopped(outcome, "Not saved")
+                }
+                tabs.any { it === t && it.docId == id } -> then()
+            }
+        }
+    }
+
+    private fun pluginStopped(outcome: HookOutcome, what: String) =
+        toast("$what: stopped by ${outcome.cancelledBy}" + if (outcome.reason.isEmpty()) "" else " (${outcome.reason})")
+
+    private fun timedAutosave() {
+        val t = tabs.getOrNull(activeTab) ?: return
+        if (fileUri == null || !autosave.enabled || !modified || writing || busy != null) return
+        beforeSave(t, "autosave") { if (tabs.getOrNull(activeTab) === t) autosaveNow() }
     }
 
     private fun saveNow() {
@@ -3259,7 +3364,7 @@ class MainActivity : Activity() {
             tabs.getOrNull(activeTab)?.let { saveTermux(it) }
             return
         }
-        if (readOnly || u == null) saveAs() else saveByHand(u)
+        if (readOnly || u == null) pickSaveAs() else saveByHand(u)
     }
 
     /**
@@ -3337,6 +3442,11 @@ class MainActivity : Activity() {
     }
 
     private fun saveAs() {
+        val t = tabs.getOrNull(activeTab) ?: return
+        beforeSave(t, "manual") { if (tabs.getOrNull(activeTab) === t) pickSaveAs() }
+    }
+
+    private fun pickSaveAs() {
         val i = Intent(Intent.ACTION_CREATE_DOCUMENT).apply {
             addCategory(Intent.CATEGORY_OPENABLE)
             type = "text/plain"

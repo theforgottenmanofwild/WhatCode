@@ -70,6 +70,26 @@ class CodeEditText(context: Context) : EditText(context) {
 
     var onHistoryChanged: (() -> Unit)? = null
 
+    /** Asked before a change the person makes with an action: pasting, cutting, replacing all, a text tool. */
+    interface EditGate {
+        /** True when somebody has to be asked. */
+        fun wanted(): Boolean
+
+        /**
+         * Goes ahead with [original], makes other changes in its place, or does neither. [spans] (from, to, new text)
+         * are what would change, or null when that cannot be told in advance.
+         */
+        fun ask(kind: String, spans: List<Triple<Int, Int, String>>?, original: () -> Unit)
+    }
+
+    var editGate: EditGate? = null
+
+    /** Makes a change of the person's through [editGate]. */
+    fun gated(kind: String, spans: List<Triple<Int, Int, String>>?, original: () -> Unit) {
+        val gate = editGate
+        if (gate == null || readOnly || !gate.wanted()) original() else gate.ask(kind, spans, original)
+    }
+
     /** Pinch-to-zoom font size settings and callback. */
     var pinchZoom = EditorSettings.DEFAULT_PINCH_ZOOM
     var zoomMinSp = EditorSettings.DEFAULT_ZOOM_MIN_SP
@@ -2244,6 +2264,34 @@ class CodeEditText(context: Context) : EditText(context) {
         if (readOnly && (id == android.R.id.paste || id == android.R.id.pasteAsPlainText || id == android.R.id.cut)) {
             return true
         }
+        val paste = id == android.R.id.paste || id == android.R.id.pasteAsPlainText
+        if ((paste || id == android.R.id.cut) && !readOnly && editGate?.wanted() == true) {
+            gated(if (paste) "paste" else "cut", if (multiField?.active == true) null else proposed(paste) ?: return contextAction(id)) {
+                contextAction(id)
+            }
+            return true
+        }
+        return contextAction(id)
+    }
+
+    /** What a paste or a cut at the selection would change, or null when it would change nothing. */
+    private fun proposed(paste: Boolean): List<Triple<Int, Int, String>>? {
+        val from = minOf(selectionStart, selectionEnd)
+        val to = maxOf(selectionStart, selectionEnd)
+        if (from < 0) return null
+        if (paste) {
+            val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager ?: return null
+            val clip = clipboard.primaryClip ?: return null
+            val added = (0 until clip.itemCount).joinToString("\n") { clip.getItemAt(it).coerceToText(context).toString() }
+            return if (added.isEmpty()) null else listOf(Triple(from, to, added))
+        }
+        if (from != to) return listOf(Triple(from, to, ""))
+        if (!wholeLineClipboard || text.isEmpty()) return null
+        val (start, end) = EditOps.lineWithBreak(text, from)
+        return listOf(Triple(start, end, ""))
+    }
+
+    private fun contextAction(id: Int): Boolean {
         if (multiField?.active == true) {
             when (id) {
                 android.R.id.paste, android.R.id.pasteAsPlainText -> return multi.paste()
