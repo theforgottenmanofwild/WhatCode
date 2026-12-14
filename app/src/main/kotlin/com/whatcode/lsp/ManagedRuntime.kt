@@ -25,8 +25,12 @@ fun managedServers(context: Context, workspace: () -> String?, main: (Runnable) 
         defs = { LspCatalog.all },
         settings = { LspServerSettings(store) },
         installed = { id ->
-            val state = InstallState(store).forBackend(TerminalHub.settings.backend)
-            state.state(id, binaryPresent = true, running = false) != InstallState.State.NOT_INSTALLED
+            // A server of a plugin is not installed by the app: its program is the plugin's business, and a start that fails says so.
+            if (LspCatalog.byId(id)?.external == true) true
+            else {
+                val state = InstallState(store).forBackend(TerminalHub.settings.backend)
+                state.state(id, binaryPresent = true, running = false) != InstallState.State.NOT_INSTALLED
+            }
         },
         roots = LspRoots({ dir -> File(dir).list()?.toSet() }, workspace),
         connect = { key, def ->

@@ -38,7 +38,7 @@ class RemoteServersActivity : SettingsPage("Language servers on a server") {
             render()
         }
         content.addView(sectionTitle("SERVERS ON ${current.name.uppercase()}"))
-        for (def in LspCatalog.all) {
+        for (def in LspCatalog.remote) {
             val on = settings.serverOn(current.id, def.id)
             switchRow(def.spec.name, on, def.description.ifEmpty { null }) {
                 settings.setServerOn(current.id, def.id, it)

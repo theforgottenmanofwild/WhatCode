@@ -13,6 +13,8 @@ import com.whatcode.plugins.api.ApiResult
 import com.whatcode.plugins.api.EditorCalls
 import com.whatcode.plugins.api.EditorEvent
 import com.whatcode.plugins.api.PluginApp
+import com.whatcode.plugins.ui.PluginRef
+import com.whatcode.plugins.ui.PluginSurfaces
 import java.io.File
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.Executors
@@ -21,6 +23,7 @@ import java.util.concurrent.ScheduledExecutorService
 import java.util.concurrent.ScheduledFuture
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicBoolean
+import java.util.concurrent.atomic.AtomicInteger
 import java.util.concurrent.atomic.AtomicLong
 
 /**
@@ -38,6 +41,7 @@ class PluginHost(
     private val approve: (String) -> Unit,
     private val changed: () -> Unit,
     private val graceMs: Long = 1_000,
+    private val surfaces: PluginSurfaces? = null,
 ) {
     enum class Status { STARTING, RUNNING, STOPPED }
 
@@ -90,6 +94,38 @@ class PluginHost(
     private var settling = true
 
     fun start() = post { boot() }
+
+    private val uiPending = AtomicInteger()
+
+    /** Posts something the person did on the plugin's screen; a plugin that cannot keep up misses some, so a flood piles nothing up. */
+    private fun postUi(block: () -> Unit) {
+        if (uiPending.incrementAndGet() > MAX_PENDING_UI) {
+            uiPending.decrementAndGet()
+            return
+        }
+        post {
+            try {
+                block()
+            } finally {
+                uiPending.decrementAndGet()
+            }
+        }
+    }
+
+    /**
+     * The person did something with a piece of the plugin's screen ([kind]: panel, screen, key or status, [source] its
+     * id): tapped a button, pressed Done, changed a switch. It reaches the plugin only while that piece is on screen.
+     */
+    fun action(kind: String, source: String, action: String, item: String?, values: Map<String, Any>) = postUi {
+        if (status != Status.RUNNING || surfaces?.exists(id, kind, source) != true) return@postUi
+        turn(PluginProtocol.action(kind, source, action, item, values))
+    }
+
+    /** The page of the plugin's screen [screen] sent [data]. */
+    fun pageMessage(screen: String, data: Any?) = postUi {
+        if (status != Status.RUNNING || surfaces?.exists(id, "screen", screen) != true) return@postUi
+        turn(PluginProtocol.page(screen, data))
+    }
 
     fun runCommand(command: String) = post {
         if (status != Status.RUNNING) return@post
@@ -157,6 +193,10 @@ class PluginHost(
         if (status == Status.STOPPED) return@post
         if (now.state.slackOff != plugin.state.slackOff) refused.clear()
         plugin = now
+        surfaces?.let { s ->
+            fun on(name: String) = now.manifest.permission(name)?.let { it.name in granted() } == true
+            s.keep(id, panels = on("ui.panels"), pages = on("ui.webview"), keys = on("ui.keys"), status = on("ui.status"))
+        }
         turn(PluginProtocol.permissions(granted()))
     }
 
@@ -167,6 +207,7 @@ class PluginHost(
         hooks.clear()
         events.clear()
         giveUp()
+        surfaces?.clear(id)
         engine?.interrupt()
         post {
             wake?.cancel(false)
@@ -333,6 +374,8 @@ class PluginHost(
             }, refuse("editor.read"))
             "events.subscribe", "events.unsubscribe" -> subscription(call)
             "hooks.register", "hooks.unregister" -> hookSubscription(call)
+            "ui.setPanel", "ui.removePanel", "ui.setScreen", "ui.removeScreen", "ui.openScreen", "ui.postToPage",
+            "ui.setKey", "ui.removeKey", "ui.setStatus", "ui.removeStatus" -> uiCall(call)
             else -> {
                 val permission = EditorCalls.permission(call.method)
                 if (permission == null) {
@@ -342,6 +385,58 @@ class PluginHost(
                 }
             }
         }
+    }
+
+    // ------------------------------------------------------------------ the screen
+
+    private fun uiCall(call: PluginCall) {
+        val permission = when (call.method) {
+            "ui.setKey", "ui.removeKey" -> "ui.keys"
+            "ui.setStatus", "ui.removeStatus" -> "ui.status"
+            else -> "ui.panels"
+        }
+        val page = call.method == "ui.setScreen" && (call.args as? Map<*, *>)?.get("page") != null
+        needAll(
+            if (page) listOf(permission, "ui.webview") else listOf(permission),
+            { runUi(call) },
+            { name, message -> answer(call.id, ApiResult.denied(name, message.orEmpty())) },
+        )
+    }
+
+    /** Checks each of [names] in turn (asking the person where it is a first use), then runs [allowed]; [denied] is told which one failed. */
+    private fun needAll(names: List<String>, allowed: () -> Unit, denied: (String, String?) -> Unit) {
+        if (names.isEmpty()) {
+            allowed()
+            return
+        }
+        need(names.first(), { needAll(names.drop(1), allowed, denied) }, { message -> denied(names.first(), message) })
+    }
+
+    private fun runUi(call: PluginCall) {
+        val surfaces = surfaces
+        if (surfaces == null) {
+            answer(call.id, ApiResult.Err(ApiError.UNAVAILABLE, "There is no screen to show that on."))
+            return
+        }
+        val ref = PluginRef(id, plugin.manifest.name)
+        val args = call.args
+        val named = (args as? Map<*, *>)?.get("id") as? String
+        fun withId(what: String, block: (String) -> String?): String? =
+            if (named == null) "\"id\" must be the id of $what." else block(named)
+        val problem: String? = when (call.method) {
+            "ui.setPanel" -> surfaces.setPanel(ref, args)
+            "ui.setScreen" -> surfaces.setScreen(ref, args)
+            "ui.setKey" -> surfaces.setKey(ref, args)
+            "ui.setStatus" -> surfaces.setStatus(ref, args)
+            "ui.removePanel" -> withId("a panel") { surfaces.removePanel(ref, it); null }
+            "ui.removeScreen" -> withId("a screen") { surfaces.removeScreen(ref, it); null }
+            "ui.removeKey" -> withId("a key") { surfaces.removeKey(ref, it); null }
+            "ui.removeStatus" -> withId("a status item") { surfaces.removeStatus(ref, it); null }
+            "ui.openScreen" -> withId("a screen") { surfaces.requestOpen(id, it) }
+            "ui.postToPage" -> withId("a screen") { surfaces.postToPage(id, it, (args as Map<*, *>)["data"]) }
+            else -> "WhatCode has no call named \"${call.method.take(80)}\"."
+        }
+        answer(call.id, if (problem == null) ApiResult.Ok() else ApiResult.invalid(problem))
     }
 
     private fun subscription(call: PluginCall) {
@@ -498,6 +593,7 @@ class PluginHost(
         hooks.clear()
         events.clear()
         giveUp()
+        surfaces?.clear(id)
         log(kind, LogLevel.ERROR, reason)
         engine?.interrupt()
         post {
@@ -517,5 +613,6 @@ class PluginHost(
         const val HOOK_ANSWER = "hooks.answer"
         const val THREAD_STACK_BYTES = 2L * 1024 * 1024
         const val MIN_WAKE_MS = 10L
+        const val MAX_PENDING_UI = 100
     }
 }

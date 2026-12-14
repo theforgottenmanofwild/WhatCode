@@ -29,6 +29,8 @@ import com.whatcode.editor.TextTool
 import com.whatcode.editor.TextToolRunner
 import com.whatcode.editor.snippets.SnippetRunner
 import com.whatcode.palette.Command
+import com.whatcode.plugins.ui.PluginKey
+import com.whatcode.plugins.ui.Surface
 import com.whatcode.settings.EditorSettings
 import com.whatcode.ui.AppTheme
 import com.whatcode.ui.Icon
@@ -136,6 +138,27 @@ class KeyBar(
         rebuild()
     }
 
+    // ------------------------------------------------------------------ keys of plugins
+
+    private var pluginKeys: List<Surface<PluginKey>> = emptyList()
+    var onPluginKey: (Surface<PluginKey>) -> Unit = {}
+
+    /** The buttons of plugins follow the person's own keys in the second row; the saved layout is not touched. */
+    fun setPluginKeys(keys: List<Surface<PluginKey>>) {
+        if (keys.map { it.item } == pluginKeys.map { it.item }) return
+        pluginKeys = keys
+        rebuild()
+    }
+
+    private fun pluginKey(s: Surface<PluginKey>): TextView {
+        val k = s.item
+        val icon = k.icon?.let { name -> Icon.values().firstOrNull { it.name.equals(name, ignoreCase = true) } }
+        val label = if (icon == null) k.label else ""
+        val view = key(label, "${k.description} (${s.plugin.name})") { onPluginKey(s) }
+        if (icon != null) view.setIcon(icon, colorText) else if (label.length > 3) view.textSize = 12f
+        return view
+    }
+
     // ------------------------------------------------------------------ layout store
 
     /** Re-reads the saved layout, e.g. after it was changed from Settings, and redraws the rows if they changed. */
@@ -167,6 +190,7 @@ class KeyBar(
                 rowLayouts[i].addView(k, LinearLayout.LayoutParams(dp(50), ViewGroup.LayoutParams.MATCH_PARENT))
             }
         }
+        for (s in pluginKeys) rowLayouts[1].addView(pluginKey(s), LinearLayout.LayoutParams(dp(50), ViewGroup.LayoutParams.MATCH_PARENT))
         paintMods()
         refreshStates()
     }

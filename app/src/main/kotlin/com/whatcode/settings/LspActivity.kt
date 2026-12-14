@@ -327,13 +327,15 @@ class LspActivity : SettingsPage("Language servers") {
         )
         val backend = TerminalHub.settings.backend
         for (def in LspCatalog.all) {
-            val state = when (LspInstalls.state(this, def.id)) {
+            val state = if (def.external) {
+                if (choices.enabled(def.id, def.defaultEnabled)) "From a plugin" else "From a plugin, off"
+            } else when (LspInstalls.state(this, def.id)) {
                 InstallState.State.NOT_INSTALLED -> "Not installed"
                 InstallState.State.INSTALLING -> "Installing\u2026"
                 InstallState.State.INSTALLED -> if (choices.enabled(def.id, def.defaultEnabled)) "\u2713 Installed" else "Installed, off"
                 InstallState.State.UPDATE_AVAILABLE -> "Update available"
             }
-            val source = def.sourcesFor(backend).firstOrNull()?.kind?.name?.lowercase()?.replace('_', ' ') ?: "not available"
+            val source = if (def.external) "started with ${def.launch.first()}" else def.sourcesFor(backend).firstOrNull()?.kind?.name?.lowercase()?.replace('_', ' ') ?: "not available"
             val row = wide("${def.spec.name}  \u00B7  $state\n${def.spec.languages.joinToString()}  \u00B7  $source") {
                 startActivity(Intent(this, LspServerActivity::class.java).putExtra(LspServerActivity.EXTRA_ID, def.id))
             }

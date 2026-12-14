@@ -27,10 +27,12 @@ class PluginReview(
     val optional: List<ReviewLine>,
     /** The command that is run to build the plugin, or null when nothing is built. */
     val buildCommand: String?,
+    /** What the manifest adds by declaring it (themes, snippets, tasks, language servers), with the commands as they are. */
+    val adds: List<ContributionLine> = emptyList(),
 ) {
     val all: List<ReviewLine> get() = required + optional
     val strong: List<ReviewLine> get() = all.filter { it.strong }
-    val hasStrong: Boolean get() = strong.isNotEmpty() || buildCommand != null
+    val hasStrong: Boolean get() = strong.isNotEmpty() || buildCommand != null || adds.any { it.strong }
 
     /** One line that says what the plugin asks for. */
     fun summary(): String {
@@ -57,9 +59,56 @@ class PluginReview(
             val lines = declared.map { ReviewLine(it) }
             // Strong warnings first; the order the developer wrote is kept within each group.
             fun group(mode: PermissionMode) = lines.filter { it.mode == mode }.sortedBy { if (it.permission.strong) 0 else if (it.permission.markedRisky) 1 else 2 }
-            return PluginReview(manifest, group(PermissionMode.STRICT), group(PermissionMode.SLACK), build)
+            return PluginReview(manifest, group(PermissionMode.STRICT), group(PermissionMode.SLACK), build, manifest.contributes.reviewLines())
         }
 
+    }
+}
+
+/**
+ * One kind of thing a plugin adds by declaring it in `contributes`: a heading and the lines to read, with the commands
+ * word for word. [strong] is for what runs a program, which the review shows with the strong warnings.
+ */
+class ContributionLine(val title: String, val details: List<String>, val strong: Boolean)
+
+/** What [Contributions] adds, in words for the review screen; nothing for a plugin that adds nothing. */
+fun Contributions.reviewLines(): List<ContributionLine> = buildList {
+    if (themes.isNotEmpty()) {
+        add(
+            ContributionLine(
+                "Themes",
+                themes.map { t ->
+                    val parts = listOfNotNull(
+                        if (t.accentLight != null || t.accentDark != null) "an accent colour" else null,
+                        if (t.syntaxLight.isNotEmpty() || t.syntaxDark.isNotEmpty()) "colours of code" else null,
+                    )
+                    "${t.name}: ${parts.joinToString(" and ")}"
+                },
+                strong = false,
+            ),
+        )
+    }
+    if (snippets.isNotEmpty()) {
+        val words = snippets.joinToString(", ") { it.prefix }
+        add(ContributionLine("Snippets", listOf(if (snippets.size == 1) "1 snippet: $words" else "${snippets.size} snippets: $words"), strong = false))
+    }
+    if (tasks.isNotEmpty()) {
+        add(
+            ContributionLine(
+                "Tasks, which run commands in the terminal environment when you run them",
+                tasks.map { t -> "${t.name}: ${t.command}" + if (t.cwd.isNotEmpty()) " (in ${t.cwd})" else "" },
+                strong = true,
+            ),
+        )
+    }
+    if (servers.isNotEmpty()) {
+        add(
+            ContributionLine(
+                "Language servers, which start programs on this device when a matching file is opened",
+                servers.map { s -> "${s.name} (${s.languages.sorted().joinToString(", ")}): ${s.command.joinToString(" ")}" },
+                strong = true,
+            ),
+        )
     }
 }
 

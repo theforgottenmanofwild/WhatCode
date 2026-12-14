@@ -90,6 +90,21 @@ class PluginReviewActivity : SettingsPage("Review plugin") {
             }
         }
 
+        if (r.adds.isNotEmpty()) {
+            content.addView(sectionTitle("WHAT IT ADDS"))
+            for (line in r.adds) {
+                if (line.strong) {
+                    content.addView(
+                        PluginUi.warningBanner(this, palette, line.title, line.details),
+                        LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { setMargins(0, dp(4), 0, dp(8)) },
+                    )
+                } else {
+                    content.addView(muted(line.title).apply { setTextColor(colorText) })
+                    line.details.forEach { content.addView(muted("• $it")) }
+                }
+            }
+        }
+
         content.addView(sectionTitle("WHEN IT STARTS"))
         m.whenItStarts().forEach { content.addView(muted("• $it")) }
         if (m.autoUpdate) content.addView(muted("It may update itself. An update that asks for more is held back until you approve it.").apply { setPadding(0, dp(8), 0, 0) })

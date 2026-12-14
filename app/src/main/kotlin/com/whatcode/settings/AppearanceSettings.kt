@@ -3,7 +3,9 @@ package com.whatcode.settings
 import android.content.Context
 import android.graphics.Typeface
 import com.whatcode.editor.SyntaxRole
-import com.whatcode.ui.AccentColor
+import com.whatcode.plugins.PluginContributions
+import com.whatcode.ui.AccentChoice
+import com.whatcode.ui.AccentRegistry
 
 /** The typefaces the editor text can use. All of them come with Android, so nothing is downloaded or bundled. */
 enum class EditorFont(val key: String, val label: String, val note: String, private val family: String) {
@@ -42,9 +44,14 @@ class AppearanceSettings(context: Context) {
 
     private val prefs = context.getSharedPreferences(FILE, Context.MODE_PRIVATE)
 
+    init {
+        // A saved plugin theme is only known once the plugins are read; the first screen built must already have them.
+        PluginContributions.ensureLoaded(context)
+    }
+
     /** The colour that buttons, links, switches and the status bar use. */
-    var accent: AccentColor
-        get() = AccentColor.from(prefs.getString("accent", null))
+    var accent: AccentChoice
+        get() = AccentRegistry.from(prefs.getString("accent", null))
         set(v) = prefs.edit().putString("accent", v.key).apply()
 
     /** The dark theme uses black instead of dark grey for its backgrounds. */
@@ -121,12 +128,27 @@ class AppearanceSettings(context: Context) {
         edit.apply()
     }
 
-    /** The colours chosen for the light or dark theme; roles left at their default are not in it. */
+    /**
+     * The colours for the light or dark theme: the ones the chosen plugin theme brings, if it is one, and over them the
+     * ones the person chose; roles left at their default are not in it.
+     */
     fun syntaxOverrides(light: Boolean): Map<SyntaxRole, Int> {
+        val out = LinkedHashMap<SyntaxRole, Int>()
+        AccentRegistry.syntaxOf(prefs.getString("accent", null))?.forTheme(light)?.let { out.putAll(it) }
+        out.putAll(ownSyntaxOverrides(light))
+        return out
+    }
+
+    /** Only the colours the person chose, for the light or dark theme: what the syntax colors page counts and resets. */
+    fun ownSyntaxOverrides(light: Boolean): Map<SyntaxRole, Int> {
         val out = LinkedHashMap<SyntaxRole, Int>()
         for (role in SyntaxRole.values()) syntaxColor(role, light)?.let { out[role] = it }
         return out
     }
+
+    /** The colour the chosen plugin theme gives [role], or null when the theme gives none or no plugin theme is chosen. */
+    fun themeSyntaxColor(role: SyntaxRole, light: Boolean): Int? =
+        AccentRegistry.syntaxOf(prefs.getString("accent", null))?.forTheme(light)?.get(role)
 
     // ------------------------------------------------------------------ resetting
 
@@ -185,7 +207,14 @@ class AppearanceSettings(context: Context) {
          * A string that differs whenever any appearance choice differs. A screen keeps the one from when it was built
          * and builds itself again when it no longer matches.
          */
-        fun signature(context: Context): String =
-            context.getSharedPreferences(FILE, Context.MODE_PRIVATE).all.toSortedMap().toString()
+        fun signature(context: Context): String {
+            PluginContributions.ensureLoaded(context)
+            val all = context.getSharedPreferences(FILE, Context.MODE_PRIVATE).all.toSortedMap()
+            // A plugin theme can change or go without any setting changing, so what the accent stands for counts too.
+            val saved = all["accent"] as? String
+            val accent = AccentRegistry.from(saved)
+            val code = AccentRegistry.syntaxOf(saved)
+            return "$all|${accent.light}|${accent.dark}|${code?.light}|${code?.dark}"
+        }
     }
 }

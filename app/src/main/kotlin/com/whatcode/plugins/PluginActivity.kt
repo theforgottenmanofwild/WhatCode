@@ -86,6 +86,23 @@ class PluginActivity : SettingsPage("Plugin") {
             }
         }
 
+        PluginContributions.reload(this)
+        val waiting = PluginContributions.current.pending.filter { it.plugin == m.id }
+        if (waiting.isNotEmpty()) {
+            content.addView(sectionTitle("WAITING FOR YOU"))
+            content.addView(muted("What it adds here does not work until you allow it."))
+            waiting.forEach { w ->
+                content.addView(
+                    wide("Allow: ${w.what}") {
+                        store.approveFirstUse(m.id, w.permission.name)
+                        PluginHub.runner(this).sync()
+                        render()
+                    },
+                    LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(48)).apply { setMargins(0, dp(4), 0, dp(4)) },
+                )
+            }
+        }
+
         content.addView(sectionTitle("WHEN IT STARTS"))
         m.whenItStarts().forEach { content.addView(muted("• $it")) }
 

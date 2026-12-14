@@ -33,6 +33,10 @@ object PluginHub {
     @Volatile
     var screen: PluginApp? = null
 
+    /** A plugin's own screen in front of the editor's, where a question has to be asked to be seen. */
+    @Volatile
+    var overlay: PluginApp? = null
+
     private var runner: PluginRunner? = null
 
     /** What was last seen of the editor. It outlives the screen, so that a screen built again reports only what changed. */
@@ -50,7 +54,7 @@ object PluginHub {
         }
 
         override fun askFirstUse(plugin: PluginManifest, permission: DeclaredPermission, reply: (Boolean?) -> Unit) {
-            val s = screen
+            val s = overlay ?: screen
             if (s == null) reply(null) else s.askFirstUse(plugin, permission, reply)
         }
     }
@@ -78,7 +82,11 @@ object PluginHub {
             app = app,
             logs = logs,
             clock = clock,
-        ).also { runner = it }
+            synced = { PluginContributions.refresh(it) },
+        ).also {
+            it.surfaces.sink = PluginScreens
+            runner = it
+        }
     }
 }
 

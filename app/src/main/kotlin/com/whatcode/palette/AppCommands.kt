@@ -49,6 +49,8 @@ class AppCommands(
             Sidebar.Panel.TERMINAL ->
                 if (host.terminalEnabled()) Command("panel.TERMINAL", "Go to the terminal") { host.showTerminal() } else null
             Sidebar.Panel.TERMUX -> Command("panel.TERMUX", "Go to Termux files") { host.showTermuxFiles() }
+            // The panels of plugins are chosen by their own icons; they come and go with the plugins.
+            Sidebar.Panel.PLUGIN -> null
         }
     }
 

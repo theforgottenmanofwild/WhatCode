@@ -59,4 +59,22 @@ class TasksFileTest {
             assertTrue(parsed.tasks.isEmpty())
         }
     }
+
+    @Test
+    fun tasksOfAnAlreadyParsedListAreReadTheSameWay() {
+        val list = com.whatcode.lsp.Json.parse("""[{"name":"a","command":"make"},{"name":"b","command":"x","run":"background"}]""") as List<*>
+        val parsed = TasksFile.fromList(list)
+        assertNull(parsed.error)
+        assertEquals(listOf("a", "b"), parsed.tasks.map { it.name })
+        assertTrue(parsed.tasks[1].background)
+    }
+
+    @Test
+    fun aBadListGivesAnErrorAndNoTasks() {
+        for (text in listOf("""[{"name":"a"}]""", """["x"]""", """[{"name":"a","command":"c"},{"name":"a","command":"d"}]""")) {
+            val parsed = TasksFile.fromList(com.whatcode.lsp.Json.parse(text) as List<*>)
+            assertNotNull(text, parsed.error)
+            assertTrue(parsed.tasks.isEmpty())
+        }
+    }
 }

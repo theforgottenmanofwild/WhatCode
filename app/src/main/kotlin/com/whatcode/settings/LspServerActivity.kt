@@ -100,6 +100,10 @@ class LspServerActivity : SettingsPage("Language server") {
 
     private fun installation(d: ServerDef) {
         content.addView(sectionTitle("INSTALLATION"))
+        if (d.external) {
+            content.addView(muted("Brought by a plugin. WhatCode does not install it: the program has to be in the terminal's environment already. It is started with:\n${d.launch.joinToString(" ")}").apply { setTextIsSelectable(true) })
+            return
+        }
         val backend = TerminalHub.settings.backend
         val source = d.sourcesFor(backend).firstOrNull()
         if (source == null) {

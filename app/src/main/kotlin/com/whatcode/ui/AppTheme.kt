@@ -77,12 +77,14 @@ object AppTheme {
      * The colours of one theme. [pureBlack] only matters for the dark theme: it swaps the dark grey backgrounds for
      * black. Plain Kotlin on purpose, so ThemeContrastTest can check every combination without a device.
      */
-    fun buildPalette(light: Boolean, accent: AccentColor, pureBlack: Boolean): Palette {
+    fun buildPalette(light: Boolean, accent: AccentChoice, pureBlack: Boolean): Palette {
+        // Only the accents of the app are kept: a plugin's can change under the same key, and a check of colours builds many.
+        if (accent !is AccentColor) return if (light) buildLight(accent) else buildDark(accent, pureBlack)
         val key = "$light|${accent.key}|${pureBlack && !light}"
         return cache.getOrPut(key) { if (light) buildLight(accent) else buildDark(accent, pureBlack) }
     }
 
-    private fun buildLight(a: AccentColor): Palette {
+    private fun buildLight(a: AccentChoice): Palette {
         val accent = a.light
         val surface = 0xFFFFFFFF.toInt()
         val editor = 0xFFFCFDFE.toInt()
@@ -113,7 +115,7 @@ object AppTheme {
         )
     }
 
-    private fun buildDark(a: AccentColor, pureBlack: Boolean): Palette {
+    private fun buildDark(a: AccentChoice, pureBlack: Boolean): Palette {
         val accent = a.dark
         val surface = if (pureBlack) 0xFF0B0B0D.toInt() else 0xFF20242A.toInt()
         val editor = if (pureBlack) 0xFF000000.toInt() else 0xFF171A1F.toInt()

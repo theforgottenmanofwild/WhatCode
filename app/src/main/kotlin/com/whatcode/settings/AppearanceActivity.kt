@@ -20,6 +20,8 @@ import android.widget.TextView
 import com.whatcode.editor.SyntaxRole
 import com.whatcode.editor.SyntaxScheme
 import com.whatcode.ui.AccentColor
+import com.whatcode.ui.AccentRegistry
+import com.whatcode.ui.AccentChoice
 import com.whatcode.ui.AppTheme
 import com.whatcode.ui.Contrast
 import com.whatcode.ui.SettingsPage
@@ -169,7 +171,7 @@ class AppearanceActivity : SettingsPage("Appearance") {
         content.addView(muted("Choose your own colors for keywords, strings, comments and the rest, for the light and the dark theme.").apply {
             setPadding(0, dp(8), 0, dp(4))
         })
-        val custom = settings.syntaxOverrides(true).size + settings.syntaxOverrides(false).size
+        val custom = settings.ownSyntaxOverrides(true).size + settings.ownSyntaxOverrides(false).size
         content.addView(
             wide(if (custom == 0) "Syntax colors" else "Syntax colors  ·  $custom changed") {
                 startActivity(Intent(this, SyntaxColorsActivity::class.java))
@@ -290,6 +292,16 @@ class AppearanceActivity : SettingsPage("Appearance") {
 
     /** One round button per accent colour; the chosen one has a ring and a tick. */
     private fun accentRow(): View {
+        // The app's own colors, then the themes of plugins, six to a line.
+        val lines = AccentColor.values().toList<AccentChoice>().chunked(6) + AccentRegistry.fromPlugins().chunked(6)
+        if (lines.size == 1) return accentLine(lines[0])
+        return LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            lines.forEach { addView(accentLine(it)) }
+        }
+    }
+
+    private fun accentLine(accents: List<AccentChoice>): View {
         val p = palette
         val row = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
@@ -297,9 +309,9 @@ class AppearanceActivity : SettingsPage("Appearance") {
             background = AppTheme.card(this@AppearanceActivity, p, 18f)
             setPadding(dp(6), dp(14), dp(6), dp(14))
         }
-        for (accent in AccentColor.values()) {
+        for (accent in accents) {
             val color = if (p.isLight) accent.light else accent.dark
-            val chosen = settings.accent == accent
+            val chosen = settings.accent.key == accent.key
             val dot = TextView(this).apply {
                 text = if (chosen) "✓" else ""
                 textSize = 18f
@@ -315,7 +327,7 @@ class AppearanceActivity : SettingsPage("Appearance") {
                 isFocusable = true
                 contentDescription = "${accent.label}${if (chosen) ", selected" else ""}"
                 setOnClickListener {
-                    if (settings.accent != accent) {
+                    if (settings.accent.key != accent.key) {
                         settings.accent = accent
                         rebuild()
                     }
@@ -325,6 +337,8 @@ class AppearanceActivity : SettingsPage("Appearance") {
             cell.addView(dot, FrameLayout.LayoutParams(dp(42), dp(42), Gravity.CENTER))
             row.addView(cell, LinearLayout.LayoutParams(0, dp(48), 1f))
         }
+        // A short line keeps the spacing of a full one.
+        repeat(6 - accents.size) { row.addView(View(this), LinearLayout.LayoutParams(0, dp(48), 1f)) }
         return row
     }
 

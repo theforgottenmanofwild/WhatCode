@@ -32,6 +32,8 @@ class ServerDef(
     /** Switched on for a new install of the app. */
     val defaultEnabled: Boolean = true,
     val preview: Boolean = false,
+    /** Brought by a plugin: the app cannot install it, and it is local only (never started over SSH). */
+    val external: Boolean = false,
 ) {
     val id: String get() = spec.id
 
@@ -54,7 +56,7 @@ object LspCatalog {
      */
     const val TYPESCRIPT_PIN = "typescript@6"
 
-    val all: List<ServerDef> = listOf(
+    private val builtIn: List<ServerDef> = listOf(
         ServerDef(
             ServerSpec("typescript", "TypeScript language server", WEB, TS_MARKERS, priority = 0, looseFiles = true),
             binary = "typescript-language-server", launch = listOf("typescript-language-server", "--stdio"),
@@ -180,6 +182,20 @@ object LspCatalog {
             description = "A fast Python checker. A preview.", defaultEnabled = false, preview = true,
         ),
     )
+
+    @Volatile
+    private var fromPlugins: List<ServerDef> = emptyList()
+
+    /** Every server: the ones of the app, then the ones plugins bring (see [setPluginServers]). */
+    val all: List<ServerDef> get() = builtIn + fromPlugins
+
+    /** The servers of plugins that may be started. One with the id of a server of the app is left out, so a plugin cannot replace one. */
+    fun setPluginServers(list: List<ServerDef>) {
+        fromPlugins = list.filter { d -> d.external && builtIn.none { it.id == d.id } }
+    }
+
+    /** The servers that can be started over SSH: a server of a plugin is local only. */
+    val remote: List<ServerDef> get() = builtIn
 
     fun byId(id: String): ServerDef? = all.firstOrNull { it.id == id }
 

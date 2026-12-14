@@ -8,6 +8,7 @@ import com.whatcode.plugins.PluginStore
 import com.whatcode.plugins.api.EditorEvent
 import com.whatcode.plugins.api.EditorSurface
 import com.whatcode.plugins.api.PluginApp
+import com.whatcode.plugins.ui.PluginSurfaces
 import java.util.concurrent.Executors
 
 /** A command of a plugin, as the command palette lists it. */
@@ -28,6 +29,10 @@ class PluginRunner(
     private val graceMs: Long = 1_000,
     private val clock: HookClock,
     hookDeadlineMs: Long = HookChain.DEADLINE_MS,
+    /** What the plugins put on screen; the screen's glue reads and listens to it. */
+    val surfaces: PluginSurfaces = PluginSurfaces(),
+    /** Told the installed plugins each time they are read again, so what they add by declaring it can be put in force. */
+    private val synced: (List<InstalledPlugin>) -> Unit = {},
 ) {
     private val chain = HookChain(clock, logs, hookDeadlineMs)
     private val hosts = LinkedHashMap<String, PluginHost>()
@@ -100,6 +105,7 @@ class PluginRunner(
     /** Reads the installed plugins again: after an install, a removal, a switch or a new limit. */
     fun sync() {
         installed = HookOrder.sort(store.list())
+        synced(installed)
         listens = installed.any { p ->
             val permission = p.manifest.permission("editor.events")
             p.state.enabled && permission != null && PermissionGate.granted(p, permission)
@@ -146,6 +152,16 @@ class PluginRunner(
         host.runCommand(command)
     }
 
+    /** The person did something with a piece of a plugin's screen; see [PluginHost.action]. */
+    fun action(plugin: String, kind: String, source: String, action: String, item: String?, values: Map<String, Any>) {
+        hosts[plugin]?.action(kind, source, action, item, values)
+    }
+
+    /** The page of a plugin's screen sent a message. */
+    fun pageMessage(plugin: String, screen: String, data: Any?) {
+        hosts[plugin]?.pageMessage(screen, data)
+    }
+
     fun status(plugin: String): PluginHost.Status? = hosts[plugin]?.status
 
     fun stopReason(plugin: String): String? = hosts[plugin]?.stopReason
@@ -172,6 +188,7 @@ class PluginRunner(
             approve = { store.approveFirstUse(id, it) },
             changed = changed,
             graceMs = graceMs,
+            surfaces = surfaces,
         )
         hosts[id] = host
         host.start()

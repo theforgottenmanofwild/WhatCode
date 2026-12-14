@@ -30,6 +30,8 @@
   var handlers = new Map();
   var listeners = new Map();
   var hooks = new Map();
+  var uiAction = null;
+  var uiPage = null;
   var timers = new Map();
   var nextTimer = 1;
   var started = false;
@@ -293,6 +295,30 @@
       },
     },
 
+    ui: {
+      // Panels in the sidebar and screens of their own, described as data and drawn by the app: { id, title, icon?, body }.
+      // Needs ui.panels. A screen can instead be { id, title, page: 'ui/main.html' }, a page of the plugin's own in a
+      // sandboxed web view, which also needs ui.webview.
+      setPanel: function (spec) { return call('ui.setPanel', spec); },
+      removePanel: function (id) { return call('ui.removePanel', { id: String(id) }); },
+      setScreen: function (spec) { return call('ui.setScreen', spec); },
+      removeScreen: function (id) { return call('ui.removeScreen', { id: String(id) }); },
+      openScreen: function (id) { return call('ui.openScreen', { id: String(id) }); },
+      // Sends data to the page of a screen that is open.
+      postToPage: function (id, data) { return call('ui.postToPage', { id: String(id), data: data === undefined ? null : data }); },
+      // A button in the row of keys above the keyboard: { id, label?, icon?, description, action? }. Needs ui.keys.
+      setKey: function (spec) { return call('ui.setKey', spec); },
+      removeKey: function (id) { return call('ui.removeKey', { id: String(id) }); },
+      // An item in the status bar: { id, text, tooltip?, tone?, action?, priority? }. Needs ui.status.
+      setStatus: function (spec) { return call('ui.setStatus', spec); },
+      removeStatus: function (id) { return call('ui.removeStatus', { id: String(id) }); },
+      // fn({ action, kind, source, item, values }) when the person taps a button, key or item, or presses Done in a field;
+      // values holds every field of the screen. Setting it again replaces the function.
+      onAction: function (fn) { uiAction = typeof fn === 'function' ? fn : null; },
+      // fn({ screen, data }) when the page of a screen sends a message.
+      onPageMessage: function (fn) { uiPage = typeof fn === 'function' ? fn : null; },
+    },
+
     log: {
       debug: function () { logAll('debug', arguments); },
       info: function () { logAll('info', arguments); },
@@ -324,8 +350,29 @@
     }
   }
 
+  function callBack(fn, what, value) {
+    if (!fn) return;
+    try {
+      var result = fn(value);
+      if (result && typeof result.then === 'function') {
+        result.then(undefined, function (e) { log('error', 'The handler of ' + what + ' failed: ' + text(e), true); });
+      }
+    } catch (e) {
+      log('error', 'The handler of ' + what + ' failed: ' + text(e), true);
+    }
+  }
+
   function handle(message) {
     switch (message.t) {
+      case 'action':
+        callBack(uiAction, 'a screen action', {
+          action: String(message.action), kind: String(message.kind), source: String(message.source),
+          item: message.item === null || message.item === undefined ? null : String(message.item), values: message.values || {},
+        });
+        break;
+      case 'page':
+        callBack(uiPage, 'a page message', { screen: String(message.screen), data: message.data });
+        break;
       case 'init':
         if (started) return;
         started = true;
@@ -391,6 +438,7 @@
   Object.freeze(whatcode.commands);
   Object.freeze(whatcode.editor);
   Object.freeze(whatcode.hooks);
+  Object.freeze(whatcode.ui);
   Object.freeze(whatcode.log);
   Object.freeze(console);
   Object.defineProperty(globalThis, 'whatcode', { value: whatcode, writable: false, configurable: false, enumerable: false });

@@ -50,7 +50,7 @@ fun remoteServerSet(context: Context, connectionId: String, workspace: () -> Str
         remoteLink(app).session(connection).run(retry = true) { c -> c.list(dir).map { it.name }.toSet() }
     })
     val servers = ManagedServers(
-        defs = { LspCatalog.all },
+        defs = { LspCatalog.remote },
         settings = { LspServerSettings(lsp) },
         installed = { id -> dev.serverOn(connectionId, id) },
         roots = LspRoots({ dir -> listings.names(dir) }, workspace),

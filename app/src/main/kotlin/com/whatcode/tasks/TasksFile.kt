@@ -69,12 +69,23 @@ object TasksFile {
             throw Bad("It is not valid JSON: ${e.message}")
         }
         val list = (root as? Map<*, *>)?.get("tasks") as? List<*> ?: throw Bad("It needs a list called \"tasks\".")
+        tasksOf(list)
+    } catch (e: Bad) {
+        ParsedTasks(emptyList(), e.message)
+    }
+
+    /** The tasks of an already parsed list of task objects, as a plugin's manifest has them. */
+    fun fromList(list: List<*>): ParsedTasks = try {
+        tasksOf(list)
+    } catch (e: Bad) {
+        ParsedTasks(emptyList(), e.message)
+    }
+
+    private fun tasksOf(list: List<*>): ParsedTasks {
         if (list.size > MAX_TASKS) throw Bad("It has more than $MAX_TASKS tasks.")
         val tasks = list.mapIndexed { i, item -> task(item, i + 1) }
         tasks.groupBy { it.name }.entries.firstOrNull { it.value.size > 1 }?.let { throw Bad("Two tasks are called \"${it.key}\".") }
-        ParsedTasks(tasks)
-    } catch (e: Bad) {
-        ParsedTasks(emptyList(), e.message)
+        return ParsedTasks(tasks)
     }
 
     private fun task(item: Any?, number: Int): ProjectTask {

@@ -10,6 +10,8 @@ import android.widget.Toast
 import com.whatcode.ErrorLog
 import com.whatcode.files.Workspace
 import com.whatcode.palette.Command
+import com.whatcode.plugins.PluginContributions
+import com.whatcode.plugins.TaskEntry
 import com.whatcode.run.RunController
 import com.whatcode.ui.AppTheme
 import java.io.File
@@ -24,7 +26,16 @@ class TaskController(
     private val runner: RunController,
     private val open: (Uri) -> Unit,
     private val showProblemList: () -> Unit,
+    /** Runs the block once the person allows the tasks of that plugin, asking on first use. */
+    private val allowPluginTask: (plugin: String, then: () -> Unit) -> Unit,
 ) {
+    /** The tasks plugins bring, for a folder that can run tasks. */
+    fun pluginTasks(): List<TaskEntry> = if (root() == null) emptyList() else PluginContributions.current.tasks
+
+    fun run(entry: TaskEntry) {
+        if (entry.approved) run(entry.task) else allowPluginTask(entry.plugin) { run(entry.task) }
+    }
+
     /** The open folder's path when it can have tasks: a folder of this phone that the terminal can reach. */
     fun root(): String? = workspace.localPath?.takeIf { workspace.hasFolder && workspace.canSearch }?.trimEnd('/')
 
@@ -139,6 +150,10 @@ class TaskController(
         if (root() == null) return@buildList
         val tasks = load()?.tasks.orEmpty()
         for (task in tasks) add(Command("task.run.${task.name}", "Run task: ${task.name}") { run(task) })
+        for (e in pluginTasks()) {
+            add(Command("task.plugin.${e.plugin}.${e.task.name}", "Run task: ${e.task.name}") { run(e) })
+            if (e.task.background && hasOutput(e.task)) add(Command("task.pluginoutput.${e.plugin}.${e.task.name}", "Task output: ${e.task.name}") { showOutput(e.task) })
+        }
         for (task in tasks) {
             if (task.background && hasOutput(task)) add(Command("task.output.${task.name}", "Task output: ${task.name}") { showOutput(task) })
         }

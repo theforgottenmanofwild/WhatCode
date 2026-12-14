@@ -72,11 +72,11 @@ class SyntaxColorsActivity : SettingsPage("Syntax colors") {
         }
         content.addView(card)
 
-        val changed = settings.syntaxOverrides(light).size
+        val changed = settings.ownSyntaxOverrides(light).size
         content.addView(
             wide(if (changed == 0) "Every color is at its default" else "Reset the $changed changed ${mode.label.lowercase()} color${if (changed == 1) "" else "s"}") {
                 if (changed > 0) {
-                    for (role in settings.syntaxOverrides(light).keys) settings.setSyntaxColor(role, light, null)
+                    for (role in settings.ownSyntaxOverrides(light).keys) settings.setSyntaxColor(role, light, null)
                     openRole = null
                     render()
                 }
@@ -118,7 +118,7 @@ class SyntaxColorsActivity : SettingsPage("Syntax colors") {
 
     /** The colour that is shown for [role] now: the one chosen (made readable if it has to be) or the default. */
     private fun shownColor(role: SyntaxRole, light: Boolean, editorBg: Int): Int {
-        val chosen = settings.syntaxColor(role, light) ?: return role.defaultColor(light)
+        val chosen = settings.syntaxColor(role, light) ?: settings.themeSyntaxColor(role, light) ?: return role.defaultColor(light)
         return Contrast.ensure(chosen, editorBg, Contrast.MINIMUM)
     }
 

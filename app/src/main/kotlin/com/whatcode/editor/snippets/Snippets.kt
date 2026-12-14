@@ -8,8 +8,8 @@ import com.whatcode.editor.TextEdit
  */
 class Snippet(val prefix: String, val name: String, val body: String, val lang: String? = null)
 
-/** Where the snippets come from: the ones built in, and the ones the person wrote. */
-class SnippetSource(val builtIn: Boolean = true, val user: List<Snippet> = emptyList())
+/** Where the snippets come from: the ones built in, the ones the person wrote, and the ones plugins bring. */
+class SnippetSource(val builtIn: Boolean = true, val user: List<Snippet> = emptyList(), val plugin: List<Snippet> = emptyList())
 
 /** Finding a snippet and working out the edit that puts it in. Plain logic, no Android. */
 object Snippets {
@@ -21,14 +21,15 @@ object Snippets {
     private const val NOT_AFTER = ".-\$@#\\"
 
     /**
-     * The snippets for the language called [langName]: the person's own first, then the built-in ones, which a person's
-     * snippet with the same prefix replaces.
+     * The snippets for the language called [langName]: the person's own first, then those of plugins, then the built-in
+     * ones. A snippet with a prefix that an earlier group has replaces the later one.
      */
     fun available(langName: String, source: SnippetSource): List<Snippet> {
         val own = source.user.filter { it.lang == null || it.lang == langName }
         val taken = own.mapTo(HashSet()) { it.prefix }
+        val brought = source.plugin.filter { (it.lang == null || it.lang == langName) && taken.add(it.prefix) }
         val built = if (source.builtIn) BuiltInSnippets.forLanguage(langName).filter { it.prefix !in taken } else emptyList()
-        return own + built
+        return own + brought + built
     }
 
     /** The snippet of [langName] with this [prefix], or null. */

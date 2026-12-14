@@ -13,6 +13,9 @@ import com.whatcode.editor.Lang
 import com.whatcode.editor.LineCounter
 import com.whatcode.editor.LineEndings
 import com.whatcode.editor.Outline
+import com.whatcode.plugins.ui.PluginStatusItem
+import com.whatcode.plugins.ui.StatusLine
+import com.whatcode.plugins.ui.Surface
 import com.whatcode.ui.AppTheme
 
 /**
@@ -55,6 +58,16 @@ internal class EditorStatus(
     /** Called when [server] in the bar is tapped. */
     var onServerTap: (() -> Unit)? = null
     private var serverSpot = IntRange.EMPTY
+
+    /** The status items of plugins, shown after the bar's own text. */
+    var pluginItems: List<Surface<PluginStatusItem>> = emptyList()
+        set(v) {
+            field = v
+            refresh()
+        }
+
+    var onPluginTap: ((StatusLine.Spot) -> Unit)? = null
+    private var pluginSpots: List<StatusLine.Spot> = emptyList()
 
     /** Short name of the tab's active character encoding (tappable). */
     var encodingLabel = "UTF-8"
@@ -152,7 +165,9 @@ internal class EditorStatus(
         view.setOnClickListener {
             val at = tappedAt
             tappedAt = -1
+            val item = StatusLine.hit(pluginSpots, at)
             when {
+                item != null -> onPluginTap?.invoke(item)
                 at in serverSpot -> onServerTap?.invoke()
                 at in endingSpot && onLineEndingTap?.invoke() == true -> Unit
                 at in encodingSpot && onEncodingTap?.invoke() == true -> Unit
@@ -187,7 +202,9 @@ internal class EditorStatus(
         // A little room on both sides, as for the line ending, for a finger.
         val scopeStart = head.length + ending.length + enc.length + ro.length
         scopeSpot = if (scopeFromServer && scope.isNotEmpty()) (scopeStart + 1)..(scopeStart + scope.length + 1) else IntRange.EMPTY
-        view.text = "$head$ending$enc$ro$scope$long$big"
+        val laid = StatusLine.lay("$head$ending$enc$ro$scope$long$big", pluginItems)
+        pluginSpots = laid.spots
+        view.text = laid.text
     }
 
     /** The line ending of the showing text; null while a big file is still being scanned. */

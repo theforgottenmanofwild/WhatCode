@@ -104,6 +104,11 @@ import com.whatcode.palette.CommandPalette
 import com.whatcode.palette.CommandRegistry
 import com.whatcode.plugins.PluginHub
 import com.whatcode.plugins.PluginScreenBridge
+import com.whatcode.plugins.ContributesFile
+import com.whatcode.plugins.PluginApprovals
+import com.whatcode.plugins.PluginContributions
+import com.whatcode.plugins.PluginScreens
+import com.whatcode.plugins.PluginShell
 import com.whatcode.plugins.api.ActiveFile
 import com.whatcode.plugins.api.EditorCalls
 import com.whatcode.plugins.runtime.Hook
@@ -260,7 +265,8 @@ class MainActivity : Activity() {
     /** The Run button: preview, web view or a command in the terminal. */
     private val runner by lazy { RunController(this, runHost) }
     private val tasks by lazy {
-        TaskController(this, workspace, runner, open = { openUri(it) { showEditorScreen() } }, showProblemList = { lsp?.showAllProblems() })
+        TaskController(this, workspace, runner, open = { openUri(it) { showEditorScreen() } }, showProblemList = { lsp?.showAllProblems() },
+            allowPluginTask = { id, then -> PluginApprovals.ask(this, pluginBridge, id, ContributesFile.TASKS, then) })
     }
 
     /** Breakpoints and debugging sessions. */
@@ -503,6 +509,7 @@ class MainActivity : Activity() {
                 plugins.appStarted()
                 registerPluginCommands()
                 pluginsUp = true
+                pluginShell.start()
                 pluginFilesChanged()
                 pluginFileShown()
             }
@@ -521,6 +528,7 @@ class MainActivity : Activity() {
         discardingOnExit = false
         // A plugin may have been installed, removed or switched on the settings screens.
         PluginHub.screen = pluginBridge
+        PluginScreens.front(this)
         guard("plugins") {
             plugins.sync()
             registerPluginCommands()
@@ -581,6 +589,8 @@ class MainActivity : Activity() {
     override fun onPause() {
         super.onPause()
         com.whatcode.background.BackgroundKeeper.unwatch()
+        // A plugin's screen opens over the editor's screen or another of its own, never over some other page.
+        PluginScreens.gone(this)
         lsp?.dismissPopups()
         SettingsSync.onScreenLeft(this)
         // Leaving the app (or opening another screen of it): save now if autosave is set to. Not after the person
@@ -719,6 +729,8 @@ class MainActivity : Activity() {
         if (GitHub.openFile === gitOpener) GitHub.openFile = null
         if (PluginHub.screen === pluginBridge) PluginHub.screen = null
         pluginBridge.close()
+        if (::status.isInitialized) pluginShell.stop()
+        PluginScreens.gone(this)
         gitMarks.stop()
         if (::editor.isInitialized) debug.stop()
         // Nothing queued (highlighting, autosave) may run against a screen that is gone.
@@ -875,7 +887,7 @@ class MainActivity : Activity() {
         editor.snippetsTab = editorSettings.snippetsTab
         editor.abbreviationsOn = editorSettings.abbreviations
         editor.abbreviationCursor = editorSettings.abbreviationCursor
-        editor.snippetSource = SnippetSource(builtIn = editorSettings.snippetsBuiltIn, user = UserSnippets.load(this))
+        editor.snippetSource = SnippetSource(builtIn = editorSettings.snippetsBuiltIn, user = UserSnippets.load(this), plugin = PluginContributions.current.snippets)
         editor.completion.enabled = editorSettings.completion
         editor.completion.minLetters = editorSettings.completionMinLetters
         editor.completion.delayMs = editorSettings.completionDelay
@@ -1977,6 +1989,38 @@ class MainActivity : Activity() {
         commands.register("app", AppCommands(this, sidebarHost, { sidebar.open(it) }, ::toggleQuickPanel, { sidebar.toggle() }) { workspace.localPath }::commands)
     }
 
+    /** Draws what running plugins show and what the installed ones add, and passes taps back to them. */
+    private val pluginShell by lazy {
+        status.onPluginTap = { spot -> plugins.action(spot.plugin, "status", spot.item, spot.action, null, emptyMap()) }
+        keyBar.onPluginKey = { s -> plugins.action(s.plugin.id, "key", s.item.id, s.item.action, null, emptyMap()) }
+        PluginShell(
+            plugins,
+            draw = { surfaces ->
+                status.pluginItems = surfaces.statusItems()
+                keyBar.setPluginKeys(surfaces.keys())
+                sidebar.setPluginPanels(surfaces.panels()) { s, action, item, values ->
+                    plugins.action(s.plugin.id, "panel", s.item.id, action, item, values)
+                }
+            },
+            contributed = {
+                val now = editor.snippetSource
+                editor.snippetSource = SnippetSource(now.builtIn, now.user, PluginContributions.current.snippets)
+                lsp?.refresh(force = true)
+                registerPluginCommands()
+            },
+        )
+    }
+
+    /** The language servers already asked about, so a question turned down is not asked again while the screen lives. */
+    private val serversAsked = HashSet<String>()
+
+    /** Asks about a plugin's language server the first time a file it is for is shown. */
+    private fun askForPluginServers(language: String) {
+        for (s in PluginContributions.current.pendingServersFor(language)) {
+            if (serversAsked.add(s.key)) PluginApprovals.ask(this, pluginBridge, s.plugin, ContributesFile.SERVERS) {}
+        }
+    }
+
     /** One source of commands for each installed plugin; see [com.whatcode.plugins.runtime.PluginRunner.commands]. */
     private fun registerPluginCommands() {
         commands.unregister("plugin:")
@@ -2194,6 +2238,7 @@ class MainActivity : Activity() {
         // The empty tab the app starts with is not a file that was opened.
         if (path == null && fileUri == null && !modified) return
         plugins.fileShown(path ?: fileName, lang.name)
+        askForPluginServers(lang.name)
     }
 
     /** The commands for the server whose folder is open: a terminal there, when it speaks SSH. */

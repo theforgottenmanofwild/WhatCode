@@ -71,6 +71,8 @@ data class PluginManifest(
     val permissions: List<DeclaredPermission>,
     val autoUpdate: Boolean,
     val source: PluginSource,
+    /** Themes, snippets, tasks and language servers that the manifest declares. */
+    val contributes: Contributions = Contributions.NONE,
 ) {
     fun permission(name: String): DeclaredPermission? = permissions.firstOrNull { it.name == name }
 }
@@ -166,6 +168,11 @@ object PluginManifestFile {
             permissions = permissions,
             autoUpdate = autoUpdate,
             source = source(m["source"]),
+            contributes = try {
+                ContributesFile.parse(m["contributes"], permissions)
+            } catch (e: ContributesError) {
+                throw Bad(e.message ?: "\"contributes\" cannot be used.")
+            },
         )
     }
 

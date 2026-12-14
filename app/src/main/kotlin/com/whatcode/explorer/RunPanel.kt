@@ -108,6 +108,12 @@ internal class RunPanel(
                 row("Output of ${task.name}", null) { tasks.showOutput(task) }
             }
         }
+        for (entry in tasks.pluginTasks()) {
+            val task = entry.task
+            val state = if (tasks.isRunning(task)) "  ·  running, tap to see" else ""
+            row(task.name + state, task.command, mono = true) { tasks.run(entry) }
+            if (task.background && !tasks.isRunning(task) && tasks.hasOutput(task)) row("Output of ${task.name}", null) { tasks.showOutput(task) }
+        }
         val problems = tasks.problemCount()
         if (problems > 0) row("Problems from tasks ($problems)", null) { tasks.showProblems() }
         row(if (parsed == null) "Create a tasks file" else "Edit tasks", TasksFile.NAME) { tasks.edit() }

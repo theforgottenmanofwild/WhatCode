@@ -57,6 +57,14 @@ object PluginProtocol {
 
     fun tick(): String = Json.write(mapOf("t" to "tick"))
 
+    /** The person did something with a piece of the plugin's screen: [kind] is panel, screen, key or status, [source] its id. */
+    fun action(kind: String, source: String, action: String, item: String?, values: Map<String, Any>): String = Json.write(
+        mapOf("t" to "action", "kind" to kind, "source" to source, "action" to action, "item" to item, "values" to values),
+    )
+
+    /** The page of a screen sent [data]. */
+    fun page(screen: String, data: Any?): String = Json.write(mapOf("t" to "page", "screen" to screen, "data" to data))
+
     /** Messages that already are JSON, as one batch. An empty batch is the empty text, which delivers nothing. */
     fun batch(messages: List<String>): String = if (messages.isEmpty()) "" else messages.joinToString(",", "[", "]")
 

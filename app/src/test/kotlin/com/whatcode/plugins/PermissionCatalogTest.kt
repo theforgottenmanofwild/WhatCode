@@ -233,4 +233,11 @@ class PluginReviewTest {
         val g = PermissionGate.check(plugin(PluginState("1.2.0", slackOff = setOf("net.fetch"))), "net.fetch")
         assertTrue(g is Gate.Denied)
     }
+
+    @Test
+    fun `a page of a plugin's own carries the strong warning`() {
+        val page = PermissionCatalog.ALL.first { it.name == "ui.webview" }
+        assertTrue(page.isStrong(emptyList()))
+        assertTrue(page.warningFor(emptyList()).orEmpty().contains("internet"))
+    }
 }

@@ -14,11 +14,14 @@ import android.view.inputmethod.InputMethodManager
 import android.widget.FrameLayout
 import android.widget.ImageView
 import android.widget.LinearLayout
+import android.widget.ScrollView
 import android.widget.TextView
 import com.whatcode.accessibility.Modal
 import com.whatcode.adaptive.SidebarDock
 import com.whatcode.files.Workspace
 import com.whatcode.palette.Command
+import com.whatcode.plugins.ui.PluginPanel
+import com.whatcode.plugins.ui.Surface
 import com.whatcode.run.RunController
 import com.whatcode.run.Task
 import com.whatcode.tasks.TaskController
@@ -153,7 +156,7 @@ class Sidebar(
     private val host: SidebarHost,
     private val palette: AppTheme.Palette,
 ) {
-    enum class Panel { FILES, SEARCH, RUN, GIT, EXPLORER, TERMINAL, TERMUX }
+    enum class Panel { FILES, SEARCH, RUN, GIT, EXPLORER, TERMINAL, TERMUX, PLUGIN }
 
     /** The screens the strip switches between. */
     private enum class Screen { EXPLORER, EDITOR, TERMINAL, TERMUX }
@@ -187,6 +190,13 @@ class Sidebar(
     private var closing = false
     private var current = Panel.FILES
     private val railItems = HashMap<Panel, Pair<FrameLayout, ImageView>>()
+
+    // The panels of plugins: their icons under Git, and one view that shows whichever of them is chosen.
+    private val pluginRail = LinearLayout(activity).apply { orientation = LinearLayout.VERTICAL }
+    private val pluginRailItems = LinkedHashMap<String, Pair<FrameLayout, ImageView>>()
+    private val pluginView by lazy { PluginPanelView(activity, palette) }
+    private var pluginPanels: List<Surface<PluginPanel>> = emptyList()
+    private var pluginShown: String? = null
 
     // The icon strip has two faces: the editor's panels, or the two options that switch the screen.
     private val railEditor = LinearLayout(activity)
@@ -254,6 +264,7 @@ class Sidebar(
         panels.addView(searchPanel.view, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
         panels.addView(runPanel.view, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
         panels.addView(gitPanel.view, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
+        panels.addView(pluginView.view, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
         panels.addView(explorerPanel.view, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
         panels.addView(terminalPanel, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
         panels.addView(termuxPanel, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
@@ -376,6 +387,42 @@ class Sidebar(
         files.reset()
     }
 
+    // ------------------------------------------------------------------ panels of plugins
+
+    private fun key(s: Surface<PluginPanel>) = "${s.plugin.id}/${s.item.id}"
+
+    /** Sets the panels that running plugins have; [onAction] is told what the person does in one. */
+    fun setPluginPanels(panels: List<Surface<PluginPanel>>, onAction: (Surface<PluginPanel>, String, String?, Map<String, Any>) -> Unit) {
+        pluginView.onAction = onAction
+        val before = pluginPanels.map { key(it) to it.item.icon }
+        pluginPanels = panels
+        if (panels.map { key(it) to it.item.icon } != before) {
+            pluginRail.removeAllViews()
+            pluginRailItems.clear()
+            for (s in panels) {
+                val id = key(s)
+                val icon = Icon.values().firstOrNull { it.name.equals(s.item.icon, ignoreCase = true) } ?: Icon.PLUGINS
+                val img = Icons.button(activity, icon, "${s.item.title} (${s.plugin.name})", colorMuted) {
+                    pluginShown = id
+                    showPanel(Panel.PLUGIN)
+                }
+                val bar = View(activity).apply {
+                    setBackgroundColor(colorAccent)
+                    visibility = View.INVISIBLE
+                }
+                val cell = FrameLayout(activity)
+                cell.addView(img, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
+                cell.addView(bar, FrameLayout.LayoutParams(dp(3), ViewGroup.LayoutParams.MATCH_PARENT, Gravity.START))
+                cell.tag = bar
+                pluginRailItems[id] = cell to img
+                pluginRail.addView(cell, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(52)))
+            }
+        }
+        val there = panels.any { key(it) == pluginShown }
+        if (current == Panel.PLUGIN) showPanel(if (there) Panel.PLUGIN else Panel.FILES)
+        else if (editorPanel == Panel.PLUGIN && !there) editorPanel = Panel.FILES
+    }
+
     // ------------------------------------------------------------------ the icon strip
 
     private fun buildRail(): View {
@@ -404,6 +451,7 @@ class Sidebar(
         item(Panel.SEARCH, Icon.FIND, "Search in files")
         item(Panel.RUN, Icon.TERMINAL, "Run and terminal")
         item(Panel.GIT, Icon.GIT, "Git")
+        railEditor.addView(pluginRail, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
 
         fun option(icon: Icon, description: String, caption: String, tap: () -> Unit): Triple<FrameLayout, ImageView, TextView> {
             val img = ImageView(activity).apply {
@@ -446,7 +494,12 @@ class Sidebar(
         }
         (plugins.first.tag as View).visibility = View.INVISIBLE
 
-        rail.addView(railEditor, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
+        // Plugins can add more icons than a short screen holds, so the editor's strip scrolls.
+        val editorScroll = ScrollView(activity).apply {
+            isVerticalScrollBarEnabled = false
+            addView(railEditor)
+        }
+        rail.addView(editorScroll, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
         rail.addView(railSwitch, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
         railSwitch.visibility = View.GONE
         return rail
@@ -461,7 +514,7 @@ class Sidebar(
 
     /** Shows the strip's screen options when [on], or the editor's own icons. */
     private fun setSwitching(on: Boolean) {
-        railEditor.visibility = if (on) View.GONE else View.VISIBLE
+        (railEditor.parent as View).visibility = if (on) View.GONE else View.VISIBLE
         railSwitch.visibility = if (on) View.VISIBLE else View.GONE
         val now = showing()
         switchItems[Screen.TERMINAL]?.first?.visibility = if (host.terminalEnabled()) View.VISIBLE else View.GONE
@@ -516,7 +569,14 @@ class Sidebar(
 
     private fun showPanel(panel: Panel) {
         current = panel
-        if (panel == Panel.FILES || panel == Panel.SEARCH || panel == Panel.RUN || panel == Panel.GIT) editorPanel = panel
+        if (panel == Panel.FILES || panel == Panel.SEARCH || panel == Panel.RUN || panel == Panel.GIT || panel == Panel.PLUGIN) editorPanel = panel
+        pluginView.view.visibility = if (panel == Panel.PLUGIN) View.VISIBLE else View.GONE
+        for ((id, item) in pluginRailItems) {
+            val on = panel == Panel.PLUGIN && id == pluginShown
+            item.first.setBackgroundColor(if (on) colorRailOn else colorRail)
+            (item.first.tag as View).visibility = if (on) View.VISIBLE else View.INVISIBLE
+            item.second.setColorFilter(if (on) colorText else colorMuted)
+        }
         files.view.visibility = if (panel == Panel.FILES) View.VISIBLE else View.GONE
         searchPanel.view.visibility = if (panel == Panel.SEARCH) View.VISIBLE else View.GONE
         runPanel.view.visibility = if (panel == Panel.RUN) View.VISIBLE else View.GONE
@@ -530,7 +590,9 @@ class Sidebar(
             (item.first.tag as View).visibility = if (on) View.VISIBLE else View.INVISIBLE
             item.second.setColorFilter(if (on) colorText else colorMuted)
         }
-        if (panel == Panel.EXPLORER) {
+        if (panel == Panel.PLUGIN) {
+            pluginPanels.firstOrNull { key(it) == pluginShown }?.let { pluginView.show(it) }
+        } else if (panel == Panel.EXPLORER) {
             hideKeyboard()
             explorerPanel.render()
         } else if (panel == Panel.TERMINAL || panel == Panel.TERMUX) {
