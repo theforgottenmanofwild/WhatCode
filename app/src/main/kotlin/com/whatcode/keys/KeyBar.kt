@@ -126,6 +126,10 @@ class KeyBar(
         setPadding(dp(4), dp(3), dp(4), dp(3))
     }
 
+    // Declared above init, which calls rebuild() and so reads them.
+    private var pluginKeys: List<Surface<PluginKey>> = emptyList()
+    var onPluginKey: (Surface<PluginKey>) -> Unit = {}
+
     init {
         for (i in 0..1) {
             val scroll = HorizontalScrollView(activity).apply {
@@ -139,9 +143,6 @@ class KeyBar(
     }
 
     // ------------------------------------------------------------------ keys of plugins
-
-    private var pluginKeys: List<Surface<PluginKey>> = emptyList()
-    var onPluginKey: (Surface<PluginKey>) -> Unit = {}
 
     /** The buttons of plugins follow the person's own keys in the second row; the saved layout is not touched. */
     fun setPluginKeys(keys: List<Surface<PluginKey>>) {
