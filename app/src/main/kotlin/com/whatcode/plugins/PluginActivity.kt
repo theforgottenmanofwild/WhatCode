@@ -11,6 +11,7 @@ import com.whatcode.plugins.dev.PluginDevHost
 import com.whatcode.plugins.runtime.LimitChoices
 import com.whatcode.plugins.runtime.PluginHost
 import com.whatcode.plugins.runtime.PluginLimits
+import com.whatcode.plugins.web.AboutPage
 import com.whatcode.plugins.web.PluginLinks
 import com.whatcode.plugins.web.PluginUpdates
 import com.whatcode.ui.AppTheme
@@ -54,6 +55,14 @@ class PluginActivity : SettingsPage("Plugin") {
             textSize = 14f
             setPadding(0, dp(8), 0, 0)
         })
+
+        content.addView(sectionTitle("ABOUT"))
+        val origin = plugin.state.origin
+        val repo = origin?.repo?.let(PluginLinks::repo)
+        for (page in AboutPage.values()) {
+            if (page == AboutPage.CONTRIBUTORS && repo == null) continue
+            action(page.title) { startActivity(PluginAboutActivity.intentFor(this, page, m.name, repo?.slug, origin?.ref, m.id)) }
+        }
 
         content.addView(sectionTitle("STATE"))
         switchRow("On", plugin.state.enabled, "A plugin that is off does not start and cannot use any permission.") { on ->

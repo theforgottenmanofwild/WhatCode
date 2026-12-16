@@ -25,6 +25,10 @@ fun interface WebHttp {
     fun get(url: String, accept: String?, maxBytes: Int): WebResponse
 }
 
+class ReleaseNote(val tag: String, val body: String)
+
+class Contributor(val name: String, val commits: Int)
+
 /**
  * What the app reads from GitHub for plugins, and downloading a zip. No token or password is ever sent. Every answer
  * is from outside the app, so sizes are capped and names are checked. Calls block and throw [IOException] with words
@@ -54,6 +58,26 @@ class RepoClient(private val http: WebHttp) {
         }
         val parsed = PluginManifestFile.parse(String(bytes, Charsets.UTF_8))
         return parsed.manifest ?: throw IOException("${PluginManifestFile.NAME}: ${parsed.error}")
+    }
+
+    /** The text of [name] in [repo] at the tag [ref] (or the default branch), or null when there is no such file. */
+    fun textFile(repo: GitHubRepo, ref: String?, name: String, maxBytes: Int): String? = try {
+        String(fetch("$RAW/${repo.slug}/${ref?.let { "refs/tags/" + path(it) } ?: "HEAD"}/${path(name)}", null, maxBytes), Charsets.UTF_8)
+    } catch (e: NotThere) {
+        null
+    }
+
+    /** What the newest releases of [repo] say about themselves, newest first. */
+    fun releaseNotes(repo: GitHubRepo): List<ReleaseNote> = list("$API/repos/${repo.slug}/releases?per_page=30").mapNotNull { m ->
+        val tag = tag(m["tag_name"]) ?: return@mapNotNull null
+        val body = (m["body"] as? String)?.trim().orEmpty()
+        if (m["draft"] == true || body.isEmpty()) null else ReleaseNote(tag, body)
+    }
+
+    /** The people who committed to [repo], most commits first. Bots are left out. */
+    fun contributors(repo: GitHubRepo): List<Contributor> = list("$API/repos/${repo.slug}/contributors?per_page=$PAGE").mapNotNull { m ->
+        val name = (m["login"] as? String)?.takeIf { LOGIN.matches(it) } ?: return@mapNotNull null
+        if (m["type"] == "Bot") null else Contributor(name, (m["contributions"] as? Number)?.toInt() ?: 0)
     }
 
     /** The files of [repo] at the tag [ref] (or the default branch), as GitHub zips them. */
@@ -144,6 +168,7 @@ class RepoClient(private val http: WebHttp) {
         const val MAX_PAGES = 5
         const val MAX_LIST = 2_000_000
         const val MAX_REDIRECTS = 5
+        val LOGIN = Regex("[A-Za-z0-9-]{1,39}")
         val GITHUB_HOSTS = setOf(
             "github.com", "api.github.com", "codeload.github.com", "raw.githubusercontent.com",
             "objects.githubusercontent.com", "release-assets.githubusercontent.com",

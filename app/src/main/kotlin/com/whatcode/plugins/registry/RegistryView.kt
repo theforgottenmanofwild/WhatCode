@@ -16,6 +16,8 @@ import android.widget.LinearLayout
 import android.widget.TextView
 import com.whatcode.ErrorLog
 import com.whatcode.plugins.web.HttpsWeb
+import com.whatcode.plugins.PluginAboutActivity
+import com.whatcode.plugins.web.AboutPage
 import com.whatcode.plugins.web.RepoClient
 import com.whatcode.ui.AppTheme
 import java.io.IOException
@@ -210,6 +212,17 @@ class RegistryView(
         if (entry.tags.isNotEmpty()) body.addView(text(entry.tags.joinToString("  ·  "), 12f, palette.muted).apply { setPadding(0, dp(6), 0, 0) })
         if (entry.stale) {
             body.addView(text("This plugin's repository could not be read at the last check, so what is shown may be out of date.", 13f, palette.accent).apply { setPadding(0, dp(10), 0, 0) })
+        }
+
+        body.addView(text("ABOUT", 12f, palette.accent, bold = true).apply { setPadding(0, dp(18), 0, dp(4)); letterSpacing = 0.1f })
+        for (page in AboutPage.values()) {
+            val button = Button(activity).apply {
+                text = page.title
+                textSize = 14f
+                AppTheme.button(activity, this, palette, primary = false)
+                setOnClickListener { activity.startActivity(PluginAboutActivity.intentFor(activity, page, entry.name, entry.repo.slug, entry.tag)) }
+            }
+            body.addView(button, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(48)).apply { setMargins(0, dp(3), 0, dp(3)) })
         }
 
         body.addView(text("ASKS FOR", 12f, palette.accent, bold = true).apply { setPadding(0, dp(18), 0, dp(4)); letterSpacing = 0.1f })
