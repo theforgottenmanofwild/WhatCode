@@ -214,47 +214,53 @@ function DocBody({ slug, doc }) {
 
 // ---------- the index of all topics ----------
 
-const SHOWN_PER_SECTION = 10
-
-function Topic({ section }) {
-  const [all, setAll] = useState(false)
-  const shown = all ? section.docs : section.docs.slice(0, SHOWN_PER_SECTION)
-  const id = `topic-${section.key}`
-  return (
-    <section className="topic" aria-labelledby={id}>
-      <h2 id={id}>
-        {section.title} <span className="nav-count">{section.docs.length}</span>
-      </h2>
-      <ul>
-        {shown.map((d) => (
-          <li key={d.slug}>
-            <a href={to(`/docs/${d.slug}`)}>
-              <span className="topic-title">{d.title}</span>
-              {d.summary && <span className="topic-sum">{d.summary}</span>}
-            </a>
-          </li>
-        ))}
-      </ul>
-      {section.docs.length > SHOWN_PER_SECTION && (
-        <button type="button" className="textbtn" aria-expanded={all} onClick={() => setAll((v) => !v)}>
-          {all ? 'Show fewer' : `Show all ${section.docs.length} pages`}
-        </button>
-      )}
-    </section>
-  )
-}
+// Kept while the site is open, so coming back to the index shows the same section.
+let lastTopic = sections[0]?.key
 
 function DocsIndex() {
+  const [topic, setTopic] = useState(lastTopic)
+  const start = sections[0]?.docs[0]
+  const pick = (key) => {
+    lastTopic = key
+    setTopic(key)
+  }
   return (
     <div className="docs-index">
       <header className="docs-hero">
         <h1>Documentation</h1>
-        <p className="lede">How to install, use and update WhatCode. Search, or pick a topic.</p>
+        <p className="lede">
+          How to install, use and update WhatCode.
+          {start && (
+            <>
+              {' '}New here? Read <a href={to(`/docs/${start.slug}`)}>{start.title}</a> first.
+            </>
+          )}
+        </p>
       </header>
       <SearchBox>
-        <div className="topics">
+        <div className="manual">
+          <div className="manual-tabs" role="group" aria-label="Sections">
+            {sections.map((s) => (
+              <button key={s.key} type="button" aria-pressed={s.key === topic} onClick={() => pick(s.key)}>
+                <span>{s.title}</span>
+                <span className="nav-count">{s.docs.length}</span>
+              </button>
+            ))}
+          </div>
           {sections.map((s) => (
-            <Topic key={s.key} section={s} />
+            <section key={s.key} className="manual-pages" hidden={s.key !== topic} aria-labelledby={`topic-${s.key}`}>
+              <h2 id={`topic-${s.key}`}>{s.title}</h2>
+              <ul>
+                {s.docs.map((d) => (
+                  <li key={d.slug}>
+                    <a href={to(`/docs/${d.slug}`)}>
+                      <span className="topic-title">{d.title}</span>
+                      <span className="topic-sum">{d.summary}</span>
+                    </a>
+                  </li>
+                ))}
+              </ul>
+            </section>
           ))}
         </div>
       </SearchBox>
