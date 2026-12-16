@@ -584,6 +584,14 @@ declare namespace WhatCode {
     removeKey(id: string): Promise<Result<null>>;
     setStatus(spec: StatusSpec): Promise<Result<null>>;
     removeStatus(id: string): Promise<Result<null>>;
+    /** A short message under the plugin's name. Needs "ui.panels". */
+    toast(text: string): Promise<Result<null>>;
+    /** True when the person tapped OK. Needs "ui.panels"; one question of a plugin is open at a time. */
+    confirm(message: string, title?: string): Promise<Result<boolean>>;
+    /** What was typed, or null when cancelled. Needs "ui.panels". */
+    prompt(title: string, options?: { value?: string; hint?: string }): Promise<Result<string | null>>;
+    /** The item that was tapped, or null when cancelled. Needs "ui.panels". */
+    pick(title: string, items: string[]): Promise<Result<string | null>>;
     /** Calls the function when the person taps a button, key or item, or presses Done in a field. Setting it again replaces it. */
     onAction(handler: ((event: UiAction) => void | Promise<void>) | null): void;
     /** Calls the function when the page of a screen sends a message. */

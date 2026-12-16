@@ -2,12 +2,20 @@ package com.whatcode.plugins
 
 import android.app.Activity
 import android.app.AlertDialog
+import android.view.View
+import android.widget.EditText
 import android.widget.FrameLayout
+import android.widget.LinearLayout
 import android.widget.ScrollView
+import android.widget.TextView
+import android.widget.Toast
 import com.whatcode.ErrorLog
 import com.whatcode.plugins.api.ActiveFile
+import com.whatcode.plugins.api.ApiError
+import com.whatcode.plugins.api.ApiResult
 import com.whatcode.plugins.api.EditorSurface
 import com.whatcode.plugins.api.PluginApp
+import com.whatcode.plugins.api.PluginDialog
 import com.whatcode.ui.AppTheme
 
 /** What the running plugins ask of the screen with the editor. Plugin threads call it; it works on the screen's thread. */
@@ -36,6 +44,90 @@ class PluginScreenBridge(
 
     override fun editor(work: (EditorSurface?) -> Unit) {
         activity.runOnUiThread { work(if (activity.isDestroyed) null else surfaceNow()) }
+    }
+
+    private var toast: Toast? = null
+
+    override fun dialog(plugin: PluginManifest, dialog: PluginDialog, reply: (ApiResult) -> Unit) {
+        activity.runOnUiThread {
+            if (activity.isDestroyed || activity.isFinishing) {
+                reply(gone())
+                return@runOnUiThread
+            }
+            try {
+                show(plugin.name, dialog, reply)
+            } catch (e: Exception) {
+                ErrorLog.log(activity, "Show a question of a plugin", e)
+                reply(gone())
+            }
+        }
+    }
+
+    private fun gone() = ApiResult.Err(ApiError.UNAVAILABLE, "There is no screen to show that on.")
+
+    /** The plugin's name heads every one, so that none passes for a question of the app's. */
+    private fun show(name: String, wanted: PluginDialog, reply: (ApiResult) -> Unit) {
+        if (wanted is PluginDialog.Toast) {
+            toast?.cancel()
+            toast = Toast.makeText(activity, "$name: ${wanted.text}", Toast.LENGTH_SHORT).also { it.show() }
+            reply(ApiResult.Ok())
+            return
+        }
+        val pad = (20 * activity.resources.displayMetrics.density).toInt()
+        val builder = AppTheme.dialogBuilder(activity).setTitle("Plugin: $name")
+        var answer: Any? = null
+        fun body(text: String, extra: View? = null) {
+            val box = LinearLayout(activity).apply {
+                orientation = LinearLayout.VERTICAL
+                setPadding(pad, pad / 2, pad, 0)
+                addView(TextView(activity).apply {
+                    this.text = text
+                    textSize = 15f
+                    setTextColor(AppTheme.palette(activity).text)
+                })
+                extra?.let { addView(it) }
+            }
+            builder.setView(ScrollView(activity).apply { addView(box) })
+        }
+        when (wanted) {
+            is PluginDialog.Confirm -> {
+                answer = false
+                body(listOf(wanted.title, wanted.message).filter { it.isNotEmpty() }.joinToString("\n\n"))
+                builder.setPositiveButton("OK") { _, _ -> answer = true }.setNegativeButton("Cancel", null)
+            }
+            is PluginDialog.Prompt -> {
+                val field = EditText(activity).apply {
+                    setText(wanted.value)
+                    hint = wanted.hint
+                    setSingleLine()
+                    setTextColor(AppTheme.palette(activity).text)
+                    setHintTextColor(AppTheme.palette(activity).muted)
+                }
+                body(wanted.title, field)
+                builder.setPositiveButton("OK") { _, _ -> answer = field.text.toString() }.setNegativeButton("Cancel", null)
+            }
+            is PluginDialog.Pick -> {
+                // A list and a message cannot share a dialog, so the plugin's title goes in under its name.
+                builder.setTitle("Plugin: $name\n${wanted.title}")
+                builder.setItems(wanted.items.toTypedArray()) { _, i -> answer = wanted.items[i] }
+                builder.setNegativeButton("Cancel", null)
+            }
+            is PluginDialog.Toast -> return
+        }
+        val dialog = builder.create()
+        var done = false
+        fun finish(result: ApiResult) {
+            if (done) return
+            done = true
+            reply(result)
+        }
+        dialog.setOnDismissListener {
+            open.remove(dialog)
+            finish(ApiResult.Ok(answer))
+        }
+        open[dialog] = { finish(gone()) }
+        dialog.show()
+        AppTheme.styleDialog(dialog, activity)
     }
 
     override fun askFirstUse(plugin: PluginManifest, permission: DeclaredPermission, reply: (Boolean?) -> Unit) {

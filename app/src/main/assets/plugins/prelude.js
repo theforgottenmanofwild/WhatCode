@@ -313,6 +313,12 @@
       // An item in the status bar: { id, text, tooltip?, tone?, action?, priority? }. Needs ui.status.
       setStatus: function (spec) { return call('ui.setStatus', spec); },
       removeStatus: function (id) { return call('ui.removeStatus', { id: String(id) }); },
+      // Small questions of the app's own, shown under the plugin's name. Need ui.panels. confirm gives true or false;
+      // prompt and pick give the text, or null when cancelled.
+      toast: function (text) { return call('ui.toast', { text: text }); },
+      confirm: function (message, title) { return call('ui.confirm', { message: message, title: title }); },
+      prompt: function (title, options) { return call('ui.prompt', { title: title, value: options && options.value, hint: options && options.hint }); },
+      pick: function (title, items) { return call('ui.pick', { title: title, items: items }); },
       // fn({ action, kind, source, item, values }) when the person taps a button, key or item, or presses Done in a field;
       // values holds every field of the screen. Setting it again replaces the function.
       onAction: function (fn) { uiAction = typeof fn === 'function' ? fn : null; },

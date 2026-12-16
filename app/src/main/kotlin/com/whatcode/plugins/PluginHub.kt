@@ -11,10 +11,13 @@ import android.widget.LinearLayout
 import android.widget.Switch
 import android.widget.TextView
 import com.whatcode.plugins.api.ActiveFile
+import com.whatcode.plugins.api.ApiError
+import com.whatcode.plugins.api.ApiResult
 import com.whatcode.plugins.api.AppSettingsStore
 import com.whatcode.plugins.api.EditorSurface
 import com.whatcode.plugins.api.EditorWatch
 import com.whatcode.plugins.api.PluginApp
+import com.whatcode.plugins.api.PluginDialog
 import com.whatcode.plugins.runtime.HookClock
 import com.whatcode.plugins.runtime.NativeJsEngine
 import com.whatcode.plugins.runtime.PluginLogs
@@ -72,6 +75,12 @@ object PluginHub {
         }
 
         override fun appSettings(): AppSettingsStore? = this@PluginHub.appSettings
+
+        override fun dialog(plugin: PluginManifest, dialog: PluginDialog, reply: (ApiResult) -> Unit) {
+            val s = overlay ?: screen
+            if (s == null) reply(ApiResult.Err(ApiError.UNAVAILABLE, "There is no screen to show that on."))
+            else s.dialog(plugin, dialog, reply)
+        }
 
         override fun askFirstUse(plugin: PluginManifest, permission: DeclaredPermission, reply: (Boolean?) -> Unit) {
             val s = overlay ?: screen

@@ -34,6 +34,10 @@ interface PluginApp {
     /** The app's settings, or null when they cannot be reached. */
     fun appSettings(): AppSettingsStore? = null
 
+    /** Shows [dialog] under the plugin's name. [reply] gets the person's answer, or an error when there is no screen. */
+    fun dialog(plugin: PluginManifest, dialog: PluginDialog, reply: (ApiResult) -> Unit) =
+        reply(ApiResult.Err(ApiError.UNAVAILABLE, "There is no screen to show that on."))
+
     /** Asks the person to approve a risky permission on its first use: true, false, or null when nobody could be asked. */
     fun askFirstUse(plugin: PluginManifest, permission: DeclaredPermission, reply: (Boolean?) -> Unit)
 }

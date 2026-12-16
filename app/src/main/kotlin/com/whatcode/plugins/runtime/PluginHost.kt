@@ -12,9 +12,11 @@ import com.whatcode.plugins.api.ActiveFile
 import com.whatcode.plugins.api.ApiError
 import com.whatcode.plugins.api.ApiResult
 import com.whatcode.plugins.api.AppSettingsCalls
+import com.whatcode.plugins.api.DialogCalls
 import com.whatcode.plugins.api.EditorCalls
 import com.whatcode.plugins.api.EditorEvent
 import com.whatcode.plugins.api.PluginApp
+import com.whatcode.plugins.api.PluginDialog
 import com.whatcode.plugins.api.StorageCalls
 import com.whatcode.plugins.data.PluginData
 import com.whatcode.plugins.ui.PluginRef
@@ -393,6 +395,7 @@ class PluginHost(
             "ui.setPanel", "ui.removePanel", "ui.setScreen", "ui.removeScreen", "ui.openScreen", "ui.postToPage",
             "ui.setKey", "ui.removeKey", "ui.setStatus", "ui.removeStatus" -> uiCall(call)
             "settings.list", "settings.get", "settings.set" -> settingsCall(call)
+            "ui.toast", "ui.confirm", "ui.prompt", "ui.pick" -> need("ui.panels", { dialogCall(call) }, refuse("ui.panels"))
             else -> if (StorageCalls.handles(call.method)) {
                 answer(call.id, StorageCalls.run(call.method, call.args, data, PluginConfig(plugin.manifest, data)))
             } else {
@@ -401,6 +404,33 @@ class PluginHost(
                     answer(call.id, ApiResult.Err(ApiError.UNKNOWN_METHOD, "WhatCode has no call named \"${call.method.take(80)}\"."))
                 } else {
                     need(permission, { editorCall(call, permission) }, refuse(permission))
+                }
+            }
+        }
+    }
+
+    /** True while a question of this plugin is on screen, so that it cannot stack them. */
+    private var asking = false
+
+    private fun dialogCall(call: PluginCall) {
+        val parsed = DialogCalls.parse(call.method, call.args)
+        val dialog = parsed.dialog
+        if (dialog == null) {
+            answer(call.id, ApiResult.invalid(parsed.error.orEmpty()))
+            return
+        }
+        val question = dialog !is PluginDialog.Toast
+        if (question && asking) {
+            answer(call.id, ApiResult.Err(ApiError.UNAVAILABLE, "A question of this plugin is already open."))
+            return
+        }
+        if (question) asking = true
+        val done = AtomicBoolean()
+        app.dialog(plugin.manifest, dialog) { result ->
+            if (done.compareAndSet(false, true)) {
+                post {
+                    if (question) asking = false
+                    answer(call.id, result)
                 }
             }
         }
