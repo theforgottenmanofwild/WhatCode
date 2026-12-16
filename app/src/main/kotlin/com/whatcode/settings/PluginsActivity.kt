@@ -1,17 +1,24 @@
 package com.whatcode.settings
 
 import android.content.Intent
+import android.graphics.Typeface
 import android.net.Uri
 import android.text.InputType
+import android.text.TextUtils
+import android.view.Gravity
+import android.view.View
 import android.view.ViewGroup
 import android.widget.EditText
 import android.widget.FrameLayout
 import android.widget.LinearLayout
+import android.widget.Switch
+import android.widget.TextView
 import android.widget.Toast
 import com.whatcode.ErrorLog
 import com.whatcode.plugins.PluginActivity
 import com.whatcode.plugins.PluginAddActivity
 import com.whatcode.plugins.PluginHub
+import com.whatcode.plugins.InstalledPlugin
 import com.whatcode.plugins.PluginReview
 import com.whatcode.plugins.PluginReviewActivity
 import com.whatcode.plugins.runtime.Hook
@@ -20,10 +27,11 @@ import com.whatcode.plugins.runtime.HookOrder
 import com.whatcode.plugins.web.PluginLinks
 import com.whatcode.plugins.web.PluginUpdates
 import com.whatcode.ui.AppTheme
+import com.whatcode.ui.PluginTile
 
 /**
- * The Plugins screen, opened from the sidebar and from Settings > Tools: the installed plugins, a search of the public
- * list of plugins, and installing one from a zip file, a GitHub repository or a link.
+ * The Plugins screen, opened from the sidebar and from Settings > Tools: two tabs, the installed plugins and the
+ * public list of plugins to explore, and installing one from a zip file, a GitHub repository or a link.
  * A plugin is never installed
  * from here without its review screen, which lists every permission and every warning first.
  */
@@ -31,9 +39,9 @@ class PluginsActivity : SettingsHubPage("Plugins") {
 
     private val store by lazy { PluginHub.store(this) }
 
-    /** Searching the public plugin list; what it found stays when the screen is drawn again. */
+    /** The public plugin list, drawn for a screen of its own; what it found stays when the screen is drawn again. */
     private val registry by lazy {
-        RegistryView(this, palette) { entry, tag -> startActivity(PluginAddActivity.intentFor(this, entry.repo.url, review = tag == null, version = tag)) }
+        RegistryView(this, palette, roomy = true) { entry, tag -> startActivity(PluginAddActivity.intentFor(this, entry.repo.url, review = tag == null, version = tag)) }
     }
 
     /** What the last attempt to install did, when it did not get as far as the review. */
@@ -50,86 +58,189 @@ class PluginsActivity : SettingsHubPage("Plugins") {
         if (built) render()
     }
 
+    /** Which of the two tabs is showing: the installed plugins, or the public list. */
+    private var exploring = false
+
     override fun render() {
         content.removeAllViews()
-        content.addView(
-            muted(
-                "Plugins are small programs written in JavaScript that add to WhatCode. Each one lists what it may do " +
-                    "before it is installed, and runs only with what you allow.",
-            ),
-        )
+        content.addView(tabs(), fullWidth(bottom = 16))
+        if (exploring) explore() else installed()
+    }
 
-        content.addView(groupTitle("INSTALLED"))
+    /** The two tabs as one rounded track with the chosen one filled, as a switch between two views. */
+    private fun tabs(): LinearLayout = LinearLayout(this).apply {
+        orientation = LinearLayout.HORIZONTAL
+        background = AppTheme.rounded(this@PluginsActivity, palette.key, 16f, palette.outline)
+        setPadding(dp(4), dp(4), dp(4), dp(4))
+        val count = store.list().size
+        listOf((if (count == 0) "Installed" else "Installed ($count)") to false, "Explore" to true).forEach { (label, explore) ->
+            val chosen = exploring == explore
+            val tab = TextView(this@PluginsActivity).apply {
+                text = label
+                textSize = 14f
+                gravity = Gravity.CENTER
+                typeface = if (chosen) Typeface.DEFAULT_BOLD else Typeface.DEFAULT
+                setTextColor(if (chosen) palette.onAccent else palette.muted)
+                background = if (chosen) AppTheme.rounded(this@PluginsActivity, palette.accent, 12f) else AppTheme.pressable(this@PluginsActivity, 0, palette.ripple, 12f)
+                isClickable = true
+                isFocusable = true
+                isSelected = chosen
+                contentDescription = if (chosen) "$label, showing" else label
+                setOnClickListener {
+                    if (!chosen) {
+                        exploring = explore
+                        render()
+                    }
+                }
+            }
+            addView(tab, LinearLayout.LayoutParams(0, dp(44), 1f))
+        }
+    }
+
+    private fun explore() {
+        content.addView(registry.view, fullWidth())
+        registry.browseOnce()
+    }
+
+    private fun installed() {
         val plugins = store.list()
-        if (plugins.isEmpty()) {
-            content.addView(muted("No plugins are installed."))
-        } else {
-            content.addView(
-                group(
-                    *plugins.map { p ->
-                        val strong = PluginReview.of(p.manifest).strong.size
-                        val parts = buildList {
-                            add("Version ${p.manifest.version}")
-                            add(if (p.state.enabled) "On" else "Off")
-                            if (p.state.origin?.dev != null) add("From a folder")
-                            if (strong > 0) add(if (strong == 1) "1 strong warning" else "$strong strong warnings")
-                            if (store.pending(p.manifest.id) != null) add("Update waits for you")
-                            else if (p.state.available != null) add("Update available")
-                        }
-                        settingRow(SettingsGlyph.PLUGINS, p.manifest.name, parts.joinToString(" · ")) {
-                            startActivity(PluginActivity.intentFor(this, p.manifest.id))
-                        }
-                    }.toTypedArray(),
-                ),
+        problem?.let { content.addView(muted(it).apply { setPadding(0, 0, 0, dp(12)); setTextIsSelectable(true) }) }
+        if (plugins.isEmpty()) content.addView(empty(), fullWidth(bottom = 8))
+        plugins.forEach { content.addView(card(it), fullWidth(bottom = 10)) }
+
+        val actions = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
+        actions.addView(
+            button(if (busy) "Reading the file…" else "Add plugin", true) { if (!busy) addPlugin() },
+            LinearLayout.LayoutParams(0, dp(52), 1f),
+        )
+        if (plugins.any { it.state.origin?.repo != null }) {
+            actions.addView(
+                button("Check for updates") { PluginUpdates.check(this, asked = true) { if (!isDestroyed) render() } },
+                LinearLayout.LayoutParams(0, dp(52), 1f).apply { marginStart = dp(8) },
             )
         }
+        content.addView(actions, fullWidth().apply { topMargin = dp(6) })
 
-        val stepping = Hook.values().map { it to HookOrder.of(plugins, it) }.filter { it.second.isNotEmpty() }
+        val stepping = Hook.values().map { it to HookOrder.of(plugins, it) }.filter { it.second.size > 1 }
         if (stepping.isNotEmpty()) {
             content.addView(groupTitle("ORDER BEFORE ACTIONS"))
-            content.addView(
-                muted(
-                    "Plugins that step into the same action are asked in this order, the one installed first at the start, " +
-                        "so the last has the final word. One that does not answer within a second is passed over.",
-                ),
-            )
-            stepping.forEach { (hook, list) ->
-                val names = list.mapIndexed { i, p -> "${i + 1}. ${p.manifest.name}" }.joinToString("\n")
-                content.addView(muted("Before ${hook.label}:\n$names").apply { setPadding(0, dp(8), 0, 0) })
+            val order = stepping.joinToString("\n\n") { (hook, list) ->
+                "Before ${hook.label}:\n" + list.mapIndexed { i, p -> "${i + 1}. ${p.manifest.name}" }.joinToString("\n")
+            }
+            content.addView(group(muted("Plugins that step into the same action are asked in this order, so the last has the final word.").apply { setPadding(dp(16), dp(14), dp(16), dp(4)) }, muted(order).apply { setPadding(dp(16), dp(4), dp(16), dp(14)) }))
+        }
+    }
+
+    /** What is shown before the first plugin is installed: what plugins are, and the way to the list of them. */
+    private fun empty(): View = LinearLayout(this).apply {
+        orientation = LinearLayout.VERTICAL
+        gravity = Gravity.CENTER_HORIZONTAL
+        setPadding(dp(16), dp(32), dp(16), dp(24))
+        addView(SettingsGlyphView(this@PluginsActivity, SettingsGlyph.PLUGINS, palette.accent, palette.accentSoft), LinearLayout.LayoutParams(dp(56), dp(56)))
+        addView(
+            TextView(this@PluginsActivity).apply {
+                text = "No plugins yet"
+                textSize = 18f
+                typeface = Typeface.DEFAULT_BOLD
+                setTextColor(colorText)
+            },
+            LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { topMargin = dp(16) },
+        )
+        addView(
+            muted("Plugins are small programs that add to WhatCode. Each one lists what it may do before it is installed, and runs only with what you allow.").apply {
+                gravity = Gravity.CENTER
+                textSize = 14f
+                setPadding(0, dp(6), 0, dp(18))
+            },
+            LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT),
+        )
+        addView(
+            button("Explore plugins", true) {
+                exploring = true
+                render()
+            },
+            LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, dp(48)),
+        )
+    }
+
+    /** One installed plugin: tap for its page, or switch it on and off here. */
+    private fun card(p: InstalledPlugin): LinearLayout = LinearLayout(this).apply {
+        val m = p.manifest
+        orientation = LinearLayout.HORIZONTAL
+        minimumHeight = dp(72)
+        background = AppTheme.pressable(this@PluginsActivity, palette.surface, palette.ripple, 16f, palette.outline)
+        setPadding(dp(14), dp(14), dp(10), dp(14))
+        isClickable = true
+        isFocusable = true
+        setOnClickListener { startActivity(PluginActivity.intentFor(this@PluginsActivity, m.id)) }
+
+        addView(PluginTile.of(this@PluginsActivity, palette, m.name), LinearLayout.LayoutParams(dp(44), dp(44)).apply { marginEnd = dp(14) })
+
+        val labels = LinearLayout(this@PluginsActivity).apply { orientation = LinearLayout.VERTICAL }
+        labels.addView(line(m.name, 16f, colorText).apply { typeface = Typeface.DEFAULT_BOLD })
+        val about = listOfNotNull("v${m.version}", m.author.ifEmpty { null }, "from a folder".takeIf { p.state.origin?.dev != null })
+        labels.addView(line(about.joinToString(" · "), 12f, colorMuted).apply { setPadding(0, dp(1), 0, 0) })
+        if (m.description.isNotEmpty()) {
+            labels.addView(line(m.description, 13f, colorText).apply { maxLines = 2; ellipsize = TextUtils.TruncateAt.END; setPadding(0, dp(6), 0, 0) })
+        }
+
+        val strong = PluginReview.of(m).strong.size
+        val notes = listOfNotNull(
+            when {
+                store.pending(m.id) != null -> "Update waits for you"
+                p.state.available != null -> "Update available"
+                else -> null
+            },
+            if (strong == 0) null else if (strong == 1) "1 strong warning" else "$strong strong warnings",
+        )
+        if (notes.isNotEmpty()) labels.addView(line(notes.joinToString(" · "), 12f, colorAccent).apply { setPadding(0, dp(6), 0, 0) })
+        addView(labels, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
+
+        val on = Switch(this@PluginsActivity).apply {
+            isChecked = p.state.enabled
+            contentDescription = "${m.name} on"
+            thumbTintList = AppTheme.switchTint(palette)
+            trackTintList = AppTheme.switchTint(palette)
+            setOnCheckedChangeListener { _, checked ->
+                store.setEnabled(m.id, checked)
+                PluginHub.runner(this@PluginsActivity).sync()
             }
         }
+        addView(on, LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, dp(44)).apply { marginStart = dp(8) })
+    }
 
-        if (plugins.any { it.state.origin?.repo != null }) {
-            content.addView(
-                wide("Check for updates") { PluginUpdates.check(this, asked = true) { if (!isDestroyed) render() } },
-                LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(48)).apply { setMargins(0, dp(8), 0, 0) },
+    private fun line(value: String, size: Float, color: Int) = TextView(this).apply {
+        text = value
+        textSize = size
+        setTextColor(color)
+    }
+
+    private fun fullWidth(bottom: Int = 0) =
+        LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { bottomMargin = dp(bottom) }
+
+    private fun addPlugin() {
+        val ways = arrayOf("From a zip file", "From GitHub or a link", "Write your own")
+        AppTheme.dialogBuilder(this)
+            .setTitle("Add plugin")
+            .setItems(ways) { _, which ->
+                when (which) {
+                    0 -> pickZip()
+                    1 -> askLink()
+                    else -> explainWriting()
+                }
+            }
+            .show().also { AppTheme.styleDialog(it, this) }
+    }
+
+    private fun explainWriting() {
+        AppTheme.dialogBuilder(this)
+            .setTitle("Write your own")
+            .setMessage(
+                "In Files, open the menu of a folder and choose Load as plugin. A folder without a plugin.json can be given " +
+                    "a small template to start from. The plugin is read again each time you save a file in that folder.",
             )
-        }
-
-        content.addView(groupTitle("FIND PLUGINS"))
-        content.addView(muted("Search the public list of plugins. Choosing one only opens its review; nothing is installed until you press Install there."))
-        content.addView(registry.view, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { setMargins(0, dp(8), 0, 0) })
-
-        content.addView(groupTitle("INSTALL"))
-        content.addView(muted("Choose a zip file with a plugin.json at its top. You see what the plugin asks for before anything is installed."))
-        content.addView(
-            wide(if (busy) "Reading the file…" else "Install from a zip file") { if (!busy) pickZip() },
-            LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(48)).apply { setMargins(0, dp(8), 0, 0) },
-        )
-        problem?.let { content.addView(muted(it).apply { setPadding(0, dp(12), 0, 0); setTextIsSelectable(true) }) }
-        content.addView(
-            wide("Install from GitHub or a link") { askLink() },
-            LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(48)).apply { setMargins(0, dp(8), 0, 0) },
-        )
-
-        content.addView(groupTitle("WRITE A PLUGIN"))
-        content.addView(
-            muted(
-                "In Files, open the menu of a folder and choose Load as plugin. A folder without a plugin.json can be given the " +
-                    "template of a small plugin to start from. A plugin loaded this way is read again each time you save a file in " +
-                    "its folder, and its log is on its page.",
-            ),
-        )
+            .setPositiveButton("OK", null)
+            .show().also { AppTheme.styleDialog(it, this) }
     }
 
     private fun askLink() {
