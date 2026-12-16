@@ -39,11 +39,9 @@ class PermissionCatalogTest {
 
     @Test
     fun theStrongSetIsTheOneTheBriefNames() {
-        // Running commands, network access, files outside the project, reading or changing any open file.
+        // Running commands, network access, reading or changing any open file.
         assertTrue(def("terminal.run").isStrong(listOf("git")))
         assertTrue(def("net.fetch").isStrong(listOf("api.github.com")))
-        assertTrue(def("fs.read").isStrong(listOf("any")))
-        assertTrue(def("fs.write").isStrong(listOf("any")))
         assertTrue(def("editor.read").isStrong(listOf("open")))
         assertTrue(def("editor.edit").isStrong(listOf("open")))
         // And what lets a plugin stop or replace what the app does, or start programs.
@@ -80,8 +78,8 @@ class PermissionCatalogTest {
         assertTrue(PermissionCatalog.covers(read, listOf("active"), "active"))
         assertFalse(PermissionCatalog.covers(read, listOf("active"), "open"))
         assertFalse(PermissionCatalog.covers(read, listOf("active"), "everything"))
-        assertTrue(PermissionCatalog.covers(def("fs.read"), listOf("any"), "project"))
-        assertFalse(PermissionCatalog.covers(def("fs.write"), listOf("project"), "any"))
+        assertFalse(PermissionCatalog.covers(def("fs.read"), listOf("project"), "any"))
+        assertEquals(listOf("project"), def("fs.write").choices)
     }
 
     @Test

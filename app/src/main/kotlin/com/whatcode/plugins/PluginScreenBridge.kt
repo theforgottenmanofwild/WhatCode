@@ -4,7 +4,6 @@ import android.app.Activity
 import android.app.AlertDialog
 import android.view.View
 import android.widget.EditText
-import android.widget.FrameLayout
 import android.widget.LinearLayout
 import android.widget.ScrollView
 import android.widget.TextView
@@ -23,6 +22,7 @@ class PluginScreenBridge(
     private val activity: Activity,
     private val fileNow: () -> ActiveFile?,
     private val surfaceNow: () -> EditorSurface?,
+    private val folderNow: () -> String?,
 ) : PluginApp {
 
     /** The questions on screen, each with how to say that it was never answered. */
@@ -44,6 +44,10 @@ class PluginScreenBridge(
 
     override fun editor(work: (EditorSurface?) -> Unit) {
         activity.runOnUiThread { work(if (activity.isDestroyed) null else surfaceNow()) }
+    }
+
+    override fun projectFolder(reply: (String?) -> Unit) {
+        activity.runOnUiThread { reply(if (activity.isDestroyed) null else folderNow()) }
     }
 
     private var toast: Toast? = null
@@ -138,8 +142,13 @@ class PluginScreenBridge(
             }
             val palette = AppTheme.palette(activity)
             val pad = (20 * activity.resources.displayMetrics.density).toInt()
-            val box = FrameLayout(activity).apply {
+            val box = LinearLayout(activity).apply {
+                orientation = LinearLayout.VERTICAL
                 setPadding(pad, pad / 2, pad, 0)
+                val together = PluginReview.of(plugin).combined
+                if (together != null && permission.name == "net.fetch") {
+                    addView(PluginUi.warningBanner(activity, palette, "Files and internet together", listOf(together)))
+                }
                 addView(PluginUi.permissionCard(activity, palette, ReviewLine(permission), false, null))
             }
             var answer: Boolean? = false

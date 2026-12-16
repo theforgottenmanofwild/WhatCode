@@ -15,14 +15,19 @@ import com.whatcode.plugins.api.AppSettingsCalls
 import com.whatcode.plugins.api.DialogCalls
 import com.whatcode.plugins.api.EditorCalls
 import com.whatcode.plugins.api.EditorEvent
+import com.whatcode.plugins.api.FileCalls
+import com.whatcode.plugins.api.NetCalls
+import com.whatcode.plugins.api.NetTransport
 import com.whatcode.plugins.api.PluginApp
 import com.whatcode.plugins.api.PluginDialog
 import com.whatcode.plugins.api.StorageCalls
 import com.whatcode.plugins.data.PluginData
 import com.whatcode.plugins.ui.PluginRef
 import com.whatcode.plugins.ui.PluginSurfaces
+import com.whatcode.plugins.web.HttpsNet
 import java.io.File
 import java.util.concurrent.ConcurrentHashMap
+import java.util.concurrent.Executor
 import java.util.concurrent.Executors
 import java.util.concurrent.RejectedExecutionException
 import java.util.concurrent.ScheduledExecutorService
@@ -50,6 +55,8 @@ class PluginHost(
     private val surfaces: PluginSurfaces? = null,
     /** What the plugin keeps for itself; by default in the plugin's folder, two above the folder of its version. */
     private val data: PluginData = PluginData.of(plugin.dir.absoluteFile.parentFile!!.parentFile!!),
+    private val net: NetTransport = HttpsNet,
+    private val netThreads: Executor = defaultNetThreads,
 ) {
     enum class Status { STARTING, RUNNING, STOPPED }
 
@@ -92,8 +99,10 @@ class PluginHost(
     @Volatile
     private var engine: JsEngine? = null
 
-    // Only the plugin's thread touches what follows.
+    // Only the plugin's thread changes what follows; a request on its way reads [plugin] to see if it is still allowed.
+    @Volatile
     private var plugin = plugin
+    private var fetching = 0
     private val limiter = CallRateLimiter(limits.callsPerSecond)
     private val replies = ArrayList<String>()
     private var deliveryPosted = false
@@ -396,6 +405,8 @@ class PluginHost(
             "ui.setKey", "ui.removeKey", "ui.setStatus", "ui.removeStatus" -> uiCall(call)
             "settings.list", "settings.get", "settings.set" -> settingsCall(call)
             "ui.toast", "ui.confirm", "ui.prompt", "ui.pick" -> need("ui.panels", { dialogCall(call) }, refuse("ui.panels"))
+            "fs.read", "fs.list", "fs.write", "fs.delete" -> fileCall(call)
+            "net.fetch" -> need("net.fetch", { netCall(call) }, refuse("net.fetch"))
             else -> if (StorageCalls.handles(call.method)) {
                 answer(call.id, StorageCalls.run(call.method, call.args, data, PluginConfig(plugin.manifest, data)))
             } else {
@@ -432,6 +443,55 @@ class PluginHost(
                     if (question) asking = false
                     answer(call.id, result)
                 }
+            }
+        }
+    }
+
+    // ------------------------------------------------------------------ files and the internet
+
+    /** True while [declared] is in force; looked at again when something that took a while is about to happen. */
+    private fun inForce(declared: DeclaredPermission): Boolean =
+        status != Status.STOPPED && plugin.state.enabled && PermissionGate.granted(plugin, declared)
+
+    private fun fileCall(call: PluginCall) {
+        val permission = FileCalls.permission(call.method) ?: return
+        need(permission, {
+            val declared = plugin.manifest.permission(permission)!!
+            app.projectFolder { root ->
+                post {
+                    if (inForce(declared)) {
+                        // The plugins' own folder is two above the folder of a plugin's version.
+                        val kept = plugin.dir.absoluteFile.parentFile!!.parentFile!!.parentFile!!
+                        answer(call.id, FileCalls.run(call.method, call.args, root, kept))
+                    } else {
+                        answer(call.id, ApiResult.denied(permission, "The permission \"$permission\" is no longer in force."))
+                    }
+                }
+            }
+        }, { message -> answer(call.id, ApiResult.denied(permission, message.orEmpty())) })
+    }
+
+    private fun netCall(call: PluginCall) {
+        val declared = plugin.manifest.permission("net.fetch") ?: return
+        if (fetching >= MAX_FETCHES) {
+            answer(call.id, ApiResult.Err(ApiError.UNAVAILABLE, "At most $MAX_FETCHES requests can be on their way at once."))
+            return
+        }
+        fetching++
+        // A slow site must not hold back the editor's events.
+        unanswered--
+        netThreads.execute {
+            val result = NetCalls.run(
+                call.args,
+                allowed = { host -> PermissionCatalog.covers(declared.def, declared.scope, host) },
+                stillAllowed = { inForce(declared) },
+                transport = net,
+            )
+            post {
+                fetching--
+                unanswered++
+                if (result is ApiResult.Err && result.code == ApiError.PERMISSION_DENIED) log(LogKind.DENIED, LogLevel.WARN, result.message)
+                answer(call.id, result)
             }
         }
     }
@@ -673,11 +733,14 @@ class PluginHost(
 
     private fun log(kind: LogKind, level: LogLevel, text: String) = logs.add(id, kind, level, text)
 
-    private companion object {
-        const val EVENTS_PERMISSION = "editor.events"
-        const val HOOK_ANSWER = "hooks.answer"
-        const val THREAD_STACK_BYTES = 2L * 1024 * 1024
-        const val MIN_WAKE_MS = 10L
-        const val MAX_PENDING_UI = 100
+    companion object {
+        val defaultNetThreads: Executor = Executors.newCachedThreadPool { r -> Thread(r, "plugin-net").apply { isDaemon = true } }
+
+        private const val MAX_FETCHES = 4
+        private const val EVENTS_PERMISSION = "editor.events"
+        private const val HOOK_ANSWER = "hooks.answer"
+        private const val THREAD_STACK_BYTES = 2L * 1024 * 1024
+        private const val MIN_WAKE_MS = 10L
+        private const val MAX_PENDING_UI = 100
     }
 }

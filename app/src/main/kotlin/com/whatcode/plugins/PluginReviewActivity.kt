@@ -124,7 +124,7 @@ class PluginReviewActivity : SettingsPage("Review plugin") {
         content.addView(muted(r.summary()))
         if (r.strong.isNotEmpty()) {
             content.addView(
-                PluginUi.warningBanner(this, palette, "Strong warnings", r.strong.map { it.title + ": " + it.description }),
+                PluginUi.warningBanner(this, palette, "Strong warnings", r.strongItems),
                 LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { setMargins(0, dp(8), 0, dp(8)) },
             )
         }

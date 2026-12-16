@@ -32,7 +32,7 @@ class PluginScreenActivity : Activity() {
     private val screenId get() = intent.getStringExtra(EXTRA_SCREEN).orEmpty()
 
     private val runner by lazy { PluginHub.runner(this) }
-    private val bridge by lazy { PluginScreenBridge(this, { null }) { null } }
+    private val bridge by lazy { PluginScreenBridge(this, { null }, { null }, { null }) }
     private val handler = Handler(Looper.getMainLooper())
     private val values = UiValues()
     private val changed: () -> Unit = { handler.post { refresh() } }

@@ -76,6 +76,11 @@ object PluginHub {
 
         override fun appSettings(): AppSettingsStore? = this@PluginHub.appSettings
 
+        override fun projectFolder(reply: (String?) -> Unit) {
+            val s = screen
+            if (s == null) reply(null) else s.projectFolder(reply)
+        }
+
         override fun dialog(plugin: PluginManifest, dialog: PluginDialog, reply: (ApiResult) -> Unit) {
             val s = overlay ?: screen
             if (s == null) reply(ApiResult.Err(ApiError.UNAVAILABLE, "There is no screen to show that on."))

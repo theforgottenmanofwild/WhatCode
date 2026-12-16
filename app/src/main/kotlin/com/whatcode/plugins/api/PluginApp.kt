@@ -31,6 +31,9 @@ interface PluginApp {
     /** Runs [work] on the screen's thread with the open files, or with null when there is no screen with an editor. */
     fun editor(work: (EditorSurface?) -> Unit) = work(null)
 
+    /** The folder of the open project, or null when none is open or its files are not reached from here (Termux, a server). */
+    fun projectFolder(reply: (String?) -> Unit) = reply(null)
+
     /** The app's settings, or null when they cannot be reached. */
     fun appSettings(): AppSettingsStore? = null
 

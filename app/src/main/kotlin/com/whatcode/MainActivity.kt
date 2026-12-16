@@ -200,7 +200,7 @@ class MainActivity : Activity() {
     private lateinit var menuButton: Button
     private val commands = CommandRegistry()
     private val plugins by lazy { PluginHub.runner(this) }
-    private val pluginBridge by lazy { PluginScreenBridge(this, ::pluginActiveFile) { if (::editor.isInitialized) pluginSurface else null } }
+    private val pluginBridge by lazy { PluginScreenBridge(this, ::pluginActiveFile, { if (::editor.isInitialized) pluginSurface else null }, ::pluginFolder) }
 
     /** Set once the plugins have started, so that what they are told begins with the files open then. */
     private var pluginsUp = false
@@ -2059,6 +2059,13 @@ class MainActivity : Activity() {
                 own + listOfNotNull(page)
             }
         }
+    }
+
+    /** The open folder as plugins with fs permissions reach it: only one whose files are on this phone. */
+    private fun pluginFolder(): String? {
+        if (!::workspace.isInitialized) return null
+        val source = workspace.folderSource
+        return if (source == null || source is FolderSource.Phone) workspace.localPath else null
     }
 
     /** The file in the editor, as a plugin with editor.read is given it. */

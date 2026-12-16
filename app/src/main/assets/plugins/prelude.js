@@ -326,6 +326,23 @@
       onPageMessage: function (fn) { uiPage = typeof fn === 'function' ? fn : null; },
     },
 
+    // The files of the open project, by paths relative to its folder. read and list need fs.read, write and delete
+    // need fs.write.
+    fs: {
+      read: function (path) { return call('fs.read', { path: path }); },
+      list: function (path) { return call('fs.list', { path: path === undefined ? '' : path }); },
+      write: function (path, text) { return call('fs.write', { path: path, text: text }); },
+      delete: function (path) { return call('fs.delete', { path: path }); },
+    },
+
+    // Https requests to the sites plugin.json lists. Needs net.fetch.
+    net: {
+      fetch: function (url, options) {
+        var o = options || {};
+        return call('net.fetch', { url: url, method: o.method, headers: o.headers, body: o.body });
+      },
+    },
+
     // What the plugin keeps: any JSON value under a text key, within a quota. It needs no permission.
     storage: {
       // The value of the key, or null when there is none.
@@ -478,6 +495,8 @@
   Object.freeze(whatcode.editor);
   Object.freeze(whatcode.hooks);
   Object.freeze(whatcode.ui);
+  Object.freeze(whatcode.fs);
+  Object.freeze(whatcode.net);
   Object.freeze(whatcode.storage);
   Object.freeze(whatcode.config);
   Object.freeze(whatcode.settings);

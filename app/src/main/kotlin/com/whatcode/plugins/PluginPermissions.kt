@@ -86,16 +86,8 @@ object PermissionCatalog {
             alwaysStrong = true,
             warning = "It can cancel or change a save or an edit that is about to happen.",
         ) { "Stop or change a save or an edit before it happens" },
-        PermissionDef(
-            "fs.read", "Read files", ScopeKind.CHOICE, listOf("project", "any"),
-            strongChoices = setOf("any"),
-            warning = "It can read files outside the open project.",
-        ) { s -> if (s.firstOrNull() == "any") "Read any file on this device that WhatCode can reach" else "Read the files of the open project" },
-        PermissionDef(
-            "fs.write", "Change files", ScopeKind.CHOICE, listOf("project", "any"),
-            strongChoices = setOf("any"),
-            warning = "It can change or delete files outside the open project.",
-        ) { s -> if (s.firstOrNull() == "any") "Change or delete any file on this device that WhatCode can reach" else "Change, add and delete files of the open project" },
+        PermissionDef("fs.read", "Read files", ScopeKind.CHOICE, listOf("project")) { "Read the files of the open project" },
+        PermissionDef("fs.write", "Change files", ScopeKind.CHOICE, listOf("project")) { "Change, add and delete files of the open project" },
         PermissionDef(
             "terminal.run", "Run commands", ScopeKind.LIST,
             alwaysStrong = true,

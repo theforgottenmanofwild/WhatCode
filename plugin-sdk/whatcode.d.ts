@@ -531,6 +531,53 @@ declare namespace WhatCode {
 
   type ConfigValues = { [key: string]: ConfigValue };
 
+  // ---------------------------------------------------------------- files and the internet
+
+  interface FolderEntry {
+    name: string;
+    type: "file" | "folder" | "link";
+    size: number;
+  }
+
+  /**
+   * The files of the open project. A path is relative to its folder. Links that lead outside it and Git's own folder
+   * are refused, and Termux and server folders cannot be reached.
+   */
+  interface FsApi {
+    /** The text of a UTF-8 file of at most 1 MB. Needs "fs.read". */
+    read(path: string): Promise<Result<string>>;
+    /** What is in a folder (the project's own without a path). Needs "fs.read". */
+    list(path?: string): Promise<Result<FolderEntry[]>>;
+    /** Makes or replaces a file, and the folders it needs. Needs "fs.write". */
+    write(path: string, text: string): Promise<Result<null>>;
+    /** Deletes a file, a link or an empty folder; false when there was nothing. Needs "fs.write". */
+    delete(path: string): Promise<Result<boolean>>;
+  }
+
+  interface FetchOptions {
+    method?: "GET" | "HEAD" | "POST" | "PUT" | "PATCH" | "DELETE";
+    headers?: { [name: string]: string };
+    body?: string;
+  }
+
+  interface FetchAnswer {
+    status: number;
+    /** Names are in lower case. */
+    headers: { [name: string]: string };
+    /** The body read as UTF-8, at most 1 MB. */
+    text: string;
+    /** Where the answer came from after redirects. */
+    url: string;
+  }
+
+  interface NetApi {
+    /**
+     * An https request to a site that plugin.json lists; every redirect is checked too, and headers are dropped when
+     * it leads to another site. Needs "net.fetch".
+     */
+    fetch(url: string, options?: FetchOptions): Promise<Result<FetchAnswer>>;
+  }
+
   // ---------------------------------------------------------------- the API
 
   interface PermissionsApi {
@@ -655,6 +702,8 @@ declare namespace WhatCode {
     readonly editor: EditorApi;
     readonly hooks: HooksApi;
     readonly ui: UiApi;
+    readonly fs: FsApi;
+    readonly net: NetApi;
     readonly storage: StorageApi;
     readonly config: ConfigApi;
     readonly settings: SettingsApi;

@@ -34,6 +34,17 @@ class PluginReview(
     val strong: List<ReviewLine> get() = all.filter { it.strong }
     val hasStrong: Boolean get() = strong.isNotEmpty() || buildCommand != null || adds.any { it.strong }
 
+    /** The warning for reading the person's text and using the internet at once, or null. */
+    val combined: String?
+        get() {
+            val names = all.map { it.name }
+            val reads = names.any { it == "fs.read" || it == "editor.read" || it == "editor.events" }
+            return if (reads && "net.fetch" in names) READ_AND_SEND else null
+        }
+
+    /** The lines of the banner of strong warnings, the combination first. */
+    val strongItems: List<String> get() = listOfNotNull(combined) + strong.map { it.title + ": " + it.description }
+
     /** One line that says what the plugin asks for. */
     fun summary(): String = summaryOf(all.size, strong.size)
 
@@ -112,6 +123,8 @@ fun Contributions.reviewLines(): List<ContributionLine> = buildList {
         )
     }
 }
+
+const val READ_AND_SEND = "It can read your files AND use the internet: together it can send your code and anything in it to the sites it lists."
 
 const val MARKED_RISKY = "The developer of this plugin marked this permission as risky."
 

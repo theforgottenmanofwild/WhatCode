@@ -7,9 +7,12 @@ import com.whatcode.plugins.PermissionGate
 import com.whatcode.plugins.PluginStore
 import com.whatcode.plugins.api.EditorEvent
 import com.whatcode.plugins.api.EditorSurface
+import com.whatcode.plugins.api.NetTransport
 import com.whatcode.plugins.api.PluginApp
 import com.whatcode.plugins.dev.PluginDev
 import com.whatcode.plugins.ui.PluginSurfaces
+import com.whatcode.plugins.web.HttpsNet
+import java.util.concurrent.Executor
 import java.util.concurrent.Executors
 
 /** A command of a plugin, as the command palette lists it. */
@@ -34,6 +37,8 @@ class PluginRunner(
     val surfaces: PluginSurfaces = PluginSurfaces(),
     /** Told the installed plugins each time they are read again, so what they add by declaring it can be put in force. */
     private val synced: (List<InstalledPlugin>) -> Unit = {},
+    private val net: NetTransport = HttpsNet,
+    private val netThreads: Executor = PluginHost.defaultNetThreads,
 ) {
     private val chain = HookChain(clock, logs, hookDeadlineMs)
     private val hosts = LinkedHashMap<String, PluginHost>()
@@ -212,6 +217,8 @@ class PluginRunner(
             changed = changed,
             graceMs = graceMs,
             surfaces = surfaces,
+            net = net,
+            netThreads = netThreads,
             data = store.data(id),
         )
         hosts[id] = host
