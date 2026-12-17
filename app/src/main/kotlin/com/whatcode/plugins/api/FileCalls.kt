@@ -64,6 +64,32 @@ object FileCalls {
 
     private fun unavailable(message: String) = ApiResult.Err(ApiError.UNAVAILABLE, message)
 
+    /** The file or error that [locate] found. */
+    class Located(val file: File?, val error: ApiResult.Err?)
+
+    /**
+     * Where a plugin's [path] really is, for a call that is not one of `fs`: the same rules (inside the open project,
+     * links followed to where they lead, Git's folder and the app's own folder closed), and only a file that exists.
+     */
+    fun locate(permission: String, path: Any?, root: String?, closed: File): Located {
+        if (path !is String || path.isBlank()) return Located(null, ApiResult.invalid("\"path\" must be text."))
+        if (root == null) return Located(null, ApiResult.Err(ApiError.UNAVAILABLE, "Open a folder of this phone first. Termux and server folders cannot be reached."))
+        return try {
+            val top = File(root).toPath().toRealPath()
+            val found = resolve(top, path, closed, true)
+            if (!isFile(found)) Located(null, ApiResult.Err(ApiError.UNAVAILABLE, "There is no file of that name."))
+            else Located(found.toFile(), null)
+        } catch (e: Outside) {
+            Located(null, ApiResult.denied(permission, e.message.orEmpty()))
+        } catch (e: Bad) {
+            Located(null, ApiResult.invalid(e.message.orEmpty()))
+        } catch (e: IOException) {
+            Located(null, ApiResult.Err(ApiError.UNAVAILABLE, "The file could not be reached (${e.javaClass.simpleName})."))
+        } catch (e: SecurityException) {
+            Located(null, ApiResult.Err(ApiError.UNAVAILABLE, "WhatCode is not allowed to reach that file."))
+        }
+    }
+
     /** Where [path] really is. With [followLast] false a link at the end is the thing meant, not what it points to. */
     private fun resolve(root: Path, path: String, closed: File, followLast: Boolean): Path {
         if (path.length > 4_000 || '\u0000' in path) throw Bad("That is not a path.")

@@ -270,6 +270,25 @@
       // Makes [{ start, end, text }] as one undo step. With options.version it is refused if the file changed since.
       edit: function (edits, options) { return call('editor.edit', pick(options, { edits: edits })); },
       replaceSelection: function (value, options) { return call('editor.replaceSelection', pick(options, { text: value })); },
+      // Shows a file of the open project, by its path from the project's folder, with the cursor at options.line and
+      // options.column (from 1). Needs editor.navigate.
+      open: function (path, options) {
+        var o = options || {};
+        return call('editor.open', { path: path, line: o.line, column: o.column });
+      },
+      // Puts the cursor of the file being edited at line and column (from 1). Needs editor.navigate.
+      goToLine: function (line, column) { return call('editor.goToLine', { line: line, column: column }); },
+      // Saves the file being edited, as the person's own save does. Needs editor.navigate.
+      save: function () { return call('editor.save', {}); },
+      // Draws { highlights: [{ start, end, kind }], gutter: [{ line, kind }], notes: [{ line, text, kind }] } on the file
+      // being edited (or options.file), under a key of the plugin's own; a second call with the same key replaces the
+      // first. Needs editor.decorate.
+      decorate: function (key, marks, options) {
+        var m = marks || {};
+        return call('editor.decorate', pick(options, { key: key, highlights: m.highlights, gutter: m.gutter, notes: m.notes }));
+      },
+      // Takes away what was drawn under the key, or everything the plugin drew on the file when no key is given.
+      undecorate: function (key, options) { return call('editor.undecorate', pick(options, key === undefined ? {} : { key: key })); },
       // Calls fn(event) each time the event happens. Needs editor.events. Ask at the top of the main script, so that
       // the event that started the plugin is not missed.
       on: function (name, fn) { return subscribe(String(name), fn); },
@@ -280,6 +299,9 @@
       // Calls fn(event) before the action happens: "file.save" and "text.edit" need editor.intercept, "command.run"
       // needs app.override. Return nothing to let it happen, { cancel: true, reason } to stop it, { edits: [...] } to
       // change a save or an edit (needs editor.edit), or { command: id } to run another command instead.
+      // "completion.request" and "hover.request" (need editor.complete) are questions, not actions: return
+      // { items: [{ label, insert?, detail?, kind? }] } to suggest words, or { text, title? } to explain the word at
+      // event.offset. Everything plugins answer is used.
       on: function (name, fn) {
         name = String(name);
         if (typeof fn !== 'function') return Promise.resolve(fail('invalid_argument', 'on() needs a function.'));

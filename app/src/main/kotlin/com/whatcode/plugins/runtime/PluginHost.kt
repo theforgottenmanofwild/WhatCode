@@ -16,7 +16,10 @@ import com.whatcode.plugins.api.DialogCalls
 import com.whatcode.plugins.api.EditorCalls
 import com.whatcode.plugins.api.EditorEvent
 import com.whatcode.plugins.api.FileCalls
+import com.whatcode.plugins.api.DecorateCalls
+import com.whatcode.plugins.api.NavigateCalls
 import com.whatcode.plugins.api.NetCalls
+import com.whatcode.plugins.api.PluginDecorations
 import com.whatcode.plugins.api.NetTransport
 import com.whatcode.plugins.api.PluginApp
 import com.whatcode.plugins.api.PluginDialog
@@ -53,6 +56,8 @@ class PluginHost(
     private val changed: () -> Unit,
     private val graceMs: Long = 1_000,
     private val surfaces: PluginSurfaces? = null,
+    /** What the plugin draws on the open files; null when nothing shows it. */
+    private val decorations: PluginDecorations? = null,
     /** What the plugin keeps for itself; by default in the plugin's folder, two above the folder of its version. */
     private val data: PluginData = PluginData.of(plugin.dir.absoluteFile.parentFile!!.parentFile!!),
     private val net: NetTransport = HttpsNet,
@@ -222,6 +227,13 @@ class PluginHost(
             fun on(name: String) = now.manifest.permission(name)?.let { it.name in granted() } == true
             s.keep(id, panels = on("ui.panels"), pages = on("ui.webview"), keys = on("ui.keys"), status = on("ui.status"))
         }
+        decorations?.let { d ->
+            val permission = now.manifest.permission("editor.decorate")
+            if (permission == null || "editor.decorate" !in granted()) d.clearPlugin(id)
+            else if (!PermissionCatalog.covers(permission.def, permission.scope, "open")) {
+                app.editor { surface -> surface?.let { d.clearOutside(id, it.activeId()) } }
+            }
+        }
         turn(PluginProtocol.permissions(granted()))
     }
 
@@ -233,6 +245,7 @@ class PluginHost(
         events.clear()
         giveUp()
         surfaces?.clear(id)
+        decorations?.clearPlugin(id)
         engine?.interrupt()
         post {
             wake?.cancel(false)
@@ -407,6 +420,8 @@ class PluginHost(
             "ui.toast", "ui.confirm", "ui.prompt", "ui.pick" -> need("ui.panels", { dialogCall(call) }, refuse("ui.panels"))
             "fs.read", "fs.list", "fs.write", "fs.delete" -> fileCall(call)
             "net.fetch" -> need("net.fetch", { netCall(call) }, refuse("net.fetch"))
+            "editor.open", "editor.goToLine", "editor.save" -> need(NavigateCalls.PERMISSION, { navigateCall(call) }, refuse(NavigateCalls.PERMISSION))
+            "editor.decorate", "editor.undecorate" -> need(DecorateCalls.PERMISSION, { decorateCall(call) }, refuse(DecorateCalls.PERMISSION))
             else -> if (StorageCalls.handles(call.method)) {
                 answer(call.id, StorageCalls.run(call.method, call.args, data, PluginConfig(plugin.manifest, data)))
             } else {
@@ -447,6 +462,59 @@ class PluginHost(
         }
     }
 
+    // ------------------------------------------------------------------ moving around and marking up
+
+    private fun navigateCall(call: PluginCall) {
+        val declared = plugin.manifest.permission(NavigateCalls.PERMISSION) ?: return
+        // The project's folder is asked first, so that a path is judged against the project as it is now.
+        val needsFolder = call.method == "editor.open"
+        fun go(root: String?) = app.navigate { surface ->
+            val result = try {
+                if (!inForce(declared)) {
+                    ApiResult.denied(NavigateCalls.PERMISSION, "The permission \"${NavigateCalls.PERMISSION}\" is no longer in force.")
+                } else {
+                    NavigateCalls.run(call.method, call.args, root, keptFolder(), surface)
+                }
+            } catch (e: Exception) {
+                ApiResult.Err(ApiError.INTERNAL, "WhatCode could not do that (${e.javaClass.simpleName}).")
+            }
+            post {
+                if (result is ApiResult.Err && result.code == ApiError.PERMISSION_DENIED) log(LogKind.DENIED, LogLevel.WARN, result.message)
+                answer(call.id, result)
+            }
+        }
+        if (needsFolder) app.projectFolder { root -> go(root) } else go(null)
+    }
+
+    private fun decorateCall(call: PluginCall) {
+        val declared = plugin.manifest.permission(DecorateCalls.PERMISSION) ?: return
+        val store = decorations
+        if (store == null) {
+            answer(call.id, ApiResult.Err(ApiError.UNAVAILABLE, "There is nowhere to draw that."))
+            return
+        }
+        val wide = PermissionCatalog.covers(declared.def, declared.scope, "open")
+        app.editor { surface ->
+            if (status == Status.STOPPED) return@editor
+            val result = try {
+                when {
+                    surface == null -> ApiResult.Err(ApiError.UNAVAILABLE, "There is no editor on screen.")
+                    !inForce(declared) -> ApiResult.denied(DecorateCalls.PERMISSION, "The permission \"${DecorateCalls.PERMISSION}\" is no longer in force.")
+                    else -> DecorateCalls.run(call.method, call.args, wide, surface, id, plugin.manifest.name, store)
+                }
+            } catch (e: Exception) {
+                ApiResult.Err(ApiError.INTERNAL, "WhatCode could not do that (${e.javaClass.simpleName}).")
+            }
+            post {
+                if (result is ApiResult.Err && result.code == ApiError.PERMISSION_DENIED) log(LogKind.DENIED, LogLevel.WARN, result.message)
+                answer(call.id, result)
+            }
+        }
+    }
+
+    /** The folder the plugins are kept in, which no call reaches. It is two above the folder of a plugin's version. */
+    private fun keptFolder(): File = plugin.dir.absoluteFile.parentFile!!.parentFile!!.parentFile!!
+
     // ------------------------------------------------------------------ files and the internet
 
     /** True while [declared] is in force; looked at again when something that took a while is about to happen. */
@@ -461,8 +529,7 @@ class PluginHost(
                 post {
                     if (inForce(declared)) {
                         // The plugins' own folder is two above the folder of a plugin's version.
-                        val kept = plugin.dir.absoluteFile.parentFile!!.parentFile!!.parentFile!!
-                        answer(call.id, FileCalls.run(call.method, call.args, root, kept))
+                        answer(call.id, FileCalls.run(call.method, call.args, root, keptFolder()))
                     } else {
                         answer(call.id, ApiResult.denied(permission, "The permission \"$permission\" is no longer in force."))
                     }
@@ -719,6 +786,7 @@ class PluginHost(
         events.clear()
         giveUp()
         surfaces?.clear(id)
+        decorations?.clearPlugin(id)
         log(kind, LogLevel.ERROR, reason)
         engine?.interrupt()
         post {

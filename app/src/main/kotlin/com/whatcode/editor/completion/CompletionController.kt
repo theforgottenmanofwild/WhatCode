@@ -40,6 +40,15 @@ internal interface RemoteWords {
     fun extras(entry: CompletionEntry, done: (List<RangeEdit>) -> Unit) = done(entry.additional)
 }
 
+/** What plugins add to the list (see [com.whatcode.plugins.PluginWordsUi]). */
+internal interface PluginWords {
+    /** True while some plugin makes suggestions for the file on screen. */
+    val available: Boolean
+
+    /** Asks for suggestions at [cursor]; [done] is called once on the main thread. */
+    fun suggest(cursor: Int, trigger: Char?, done: (List<Suggestion>) -> Unit)
+}
+
 /**
  * Word completion for one editor: waits a moment after a letter is typed, looks for words on another thread (see
  * [WordCompletion.suggest]), shows them in a [CompletionPopup] and puts the chosen one in as one undo step. Only a
@@ -63,6 +72,9 @@ internal class CompletionController(private val editor: CodeEditText) {
     /** Suggestions from a language server, or null for words only. */
     var remote: RemoteWords? = null
 
+    /** Suggestions of plugins, listed after the server's, or null. */
+    var plugins: PluginWords? = null
+
     private val handler = Handler(Looper.getMainLooper())
     private val popup = CompletionPopup(editor) { accept(it) }
 
@@ -82,6 +94,8 @@ internal class CompletionController(private val editor: CodeEditText) {
 
     private fun server(): RemoteWords? = remote?.takeIf { it.available }
 
+    private fun plugged(): PluginWords? = plugins?.takeIf { it.available }
+
     /**
      * An edit was made. [typedLetter] is true for one letter, digit or underscore typed (or deleted next to a word).
      * [typed] is the one character that was typed, if one was.
@@ -90,8 +104,9 @@ internal class CompletionController(private val editor: CodeEditText) {
         generation++
         handler.removeCallbacks(look)
         val remote = server()
-        val trigger = typed?.takeIf { remote != null && it in remote.triggers }
-        if ((!enabled && remote == null) || (!typedLetter && trigger == null)) {
+        val plugged = plugged()
+        val trigger = typed?.takeIf { (remote != null && it in remote.triggers) || (plugged != null && it == '.') }
+        if ((!enabled && remote == null && plugged == null) || (!typedLetter && trigger == null)) {
             popup.dismiss()
             return
         }
@@ -121,7 +136,7 @@ internal class CompletionController(private val editor: CodeEditText) {
 
     /** Asks for suggestions now, whatever [minLetters] says (the Complete key and Ctrl+Space). */
     fun trigger() {
-        if (!enabled && server() == null) {
+        if (!enabled && server() == null && plugged() == null) {
             Toast.makeText(editor.context, "Word completion is turned off in Settings > Tools > Code editor > Completion", Toast.LENGTH_SHORT).show()
             return
         }
@@ -190,7 +205,7 @@ internal class CompletionController(private val editor: CodeEditText) {
         val trigger = triggerChar
         val from = WordCompletion.prefixStart(text, cursor)
         // A trigger character brings the list up with no letters typed yet; the list then starts at the cursor.
-        if (from < 0 && (trigger == null || server() == null)) return popup.dismiss()
+        if (from < 0 && (trigger == null || (server() == null && plugged() == null))) return popup.dismiss()
         val begin = if (from >= 0) from else cursor
         val length = cursor - begin
         if (!manual && trigger == null && length < minLetters) return popup.dismiss()
@@ -216,26 +231,34 @@ internal class CompletionController(private val editor: CodeEditText) {
         }
     }
 
-    /** Shows [words], after the server's suggestions when there is a server. Drops everything if the text moved on meanwhile. */
+    /** Shows [words], after the server's and the plugins' suggestions. Drops everything if the text moved on meanwhile. */
     private fun present(mine: Int, cursor: Int, begin: Int, length: Int, wasManual: Boolean, words: List<String>, trigger: Char?) {
         if (stale(mine, cursor)) return
         val remote = server()
-        if (remote == null) {
+        val plugged = plugged()
+        if (remote == null && plugged == null) {
             show(words.map { Suggestion(it, it) }, cursor, begin, length, wasManual, Look(details = false, kinds = false))
             return
         }
-        val prefix = editor.text.subSequence(begin, cursor).toString()
-        remote.suggest(cursor, trigger) { entries ->
-            if (stale(mine, cursor)) return@suggest
-            val o = remote.options
+        var entries: List<CompletionEntry> = emptyList()
+        var added: List<Suggestion> = emptyList()
+        // Both are asked at once, and the list is made when both have answered.
+        var waiting = listOfNotNull(remote, plugged).size
+        fun answered() {
+            if (--waiting > 0 || stale(mine, cursor)) return
+            val prefix = editor.text.subSequence(begin, cursor).toString()
+            val o = remote?.options ?: RemoteWords.Options()
             val list = ArrayList<Suggestion>()
             val seen = HashSet<String>()
-            for (e in CompletionRank.order(entries ?: emptyList(), prefix, o.fuzzy)) {
-                if (list.size >= o.max) break
+            // Some lines are kept for the plugins, so that a long list of the server's does not leave them none.
+            val room = o.max - minOf(added.size, o.max / 4)
+            for (e in CompletionRank.order(entries, prefix, o.fuzzy)) {
+                if (list.size >= room) break
                 // The same name from two places (two packages) is two lines, told apart by their notes.
                 if (!seen.add(e.label + "\u0000" + e.detail.orEmpty())) continue
                 list.add(Suggestion(e.label, e.insert, e.detail, e.kind, e.deprecated, e, e.label.startsWith(prefix, ignoreCase = true)))
             }
+            list.addAll(added.take(o.max - list.size))
             val labels = list.map { it.label }.toHashSet()
             var more = WordCompletion.DEFAULT_LIMIT
             for (w in words) {
@@ -246,6 +269,14 @@ internal class CompletionController(private val editor: CodeEditText) {
                 }
             }
             show(list, cursor, begin, length, wasManual, Look(o.details, o.kinds, o.rows))
+        }
+        remote?.suggest(cursor, trigger) {
+            entries = it ?: emptyList()
+            answered()
+        }
+        plugged?.suggest(cursor, trigger) {
+            added = it
+            answered()
         }
     }
 

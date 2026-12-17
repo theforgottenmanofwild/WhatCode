@@ -16,6 +16,7 @@ import com.whatcode.plugins.api.ApiResult
 import com.whatcode.plugins.api.AppSettingsStore
 import com.whatcode.plugins.api.EditorSurface
 import com.whatcode.plugins.api.EditorWatch
+import com.whatcode.plugins.api.NavigateSurface
 import com.whatcode.plugins.api.PluginApp
 import com.whatcode.plugins.api.PluginDialog
 import com.whatcode.plugins.runtime.HookClock
@@ -72,6 +73,11 @@ object PluginHub {
         override fun editor(work: (EditorSurface?) -> Unit) {
             val s = screen
             if (s == null) work(null) else s.editor(work)
+        }
+
+        override fun navigate(work: (NavigateSurface?) -> Unit) {
+            val s = screen
+            if (s == null) work(null) else s.navigate(work)
         }
 
         override fun appSettings(): AppSettingsStore? = this@PluginHub.appSettings

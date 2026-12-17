@@ -13,6 +13,7 @@ import com.whatcode.plugins.api.ActiveFile
 import com.whatcode.plugins.api.ApiError
 import com.whatcode.plugins.api.ApiResult
 import com.whatcode.plugins.api.EditorSurface
+import com.whatcode.plugins.api.NavigateSurface
 import com.whatcode.plugins.api.PluginApp
 import com.whatcode.plugins.api.PluginDialog
 import com.whatcode.ui.AppTheme
@@ -23,6 +24,7 @@ class PluginScreenBridge(
     private val fileNow: () -> ActiveFile?,
     private val surfaceNow: () -> EditorSurface?,
     private val folderNow: () -> String?,
+    private val navigateNow: () -> NavigateSurface? = { null },
 ) : PluginApp {
 
     /** The questions on screen, each with how to say that it was never answered. */
@@ -44,6 +46,10 @@ class PluginScreenBridge(
 
     override fun editor(work: (EditorSurface?) -> Unit) {
         activity.runOnUiThread { work(if (activity.isDestroyed) null else surfaceNow()) }
+    }
+
+    override fun navigate(work: (NavigateSurface?) -> Unit) {
+        activity.runOnUiThread { work(if (activity.isDestroyed) null else navigateNow()) }
     }
 
     override fun projectFolder(reply: (String?) -> Unit) {

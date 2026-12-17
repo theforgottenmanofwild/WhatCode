@@ -86,6 +86,18 @@ object PermissionCatalog {
             alwaysStrong = true,
             warning = "It can cancel or change a save or an edit that is about to happen.",
         ) { "Stop or change a save or an edit before it happens" },
+        PermissionDef("editor.navigate", "Open files and move around") { "Open files of the open project, go to a line, and save the file you are editing" },
+        PermissionDef("editor.decorate", "Mark up open files", ScopeKind.CHOICE, listOf("active", "open")) { s ->
+            if (s.firstOrNull() == "open") "Draw highlights, marks beside the line numbers and short notes in any open file"
+            else "Draw highlights, marks beside the line numbers and short notes in the file you are editing"
+        },
+        PermissionDef(
+            "editor.complete", "Suggest words and explain names", ScopeKind.LIST,
+            warning = "It is told the word you are typing, and the word under your finger or pointer, in every file you edit, including files that hold passwords or keys.",
+        ) { s ->
+            if (PermissionDef.STAR in s) "Make suggestions and explain names in every kind of file"
+            else "Make suggestions and explain names in these kinds of file: ${join(s)}"
+        },
         PermissionDef("fs.read", "Read files", ScopeKind.CHOICE, listOf("project")) { "Read the files of the open project" },
         PermissionDef("fs.write", "Change files", ScopeKind.CHOICE, listOf("project")) { "Change, add and delete files of the open project" },
         PermissionDef(
@@ -175,6 +187,10 @@ object PermissionCatalog {
         if (name.isEmpty() || name.length > 253) return false
         return name.split('.').all { label -> label.length in 1..63 && label.all { it in 'a'..'z' || it in '0'..'9' || it == '-' } && !label.startsWith('-') && !label.endsWith('-') }
     }
+
+    /** A kind of file as a manifest writes it: its language name in lower case, such as `python` or `c++`, or "*". */
+    fun validLanguage(language: String): Boolean =
+        language == PermissionDef.STAR || (language.length in 1..30 && language.all { it in 'a'..'z' || it in '0'..'9' || it in "._+#- " } && !language.startsWith('-'))
 
     /** A program as a manifest writes it: its name only, with no folder. */
     fun validProgram(program: String): Boolean =

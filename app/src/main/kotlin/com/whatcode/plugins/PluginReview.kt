@@ -38,7 +38,7 @@ class PluginReview(
     val combined: String?
         get() {
             val names = all.map { it.name }
-            val reads = names.any { it == "fs.read" || it == "editor.read" || it == "editor.events" }
+            val reads = names.any { it in READS_TEXT }
             return if (reads && "net.fetch" in names) READ_AND_SEND else null
         }
 
@@ -49,6 +49,9 @@ class PluginReview(
     fun summary(): String = summaryOf(all.size, strong.size)
 
     companion object {
+        /** The permissions that hand a plugin some of the text of files. */
+        private val READS_TEXT = setOf("fs.read", "editor.read", "editor.events", "editor.complete")
+
         /** The sentence for [total] permissions, [strong] of them with a strong warning; a plugin list says it the same way. */
         fun summaryOf(total: Int, strong: Int): String {
             if (total == 0) return "It asks for no permissions."

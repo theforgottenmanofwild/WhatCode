@@ -23,6 +23,9 @@ declare namespace WhatCode {
     | "editor.edit"
     | "editor.events"
     | "editor.intercept"
+    | "editor.navigate"
+    | "editor.decorate"
+    | "editor.complete"
     | "fs.read"
     | "fs.write"
     | "terminal.run"
@@ -260,6 +263,48 @@ declare namespace WhatCode {
     "file.save": SaveHookEvent;
     "text.edit": EditHookEvent;
     "command.run": CommandHookEvent;
+    "completion.request": CompletionRequestEvent;
+    "hover.request": HoverRequestEvent;
+  }
+
+  /** What a function is told when the person types a word: where, the word so far, and the line when the plugin may read the file. Needs "editor.complete" for the file's language. */
+  interface CompletionRequestEvent {
+    file: FileRef;
+    version: number;
+    offset: number;
+    line: number;
+    column: number;
+    /** The letters of the word that ends at the cursor. */
+    prefix: string;
+    /** The character that was typed to bring the list up, such as ".", or null. */
+    trigger: string | null;
+    /** The line of the cursor; only for a plugin that holds "editor.read". */
+    lineText?: string;
+  }
+
+  /** What a function is told when the person rests a finger or pointer on a word. */
+  interface HoverRequestEvent {
+    file: FileRef;
+    version: number;
+    offset: number;
+    line: number;
+    column: number;
+    /** The word at the place, or "". */
+    word: string;
+    /** The line; only for a plugin that holds "editor.read". */
+    lineText?: string;
+  }
+
+  type CompletionKind =
+    | "text" | "method" | "function" | "constructor" | "field" | "variable" | "class" | "interface" | "module"
+    | "property" | "keyword" | "snippet" | "constant" | "struct" | "enum" | "type";
+
+  /** One suggestion: what is shown, what is put in the text (the label when left out), a short note, and its kind. */
+  interface CompletionItem {
+    label: string;
+    insert?: string;
+    detail?: string;
+    kind?: CompletionKind;
   }
 
   type HookName = keyof HookEventMap;
@@ -285,6 +330,8 @@ declare namespace WhatCode {
     "file.save": HookCancel | HookEdits;
     "text.edit": HookCancel | HookEdits;
     "command.run": HookCancel | HookCommand;
+    "completion.request": { items: CompletionItem[] };
+    "hover.request": { text: string; title?: string };
   }
 
   type HookHandler<N extends HookName> = (event: HookEventMap[N]) => HookAnswers[N] | void | Promise<HookAnswers[N] | void>;
@@ -590,6 +637,16 @@ declare namespace WhatCode {
     register(id: string, handler: () => void | Promise<void>): Promise<Result<null>>;
   }
 
+  /** The colours a mark can have; the app chooses the shade. */
+  type DecorationKind = "info" | "success" | "warning" | "error" | "accent";
+
+  /** What a plugin draws: colour behind text (offsets, as in edits), a mark beside the line number, a short note after a line (lines from 1). */
+  interface Decorations {
+    highlights?: { start: number; end: number; kind?: DecorationKind }[];
+    gutter?: { line: number; kind?: DecorationKind }[];
+    notes?: { line: number; text: string; kind?: DecorationKind }[];
+  }
+
   interface EditorApi {
     /** The file being edited. Needs "editor.read". */
     getActiveFile(): Promise<Result<ActiveFile>>;
@@ -603,6 +660,16 @@ declare namespace WhatCode {
     /** Makes the edits as one undo step. With options.version it is refused with "stale" if the file changed since. Needs "editor.edit". */
     edit(edits: TextEdit[], options?: FileOptions): Promise<Result<EditDone>>;
     replaceSelection(text: string, options?: FileOptions): Promise<Result<EditDone>>;
+    /** Shows a file of the open project, by its path from the project's folder, with the cursor at the line and column (from 1). Needs "editor.navigate". */
+    open(path: string, options?: { line?: number; column?: number }): Promise<Result<null>>;
+    /** Puts the cursor of the file being edited at the line and column (from 1). Needs "editor.navigate". */
+    goToLine(line: number, column?: number): Promise<Result<null>>;
+    /** Saves the file being edited as the person's own save does; plugins that step into saves are asked first. Needs "editor.navigate". */
+    save(): Promise<Result<null>>;
+    /** Draws marks on the file being edited (or options.file) under a key of the plugin's own; the same key again replaces them. Needs "editor.decorate". */
+    decorate(key: string, marks: Decorations, options?: FileOptions): Promise<Result<null>>;
+    /** Takes away what was drawn under the key, or everything the plugin drew on the file when no key is given. */
+    undecorate(key?: string, options?: FileOptions): Promise<Result<null>>;
     /** Calls the listener each time the event happens. Needs "editor.events". Ask at the top of the main script, so that the event that started the plugin is not missed. */
     on<N extends EditorEventName>(name: N, listener: EditorListener<N>): Promise<Result<null>>;
     /** Stops calling the listener, or every listener of the event when none is given. */
@@ -613,6 +680,7 @@ declare namespace WhatCode {
     /**
      * Calls the function before the action happens, and uses what it returns. "file.save" and "text.edit" need
      * "editor.intercept", "command.run" needs "app.override". A function that does not answer in time is passed over.
+     * "completion.request" and "hover.request" need "editor.complete" and are questions: every answer that comes in time is used.
      */
     on<N extends HookName>(name: N, handler: HookHandler<N>): Promise<Result<null>>;
     off(name: HookName): Promise<Result<null>>;

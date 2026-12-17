@@ -11,12 +11,13 @@ import java.util.concurrent.atomic.AtomicBoolean
 /**
  * Keeps the screen with the editor up to date with the plugins: [draw] when what running plugins show changes, and
  * [contributed] when what installed plugins add by declaring it does. Both run on the screen's thread; many changes in
- * a row are drawn once.
+ * a row are drawn once. [marked] draws again what they put on the open files.
  */
 class PluginShell(
     private val runner: PluginRunner,
     private val draw: (PluginSurfaces) -> Unit,
     private val contributed: () -> Unit,
+    private val marked: () -> Unit,
 ) {
     private val handler = Handler(Looper.getMainLooper())
     private val queued = AtomicBoolean()
@@ -30,6 +31,15 @@ class PluginShell(
             }
         }
     }
+    private val marksQueued = AtomicBoolean()
+    private val marksChanged: () -> Unit = {
+        if (marksQueued.compareAndSet(false, true)) {
+            handler.post {
+                marksQueued.set(false)
+                if (running) marked()
+            }
+        }
+    }
     private val contributionsChanged: () -> Unit = { handler.post { if (running) contributed() } }
 
     fun start() {
@@ -37,6 +47,8 @@ class PluginShell(
         running = true
         runner.surfaces.listen(surfacesChanged)
         PluginContributions.listen(contributionsChanged)
+        runner.decorations.onChange = marksChanged
+        marked()
         draw(runner.surfaces)
         contributed()
     }
@@ -46,6 +58,8 @@ class PluginShell(
         running = false
         runner.surfaces.unlisten(surfacesChanged)
         PluginContributions.forget(contributionsChanged)
+        // A screen built in this one's place may already listen.
+        if (runner.decorations.onChange === marksChanged) runner.decorations.onChange = null
     }
 }
 

@@ -308,16 +308,26 @@ object PluginManifestFile {
             val words = when (v) {
                 is String -> listOf(v)
                 is List<*> -> v.map { it as? String ?: throw Bad("Every scope entry of \"${def.name}\" must be text.") }
-                else -> throw Bad("\"${def.name}\" needs a scope: ${if (def.name == "net.fetch") "a list of hosts" else "a list of programs, or \"*\""}.")
+                else -> throw Bad("\"${def.name}\" needs a scope: ${scopeNoun(def, plural = true)}.")
             }.map { it.trim() }
             if (words.isEmpty()) throw Bad("The scope of \"${def.name}\" is empty.")
             if (words.size > MAX_SCOPE_WORDS) throw Bad("The scope of \"${def.name}\" has more than $MAX_SCOPE_WORDS entries.")
             for (w in words) {
-                val ok = if (def.name == "net.fetch") PermissionCatalog.validHost(w) else PermissionCatalog.validProgram(w)
-                if (!ok) throw Bad("\"${text(w, "scope", 80)}\" is not a ${if (def.name == "net.fetch") "host name like api.github.com or *.example.com" else "program name"}.")
+                val ok = when (def.name) {
+                    "net.fetch" -> PermissionCatalog.validHost(w)
+                    "editor.complete" -> PermissionCatalog.validLanguage(w)
+                    else -> PermissionCatalog.validProgram(w)
+                }
+                if (!ok) throw Bad("\"${text(w, "scope", 80)}\" is not ${scopeNoun(def, plural = false)}.")
             }
             words.distinct()
         }
+    }
+
+    private fun scopeNoun(def: PermissionDef, plural: Boolean): String = when (def.name) {
+        "net.fetch" -> if (plural) "a list of hosts" else "a host name like api.github.com or *.example.com"
+        "editor.complete" -> if (plural) "a list of languages, or \"*\"" else "a language name like python"
+        else -> if (plural) "a list of programs, or \"*\"" else "a program name"
     }
 
     private fun source(v: Any?): PluginSource {

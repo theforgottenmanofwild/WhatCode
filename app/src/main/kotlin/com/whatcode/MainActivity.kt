@@ -103,6 +103,9 @@ import com.whatcode.palette.Command
 import com.whatcode.palette.CommandPalette
 import com.whatcode.palette.CommandRegistry
 import com.whatcode.plugins.PluginHub
+import com.whatcode.plugins.PluginWordsUi
+import com.whatcode.plugins.api.NavigateCalls
+import com.whatcode.plugins.api.NavigateSurface
 import com.whatcode.plugins.PluginScreenBridge
 import com.whatcode.plugins.ContributesFile
 import com.whatcode.plugins.PluginApprovals
@@ -200,7 +203,7 @@ class MainActivity : Activity() {
     private lateinit var menuButton: Button
     private val commands = CommandRegistry()
     private val plugins by lazy { PluginHub.runner(this) }
-    private val pluginBridge by lazy { PluginScreenBridge(this, ::pluginActiveFile, { if (::editor.isInitialized) pluginSurface else null }, ::pluginFolder) }
+    private val pluginBridge by lazy { PluginScreenBridge(this, ::pluginActiveFile, { if (::editor.isInitialized) pluginSurface else null }, ::pluginFolder, { if (::editor.isInitialized) pluginNavigate else null }) }
 
     /** Set once the plugins have started, so that what they are told begins with the files open then. */
     private var pluginsUp = false
@@ -917,6 +920,8 @@ class MainActivity : Activity() {
         editor.completion.otherFiles = editorSettings.completionOtherFiles
         editor.completion.acceptWithEnter = editorSettings.completionEnter
         editor.completion.others = { tabs.filterIndexed { i, _ -> i != activeTab }.map { it.text } }
+        editor.completion.plugins = pluginWords
+        editor.pluginHooks = pluginWords
         editor.multi.enabled = editorSettings.multiCursor
         editor.multi.max = editorSettings.multiCursorMax
         editor.multi.matchCase = editorSettings.multiCursorMatchCase
@@ -2031,6 +2036,7 @@ class MainActivity : Activity() {
                 lsp?.refresh(force = true)
                 registerPluginCommands()
             },
+            marked = ::pluginMarksShown,
         )
     }
 
@@ -2094,19 +2100,74 @@ class MainActivity : Activity() {
         if (!pluginsUp) return
         val active = tabs.getOrNull(activeTab) ?: return
         PluginHub.watch.sync(tabs.map { pluginFile(it) }, active.docId)
+        plugins.decorations.retain(tabs.mapTo(HashSet()) { it.docId })
+        pluginMarksShown()
+    }
+
+    private fun pluginMarksShown() {
+        if (!pluginsUp || !::editor.isInitialized) return
+        val t = tabs.getOrNull(activeTab) ?: return
+        editor.pluginMarks.set(plugins.decorations.of(t.docId))
+    }
+
+    private val pluginWords by lazy {
+        PluginWordsUi({ plugins }, editor, handler, { pluginTab()?.let { pluginFile(it) } }, { pluginTab()?.version ?: -1L })
+    }
+
+    /** What `whatcode.editor.open`, `goToLine` and `save` do here. */
+    private val pluginNavigate = object : NavigateSurface {
+        override fun open(file: File, line: Int, column: Int): Boolean {
+            if (busy != null) return false
+            val then = {
+                showEditorScreen()
+                editor.post { editor.jumpTo(NavigateCalls.offsetOf(editor.text, line, column)) }
+                Unit
+            }
+            val open = tabs.indices.firstOrNull { i -> pathOf(uriOf(tabs[i]))?.let { File(it).canonicalPath } == file.path }
+            if (open != null) {
+                switchTo(open)
+                then()
+                return true
+            }
+            // Without tabs the file would take the place of this one: a plugin does not get to ask for it to be discarded.
+            if (!editorSettings.openInTabs && modified) return false
+            openUri(workspaceUri(file.path) ?: Uri.fromFile(file), then)
+            return true
+        }
+
+        override fun goTo(line: Int, column: Int): Boolean {
+            if (tabs.getOrNull(activeTab) == null) return false
+            editor.jumpTo(NavigateCalls.offsetOf(editor.text, line, column))
+            return true
+        }
+
+        override fun save(): String? {
+            if (tabs.getOrNull(activeTab) == null) return "No file is open."
+            if (readOnly) return "The file is read-only."
+            if (fileUri == null && termuxRef == null) return "The file has no name yet. Save it yourself first."
+            if (busy != null) return "WhatCode is busy."
+            this@MainActivity.save()
+            return null
+        }
     }
 
     private fun pluginTextChanged(s: CharSequence, start: Int, removed: Int, added: Int) {
         if (loading) return
         val t = tabs.getOrNull(activeTab) ?: return
         t.version++
-        if (pluginsUp) PluginHub.watch.changed(t.docId, start, removed, s.subSequence(start, start + added), t.version, pluginEditing)
+        if (pluginsUp) {
+            plugins.decorations.edited(t.docId, start, removed, added)
+            PluginHub.watch.changed(t.docId, start, removed, s.subSequence(start, start + added), t.version, pluginEditing)
+        }
     }
 
     /** The whole text of [t] was replaced without being typed: read again, or changed while it was not showing. */
     private fun pluginReloaded(t: Tab) {
         t.version++
-        if (pluginsUp) PluginHub.watch.reloaded(t.docId, t.version)
+        if (pluginsUp) {
+            plugins.decorations.clearFile(t.docId)
+            PluginHub.watch.reloaded(t.docId, t.version)
+        }
     }
 
     private fun pluginSaved(t: Tab) {
@@ -2264,6 +2325,7 @@ class MainActivity : Activity() {
         // From the end back, as they were made, so that the places in each change hold.
         for (s in spans.asReversed()) {
             t.version++
+            plugins.decorations.edited(t.docId, s.start, s.end - s.start, s.text.length)
             PluginHub.watch.changed(t.docId, s.start, s.end - s.start, s.text, t.version, plugin)
         }
     }

@@ -18,7 +18,8 @@ class PermissionCatalogTest {
         val wanted = listOf(
             "editor.read", "editor.edit", "editor.events", "editor.intercept", "fs.read", "fs.write", "terminal.run",
             "net.fetch", "ui.commands", "ui.panels", "ui.keys", "ui.status", "ui.theme", "settings.read", "settings.write",
-            "app.override", "ui.webview", "config.snippets", "config.tasks", "config.lsp",
+            "app.override", "ui.webview", "config.snippets", "config.tasks", "config.lsp", "editor.navigate", "editor.decorate",
+            "editor.complete",
         )
         val names = PermissionCatalog.ALL.map { it.name }
         assertEquals(names.size, names.toSet().size)

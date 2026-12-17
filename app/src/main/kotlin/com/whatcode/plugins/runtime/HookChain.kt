@@ -10,10 +10,16 @@ import com.whatcode.plugins.api.PluginFile
 import com.whatcode.plugins.api.TextSpan
 
 /** The actions a plugin can step into before they happen, and the permission each one needs. */
-enum class Hook(val key: String, val permission: String, val label: String) {
+enum class Hook(val key: String, val permission: String, val label: String, val before: Boolean = true) {
     SAVE("file.save", "editor.intercept", "saves"),
     EDIT("text.edit", "editor.intercept", "edits"),
-    COMMAND("command.run", "app.override", "commands");
+    COMMAND("command.run", "app.override", "commands"),
+
+    /** Not before an action: asked while the person types, and every answer is used (see [ProviderChain]). */
+    COMPLETE("completion.request", "editor.complete", "completions", before = false),
+
+    /** Asked when the person rests on a word; every answer is used. */
+    HOVER("hover.request", "editor.complete", "explanations", before = false);
 
     companion object {
         fun of(key: String?): Hook? = values().firstOrNull { it.key == key }

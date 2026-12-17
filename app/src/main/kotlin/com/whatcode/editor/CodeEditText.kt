@@ -346,6 +346,7 @@ class CodeEditText(context: Context) : EditText(context) {
             canvas.drawRect(lineRect, currentLinePaint.apply { color = currentLineColor })
         }
         breakpoints.drawStopped(canvas)
+        if (l != null) marksField?.drawBehind(canvas, l)
         if (l != null && rulerColumn > 0) guides.drawRuler(canvas, rulerColumn, guideColor)
         if (l != null && showIndentGuides && !longLines) guides.drawGuides(canvas, l, guideStep(), guideColor)
         super.onDraw(canvas)
@@ -369,10 +370,20 @@ class CodeEditText(context: Context) : EditText(context) {
         if (l != null) inlay.draw(canvas, l)
         if (l != null) lens.draw(canvas, l)
         if (l != null) drawProblemWords(canvas, l)
+        if (l != null) marksField?.drawOver(canvas, l, ::filledTo)
         if (l != null) drawProblemEdge(canvas, l)
         if (l != null) drawBookmarks(canvas, l)
         if (l != null && !longLines && (colorSwatches || clickableLinks)) drawInlineDecorations(canvas, l)
         if (l != null) multiField?.draw(canvas, l)
+    }
+
+    /** How far [row] is filled after its text by hints, lenses and the words of a problem, or -1. */
+    private fun filledTo(row: Int): Float {
+        var end = maxOf(inlay.endOfRow(row), lens.endOfRow(row))
+        val l = layout ?: return end
+        val top = l.getLineTop(row) + totalPaddingTop
+        for ((rect, _) in inlineHits) if (Math.abs(rect.top - top) < 4f * resources.displayMetrics.density) end = maxOf(end, rect.right)
+        return end
     }
 
     private val decorPaint = Paint(Paint.ANTI_ALIAS_FLAG)
@@ -1049,6 +1060,14 @@ class CodeEditText(context: Context) : EditText(context) {
     /** What reacts to taps on the text, a resting mouse, scrolling, the cursor and typing; see [EditorHooks]. */
     internal var hooks: EditorHooks? = null
 
+    /** What plugins hear of the same taps, resting mouse, scrolling, cursor and typing. */
+    internal var pluginHooks: EditorHooks? = null
+
+    /** What plugins draw on the file on screen; made when first used. */
+    private var marksField: PluginMarksLayer? = null
+    val pluginMarks: PluginMarksLayer
+        get() = marksField ?: PluginMarksLayer(this).also { marksField = it }
+
     /** The colours a language server gives to names, over the highlighter's own (see [SemanticLayer]). */
     val semantic = SemanticLayer(this)
 
@@ -1090,11 +1109,13 @@ class CodeEditText(context: Context) : EditText(context) {
             MotionEvent.ACTION_UP -> {
                 if (!tapValid) return
                 tapValid = false
-                val h = hooks ?: return
+                val h = hooks
+                val p = pluginHooks
+                if (h == null && p == null) return
                 if (event.eventTime - event.downTime >= android.view.ViewConfiguration.getLongPressTimeout()) return
                 val hit = inlineHits.firstOrNull { it.first.contains(event.x + scrollX, event.y + scrollY) }
                 if (hit != null) {
-                    h.tappedProblem(hit.second)
+                    h?.tappedProblem(hit.second)
                     return
                 }
                 // A hint: the one whose target is closest, when targets of neighbours overlap.
@@ -1106,7 +1127,7 @@ class CodeEditText(context: Context) : EditText(context) {
                     dx * dx + dy * dy
                 }
                 if (chip != null) {
-                    h.tappedHint(chip.second)
+                    h?.tappedHint(chip.second)
                     return
                 }
                 // A code lens: the same, with targets of at least 44dp that are tried after the hints'.
@@ -1116,7 +1137,7 @@ class CodeEditText(context: Context) : EditText(context) {
                     dx * dx + dy * dy
                 }
                 if (tapped != null) {
-                    h.tappedLens(tapped.second)
+                    h?.tappedLens(tapped.second)
                     return
                 }
                 val offset = textOffsetAt(event.x, event.y)
@@ -1124,7 +1145,8 @@ class CodeEditText(context: Context) : EditText(context) {
                     event.eventTime - lastTapTime < android.view.ViewConfiguration.getDoubleTapTimeout()
                 lastTapTime = event.eventTime
                 lastTapOffset = offset
-                h.tapped(offset, again)
+                h?.tapped(offset, again)
+                p?.tapped(offset, again)
             }
         }
     }
@@ -1764,11 +1786,15 @@ class CodeEditText(context: Context) : EditText(context) {
             hoverPos = at
             if (marking) refreshBracketMatch()
         }
-        val h = hooks
-        if (h != null) {
-            when (event.actionMasked) {
-                MotionEvent.ACTION_HOVER_ENTER, MotionEvent.ACTION_HOVER_MOVE -> h.hovered(textOffsetAt(event.x, event.y))
-                MotionEvent.ACTION_HOVER_EXIT -> h.hovered(-1)
+        if (hooks != null || pluginHooks != null) {
+            val over = when (event.actionMasked) {
+                MotionEvent.ACTION_HOVER_ENTER, MotionEvent.ACTION_HOVER_MOVE -> textOffsetAt(event.x, event.y)
+                MotionEvent.ACTION_HOVER_EXIT -> -1
+                else -> null
+            }
+            if (over != null) {
+                hooks?.hovered(over)
+                pluginHooks?.hovered(over)
             }
         }
         return super.onHoverEvent(event)
@@ -1788,6 +1814,7 @@ class CodeEditText(context: Context) : EditText(context) {
         completionField?.scrolled()
         if (hintField != null) abbreviationHint.scrolled()
         hooks?.scrolled()
+        pluginHooks?.scrolled()
         onViewScrolled?.invoke()
     }
 
@@ -1805,6 +1832,7 @@ class CodeEditText(context: Context) : EditText(context) {
         multiField?.selectionMoved()
         completionField?.cursorMoved()
         hooks?.cursorMoved()
+        pluginHooks?.cursorMoved()
         if (abbreviationsOn) abbreviationHint.changed() else hintField?.cancel()
         onCursorMoved?.invoke()
     }
@@ -1880,7 +1908,11 @@ class CodeEditText(context: Context) : EditText(context) {
                     if (!quiet && count == 1 && before == 0) s[start] else null,
                 )
                 if (!quiet && !(multiField?.active == true)) {
-                    if (count == 1 && before == 0) hooks?.typed(s[start]) else if (count == 0 && before == 1) hooks?.typed('\b')
+                    val typed = if (count == 1 && before == 0) s[start] else if (count == 0 && before == 1) '\b' else null
+                    if (typed != null) {
+                        hooks?.typed(typed)
+                        pluginHooks?.typed(typed)
+                    }
                 }
                 val added = s.subSequence(start, start + count).toString()
                 if (renamingPartner || joining) {

@@ -121,7 +121,7 @@ class PluginsActivity : SettingsHubPage("Plugins") {
         }
         content.addView(actions, fullWidth().apply { topMargin = dp(6) })
 
-        val stepping = Hook.values().map { it to HookOrder.of(plugins, it) }.filter { it.second.size > 1 }
+        val stepping = Hook.values().filter { it.before }.map { it to HookOrder.of(plugins, it) }.filter { it.second.size > 1 }
         if (stepping.isNotEmpty()) {
             content.addView(groupTitle("ORDER BEFORE ACTIONS"))
             val order = stepping.joinToString("\n\n") { (hook, list) ->

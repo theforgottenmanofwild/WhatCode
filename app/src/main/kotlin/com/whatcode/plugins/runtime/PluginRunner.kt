@@ -8,6 +8,7 @@ import com.whatcode.plugins.PluginStore
 import com.whatcode.plugins.api.EditorEvent
 import com.whatcode.plugins.api.EditorSurface
 import com.whatcode.plugins.api.NetTransport
+import com.whatcode.plugins.api.PluginDecorations
 import com.whatcode.plugins.api.PluginApp
 import com.whatcode.plugins.dev.PluginDev
 import com.whatcode.plugins.ui.PluginSurfaces
@@ -33,14 +34,18 @@ class PluginRunner(
     private val graceMs: Long = 1_000,
     private val clock: HookClock,
     hookDeadlineMs: Long = HookChain.DEADLINE_MS,
+    providerDeadlineMs: Long = ProviderChain.DEADLINE_MS,
     /** What the plugins put on screen; the screen's glue reads and listens to it. */
     val surfaces: PluginSurfaces = PluginSurfaces(),
     /** Told the installed plugins each time they are read again, so what they add by declaring it can be put in force. */
     private val synced: (List<InstalledPlugin>) -> Unit = {},
     private val net: NetTransport = HttpsNet,
     private val netThreads: Executor = PluginHost.defaultNetThreads,
+    /** What the plugins draw on the open files; the screen's glue reads and listens to it. */
+    val decorations: PluginDecorations = PluginDecorations(),
 ) {
     private val chain = HookChain(clock, logs, hookDeadlineMs)
+    private val providers = ProviderChain(clock, logs, providerDeadlineMs)
     private val hosts = LinkedHashMap<String, PluginHost>()
     private var installed: List<InstalledPlugin> = emptyList()
     private var started = false
@@ -106,6 +111,26 @@ class PluginRunner(
         val now = participants(subject.hook).map { who -> HookParticipant(store.get(who.id) ?: who.plugin, who.ask) }
         val own = (subject as? HookSubject.Run)?.command
         chain.run(now.filterNot { who -> who.plugin.manifest.commands.any { own == "plugin.${who.id}.${it.id}" } }, subject, surface, done)
+    }
+
+    /**
+     * Asks the plugins that make suggestions or explain names ([hook] is [Hook.COMPLETE] or [Hook.HOVER]) about a file
+     * of [language], all at once. Only plugins whose permission lists that language, or "*", are asked. [event] builds
+     * what each is told, given whether it may read the file being edited. [done] is told on this thread.
+     */
+    fun provide(hook: Hook, language: String, event: (reads: Boolean) -> Map<String, Any?>, done: (List<ProviderAnswer>) -> Unit) {
+        val now = participants(hook).map { who -> HookParticipant(store.get(who.id) ?: who.plugin, who.ask) }.filter { who ->
+            val declared = who.plugin.manifest.permission(hook.permission)
+            declared != null && PermissionCatalog.covers(declared.def, declared.scope, language.lowercase()) &&
+                (!declared.risky || hook.permission in who.plugin.state.firstUse)
+        }
+        providers.ask(now, hook, { who -> event(who.reaches("editor.read", true)) }, done)
+    }
+
+    /** True when some running plugin may be asked [hook] about a file of [language]; false means asking would answer nothing. */
+    fun provides(hook: Hook, language: String): Boolean = participants(hook).any { who ->
+        val declared = who.plugin.manifest.permission(hook.permission)
+        declared != null && PermissionCatalog.covers(declared.def, declared.scope, language.lowercase())
     }
 
     /** Reads the installed plugins again: after an install, a removal, a switch or a new limit. */
@@ -217,6 +242,7 @@ class PluginRunner(
             changed = changed,
             graceMs = graceMs,
             surfaces = surfaces,
+            decorations = decorations,
             net = net,
             netThreads = netThreads,
             data = store.data(id),
