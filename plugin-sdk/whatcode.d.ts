@@ -406,6 +406,7 @@ declare namespace WhatCode {
     | UiSwitch
     | UiChoice
     | UiList
+    | UiTree
     | UiProgress
     | UiDivider
     | UiSpacer;
@@ -498,6 +499,25 @@ declare namespace WhatCode {
   interface UiList {
     type: "list";
     items: UiListItem[];
+  }
+
+  interface UiTreeNode {
+    /** Names the entry in onAction and keeps it open or closed when the screen is drawn again. Its place in the tree when left out. Every entry of a tree needs a different one. */
+    id?: string;
+    title: string;
+    subtitle?: string;
+    icon?: IconName;
+    /** Told to onAction (with the entry's id as `item`) when the entry is tapped. An entry with children and no action opens and closes when tapped; with one, only its arrow does. */
+    action?: string;
+    /** Whether the children show at first. The person's own opening and closing wins after that. */
+    expanded?: boolean;
+    children?: UiTreeNode[];
+  }
+
+  /** A list whose entries hold other entries, which the person opens and closes: files, symbols, results. Up to 8 levels deep; every entry counts as a piece of the screen. */
+  interface UiTree {
+    type: "tree";
+    nodes: UiTreeNode[];
   }
 
   /** A bar. [value] is from 0 to 1, or left out when it is not known how far it is. */

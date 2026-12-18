@@ -121,6 +121,53 @@ class UiParserTest {
     }
 
     @Test
+    fun aTreeHoldsEntriesThatHoldEntries() {
+        val tree = parse(
+            """{"type":"tree","nodes":[
+                {"id":"src","title":"src","icon":"folder","expanded":true,"children":[
+                    {"id":"main","title":"Main.kt","subtitle":"12 KB","action":"open"},
+                    {"title":"util","children":[{"title":"Strings.kt"}]}]},
+                {"title":"README.md"}]}""",
+        ).document!!.body as UiTree
+        assertEquals(listOf("src", "1"), tree.nodes.map { it.id })
+        val src = tree.nodes[0]
+        assertTrue(src.expanded)
+        assertEquals("folder", src.icon)
+        assertEquals(listOf("main", "0.1"), src.children.map { it.id })
+        assertEquals("open", src.children[0].action)
+        assertEquals("12 KB", src.children[0].subtitle)
+        assertFalse(src.children[1].expanded)
+        assertEquals("0.1.0", src.children[1].children[0].id)
+        assertTrue(tree.nodes[1].children.isEmpty())
+    }
+
+    @Test
+    fun aTreeIsCheckedLikeAList() {
+        assertTrue(bad("""{"type":"tree"}""").contains("body.nodes"))
+        assertTrue(bad("""{"type":"tree","nodes":["x"]}""").contains("body.nodes[0]"))
+        assertTrue(bad("""{"type":"tree","nodes":[{"title":"a","children":"x"}]}""").contains("body.nodes[0].children"))
+        assertTrue(bad("""{"type":"tree","nodes":[{"title":"a","icon":"nonesuch"}]}""").contains("no icon called"))
+        assertTrue(bad("""{"type":"tree","nodes":[{"title":"a","action":"has space"}]}""").contains("body.nodes[0].action"))
+        val twice = bad("""{"type":"tree","nodes":[{"id":"a","title":"x"},{"title":"y","children":[{"id":"a","title":"z"}]}]}""")
+        assertTrue(twice, twice.contains("used by another entry"))
+    }
+
+    @Test
+    fun aTreeHasALimitedDepthAndEveryEntryCountsAsAPiece() {
+        fun deep(levels: Int): String = if (levels == 1) """{"title":"leaf"}""" else """{"title":"n","children":[${deep(levels - 1)}]}"""
+        fun tree(levels: Int) = """{"type":"tree","nodes":[${deep(levels)}]}"""
+        val deepest = parse(tree(UiParser.MAX_TREE_DEPTH))
+        assertNotNull(deepest.error, deepest.document)
+        assertTrue(bad(tree(UiParser.MAX_TREE_DEPTH + 1)).contains("deeper than ${UiParser.MAX_TREE_DEPTH}"))
+        val entries = (1..UiParser.MAX_ITEMS).joinToString(",") { """{"title":"t"}""" }
+        val many = """{"type":"tree","nodes":[$entries]}"""
+        assertNotNull(parse(many).document)
+        assertTrue(bad(column(many, many)).contains("pieces"))
+        val tooMany = """{"type":"tree","nodes":[$entries,{"title":"one more"}]}"""
+        assertTrue(bad(tooMany).contains("more than ${UiParser.MAX_ITEMS} entries"))
+    }
+
+    @Test
     fun theNumberOfPiecesIsCapped() {
         val many = { n: Int -> column(*Array(n) { "\"x\"" }) }
         assertNotNull(parse(many(UiParser.MAX_NODES - 1)).document)

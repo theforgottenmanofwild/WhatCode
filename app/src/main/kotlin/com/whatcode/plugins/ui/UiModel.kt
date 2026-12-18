@@ -63,6 +63,20 @@ class UiItem(val id: String, val title: String, val subtitle: String, val icon: 
 
 class UiList(val items: List<UiItem>) : UiNode()
 
+/** One entry of a [UiTree]. [expanded] is whether its [children] show at first; the person's own opening and closing wins after that. */
+class UiTreeNode(
+    val id: String,
+    val title: String,
+    val subtitle: String,
+    val icon: String?,
+    val action: String?,
+    val expanded: Boolean,
+    val children: List<UiTreeNode>,
+)
+
+/** A list whose entries hold other entries, which the person opens and closes. */
+class UiTree(val nodes: List<UiTreeNode>) : UiNode()
+
 /** A bar; [value] is 0 to 1, or null when it is not known how far it is. */
 class UiProgress(val value: Double?, val label: String) : UiNode()
 
@@ -95,7 +109,7 @@ class UiParsed(val document: UiDocument?, val error: String? = null)
 
 /**
  * Reads what a plugin describes as its screen: nested objects with a `type` of `column`, `row`, `card`, `text`, `icon`,
- * `button`, `input`, `switch`, `choice`, `list`, `progress`, `divider` or `spacer`. A plain string stands for a text.
+ * `button`, `input`, `switch`, `choice`, `list`, `tree`, `progress`, `divider` or `spacer`. A plain string stands for a text.
  * It comes from a plugin, so nothing in it is trusted: the number of pieces, how deep they nest and how long any text
  * is are capped, every icon must be one the app has, every action and field has a short plain name, and a colour can
  * never be named, only a [Tone]. The error names the place, like `body.children[2].action`. No Android here (unit tested).
@@ -115,7 +129,10 @@ object UiParser {
     private val NAME = Regex("""[A-Za-z0-9][A-Za-z0-9_.:-]{0,63}""")
 
     /** Every `type` a piece of a screen can have. The TypeScript definitions list the same, and a test checks both. */
-    val TYPES = listOf("column", "row", "card", "text", "icon", "button", "input", "switch", "choice", "list", "progress", "divider", "spacer")
+    val TYPES = listOf("column", "row", "card", "text", "icon", "button", "input", "switch", "choice", "list", "tree", "progress", "divider", "spacer")
+
+    /** How many levels of entries a tree may have. */
+    const val MAX_TREE_DEPTH = 8
 
     /** The names of the icons a plugin may use: the icons of the app, in lower case. */
     val ICONS: Set<String> by lazy { Icon.values().map { it.name.lowercase() }.toSet() }
@@ -215,6 +232,35 @@ object UiParser {
                         UiItem(id, label(item, "title", p, null), text(item["subtitle"] ?: "", "$p.subtitle", MAX_LABEL * 2), item["icon"]?.let { icon(it, "$p.icon") }, item["action"]?.let { name(it, "$p.action") })
                     },
                 )
+            }
+            "tree" -> {
+                val raw = m["nodes"] as? List<*> ?: throw Bad("$path.nodes: it must be a list.")
+                val seen = HashSet<String>()
+                var count = 0
+                fun branch(list: List<*>, p: String, level: Int, trail: String): List<UiTreeNode> {
+                    if (list.isNotEmpty() && level > MAX_TREE_DEPTH) throw Bad("$p: the tree is deeper than $MAX_TREE_DEPTH levels.")
+                    return list.mapIndexed { i, o ->
+                        val q = "$p[$i]"
+                        val item = o as? Map<*, *> ?: throw Bad("$q: it must be an object.")
+                        if (++count > MAX_ITEMS) throw Bad("$path.nodes: it has more than $MAX_ITEMS entries in all.")
+                        val id = name(item["id"] ?: "$trail$i", "$q.id")
+                        if (!seen.add(id)) throw Bad("$q.id: \"$id\" is used by another entry.")
+                        val kids = (item["children"] ?: emptyList<Any?>()) as? List<*> ?: throw Bad("$q.children: it must be a list.")
+                        UiTreeNode(
+                            id,
+                            label(item, "title", q, null),
+                            text(item["subtitle"] ?: "", "$q.subtitle", MAX_LABEL * 2),
+                            item["icon"]?.let { icon(it, "$q.icon") },
+                            item["action"]?.let { name(it, "$q.action") },
+                            bool(item, "expanded", q, false),
+                            branch(kids, "$q.children", level + 1, "$trail$i."),
+                        )
+                    }
+                }
+                val nodes = branch(raw, "$path.nodes", 1, "")
+                st.nodes += count
+                if (st.nodes > MAX_NODES) throw Bad("$path: there are more than $MAX_NODES pieces.")
+                UiTree(nodes)
             }
             "progress" -> {
                 val value = when (val n = m["value"]) {

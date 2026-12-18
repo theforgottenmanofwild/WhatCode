@@ -72,6 +72,7 @@ class PluginUiView(
         is UiSwitch -> switch(n)
         is UiChoice -> choice(n)
         is UiList -> list(n)
+        is UiTree -> tree(n)
         is UiProgress -> progress(n)
         is UiDivider -> View(context).apply {
             setBackgroundColor(palette.outline)
@@ -294,6 +295,96 @@ class PluginUiView(
             }
             column.addView(row, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
         }
+        return column
+    }
+
+    /** Which entries of trees the person has opened (true) or closed (false), by id. It outlives a redraw of the same screen. */
+    private val treeOpen = HashMap<String, Boolean>()
+
+    private fun tree(t: UiTree): View {
+        val column = LinearLayout(context).apply { orientation = LinearLayout.VERTICAL }
+
+        fun isOpen(n: UiTreeNode) = treeOpen.getOrPut(n.id) { n.expanded }
+
+        fun draw() {
+            column.removeAllViews()
+            fun add(n: UiTreeNode, depth: Int) {
+                val branch = n.children.isNotEmpty()
+                val open = branch && isOpen(n)
+                val row = LinearLayout(context).apply {
+                    orientation = LinearLayout.HORIZONTAL
+                    gravity = Gravity.CENTER_VERTICAL
+                    minimumHeight = dp(44)
+                    setPadding(dp(4 + 18 * depth), dp(6), dp(4), dp(6))
+                }
+                // The arrow is the only thing that opens and closes an entry that also has an action of its own.
+                val arrow = ImageView(context).apply {
+                    scaleType = ImageView.ScaleType.CENTER
+                    if (branch) {
+                        setImageDrawable(VectorIcon(if (open) Icon.DOWN else Icon.NEXT, dp(18)))
+                        setColorFilter(palette.muted)
+                        contentDescription = (if (open) "Close " else "Open ") + n.title
+                        isClickable = true
+                        isFocusable = true
+                        setOnClickListener {
+                            treeOpen[n.id] = !open
+                            draw()
+                        }
+                    } else {
+                        importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
+                    }
+                }
+                row.addView(arrow, LinearLayout.LayoutParams(dp(32), dp(32)))
+                n.icon?.let { name ->
+                    iconOf(name)?.let {
+                        row.addView(
+                            ImageView(context).apply {
+                                setImageDrawable(VectorIcon(it, dp(20)))
+                                scaleType = ImageView.ScaleType.CENTER
+                                setColorFilter(palette.muted)
+                                importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
+                            },
+                            LinearLayout.LayoutParams(dp(28), dp(28)).apply { rightMargin = dp(6) },
+                        )
+                    }
+                }
+                val texts = LinearLayout(context).apply { orientation = LinearLayout.VERTICAL }
+                texts.addView(TextView(context).apply {
+                    text = n.title
+                    setTextColor(palette.text)
+                    textSize = 15f
+                })
+                if (n.subtitle.isNotEmpty()) {
+                    texts.addView(TextView(context).apply {
+                        text = n.subtitle
+                        setTextColor(palette.muted)
+                        textSize = 12f
+                        maxLines = 2
+                        ellipsize = TextUtils.TruncateAt.END
+                    })
+                }
+                row.addView(texts, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
+                val action = n.action
+                if (action != null || branch) {
+                    row.isClickable = true
+                    row.isFocusable = true
+                    row.background = AppTheme.pressable(context, palette.background, palette.ripple, 8f)
+                    row.setOnClickListener {
+                        if (action != null) {
+                            onAction(action, n.id)
+                        } else {
+                            treeOpen[n.id] = !open
+                            draw()
+                        }
+                    }
+                }
+                column.addView(row, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
+                if (open) n.children.forEach { add(it, depth + 1) }
+            }
+            t.nodes.forEach { add(it, 0) }
+        }
+
+        draw()
         return column
     }
 
