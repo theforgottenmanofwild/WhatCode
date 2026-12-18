@@ -20,6 +20,7 @@ class PermissionCatalogTest {
             "net.fetch", "ui.commands", "ui.panels", "ui.keys", "ui.status", "ui.theme", "settings.read", "settings.write",
             "app.override", "ui.webview", "config.snippets", "config.tasks", "config.lsp", "editor.navigate", "editor.decorate",
             "editor.complete",
+            "clipboard.read", "clipboard.write", "git.read", "git.write", "secrets", "notifications.post",
         )
         val names = PermissionCatalog.ALL.map { it.name }
         assertEquals(names.size, names.toSet().size)

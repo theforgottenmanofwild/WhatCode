@@ -111,6 +111,21 @@ object PermissionCatalog {
             warning = "It can send things from this device to the internet and read what comes back.",
             warnings = mapOf(PermissionDef.STAR to "It can send things from this device to any site on the internet and read what comes back."),
         ) { s -> if (PermissionDef.STAR in s) "Connect to any site on the internet" else "Connect to these sites: ${join(s)}" },
+        PermissionDef(
+            "clipboard.read", "Read the clipboard",
+            alwaysStrong = true,
+            warning = "It can read whatever you last copied, in any app, which may be a password, a key or a private message.",
+        ) { "Read the text on the clipboard while WhatCode is in front" },
+        PermissionDef("clipboard.write", "Copy text") { "Put text on the clipboard, replacing what is there" },
+        PermissionDef("git.read", "Read the Git history") { "Read the status, branches, history and changes of the open project's repository" },
+        PermissionDef(
+            "git.write", "Commit and push", ScopeKind.CHOICE, listOf("commit", "push"),
+            alwaysStrong = true,
+            warning = "It can stage files and commit them under your name, and the repository's own hooks may run when it does.",
+            warnings = mapOf("push" to "It can commit under your name and PUSH: your code is published to the remote, which cannot be taken back from here."),
+        ) { s -> if (s.firstOrNull() == "push") "Stage, commit and push in the open project's repository" else "Stage and commit in the open project's repository" },
+        PermissionDef("secrets", "Keep secrets") { "Keep passwords and tokens of its own, encrypted on this device" },
+        PermissionDef("notifications.post", "Show notifications") { "Show notifications under the plugin's name" },
         PermissionDef("ui.commands", "Add commands") { "Add commands to the command palette" },
         PermissionDef("ui.panels", "Add panels and screens") { "Add panels and screens that are drawn by the app" },
         PermissionDef(

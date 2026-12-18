@@ -13,6 +13,13 @@ import com.whatcode.plugins.api.ApiError
 import com.whatcode.plugins.api.ApiResult
 import com.whatcode.plugins.api.AppSettingsCalls
 import com.whatcode.plugins.api.DialogCalls
+import com.whatcode.plugins.api.SecretCalls
+import com.whatcode.plugins.api.PluginSecrets
+import com.whatcode.plugins.api.NotificationLimiter
+import com.whatcode.plugins.api.NotificationCalls
+import com.whatcode.plugins.api.GitRun
+import com.whatcode.plugins.api.GitCalls
+import com.whatcode.plugins.api.ClipboardCalls
 import com.whatcode.plugins.api.EditorCalls
 import com.whatcode.plugins.api.EditorEvent
 import com.whatcode.plugins.api.FileCalls
@@ -419,6 +426,12 @@ class PluginHost(
             "settings.list", "settings.get", "settings.set" -> settingsCall(call)
             "ui.toast", "ui.confirm", "ui.prompt", "ui.pick" -> need("ui.panels", { dialogCall(call) }, refuse("ui.panels"))
             "fs.read", "fs.list", "fs.write", "fs.delete" -> fileCall(call)
+            "clipboard.readText", "clipboard.writeText" -> clipboardCall(call)
+            "git.status", "git.log", "git.diff", "git.branches", "git.stage", "git.commit", "git.push" -> gitCall(call)
+            "secrets.get", "secrets.set", "secrets.delete", "secrets.keys" ->
+                need(SecretCalls.PERMISSION, { secretCall(call) }, refuse(SecretCalls.PERMISSION))
+            "notifications.post", "notifications.cancel" ->
+                need(NotificationCalls.PERMISSION, { notificationCall(call) }, refuse(NotificationCalls.PERMISSION))
             "net.fetch" -> need("net.fetch", { netCall(call) }, refuse("net.fetch"))
             "editor.open", "editor.goToLine", "editor.save" -> need(NavigateCalls.PERMISSION, { navigateCall(call) }, refuse(NavigateCalls.PERMISSION))
             "editor.decorate", "editor.undecorate" -> need(DecorateCalls.PERMISSION, { decorateCall(call) }, refuse(DecorateCalls.PERMISSION))
@@ -561,6 +574,119 @@ class PluginHost(
                 answer(call.id, result)
             }
         }
+    }
+
+    // ------------------------------------------------------------------ clipboard, git, secrets, notifications
+
+    private fun gone(permission: String) = ApiResult.denied(permission, "The permission \"$permission\" is no longer in force.")
+
+    private fun failed(e: Exception) = ApiResult.Err(ApiError.INTERNAL, "WhatCode could not do that (${e.javaClass.simpleName}).")
+
+    private fun clipboardCall(call: PluginCall) {
+        val permission = ClipboardCalls.permission(call.method) ?: return
+        need(permission, {
+            val declared = plugin.manifest.permission(permission)!!
+            app.clipboard { surface ->
+                val result = try {
+                    if (inForce(declared)) ClipboardCalls.run(call.method, call.args, surface) else gone(permission)
+                } catch (e: Exception) {
+                    failed(e)
+                }
+                post { answer(call.id, result) }
+            }
+        }, { message -> answer(call.id, ApiResult.denied(permission, message.orEmpty())) })
+    }
+
+    private var gitting = 0
+
+    private fun gitCall(call: PluginCall) {
+        val permission = GitCalls.permission(call.method) ?: return
+        need(permission, {
+            val declared = plugin.manifest.permission(permission)!!
+            val level = GitCalls.level(call.method)
+            if (level != null && !PermissionCatalog.covers(declared.def, declared.scope, level)) {
+                val result = ApiResult.denied(permission, "The plugin did not ask to $level in its plugin.json.")
+                log(LogKind.DENIED, LogLevel.WARN, result.message)
+                answer(call.id, result)
+            } else if (gitting >= MAX_GIT) {
+                answer(call.id, ApiResult.Err(ApiError.UNAVAILABLE, "At most $MAX_GIT git calls can be on their way at once."))
+            } else {
+                gitting++
+                // A slow push or an open question must not hold back the editor's events.
+                unanswered--
+                app.projectFolder { root -> post { planGit(call, declared, root) } }
+            }
+        }, { message -> answer(call.id, ApiResult.denied(permission, message.orEmpty())) })
+    }
+
+    private fun endGit(call: PluginCall, result: ApiResult) {
+        gitting--
+        unanswered++
+        if (result is ApiResult.Err && result.code == ApiError.PERMISSION_DENIED) log(LogKind.DENIED, LogLevel.WARN, result.message)
+        answer(call.id, result)
+    }
+
+    private fun planGit(call: PluginCall, declared: DeclaredPermission, root: String?) {
+        if (!inForce(declared)) return endGit(call, gone(declared.name))
+        val planned = GitCalls.plan(call.method, call.args, root, keptFolder())
+        val plan = planned.plan ?: return endGit(call, planned.error!!)
+        val surface = app.git() ?: return endGit(call, ApiResult.Err(ApiError.UNAVAILABLE, "Git cannot be reached from here."))
+        fun run() {
+            val done = AtomicBoolean()
+            surface.run(root!!, plan.args, plan.stdin) { run: GitRun ->
+                if (done.compareAndSet(false, true)) {
+                    post {
+                        val result = try {
+                            plan.shape(run)
+                        } catch (e: Exception) {
+                            failed(e)
+                        }
+                        endGit(call, result)
+                    }
+                }
+            }
+        }
+        val question = plan.confirm ?: return run()
+        if (asking) return endGit(call, ApiResult.Err(ApiError.UNAVAILABLE, "A question of this plugin is already open."))
+        asking = true
+        val answered = AtomicBoolean()
+        app.dialog(plugin.manifest, PluginDialog.Confirm("Push", question)) { reply ->
+            if (answered.compareAndSet(false, true)) {
+                post {
+                    asking = false
+                    when {
+                        !inForce(declared) -> endGit(call, gone(declared.name))
+                        reply !is ApiResult.Ok -> endGit(call, reply)
+                        reply.value != true -> endGit(call, ApiResult.denied(declared.name, "You did not allow the push."))
+                        else -> run()
+                    }
+                }
+            }
+        }
+    }
+
+    private val secrets: PluginSecrets? by lazy {
+        app.secretLock()?.let { PluginSecrets(this.plugin.dir.absoluteFile.parentFile!!.parentFile!!, it) }
+    }
+
+    private fun secretCall(call: PluginCall) {
+        val result = try {
+            SecretCalls.run(call.method, call.args, secrets)
+        } catch (e: Exception) {
+            failed(e)
+        }
+        answer(call.id, result)
+    }
+
+    private val notices = NotificationLimiter({ System.nanoTime() / 1_000_000 })
+
+    private fun notificationCall(call: PluginCall) {
+        val result = try {
+            NotificationCalls.run(call.method, call.args, id, plugin.manifest.name, app.notifications(), notices)
+        } catch (e: Exception) {
+            failed(e)
+        }
+        answer(call.id, result)
     }
 
     // ------------------------------------------------------------------ the app's settings
@@ -805,6 +931,7 @@ class PluginHost(
         val defaultNetThreads: Executor = Executors.newCachedThreadPool { r -> Thread(r, "plugin-net").apply { isDaemon = true } }
 
         private const val MAX_FETCHES = 4
+        private const val MAX_GIT = 4
         private const val EVENTS_PERMISSION = "editor.events"
         private const val HOOK_ANSWER = "hooks.answer"
         private const val THREAD_STACK_BYTES = 2L * 1024 * 1024

@@ -1,7 +1,9 @@
 package com.whatcode.plugins
 
+import android.Manifest
 import android.app.Activity
 import android.app.AlertDialog
+import android.os.Build
 import android.view.View
 import android.widget.EditText
 import android.widget.LinearLayout
@@ -12,6 +14,7 @@ import com.whatcode.ErrorLog
 import com.whatcode.plugins.api.ActiveFile
 import com.whatcode.plugins.api.ApiError
 import com.whatcode.plugins.api.ApiResult
+import com.whatcode.plugins.api.ClipboardSurface
 import com.whatcode.plugins.api.EditorSurface
 import com.whatcode.plugins.api.NavigateSurface
 import com.whatcode.plugins.api.PluginApp
@@ -54,6 +57,22 @@ class PluginScreenBridge(
 
     override fun projectFolder(reply: (String?) -> Unit) {
         activity.runOnUiThread { reply(if (activity.isDestroyed) null else folderNow()) }
+    }
+
+    override fun clipboard(work: (ClipboardSurface?) -> Unit) {
+        activity.runOnUiThread { work(if (activity.isDestroyed) null else PluginClipboard(activity)) }
+    }
+
+    private var askedForNotifications = false
+
+    /** Asks once for this screen; the plugin's call has already been told that it could not be shown. */
+    fun askNotifications() {
+        activity.runOnUiThread {
+            if (Build.VERSION.SDK_INT >= 33 && !askedForNotifications && !activity.isDestroyed) {
+                askedForNotifications = true
+                activity.requestPermissions(arrayOf(Manifest.permission.POST_NOTIFICATIONS), REQ_NOTIFICATIONS)
+            }
+        }
     }
 
     private var toast: Toast? = null
@@ -187,5 +206,9 @@ class PluginScreenBridge(
             dialog.dismiss()
         }
         open.clear()
+    }
+
+    private companion object {
+        const val REQ_NOTIFICATIONS = 4_410
     }
 }

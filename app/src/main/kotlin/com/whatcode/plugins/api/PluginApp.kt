@@ -2,6 +2,7 @@ package com.whatcode.plugins.api
 
 import com.whatcode.plugins.DeclaredPermission
 import com.whatcode.plugins.PluginManifest
+import com.whatcode.remote.SecretLock
 
 /** The file in the editor, as `whatcode.editor.getActiveFile` gives it. [text] is null when it is too long to hand over. */
 class ActiveFile(
@@ -39,6 +40,18 @@ interface PluginApp {
 
     /** The app's settings, or null when they cannot be reached. */
     fun appSettings(): AppSettingsStore? = null
+
+    /** Runs [work] on the screen's thread with the clipboard, or with null when there is no screen. */
+    fun clipboard(work: (ClipboardSurface?) -> Unit) = work(null)
+
+    /** Runs git for the folder of the open project, or null when git cannot be reached from here. */
+    fun git(): GitSurface? = null
+
+    /** Locks the secrets of plugins, or null when they cannot be kept. */
+    fun secretLock(): SecretLock? = null
+
+    /** Shows the notifications of plugins, or null when they cannot be shown. */
+    fun notifications(): NotifySurface? = null
 
     /** Shows [dialog] under the plugin's name. [reply] gets the person's answer, or an error when there is no screen. */
     fun dialog(plugin: PluginManifest, dialog: PluginDialog, reply: (ApiResult) -> Unit) =

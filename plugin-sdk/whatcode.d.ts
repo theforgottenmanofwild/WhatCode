@@ -30,6 +30,12 @@ declare namespace WhatCode {
     | "fs.write"
     | "terminal.run"
     | "net.fetch"
+    | "clipboard.read"
+    | "clipboard.write"
+    | "git.read"
+    | "git.write"
+    | "secrets"
+    | "notifications.post"
     | "ui.commands"
     | "ui.panels"
     | "ui.webview"
@@ -625,6 +631,81 @@ declare namespace WhatCode {
     fetch(url: string, options?: FetchOptions): Promise<Result<FetchAnswer>>;
   }
 
+  /** Plain text on the clipboard. */
+  interface ClipboardApi {
+    /** Null when nothing was copied. Only while WhatCode is in front. Needs "clipboard.read". */
+    readText(): Promise<Result<string | null>>;
+    /** Needs "clipboard.write". */
+    writeText(text: string): Promise<Result<null>>;
+  }
+
+  interface GitChange {
+    path: string;
+    /** The letter of the staged change and of the change not staged, as `git status` gives them. */
+    index: string;
+    work: string;
+    untracked: boolean;
+    conflict: boolean;
+  }
+
+  interface GitStatus {
+    branch: string | null;
+    upstream: string | null;
+    ahead: number;
+    behind: number;
+    changes: GitChange[];
+    truncated: boolean;
+  }
+
+  interface GitBranch {
+    name: string;
+    remote: boolean;
+    current: boolean;
+    sha: string;
+    upstream: string | null;
+    ahead: number;
+    behind: number;
+  }
+
+  interface GitCommit {
+    hash: string;
+    author: string;
+    email: string;
+    /** Seconds since 1970. */
+    time: number;
+    subject: string;
+  }
+
+  /**
+   * The repository whose top is the open project. Reading needs "git.read". Staging and committing need "git.write";
+   * pushing needs it with the scope "push", and the person is asked every time.
+   */
+  interface GitApi {
+    status(): Promise<Result<GitStatus>>;
+    branches(): Promise<Result<GitBranch[]>>;
+    log(options?: { limit?: number; path?: string }): Promise<Result<GitCommit[]>>;
+    diff(options?: { path?: string; staged?: boolean }): Promise<Result<{ text: string; truncated: boolean }>>;
+    stage(paths: string[]): Promise<Result<null>>;
+    commit(message: string): Promise<Result<null>>;
+    /** Never forced, and no login of the person's is handed over. */
+    push(options?: { remote?: string; branch?: string }): Promise<Result<null>>;
+  }
+
+  /** The plugin's own secrets, encrypted on the device and left out of backups. Needs "secrets". */
+  interface SecretsApi {
+    get(key: string): Promise<Result<string | null>>;
+    set(key: string, value: string): Promise<Result<null>>;
+    delete(key: string): Promise<Result<boolean>>;
+    keys(): Promise<Result<string[]>>;
+  }
+
+  /** Needs "notifications.post". */
+  interface NotificationsApi {
+    /** Shows a notification, or replaces the one with the same key. */
+    post(notification: { key?: string; title: string; text?: string }): Promise<Result<null>>;
+    cancel(key?: string): Promise<Result<null>>;
+  }
+
   // ---------------------------------------------------------------- the API
 
   interface PermissionsApi {
@@ -772,6 +853,10 @@ declare namespace WhatCode {
     readonly ui: UiApi;
     readonly fs: FsApi;
     readonly net: NetApi;
+    readonly clipboard: ClipboardApi;
+    readonly git: GitApi;
+    readonly secrets: SecretsApi;
+    readonly notifications: NotificationsApi;
     readonly storage: StorageApi;
     readonly config: ConfigApi;
     readonly settings: SettingsApi;

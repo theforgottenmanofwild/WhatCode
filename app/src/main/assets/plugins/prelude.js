@@ -365,6 +365,49 @@
       },
     },
 
+    // Plain text only. readText needs clipboard.read, writeText needs clipboard.write.
+    clipboard: {
+      readText: function () { return call('clipboard.readText', {}); },
+      writeText: function (text) { return call('clipboard.writeText', { text: text }); },
+    },
+
+    // The repository at the top of the open project. Reading needs git.read; the rest needs git.write.
+    git: {
+      status: function () { return call('git.status', {}); },
+      branches: function () { return call('git.branches', {}); },
+      log: function (options) {
+        var o = options || {};
+        return call('git.log', { limit: o.limit, path: o.path });
+      },
+      diff: function (options) {
+        var o = options || {};
+        return call('git.diff', { path: o.path, staged: o.staged });
+      },
+      stage: function (paths) { return call('git.stage', { paths: paths }); },
+      commit: function (message) { return call('git.commit', { message: message }); },
+      push: function (options) {
+        var o = options || {};
+        return call('git.push', { remote: o.remote, branch: o.branch });
+      },
+    },
+
+    // Passwords and tokens of the plugin, encrypted on the device. Needs secrets.
+    secrets: {
+      get: function (key) { return call('secrets.get', { key: key }); },
+      set: function (key, value) { return call('secrets.set', { key: key, value: value }); },
+      delete: function (key) { return call('secrets.delete', { key: key }); },
+      keys: function () { return call('secrets.keys', {}); },
+    },
+
+    // Needs notifications.post.
+    notifications: {
+      post: function (notification) {
+        var n = notification || {};
+        return call('notifications.post', { key: n.key, title: n.title, text: n.text });
+      },
+      cancel: function (key) { return call('notifications.cancel', { key: key }); },
+    },
+
     // What the plugin keeps: any JSON value under a text key, within a quota. It needs no permission.
     storage: {
       // The value of the key, or null when there is none.
@@ -519,6 +562,10 @@
   Object.freeze(whatcode.ui);
   Object.freeze(whatcode.fs);
   Object.freeze(whatcode.net);
+  Object.freeze(whatcode.clipboard);
+  Object.freeze(whatcode.git);
+  Object.freeze(whatcode.secrets);
+  Object.freeze(whatcode.notifications);
   Object.freeze(whatcode.storage);
   Object.freeze(whatcode.config);
   Object.freeze(whatcode.settings);

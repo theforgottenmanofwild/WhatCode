@@ -12,6 +12,11 @@ import android.widget.Switch
 import android.widget.TextView
 import com.whatcode.plugins.api.ActiveFile
 import com.whatcode.plugins.api.ApiError
+import com.whatcode.remote.SecretLock
+import com.whatcode.remote.KeystoreLock
+import com.whatcode.plugins.api.NotifySurface
+import com.whatcode.plugins.api.GitSurface
+import com.whatcode.plugins.api.ClipboardSurface
 import com.whatcode.plugins.api.ApiResult
 import com.whatcode.plugins.api.AppSettingsStore
 import com.whatcode.plugins.api.EditorSurface
@@ -64,6 +69,11 @@ object PluginHub {
     /** What was last seen of the editor. It outlives the screen, so that a screen built again reports only what changed. */
     val watch = EditorWatch { runner?.editorEvent(it) }
 
+    private val lock by lazy { KeystoreLock() }
+
+    @Volatile
+    private var notify: NotifySurface? = null
+
     private val app = object : PluginApp {
         override fun activeFile(reply: (ActiveFile?) -> Unit) {
             val s = screen
@@ -79,6 +89,17 @@ object PluginHub {
             val s = screen
             if (s == null) work(null) else s.navigate(work)
         }
+
+        override fun clipboard(work: (ClipboardSurface?) -> Unit) {
+            val s = overlay ?: screen
+            if (s == null) work(null) else s.clipboard(work)
+        }
+
+        override fun git(): GitSurface = PluginGit
+
+        override fun secretLock(): SecretLock = lock
+
+        override fun notifications(): NotifySurface? = notify
 
         override fun appSettings(): AppSettingsStore? = this@PluginHub.appSettings
 
@@ -120,6 +141,7 @@ object PluginHub {
             main.removeCallbacks(applySettings)
             main.postDelayed(applySettings, 300)
         }
+        notify = PluginNotify(c) { ((overlay ?: screen) as? PluginScreenBridge)?.askNotifications() }
         PluginRunner(
             store(c),
             prelude = { c.assets.open("plugins/prelude.js").bufferedReader().use { it.readText() } },

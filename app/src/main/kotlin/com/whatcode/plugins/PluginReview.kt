@@ -50,7 +50,7 @@ class PluginReview(
 
     companion object {
         /** The permissions that hand a plugin some of the text of files. */
-        private val READS_TEXT = setOf("fs.read", "editor.read", "editor.events", "editor.complete")
+        private val READS_TEXT = setOf("fs.read", "editor.read", "editor.events", "editor.complete", "git.read")
 
         /** The sentence for [total] permissions, [strong] of them with a strong warning; a plugin list says it the same way. */
         fun summaryOf(total: Int, strong: Int): String {

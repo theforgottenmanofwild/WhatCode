@@ -74,7 +74,8 @@ class PluginSdkTypesTest {
 
     private val namespaces = mapOf(
         "permissions" to "PermissionsApi", "commands" to "CommandsApi", "editor" to "EditorApi", "hooks" to "HooksApi",
-        "ui" to "UiApi", "fs" to "FsApi", "net" to "NetApi", "storage" to "StorageApi", "config" to "ConfigApi", "settings" to "SettingsApi", "log" to "LogApi",
+        "ui" to "UiApi", "fs" to "FsApi", "net" to "NetApi",
+        "clipboard" to "ClipboardApi", "git" to "GitApi", "secrets" to "SecretsApi", "notifications" to "NotificationsApi", "storage" to "StorageApi", "config" to "ConfigApi", "settings" to "SettingsApi", "log" to "LogApi",
     )
 
     // ------------------------------------------------------------------ the lists of names

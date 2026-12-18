@@ -90,6 +90,36 @@ object FileCalls {
         }
     }
 
+    /** The name that [inside] found, or the reason it did not. */
+    class Inside(val path: String?, val error: ApiResult.Err?)
+
+    /**
+     * [path] as a name relative to the open project, with `/` between the parts, for a call that hands it on to git.
+     * The rules are those of [locate], except that nothing has to be there (a deleted file can be staged), a link at the
+     * end is the link itself and not what it leads to, and a name that git would read as more than a name (one that
+     * starts with a colon) is turned away.
+     */
+    fun inside(permission: String, path: Any?, root: String?, closed: File): Inside {
+        if (path !is String || path.isBlank()) return Inside(null, ApiResult.invalid("A path must be text."))
+        if (root == null) return Inside(null, ApiResult.Err(ApiError.UNAVAILABLE, "Open a folder of this phone first. Termux and server folders cannot be reached."))
+        return try {
+            val top = File(root).toPath().toRealPath()
+            val found = resolve(top, path, closed, false)
+            if (found == top) return Inside(null, ApiResult.invalid("Name a file or folder inside the project."))
+            val name = top.relativize(found).joinToString("/") { it.toString() }
+            if (name.startsWith(":")) Inside(null, ApiResult.invalid("A path cannot start with a colon."))
+            else Inside(name, null)
+        } catch (e: Outside) {
+            Inside(null, ApiResult.denied(permission, e.message.orEmpty()))
+        } catch (e: Bad) {
+            Inside(null, ApiResult.invalid(e.message.orEmpty()))
+        } catch (e: IOException) {
+            Inside(null, ApiResult.Err(ApiError.UNAVAILABLE, "The file could not be reached (${e.javaClass.simpleName})."))
+        } catch (e: SecurityException) {
+            Inside(null, ApiResult.Err(ApiError.UNAVAILABLE, "WhatCode is not allowed to reach that file."))
+        }
+    }
+
     /** Where [path] really is. With [followLast] false a link at the end is the thing meant, not what it points to. */
     private fun resolve(root: Path, path: String, closed: File, followLast: Boolean): Path {
         if (path.length > 4_000 || '\u0000' in path) throw Bad("That is not a path.")
