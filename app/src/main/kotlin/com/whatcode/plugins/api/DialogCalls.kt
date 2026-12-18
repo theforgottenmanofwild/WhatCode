@@ -5,7 +5,7 @@ sealed class PluginDialog {
     class Toast(val text: String) : PluginDialog()
 
     /** Answered with true, or false when the person said no or closed it. */
-    class Confirm(val title: String, val message: String) : PluginDialog()
+    class Confirm(val title: String, val message: String, val ok: String = "OK") : PluginDialog()
 
     /** Answered with what was typed, or null when it was cancelled. */
     class Prompt(val title: String, val value: String, val hint: String) : PluginDialog()

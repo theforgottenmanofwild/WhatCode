@@ -13,6 +13,18 @@ import android.content.Intent
 import android.content.pm.PackageManager
 import android.os.Build
 import com.whatcode.MainActivity
+import java.util.concurrent.atomic.AtomicReference
+import java.util.concurrent.atomic.AtomicBoolean
+import com.whatcode.plugins.api.TerminalSurface
+import com.whatcode.plugins.api.TermRun
+import com.whatcode.terminal.TerminalHub
+import com.whatcode.terminal.JobClient
+import com.whatcode.terminal.BuiltinEnv
+import com.whatcode.lsp.jobEnvironmentFor
+import com.whatcode.lsp.followJob
+import com.whatcode.lsp.ensureTerminalServer
+import com.whatcode.lsp.TermuxJobEnvironment
+import com.whatcode.lsp.BuiltinJobEnvironment
 import com.whatcode.git.GitHub
 import com.whatcode.git.GitResult
 import com.whatcode.git.GitRunOptions
@@ -49,6 +61,77 @@ object PluginGit : GitSurface {
                 },
             )
         }
+    }
+}
+
+/** Runs a program as a job of the terminal server, in the environment the person chose for the terminal. */
+class PluginTerminal(private val context: Context) : TerminalSurface {
+
+    override fun run(cwd: String, argv: List<String>, timeoutMs: Long, maxBytes: Int, done: (TermRun) -> Unit): () -> Unit {
+        val stopped = AtomicBoolean()
+        val finished = AtomicBoolean()
+        val jobId = AtomicReference<String?>()
+        val client = JobClient({ TerminalHub.currentEndpoint() })
+        fun stopNow(force: Boolean) {
+            val id = jobId.get() ?: return
+            Thread { runCatching { client.stop(id, force) } }.start()
+        }
+        fun finish(run: TermRun) {
+            if (finished.compareAndSet(false, true)) done(run)
+        }
+        Thread({
+            val text = StringBuilder()
+            var cut = false
+            try {
+                ensureTerminalServer()
+                val environment = jobEnvironmentFor(
+                    TerminalHub.settings.backend,
+                    BuiltinJobEnvironment({ BuiltinEnv.proot(context) }, { BuiltinEnv.hostEnv() }),
+                    TermuxJobEnvironment(),
+                )
+                val spec = environment.spec(
+                    id = "plugin-" + System.currentTimeMillis(), kind = "other", name = "Plugin command", belongsTo = cwd,
+                    command = argv, cwd = cwd, binds = listOf(cwd), leaseSeconds = LEASE_SECONDS,
+                )
+                if (stopped.get()) return@Thread finish(TermRun(null, "", failed = "Stopped."))
+                val id = client.run(spec)
+                jobId.set(id)
+                if (stopped.get()) stopNow(false)
+                var timedOut = false
+                val timer = Thread({
+                    try {
+                        Thread.sleep(timeoutMs)
+                        timedOut = true
+                        stopNow(false)
+                        Thread.sleep(3_000)
+                        stopNow(true)
+                    } catch (_: InterruptedException) {
+                    }
+                }, "plugin-command-timer").apply { isDaemon = true; start() }
+                var code: Int? = null
+                var failure: String? = null
+                followJob(client, id, "command", { Thread.sleep(it) }, POLL_MS, { chunk ->
+                    if (text.length < maxBytes) text.append(chunk.take(maxBytes - text.length)) else cut = true
+                    if (text.length >= maxBytes && chunk.isNotEmpty()) cut = true
+                }) { c, f ->
+                    code = c
+                    failure = f
+                }
+                timer.interrupt()
+                finish(TermRun(if (timedOut || stopped.get()) null else code, text.toString(), cut, timedOut, failure))
+            } catch (e: Exception) {
+                finish(TermRun(null, text.toString(), cut, false, e.message ?: e.javaClass.simpleName))
+            }
+        }, "plugin-command").apply { isDaemon = true; start() }
+        return {
+            stopped.set(true)
+            stopNow(false)
+        }
+    }
+
+    private companion object {
+        const val POLL_MS = 400L
+        const val LEASE_SECONDS = 120
     }
 }
 

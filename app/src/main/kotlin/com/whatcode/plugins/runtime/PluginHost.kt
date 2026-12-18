@@ -31,6 +31,8 @@ import com.whatcode.plugins.api.NetTransport
 import com.whatcode.plugins.api.PluginApp
 import com.whatcode.plugins.api.PluginDialog
 import com.whatcode.plugins.api.StorageCalls
+import com.whatcode.plugins.api.TermRun
+import com.whatcode.plugins.api.TerminalCalls
 import com.whatcode.plugins.data.PluginData
 import com.whatcode.plugins.ui.PluginRef
 import com.whatcode.plugins.ui.PluginSurfaces
@@ -253,6 +255,7 @@ class PluginHost(
         giveUp()
         surfaces?.clear(id)
         decorations?.clearPlugin(id)
+        stopCommand?.invoke()
         engine?.interrupt()
         post {
             wake?.cancel(false)
@@ -426,6 +429,7 @@ class PluginHost(
             "settings.list", "settings.get", "settings.set" -> settingsCall(call)
             "ui.toast", "ui.confirm", "ui.prompt", "ui.pick" -> need("ui.panels", { dialogCall(call) }, refuse("ui.panels"))
             "fs.read", "fs.list", "fs.write", "fs.delete" -> fileCall(call)
+            "terminal.run" -> need(TerminalCalls.PERMISSION, { terminalCall(call) }, refuse(TerminalCalls.PERMISSION))
             "clipboard.readText", "clipboard.writeText" -> clipboardCall(call)
             "git.status", "git.log", "git.diff", "git.branches", "git.stage", "git.commit", "git.push" -> gitCall(call)
             "secrets.get", "secrets.set", "secrets.delete", "secrets.keys" ->
@@ -659,6 +663,64 @@ class PluginHost(
                         reply !is ApiResult.Ok -> endGit(call, reply)
                         reply.value != true -> endGit(call, ApiResult.denied(declared.name, "You did not allow the push."))
                         else -> run()
+                    }
+                }
+            }
+        }
+    }
+
+    /** Stops the command that is running for this plugin, if one is. */
+    @Volatile
+    private var stopCommand: (() -> Unit)? = null
+
+    private var commanding = false
+
+    private fun terminalCall(call: PluginCall) {
+        val declared = plugin.manifest.permission(TerminalCalls.PERMISSION) ?: return
+        if (commanding || asking) {
+            answer(call.id, ApiResult.Err(ApiError.UNAVAILABLE, "A command of this plugin is already waiting or running."))
+            return
+        }
+        commanding = true
+        // A command that runs for a while must not hold back the editor's events.
+        unanswered--
+        fun end(result: ApiResult) {
+            commanding = false
+            unanswered++
+            if (result is ApiResult.Err && result.code == ApiError.PERMISSION_DENIED) log(LogKind.DENIED, LogLevel.WARN, result.message)
+            answer(call.id, result)
+        }
+        app.projectFolder { root ->
+            post {
+                if (!inForce(declared)) return@post end(gone(declared.name))
+                val planned = TerminalCalls.plan(call.args, root, keptFolder()) { program -> PermissionCatalog.covers(declared.def, declared.scope, program) }
+                val plan = planned.plan ?: return@post end(planned.error!!)
+                val surface = app.terminal() ?: return@post end(ApiResult.Err(ApiError.UNAVAILABLE, "There is no terminal to run that in."))
+                asking = true
+                val answered = AtomicBoolean()
+                // Every run is asked about, with the whole command, and what was approved is exactly what is run.
+                app.dialog(plugin.manifest, PluginDialog.Confirm("Run a command", plan.confirm, "Run")) { reply ->
+                    if (!answered.compareAndSet(false, true)) return@dialog
+                    post {
+                        asking = false
+                        when {
+                            !inForce(declared) -> end(gone(declared.name))
+                            reply !is ApiResult.Ok -> end(reply)
+                            reply.value != true -> end(ApiResult.denied(declared.name, "You did not allow the command."))
+                            else -> {
+                                log(LogKind.SYSTEM, LogLevel.INFO, "Ran: " + TerminalCalls.display(plan.argv).take(300))
+                                val finished = AtomicBoolean()
+                                stopCommand = surface.run(plan.cwd, plan.argv, plan.timeoutMs, TerminalCalls.MAX_OUTPUT) { run: TermRun ->
+                                    if (finished.compareAndSet(false, true)) {
+                                        post {
+                                            stopCommand = null
+                                            end(try { plan.shape(run) } catch (e: Exception) { failed(e) })
+                                        }
+                                    }
+                                }
+                                if (status == Status.STOPPED) stopCommand?.invoke()
+                            }
+                        }
                     }
                 }
             }
@@ -913,6 +975,7 @@ class PluginHost(
         giveUp()
         surfaces?.clear(id)
         decorations?.clearPlugin(id)
+        stopCommand?.invoke()
         log(kind, LogLevel.ERROR, reason)
         engine?.interrupt()
         post {

@@ -103,7 +103,10 @@ object PermissionCatalog {
         PermissionDef(
             "terminal.run", "Run commands", ScopeKind.LIST,
             alwaysStrong = true,
-            warning = "It can run commands in the terminal environment, which can do whatever you can do there.",
+            warning = "It can run commands in the terminal environment, which can do whatever you can do there: read, change and delete your files and use the internet. " +
+                "A list of programs does not limit that, because programs such as sh, node and python run whatever they are given. " +
+                "You are shown the full command before every run and can refuse it.",
+            warnings = mapOf(PermissionDef.STAR to "It can run ANY program in the terminal environment, which can do whatever you can do there. You are shown the full command before every run and can refuse it."),
         ) { s -> if (PermissionDef.STAR in s) "Run any command in the terminal environment" else "Run these programs in the terminal environment: ${join(s)}" },
         PermissionDef(
             "net.fetch", "Use the internet", ScopeKind.LIST,
@@ -206,6 +209,9 @@ object PermissionCatalog {
     /** A kind of file as a manifest writes it: its language name in lower case, such as `python` or `c++`, or "*". */
     fun validLanguage(language: String): Boolean =
         language == PermissionDef.STAR || (language.length in 1..30 && language.all { it in 'a'..'z' || it in '0'..'9' || it in "._+#- " } && !language.startsWith('-'))
+
+    /** The scope word that stands for every program; a call must name a real one. */
+    const val STAR_PROGRAM = PermissionDef.STAR
 
     /** A program as a manifest writes it: its name only, with no folder. */
     fun validProgram(program: String): Boolean =

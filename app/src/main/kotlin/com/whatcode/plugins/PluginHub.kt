@@ -12,6 +12,7 @@ import android.widget.Switch
 import android.widget.TextView
 import com.whatcode.plugins.api.ActiveFile
 import com.whatcode.plugins.api.ApiError
+import com.whatcode.plugins.api.TerminalSurface
 import com.whatcode.remote.SecretLock
 import com.whatcode.remote.KeystoreLock
 import com.whatcode.plugins.api.NotifySurface
@@ -74,6 +75,9 @@ object PluginHub {
     @Volatile
     private var notify: NotifySurface? = null
 
+    @Volatile
+    private var terminalSurface: TerminalSurface? = null
+
     private val app = object : PluginApp {
         override fun activeFile(reply: (ActiveFile?) -> Unit) {
             val s = screen
@@ -96,6 +100,8 @@ object PluginHub {
         }
 
         override fun git(): GitSurface = PluginGit
+
+        override fun terminal(): TerminalSurface? = terminalSurface
 
         override fun secretLock(): SecretLock = lock
 
@@ -141,6 +147,7 @@ object PluginHub {
             main.removeCallbacks(applySettings)
             main.postDelayed(applySettings, 300)
         }
+        terminalSurface = PluginTerminal(c)
         notify = PluginNotify(c) { ((overlay ?: screen) as? PluginScreenBridge)?.askNotifications() }
         PluginRunner(
             store(c),

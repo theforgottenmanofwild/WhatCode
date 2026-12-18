@@ -631,6 +631,34 @@ declare namespace WhatCode {
     fetch(url: string, options?: FetchOptions): Promise<Result<FetchAnswer>>;
   }
 
+  interface RunOptions {
+    /** The name of a program on the list in plugin.json, with no folder. */
+    program: string;
+    /** Each is one word of the command; no shell reads them. */
+    args?: string[];
+    /** A folder inside the project, to run in. The project's own folder when left out. */
+    cwd?: string;
+    /** From 1000 to 600000; 60000 when left out. */
+    timeoutMs?: number;
+  }
+
+  interface RunAnswer {
+    /** Null when it was stopped for taking too long. */
+    exit: number | null;
+    /** What it printed, errors included, at most 64 KB. */
+    output: string;
+    truncated: boolean;
+    timedOut: boolean;
+  }
+
+  /**
+   * Programs in the terminal environment. Needs "terminal.run". The person sees the whole command and must allow it
+   * every time; the environment is the terminal's own and cannot be changed from here. One command at a time.
+   */
+  interface TerminalApi {
+    run(options: RunOptions): Promise<Result<RunAnswer>>;
+  }
+
   /** Plain text on the clipboard. */
   interface ClipboardApi {
     /** Null when nothing was copied. Only while WhatCode is in front. Needs "clipboard.read". */
@@ -853,6 +881,7 @@ declare namespace WhatCode {
     readonly ui: UiApi;
     readonly fs: FsApi;
     readonly net: NetApi;
+    readonly terminal: TerminalApi;
     readonly clipboard: ClipboardApi;
     readonly git: GitApi;
     readonly secrets: SecretsApi;

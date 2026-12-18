@@ -365,6 +365,15 @@
       },
     },
 
+    // Runs one program, never a command line, after the person has read the whole command and said yes. Needs
+    // terminal.run, and the program must be on the list in plugin.json.
+    terminal: {
+      run: function (options) {
+        var o = options || {};
+        return call('terminal.run', { program: o.program, args: o.args, cwd: o.cwd, timeoutMs: o.timeoutMs });
+      },
+    },
+
     // Plain text only. readText needs clipboard.read, writeText needs clipboard.write.
     clipboard: {
       readText: function () { return call('clipboard.readText', {}); },
@@ -562,6 +571,7 @@
   Object.freeze(whatcode.ui);
   Object.freeze(whatcode.fs);
   Object.freeze(whatcode.net);
+  Object.freeze(whatcode.terminal);
   Object.freeze(whatcode.clipboard);
   Object.freeze(whatcode.git);
   Object.freeze(whatcode.secrets);

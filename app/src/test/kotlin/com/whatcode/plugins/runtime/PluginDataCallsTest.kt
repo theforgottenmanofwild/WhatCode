@@ -17,6 +17,8 @@ import com.whatcode.plugins.api.NotificationLimiter
 import com.whatcode.plugins.api.NotifySurface
 import com.whatcode.plugins.api.PluginApp
 import com.whatcode.plugins.api.PluginDialog
+import com.whatcode.plugins.api.TermRun
+import com.whatcode.plugins.api.TerminalSurface
 import com.whatcode.remote.SecretLock
 import org.junit.After
 import org.junit.Assert.assertEquals
@@ -44,8 +46,10 @@ class PluginDataCallsTest {
     private var copied: String? = "secret"
     private val ran = ArrayList<List<String>>()
     private val questions = ArrayList<String>()
+    private val asked = ArrayList<String>()
     private val posted = ArrayList<String>()
     private var allowPush = false
+    private val commands = ArrayList<List<String>>()
     private var storeRoot: File? = null
 
     private val clipboardSurface = object : ClipboardSurface {
@@ -72,6 +76,13 @@ class PluginDataCallsTest {
             override fun lock(plain: ByteArray) = "locked:" + String(plain).reversed()
             override fun open(locked: String) = locked.removePrefix("locked:").reversed().toByteArray()
         }
+        override fun terminal() = object : TerminalSurface {
+            override fun run(cwd: String, argv: List<String>, timeoutMs: Long, maxBytes: Int, done: (TermRun) -> Unit): () -> Unit {
+                commands.add(argv)
+                done(TermRun(0, "out"))
+                return {}
+            }
+        }
         override fun notifications() = object : NotifySurface {
             override fun post(plugin: String, pluginName: String, key: String, title: String, text: String): String? {
                 posted.add(title)
@@ -80,7 +91,9 @@ class PluginDataCallsTest {
             override fun cancel(plugin: String, key: String) = Unit
         }
         override fun dialog(plugin: PluginManifest, dialog: PluginDialog, reply: (ApiResult) -> Unit) {
-            questions.add((dialog as PluginDialog.Confirm).message)
+            val confirm = dialog as PluginDialog.Confirm
+            questions.add(confirm.message)
+            asked.add(confirm.ok)
             reply(ApiResult.Ok(allowPush))
         }
     }
@@ -212,6 +225,50 @@ class PluginDataCallsTest {
         assertNotNull(limiter.take())
         now = 3_600_010
         assertNull(limiter.take())
+    }
+
+    private fun terminalPermission(vararg programs: String) =
+        """{"name":"terminal.run","scope":[${programs.joinToString(",") { "\"$it\"" }}],"mode":"strict","reason":"r"}"""
+
+    @Test
+    fun aCommandRunsOnlyAfterThePersonHasSeenItAndSaidYes() {
+        project = repository()
+        start("whatcode.terminal.run({ program: 'git', args: ['status'] }).then(p);", terminalPermission("git"))
+        assertEquals(listOf("permission_denied terminal.run"), console())
+        assertTrue(questions.single().contains("$ git status"))
+        assertEquals(listOf("Run"), asked)
+        assertTrue(commands.isEmpty())
+    }
+
+    @Test
+    fun anAllowedCommandRunsExactlyAsShownAndAnotherProgramNeverDoes() {
+        project = repository()
+        allowPush = true
+        start(
+            "var t = whatcode.terminal; t.run({ program: 'git', args: ['log', '-1'] }).then(p)" +
+                ".then(function () { return t.run({ program: 'sh', args: ['-c', 'x'] }); }).then(p);",
+            terminalPermission("git"),
+        )
+        assertEquals(listOf("""{"exit":0,"output":"out","truncated":false,"timedOut":false}""", "permission_denied terminal.run"), console())
+        assertEquals(listOf(listOf("git", "log", "-1")), commands)
+        assertEquals(1, questions.size)
+    }
+
+    @Test
+    fun runningNeedsThePermissionAndAnOpenProject() {
+        project = repository()
+        start("whatcode.terminal.run({ program: 'git' }).then(p);")
+        assertEquals(listOf("permission_denied terminal.run"), console())
+        assertTrue(questions.isEmpty())
+        assertTrue(commands.isEmpty())
+    }
+
+    @Test
+    fun runningCommandsAlwaysCarriesTheStrongestWarning() {
+        fun review(vararg permissions: String) = PluginReview.of(PluginManifestFile.parse(manifest(*permissions)).manifest!!)
+        val line = review(terminalPermission("git")).strong.single()
+        assertTrue(line.warning!!.contains("does not limit"))
+        assertTrue(review(terminalPermission("*")).strong.single().warning!!.contains("ANY program"))
     }
 
     @Test

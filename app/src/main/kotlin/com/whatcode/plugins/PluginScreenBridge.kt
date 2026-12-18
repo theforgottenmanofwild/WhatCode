@@ -122,7 +122,7 @@ class PluginScreenBridge(
             is PluginDialog.Confirm -> {
                 answer = false
                 body(listOf(wanted.title, wanted.message).filter { it.isNotEmpty() }.joinToString("\n\n"))
-                builder.setPositiveButton("OK") { _, _ -> answer = true }.setNegativeButton("Cancel", null)
+                builder.setPositiveButton(wanted.ok) { _, _ -> answer = true }.setNegativeButton("Cancel", null)
             }
             is PluginDialog.Prompt -> {
                 val field = EditText(activity).apply {

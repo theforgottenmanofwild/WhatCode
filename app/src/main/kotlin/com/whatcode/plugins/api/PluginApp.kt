@@ -47,6 +47,9 @@ interface PluginApp {
     /** Runs git for the folder of the open project, or null when git cannot be reached from here. */
     fun git(): GitSurface? = null
 
+    /** Runs programs in the terminal environment, or null when there is none. */
+    fun terminal(): TerminalSurface? = null
+
     /** Locks the secrets of plugins, or null when they cannot be kept. */
     fun secretLock(): SecretLock? = null
 
