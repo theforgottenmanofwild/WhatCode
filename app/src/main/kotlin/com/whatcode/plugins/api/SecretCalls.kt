@@ -98,6 +98,7 @@ object SecretCalls {
             "secrets.get" -> if (key == null) noKey else ApiResult.Ok(secrets.get(key))
             "secrets.set" -> when {
                 key == null -> noKey
+                !PluginSecrets.validKey(key) -> ApiResult.invalid("A key is from 1 to ${PluginSecrets.MAX_KEY} characters, with no control characters.")
                 map["value"] !is String -> ApiResult.invalid("\"value\" must be text.")
                 else -> secrets.set(key, map["value"] as String)?.let { ApiResult.Err(ApiError.QUOTA_EXCEEDED, it) } ?: ApiResult.Ok()
             }
