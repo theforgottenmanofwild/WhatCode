@@ -94,7 +94,13 @@ const reactions = (groups = []) =>
 
 /** `emojiHTML` is `<div>🙏</div>`. Taking the text keeps every emoji GitHub offers, with no lookup table here. */
 export function categoryEmoji(html) {
-  const text = String(html ?? '').replace(/<[^>]*>/g, '').trim()
+  let text = String(html ?? '')
+  // Tags are removed until none are left, so "<<b>div>" cannot leave one behind after a single pass.
+  for (let prev = ''; prev !== text; ) {
+    prev = text
+    text = text.replace(/<[^>]*>/g, '')
+  }
+  text = text.trim()
   return text || '💬'
 }
 

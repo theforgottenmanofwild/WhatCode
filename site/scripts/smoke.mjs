@@ -128,7 +128,7 @@ try {
   // phone preview + docs
   const files = renderToStaticMarkup(h(PhoneMock, { animate: false }))
   assert.match(files, /aria-label="Preview of the file explorer/, 'the preview starts on the explorer, as the app does')
-  for (const name of ['Phone storage', 'main\.js', 'README\.md']) assert.match(files, new RegExp(name))
+  for (const name of ['Phone storage', 'main\\.js', 'README\\.md']) assert.match(files, new RegExp(name))
   for (const tab of ['File explorer', 'Code editor', 'Terminal']) assert.match(files, new RegExp(`>${tab}</button>`))
   const phone = renderToStaticMarkup(h(PhoneMock, { animate: false, initialView: 'editor' }))
   for (const c of ['tok-kw', 'tok-ctl', 'tok-fn', 'tok-type', 'tok-prop', 'tok-re']) assert.match(phone, new RegExp(c))

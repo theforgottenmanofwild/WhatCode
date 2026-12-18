@@ -45,7 +45,8 @@ func openPTY() (master *os.File, slaveName string, err error) {
 type winsize struct{ Row, Col, X, Y uint16 }
 
 func setWinsize(f *os.File, cols, rows int) error {
-	ws := winsize{Row: uint16(rows), Col: uint16(cols)}
+	// Sizes come from the app: keep them inside what the terminal can hold (1..65535) so the conversion cannot wrap.
+	ws := winsize{Row: uint16(min(max(rows, 1), 65535)), Col: uint16(min(max(cols, 1), 65535))}
 	return ioctl(f.Fd(), syscall.TIOCSWINSZ, unsafe.Pointer(&ws))
 }
 

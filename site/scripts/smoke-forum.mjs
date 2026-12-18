@@ -464,4 +464,7 @@ export async function forumSmoke(server) {
   assert.equal(pipeline.unavailable('no-token').available, false)
   await assert.rejects(pipeline.fetchSnapshot({ owner: 'o', name: 'r', run: async () => ({ repository: null }) }), /not found/)
   assert.equal(pipeline.categoryEmoji('<div></div>'), '💬', 'a category with no emoji gets a speech bubble')
+  const split = pipeline.categoryEmoji('<<b>div>🙏</div>')
+  assert.ok(split.includes('🙏') && !split.includes('<'), 'a tag split by another tag is not left behind')
+  assert.ok(!pipeline.categoryEmoji('<<b>script>x').includes('<script'), 'removing a tag cannot build a new one')
 }

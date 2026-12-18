@@ -10,12 +10,22 @@ const sentenceCase = (text) => text.charAt(0).toUpperCase() + text.slice(1)
 
 // ---------- text helpers (shared with the renderer so heading ids always agree) ----------
 
+// Removes tags until none are left, so text like "<<b>script>" cannot leave one behind after a single pass.
+const stripTags = (text, pattern) => {
+  let out = text
+  for (let prev = ''; prev !== out; ) {
+    prev = out
+    out = out.replace(pattern, '')
+  }
+  return out
+}
+
 // Markdown inline syntax -> the text a reader sees.
 export function plain(md) {
-  return md
-    .replace(/!\[([^\]]*)\]\([^)]*\)/g, '$1')
-    .replace(/\[([^\]]+)\]\([^)]*\)/g, '$1')
-    .replace(/<[^>]+>/g, '')
+  return stripTags(
+    md.replace(/!\[([^\]]*)\]\([^)]*\)/g, '$1').replace(/\[([^\]]+)\]\([^)]*\)/g, '$1'),
+    /<[^>]+>/g,
+  )
     .replace(/`+/g, '')
     .replace(/\*+|~~/g, '')
     .replace(/(^|[^\w])_([^_\n]+)_(?=[^\w]|$)/g, '$1$2')
