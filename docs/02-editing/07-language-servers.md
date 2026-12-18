@@ -57,7 +57,7 @@ Then use that computer's address and port 2087 in WhatCode.
 
 ## A remote connection is not encrypted
 
-A server on this phone gets the text of your files through pipes that never leave the phone. The text sent to a remote server goes as it is, and what the server answers comes back the same way. Use a network you trust, a VPN, or an SSH tunnel, and do not point a language at a server you do not trust. See [Permissions and privacy](../06-reference/02-permissions-and-privacy.md#what-goes-over-the-network).
+A server on this phone gets the text of your files through pipes that never leave the phone. The text sent to a remote server goes as it is, and what the server answers comes back the same way. Use a network you trust, a VPN, or an SSH tunnel, and do not point a language at a server you do not trust. See [Permissions and privacy](../07-reference/02-permissions-and-privacy.md#what-goes-over-the-network).
 
 ## What you get
 
@@ -268,6 +268,12 @@ When the language of the file on screen has a server working, the **⋮** menu h
 
 Format, rename, organize imports, fix all problems and format selection are left out when the file is read-only. **Format selection** shows only while something is selected. An entry the server cannot do is not shown.
 
+## Servers from plugins
+
+A [plugin](../06-plugins/01-using-plugins.md) can bring a language server of its own. It is listed under **Settings > Tools > Language servers**, marked **From a plugin**, and works like the others once it is allowed: it starts when a file of its languages is on screen, and a running server appears on the [Processes](../05-the-app/07-processes.md) page.
+
+A server of a plugin is a program that starts on this device, so it waits under **Waiting for you** on the plugin's page until you tap **Allow**, and the review screen shows its command line word for word. Switching the plugin off or removing it stops the server and takes it from the list.
+
 ## The choices
 
 **Settings > Tools > Language servers** is in parts that open and close: **Servers on this phone**, **Errors and warnings**, **Tap popup**, **Suggestions and signatures**, **Editing** and **Running**, then **Remote servers**. Every number has a few presets and **Custom…**. **Tallest popup** is the share of the screen the card may take, 45% unless you change it; **Lines before More** is 3; **Close by itself** is Never, because a reason is often longer to read than any timeout. **Show the whole reason at once** leaves out the **More** button, **Buttons** (with **Offer quick fixes** inside it) chooses whether the card has its buttons, and **Styled text** shows code and headings in the information about a name. Under **Editing**, **Semantic colors** and **Biggest file** are the choices for the colors above, and **Inlay hints**, **Which hints**, **Hide hints and lenses on the line you type on** and **Biggest file for hints** the choices for the hints, and **Code lens**, **Which lenses** and **Biggest file for code lens** the choices for the lenses, and **Symbols in the project** and **Most symbols listed** the choices for the project search, and **Call and type hierarchy**, **Deepest hierarchy level** and **Most entries under one name** the choices for the two hierarchies, **Smarter expand selection** the choice for the Expand selection key, and **Folding from servers** the choice for the folding blocks, and **Breadcrumbs from servers** the choice for the path in the status bar, and **Links from servers** and **Underline links** the choices for the links in the text. **Return to default** at the bottom puts these choices back; installed servers and remote addresses stay.
@@ -282,4 +288,4 @@ Every server the app starts, and every install, is listed on the [Processes](../
 
 ## When it does not work
 
-See [Language servers do not connect](../06-reference/04-troubleshooting.md#language-servers-do-not-connect).
+See [Language servers do not connect](../07-reference/04-troubleshooting.md#language-servers-do-not-connect).

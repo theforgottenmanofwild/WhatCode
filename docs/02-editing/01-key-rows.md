@@ -54,7 +54,7 @@ Every line tool is a single undo step.
 
 ## Shortcuts
 
-With **CTRL** lit, type a letter on the keyboard to run a shortcut (all of them on one page: [Keyboard shortcuts](../06-reference/01-keyboard-shortcuts.md)):
+With **CTRL** lit, type a letter on the keyboard to run a shortcut (all of them on one page: [Keyboard shortcuts](../07-reference/01-keyboard-shortcuts.md)):
 
 | Shortcut | Action |
 | --- | --- |
@@ -116,3 +116,7 @@ At the top of the Key Editor, **Change keys by language** is on by default. Whil
 These languages have symbols of their own: Go, Python, JavaScript, TypeScript, Kotlin, Rust, Shell, SQL, JSON, JSON with comments and Makefile, plus the kinds HTML, XML, SVG, Vue, Svelte and Astro, CSS, SCSS and Less, YAML, TOML, INI and Properties, and Markdown. Every other language, such as Java or C, uses the same keys as all languages.
 
 To change the keys of one language, pick it under **Editing keys for** (the list marks languages with built-in keys and the ones you changed), then edit the rows as above. The other languages keep their keys. **Return to default** on a language gives back its built-in keys, and **All languages** edits the layout that languages without keys of their own use. Turn the switch off and every file shows the all-languages layout.
+
+## Plugin buttons
+
+A [plugin](../06-plugins/01-using-plugins.md) that holds the `ui.keys` permission can add buttons to the end of the second row, after your own keys. A plugin button shows a short label or an icon, and screen readers read the description the plugin gave it. Your saved layout is not touched: the buttons come and go with the plugins, so switching a plugin off or removing it takes its buttons away.

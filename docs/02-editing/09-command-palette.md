@@ -18,7 +18,7 @@ As you type, the palette matches space-separated words fuzzily across command ti
 
 ## Hardware shortcut hints
 
-Commands that have a hardware keyboard shortcut display that shortcut on the right side of their row. See [Keyboard shortcuts](../06-reference/01-keyboard-shortcuts.md) for the full list of shortcuts.
+Commands that have a hardware keyboard shortcut display that shortcut on the right side of their row. See [Keyboard shortcuts](../07-reference/01-keyboard-shortcuts.md) for the full list of shortcuts.
 
 ## What is listed
 
@@ -29,5 +29,6 @@ Commands that have a hardware keyboard shortcut display that shortcut on the rig
 - **Project tasks**: **`Run task: ...`**, **`Task output: ...`** (for background tasks that have output), **`Edit the project's tasks`** and **`Problems from tasks`** (when tasks have reported problems). See [Project tasks](../03-running-code/04-project-tasks.md).
 - **Debugging**: **Debug this file**, **Toggle breakpoint on this line**, **Debugging details**, **Stop debugging**, **Continue debugging**, **Step over**, **Step into** and **Step out of this function** when applicable to the open file or active session. See [Debugging](../03-running-code/05-debugging.md).
 - **Language servers**: actions for the active file's language server, such as **Go to definition**, **Find references**, **Quick fix…**, **Show information**, **Rename symbol**, **Format document**, **Symbols in this file**, **Symbols in the project…** and **Next problem**. See [Language servers](./07-language-servers.md).
+- **Plugins**: **Settings: Plugins**, the **Find plugins** panel, and the commands that [plugins](../06-plugins/01-using-plugins.md) add, written **`<plugin name>: <command>`**. A plugin with settings also adds **`<plugin name>: Settings`**. A plugin's panel is chosen by its own icon on the sidebar's strip and is not listed.
 - **Remote SSH terminal**: **`Terminal on <name>`** when a folder on an SSH connection is open. See [Remote files](../01-basics/08-remote-files.md).
 - **Online tools**: **Pull requests and CI** (when a local folder is open), **`Assistant: explain the selection`** and **`Assistant: fix a problem`**. See [Pull requests and CI](../04-online-tools/01-pull-requests-and-ci.md) and [Assistant](../04-online-tools/02-assistant.md).

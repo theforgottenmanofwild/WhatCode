@@ -32,3 +32,14 @@ No automatic filter catches everything, so read the report on screen before send
 ## Reviewing and sharing
 
 The screen displays the exact redacted report under **What is in the file** in selectable monospace text so you can read every line first. When you are ready, tap **Share diagnostics** to write `whatcode-diagnostics.txt` and open Android's Share sheet.
+
+## When the app stops
+
+If WhatCode crashes or stops responding, it shows a report instead of closing without a word, so a crash at start can still be read.
+
+- **A crash in the app's own code** opens a screen titled **WhatCode stopped**, with a **Copy report** button and the report under it in selectable text. The report starts with the app version, your Android version and the phone's maker and model, then the name of the thread that failed and the stack trace, up to 40,000 characters. The crash is also written to the **Error log**, so it is in the next [Share diagnostics](#what-is-in-the-file) too.
+- **A crash in native code, or the app freezing** never reaches the app's own code, so Android records it and WhatCode shows it the next time it starts (on Android 11 and newer). The report says **Crash in native code** or **Stopped responding**, with Android's description and, for a freeze, the trace it kept. Each one is shown once.
+
+The screen uses plain system colors and views and none of the app's own settings, because any of them may be what failed. Nothing is sent anywhere: the report is only on your screen until you copy it, and you decide where to paste it. It is not redacted the way the diagnostics report is, so read it before you share it.
+
+If the app crashed while reopening your files, it does not try again on the next start (see [Tabs](../02-editing/06-tabs.md)).

@@ -32,6 +32,22 @@ The **Forums** pages show the repository's GitHub Discussions inside the site: c
 - If GitHub cannot be reached while building, the build fails and the published site stays as it was; it never publishes an empty forum by mistake.
 - Locally, `GH_TOKEN=... npm run discussions` fills in the file (a token that can read the repository, and a `github.com` `origin` remote or `VITE_GITHUB_REPO`). `discussions.json` is not committed.
 
+### Plugins
+
+The **Plugins** pages of the website show the public plugin list, which lives in a separate repository, [whatcode-plugins](https://github.com/theforgottenmanofwild/whatcode-plugins). Like the Forums, they are copied in while the site is built, so a new plugin shows up within about six hours (the schedule above), and the app reads the list itself and is never behind the site. If the list cannot be read while building, the Plugins pages are left out quietly rather than failing the build.
+
+Three things change together when the plugin API changes, and none of them is part of a release workflow:
+
+- `plugin-sdk/whatcode.d.ts` holds the TypeScript definitions. A unit test fails when it differs from the app's permissions, events, hooks, icons and error codes, so it cannot be forgotten.
+- `plugin-sdk/package.json` holds the version of the `whatcode-plugin-sdk` package on npm. It has its own number (it is not `VERSION`): raise it when the definitions or the template change, add an entry for it to `plugin-sdk/CHANGELOG.md` (which is published with the package), and publish the `plugin-sdk/` folder with `npm publish`.
+- `js-engine/` is the script engine that plugins run in. Its libraries are built by `scripts/build-js-engine.sh` and committed in `js-engine/prebuilt/` with a checksum each, so the release workflows never need a C compiler. Run the script only after changing `js-engine/`.
+
+The documentation for plugins is in `docs/06-plugins/` and should be updated with the API (see `CONTRIBUTING.md`).
+
+### Code scanning
+
+`.github/workflows/codeql.yml` runs CodeQL on every push and pull request to `main` and every Friday, for the workflows, Go, Java and Kotlin, JavaScript and TypeScript, and Python. The Java and Kotlin scan builds the app by hand (`./gradlew --no-daemon --no-build-cache :app:assembleDebug`), because the automatic build fails for this project.
+
 ## One-time setup
 
 **1. Signing key.** Android only installs an update if it is signed with the same key as the installed app, so create one key and keep it.
@@ -62,6 +78,7 @@ Without these the workflows still run, but sign with the debug key and print a w
 `RELEASE_NOTES.md` (repository root) holds the notes for the next stable release. **You write them by hand**; nothing fills them in from commits. It has these sections: **✨ Newly added**, **🚀 Improved**, **⚙️ Changed**, **🧩 Bug fixes**, **🧹 Removed** and **🔧 Under the hood**.
 
 - Add bullet points under the sections that apply and leave the others empty; empty sections are left out of the release.
+- You may add a section of your own for a release, such as **🔌 Plugins** or **📚 Documentation**: add a `## ` heading with its bullets, in the place where it should read. Any heading with something under it is kept, and `python3 scripts/release-notes.py reset` after publishing puts the six standard sections back.
 - Markdown works: **bold**, `code` and links. `@user`, `#123` and bare GitHub links become links in the app.
 - `scripts/release-notes.py` is only a helper: `body --version X` prints the release description made from the file, and `reset` puts the empty template back.
 

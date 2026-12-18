@@ -11,5 +11,5 @@
   "homepage": "https://theforgottenmanofwild.github.io/WhatCode/plugins",
   "keywords": ["whatcode", "plugin", "types", "android"],
   "types": "whatcode.d.ts",
-  "files": ["whatcode.d.ts", "template/"]
+  "files": ["whatcode.d.ts", "template/", "CHANGELOG.md"]
 }

@@ -7,7 +7,7 @@ WhatCode is a small dev tool app for Android, with a file explorer and a code ed
 - Android 8.0 (API 26) or newer
 - About 5 MB of free storage for the app itself, plus extra space if you download the built-in Alpine Linux terminal, language servers or debuggers
 
-The editor opens the files you pick in Android's picker, or open with the app, and the files you open in the [file explorer](./03-file-explorer.md). To show the folders on your phone's storage, the file explorer needs **All files access**. The app asks for it only the first time you open a folder that needs it, never when it starts, and the explorer still shows what it can reach if you say no. The app also asks for two permissions that only the updater uses: **Internet**, to look for and download new builds from GitHub, and **Install unknown apps**, to install a downloaded update. See [Updating the app](../05-the-app/02-updating.md). On Android 13 and newer, turning on background session keeping asks for **Notifications** so the foreground service can stay visible. If you switch the optional [terminal](./05-terminal.md) from the built-in Alpine Linux environment to Termux, it adds one more permission, **Run commands in Termux environment**, asked for only when you set up Termux. See [Permissions and privacy](../06-reference/02-permissions-and-privacy.md).
+The editor opens the files you pick in Android's picker, or open with the app, and the files you open in the [file explorer](./03-file-explorer.md). To show the folders on your phone's storage, the file explorer needs **All files access**. The app asks for it only the first time you open a folder that needs it, never when it starts, and the explorer still shows what it can reach if you say no. The app also asks for two permissions that only the updater uses: **Internet**, to look for and download new builds from GitHub, and **Install unknown apps**, to install a downloaded update. See [Updating the app](../05-the-app/02-updating.md). On Android 13 and newer, turning on background session keeping asks for **Notifications** so the foreground service can stay visible. If you switch the optional [terminal](./05-terminal.md) from the built-in Alpine Linux environment to Termux, it adds one more permission, **Run commands in Termux environment**, asked for only when you set up Termux. See [Permissions and privacy](../07-reference/02-permissions-and-privacy.md).
 
 ## Install
 
@@ -81,9 +81,18 @@ Ask questions, share ideas or just chat on the [Discord server](https://discord.
 - [Settings sync](../05-the-app/08-settings-sync.md)
 - [Diagnostics](../05-the-app/09-diagnostics.md)
 
+**Plugins**
+
+- [Using plugins](../06-plugins/01-using-plugins.md)
+- [Plugin permissions](../06-plugins/02-plugin-permissions.md)
+- [Finding and updating plugins](../06-plugins/03-finding-and-updating-plugins.md)
+- [Writing plugins](../06-plugins/04-writing-plugins.md)
+- [The plugin.json file](../06-plugins/05-plugin-manifest.md)
+- [The plugin API](../06-plugins/06-plugin-api.md)
+
 **Reference**
 
-- [Keyboard shortcuts](../06-reference/01-keyboard-shortcuts.md)
-- [Permissions and privacy](../06-reference/02-permissions-and-privacy.md)
-- [Accessibility](../06-reference/03-accessibility.md)
-- [Troubleshooting](../06-reference/04-troubleshooting.md)
+- [Keyboard shortcuts](../07-reference/01-keyboard-shortcuts.md)
+- [Permissions and privacy](../07-reference/02-permissions-and-privacy.md)
+- [Accessibility](../07-reference/03-accessibility.md)
+- [Troubleshooting](../07-reference/04-troubleshooting.md)

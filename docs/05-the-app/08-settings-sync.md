@@ -1,6 +1,6 @@
 # Settings sync
 
-Settings sync keeps your WhatCode settings and custom snippets in step across devices through a chosen folder or file. It stays off until you turn it on, and WhatCode never sends anything anywhere on its own.
+Settings sync keeps your WhatCode settings, custom snippets and what your plugins saved in step across devices through a chosen folder or file. It stays off until you turn it on, and WhatCode never sends anything anywhere on its own.
 
 ## Turning it on
 
@@ -12,8 +12,8 @@ Turn on **Keep settings in step** (off by default). If a folder or file is alrea
 
 Under **Place**, pick where the sync file lives using Android's document picker:
 
-- **Choose a folder**: selects a folder and reads or creates `whatcode-settings.json` inside it.
-- **Create a file**: creates a new JSON file (suggested name `whatcode-settings.json`) wherever you choose.
+- **Choose a folder**: selects a folder and reads or creates `whatcode-settings.zip` inside it. A folder that only has the `whatcode-settings.json` of earlier versions is read from it. Once the zip file is written, the old file is replaced by a short note that says it moved, so a device on an earlier version sees a newer format instead of carrying on with settings that no longer change.
+- **Create a file**: creates a new zip file (suggested name `whatcode-settings.zip`) wherever you choose.
 - **Choose an existing file**: selects an existing settings file, such as one synced from another device.
 - **Stop using this place**: disconnects the chosen folder or file and releases its permission.
 
@@ -41,4 +41,5 @@ Settings sync uses the same backup format as [Import and export](./04-import-and
 
 - Your **Keep settings in step** switch and chosen sync folder or file location.
 - Custom **Remote language server commands** (**Settings > Tools > Remote connections > Language servers on a server**) and **Language server initialization options** (**Settings > Tools > Language servers**), so an external file cannot cause commands to run on a server or device.
+- What a plugin saved, for each plugin that can run programs on this device (one with the `terminal.run` or `settings.write` permission). It is sent to the file but never taken from it, so a file that someone else can write cannot feed such a plugin.
 - All secrets: saved server passwords, private SSH keys and passphrases, trusted server identities, GitHub and GitLab tokens and your Assistant API key.

@@ -4,7 +4,7 @@ Most problems with Run come from missing storage access, a language that is not 
 
 ## "No such file or directory" when the run starts
 
-- **Built-in (Alpine Linux):** Make sure WhatCode has **All files access** when running files from shared storage (`/storage/emulated/0`). See [Permissions and privacy](../06-reference/02-permissions-and-privacy.md).
+- **Built-in (Alpine Linux):** Make sure WhatCode has **All files access** when running files from shared storage (`/storage/emulated/0`). See [Permissions and privacy](../07-reference/02-permissions-and-privacy.md).
 - **Termux backend:** Termux cannot see `/storage/emulated/0` until it is allowed to. In the terminal, run `termux-setup-storage` once and allow **Files and media** (or **All files**) when Android asks. Then tap **Run** again.
 - **Scripts starting with `#!/usr/bin/env` in Termux:** Termux has no `/usr/bin/env`, so scripts such as `#!/usr/bin/env node` fail without `libtermux-exec.so`. WhatCode sets `LD_PRELOAD=$PREFIX/lib/libtermux-exec.so` automatically for Termux jobs and language servers; if a custom script in a shell still hits this error, make sure `termux-exec` is installed in Termux and run it with `LD_PRELOAD=$PREFIX/lib/libtermux-exec.so`.
 
@@ -60,4 +60,4 @@ Programs run in the terminal environment and keep going while WhatCode is closed
 
 To help keep long runs alive when you switch apps or lock the screen, turn on **Settings > Tools > Terminal > Keep running in the background**, which keeps a notification visible while a session, server or job runs. If Android still stops WhatCode during a run, reopening the app shows a **Was stopped** dialog with a one-tap **Restart** button to restart the terminal server and re-run the last command.
 
-For problems outside running code, see [Troubleshooting](../06-reference/04-troubleshooting.md).
+For problems outside running code, see [Troubleshooting](../07-reference/04-troubleshooting.md).

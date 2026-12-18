@@ -47,4 +47,4 @@ The remote files that are open when you leave the app come back in their tabs th
 - It does not move or copy things between servers.
 - A server folder has no place on the phone, so [Git](./07-git.md) and Run do not work in it.
 
-See [Permissions and privacy](../06-reference/02-permissions-and-privacy.md) for what goes over the network and where passwords and keys are kept, and [Troubleshooting](../06-reference/04-troubleshooting.md#remote-files) when a connection fails.
+See [Permissions and privacy](../07-reference/02-permissions-and-privacy.md) for what goes over the network and where passwords and keys are kept, and [Troubleshooting](../07-reference/04-troubleshooting.md#remote-files) when a connection fails.

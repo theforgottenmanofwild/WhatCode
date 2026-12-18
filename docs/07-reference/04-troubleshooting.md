@@ -216,13 +216,55 @@ If CI reports that the commit is not on GitHub or GitLab yet, your current local
 
 Open **Settings > Tools > Assistant** and check that **Assistant** is on, the address starts with `https://`, a model name is set and an API key is saved. API keys are locked to the exact host of the saved address, so changing the address to another host requires re-entering the key. See [Assistant](../04-online-tools/02-assistant.md).
 
+## Plugins
+
+### A plugin does nothing
+
+Open it on the **Installed** tab and check, in this order:
+
+- **On** is switched on. A plugin that is off holds no permission and does not start.
+- **Now** says it is running, or why it was stopped. A plugin starts only on the events under **When it starts**, so one that waits for a command does nothing until you run it from the [command palette](../02-editing/09-command-palette.md).
+- **Log and errors** shows what the plugin wrote and every error it hit. An error with the code `permission_denied` names the permission it is missing: an **Optional** permission may be switched off under **Permissions**, and one marked as waiting for its first use is asked for when the plugin tries to use it.
+
+See [Using plugins](../06-plugins/01-using-plugins.md#a-plugins-page).
+
+### A plugin was stopped
+
+A plugin that goes over a limit is stopped and the app goes on. **Log and errors** says which limit it hit. Tap **Start again**, or raise the limit under **Limits** on its page if the plugin needs more time or memory. See [Limits](../06-plugins/01-using-plugins.md#limits).
+
+### A task or a language server from a plugin does not run
+
+Tasks and language servers that a plugin declares start programs on this device, so they do nothing until you tap **Allow** under **Waiting for you** on the plugin's page. A language server also needs its program to be installed in the terminal environment, and the terminal to be on. See [Plugin permissions](../06-plugins/02-plugin-permissions.md#asking-again-on-first-use).
+
+### A plugin update does not install by itself
+
+A newer version installs by itself only when it asks for nothing more than the one you approved. One that asks for more says **Update waits for you** on its card and needs **Review version**; a plugin built from source, or one whose developer turned `autoUpdate` off, says **Update available** and needs **Get**. If GitHub's request limit was used up, the check waits in a queue and runs again when the limit is lifted. See [Updates](../06-plugins/03-finding-and-updating-plugins.md#updates).
+
+### I cannot find or install a plugin
+
+Type at least two letters or digits in the search. A result marked **Not checked lately** could not be read at the last check. If the list will not load, check your connection: plugins are read from GitHub only. A link or a repository that has no versions offers **The default branch**. See [Finding and updating plugins](../06-plugins/03-finding-and-updating-plugins.md).
+
+### A folder was not loaded as a plugin
+
+The message says why. The usual causes are a mistake in `plugin.json` (see [The plugin.json file](../06-plugins/05-plugin-manifest.md)), a plugin id that differs from the one already loaded from that folder, or a folder that could not be read. In developer mode, a version that breaks after a save leaves the plugin as it was and says why in its log. See [Writing plugins](../06-plugins/04-writing-plugins.md#developer-mode).
+
+### Where are a plugin's settings?
+
+A plugin's settings page is under **Settings of this plugin** on its page, and as **`<plugin name>: Settings`** in the command palette. Removing a plugin deletes its settings and everything it saved. If you imported a backup, data for plugins that are not installed yet is kept until you install them.
+
+## When the app stops
+
+### WhatCode stopped
+
+When the app crashes it opens a screen titled **WhatCode stopped** with a **Copy report** button. A crash in native code, or the app freezing, is shown the next time WhatCode starts (on Android 11 and newer). Copy the report and send it on the [Discord server](https://discord.gg/bJxwDj492x) or in the Forums. If the crash happened while reopening your files, the app does not try again on the next start and begins on the file explorer. See [When the app stops](../05-the-app/09-diagnostics.md#when-the-app-stops).
+
 ## Problems with updates and sync
 
 ### Settings sync says both sides changed (Conflict) or file ignored
 
 **Conflict** means both this device and the sync file changed since the last sync, or the file already held different settings the first time you synced with it. Open **Settings > Settings sync** and choose **Use the settings of this device** or **Use the settings in the file**.
 
-If the file is blocked or entries are ignored, check that the file is a valid WhatCode settings JSON file. Entries from a newer version of WhatCode that this version does not recognize are skipped rather than overwriting known settings. See [Settings sync](../05-the-app/08-settings-sync.md).
+If the file is blocked or entries are ignored, check that the file is a WhatCode settings file (a zip, or the JSON text of earlier versions). Entries from a newer version of WhatCode that this version does not recognize are skipped rather than overwriting known settings. See [Settings sync](../05-the-app/08-settings-sync.md).
 
 ### The update does not install
 

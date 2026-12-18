@@ -17,6 +17,8 @@ Only what the app started itself:
 - **Preview server**, the web view's preview server while a page is open.
 - **Git and build jobs**, including Git commands, Environment check runs, project tasks (`task-*`), debugger jobs (`debug-*`) and long in-app tasks such as creating or extracting archives.
 
+A [plugin](../06-plugins/01-using-plugins.md)'s own script runs inside the app and is not a row of its own; switch the plugin off on the **Plugins** screen to stop it. What a plugin starts in the terminal environment, such as a build, a task or a language server it brings, is listed with the others by its kind.
+
 Programs of other apps, and system programs, are never listed or stopped. See [Terminal](../01-basics/05-terminal.md), [Project tasks](../03-running-code/04-project-tasks.md) and [Debugging](../03-running-code/05-debugging.md) for what starts these jobs.
 
 ## What each row shows

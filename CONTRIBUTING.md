@@ -41,8 +41,12 @@ The app's code lives in `app/src/main/kotlin/com/whatcode/`, one folder per area
 | Termux files screen and Trash                      | `termuxfiles/`     |
 | colors, light and dark mode, icons                 | `ui/`              |
 | updates, the About page, release notes display     | `update/`          |
+| plugins: manifest, permissions, installing, API    | `plugins/`         |
+| the crash report screen                            | `CrashReport.kt`, `CrashActivity.kt` |
 | the main editor screen, tabs, saving               | `MainActivity.kt`  |
 | the local Go terminal, file, git and job server    | `terminal-server/` |
+| the plugin script engine (QuickJS and its bridge)  | `js-engine/`       |
+| plugin API types and the plugin template           | `plugin-sdk/`      |
 | a help page                                        | `docs/` (see `docs/README.md`) |
 | the website                                        | `site/`            |
 
@@ -58,6 +62,11 @@ Needs JDK 17 or newer and the Android SDK (platform 35).
 ./gradlew assembleDebug   # builds app/build/outputs/apk/debug/app-debug.apk
 ./gradlew test            # runs the unit tests in app/src/test
 ```
+
+If you change the plugin API (a permission, an event, a hook, an icon or an error name), change
+`plugin-sdk/whatcode.d.ts` in the same commit: a unit test fails when they differ. A new permission or a new call
+also needs its page in `docs/06-plugins/` (the table in `02-plugin-permissions.md` and `06-plugin-api.md`). After
+changing `js-engine/`, run `scripts/build-js-engine.sh` and commit the new files in `js-engine/prebuilt/`.
 
 Rules that can be tested without a device (typing, highlighting) belong in plain Kotlin classes with a test next to
 them, as `TypingLogic` and `Highlighter` do.

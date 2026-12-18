@@ -9,7 +9,7 @@ The tab bar sits under the top bar and shows once **two or more files** are open
 - Tap a tab to show that file. Every tab keeps its own cursor, scroll position and undo history, so you pick up exactly where you left off.
 - A dot before the name means the file has unsaved changes.
 - Long-press a tab to open a small menu: **Close**, **Close others** (only when more than one file is open), **Open in split view** (on wide screens when **Split view** is on) and **Close all**. **Close other files** and **Close all files** are also in the [command palette](./09-command-palette.md).
-- Screen readers announce each tab as `"<name>, tab N of M"`, or `"<name>, tab N of M, unsaved changes"` when it has unsaved edits (see [Accessibility](../06-reference/03-accessibility.md)).
+- Screen readers announce each tab as `"<name>, tab N of M"`, or `"<name>, tab N of M, unsaved changes"` when it has unsaved edits (see [Accessibility](../07-reference/03-accessibility.md)).
 
 ## Opening and closing files
 
@@ -22,7 +22,7 @@ The tab bar sits under the top bar and shows once **two or more files** are open
 
 ## Shortcuts
 
-With **CTRL** lit on the [key rows](./01-key-rows.md), or on a hardware keyboard (see [Keyboard shortcuts](../06-reference/01-keyboard-shortcuts.md)):
+With **CTRL** lit on the [key rows](./01-key-rows.md), or on a hardware keyboard (see [Keyboard shortcuts](../07-reference/01-keyboard-shortcuts.md)):
 
 | Shortcut | Action |
 | --- | --- |

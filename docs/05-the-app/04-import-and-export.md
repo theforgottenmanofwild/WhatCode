@@ -1,6 +1,6 @@
 # Import and export
 
-Import and export saves your settings as one JSON file, or as text on the clipboard, and loads them again on this or another device. For automatic syncing across devices, see [Settings sync](./08-settings-sync.md).
+Import and export saves your settings, and what your plugins saved, as one zip file, or the settings alone as text on the clipboard, and loads them again on this or another device. For automatic syncing across devices, see [Settings sync](./08-settings-sync.md).
 
 ## Opening it
 
@@ -24,22 +24,25 @@ Open **⋮ > Settings** and tap **Import and export** under **Backup**.
 - The **Terminal** choices: whether the terminal is enabled, backend, shell, new-tab folder, font size, scrollback, cursor style and blink, colors, extra-keys row and custom keys, mouse reporting, bracketed paste, haptic feedback, bell mode, quick panel height and reopen behavior, session keep-alive duration and **Keep running in the background**.
 - The **Settings sync** switch (**Keep settings in step**). Your chosen sync folder or file stays on each device; see [Settings sync](./08-settings-sync.md).
 - Whether the app checks for updates by itself.
+- What your [plugins](../06-plugins/01-using-plugins.md) saved: each plugin's own settings and the data it keeps in its storage. This is only in the zip file, not in the text on the clipboard.
 
-It does not hold your files, the files in Termux or the Trash kept there, the sorting and hidden files choices of the **Termux files** screen, the lines typed in the web view console, your open tabs, the folder the explorer showed last, anything about the last update check, your chosen sync location or any saved secrets (passwords, SSH private keys, passphrases, trusted server identities, GitHub/GitLab tokens and Assistant API key).
+It does not hold the plugins themselves, what you allowed them to do or the secrets they keep (install the plugins again and review them again), your files, the files in Termux or the Trash kept there, the sorting and hidden files choices of the **Termux files** screen, the lines typed in the web view console, your open tabs, the folder the explorer showed last, anything about the last update check, your chosen sync location or any saved secrets (passwords, SSH private keys, passphrases, trusted server identities, GitHub/GitLab tokens and Assistant API key).
 
 ## Exporting
 
-- **Save to a file** asks where to put `whatcode-settings.json`.
-- **Copy to the clipboard** copies the same text, to paste into a message or a note.
+- **Save to a file** asks where to put `whatcode-settings.zip`.
+- **Copy to the clipboard** copies the app's settings as text, to paste into a message or a note. It leaves out what plugins saved.
 
-The file is plain text. It starts with the app name, the layout of the file (`format`) and the version of the app that made it, and then lists each saved page of settings with its values. Only the settings you have changed are in it; everything else is at its default. You can open it in any text editor and change a value by hand, for example `"font_size": 18`.
+The zip file holds `settings.json` and, for each plugin that saved something, `plugins/<plugin id>.json`. The settings are plain text that you can open in any text editor. They start with the app name, the layout of the file (`format`) and the version of the app that made it, and then lists each saved page of settings with its values. Only the settings you have changed are in it; everything else is at its default. You can open it in any text editor and change a value by hand, for example `"font_size": 18`.
 
 ## Importing
 
-- **Open a file** picks a JSON file.
+- **Open a file** picks a zip file. A file that is only the JSON text, as older versions saved it, is still read.
 - **Paste from the clipboard** reads the text you copied.
 
 Before anything changes, the app checks the text and asks you to confirm. Importing **replaces** the settings on the pages the backup covers: a setting the backup does not mention goes back to its default there, and pages it has nothing for are left alone. Your files and tabs are never touched.
+
+A backup that holds plugin data also replaces the settings and data of the plugins that are installed here, and the dialog says how many. Data for a plugin that is not installed is kept until you install it. A file that is cut short is refused rather than taken as a backup with fewer plugins.
 
 If an imported backup changes a saved remote connection's address, port or protocol (or adds or removes a connection), any saved password and trusted host identity on this device for that connection are forgotten so saved credentials are never sent to a different server.
 

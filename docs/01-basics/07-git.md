@@ -57,4 +57,4 @@ The choices that belong to WhatCode, which are how pull works, the lines of cont
 
 ## What it does not do
 
-There is no SSH key setup in the Git screen (SSH keys are managed in **Remote connections** for SFTP/SSH) and no submodule screen; the terminal is the way for anything these screens do not cover. For common issues, see [Troubleshooting](../06-reference/04-troubleshooting.md#problems-with-git).
+There is no SSH key setup in the Git screen (SSH keys are managed in **Remote connections** for SFTP/SSH) and no submodule screen; the terminal is the way for anything these screens do not cover. For common issues, see [Troubleshooting](../07-reference/04-troubleshooting.md#problems-with-git).

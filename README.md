@@ -11,7 +11,8 @@ A lightweight dev tool app for Android with a file explorer, a code editor and a
 - **Termux files**: browse and fully manage the files and folders inside Termux from a screen of its own, over the same local connection as the terminal: open files in the editor and save them back (with a check for changes made in Termux), open a folder as the editor's folder, make, rename, copy, move, delete, Trash and restore, with the file explorer's row menu and selecting.
 - **APK & binary tools**: inspect APK signatures, permissions, ABIs and versions, install APKs, browse the contents of APKs and archives with binary XML decoding, and view any file in the hex viewer.
 - **Large files**: progressive syntax highlighting, large-file mode thresholds, and a streaming large-file viewer with search, tailing, and piece-table editing.
-- **Settings sync & diagnostics**: keep settings in sync via a chosen folder or file with conflict prompts (**Settings > Settings sync**), and share a redacted diagnostics report combining the error log and environment check (**Settings > Share diagnostics**).
+- **Plugins**: add commands, panels, key row buttons, themes, tasks and language servers written in JavaScript, each in a sandbox and each limited to the permissions you reviewed before installing it (see [Plugins](#plugins)).
+- **Settings sync & diagnostics**: keep settings in sync via a chosen folder or file with conflict prompts (**Settings > Settings sync**), and share a redacted diagnostics report combining the error log and environment check (**Settings > Share diagnostics**). If the app crashes or stops responding, a **WhatCode stopped** screen shows the report with a **Copy report** button.
 
 Builds and documentation are on the project website (`site/`): a **stable**
 release published by hand, and a **nightly** build from every commit to `main`.
@@ -26,10 +27,18 @@ the permissions you have seen on its review screen allow.
   read what the plugin asks for and pressed **Install**.
 - **Versions and updates**: pick a release or go back to an older one. A plugin updates by itself only when the new
   version asks for nothing more.
+- **Permissions you can read**: a plugin asks for each permission with a reason, strong ones carry a warning and ask
+  again on first use, optional ones have a switch, and running a command or pushing with Git asks every time.
 - **Write your own**: developer mode loads a plugin straight from a folder, reads it again when you save a file, and
   starts you off with a template and TypeScript definitions of the API.
   On a computer, the same files are in the
-  [whatcode-plugin-sdk](https://www.npmjs.com/package/whatcode-plugin-sdk) package on npm.
+  [whatcode-plugin-sdk](https://www.npmjs.com/package/whatcode-plugin-sdk) package on npm (`plugin-sdk/`, MIT license).
+
+The documentation has a section on plugins: [using them](docs/06-plugins/01-using-plugins.md),
+[their permissions](docs/06-plugins/02-plugin-permissions.md),
+[finding and updating them](docs/06-plugins/03-finding-and-updating-plugins.md),
+[writing one](docs/06-plugins/04-writing-plugins.md), [the `plugin.json` file](docs/06-plugins/05-plugin-manifest.md)
+and [the API](docs/06-plugins/06-plugin-api.md).
 
 The [Plugins page](https://theforgottenmanofwild.github.io/WhatCode/plugins) on the website lists the public plugins,
 with search, permissions, versions and a button that opens the review in the app. The list itself is kept in
@@ -49,6 +58,8 @@ app/src/main/kotlin/com/whatcode/
   EditorStatus.kt      the status bar
   AutoIndentFilter.kt  copies the indentation onto a new line
   ErrorLog.kt          writes down failures that must not stop the app
+  CrashReport.kt       catches a crash and, on Android 11 and newer, a native crash or freeze from the last run, and hands the report to CrashActivity
+  CrashActivity.kt     the WhatCode stopped screen with the report and Copy report, in plain system views and its own process
   editor/              the text view and what it does with text
     CodeEditText.kt      the editor view (undo, shortcuts, smart typing hooks)
     TypingLogic.kt       auto-closing brackets and smart indentation (plain logic, unit tested)
@@ -187,6 +198,7 @@ app/src/main/kotlin/com/whatcode/
     SettingsGlyphs.kt    the small pictures on the settings rows
   update/              in-app updates and the About page
     Updater.kt           reads GitHub releases and downloads builds
+    ApkAsset.kt          picks the release's APK for the phone's processor, or the universal one
     UpdateController.kt, UpdateAppActivity.kt, ReleaseActivity.kt, Receivers.kt
     Markdown.kt          shows release notes
   ui/                  shared look
@@ -197,10 +209,13 @@ app/src/main/kotlin/com/whatcode/
     Icons.kt             the drawn icons
 app/src/test/            unit tests, in the same folders as the code they test
 terminal-server/       the small Go server that runs in the built-in Linux or in Termux and serves the shells, the file view, git, and the jobs (language servers and installs run without a terminal); `main.go` and `server.go` check each request and hand it to a package in `internal/` (`ws`, `shell`, `fsview`, `gitview`, `jobs`, and `wire` and `wstest` shared by them and their tests) (built by scripts/build-terminal-server.sh into the app's assets)
-docs/                  user documentation, shown on the website and readable here
+docs/                  user documentation, shown on the website and readable here (sections: basics, editing, running code, online tools, the app, plugins, reference)
+plugin-sdk/            the whatcode-plugin-sdk npm package (MIT): whatcode.d.ts, the types of the plugin API, the template that Load as plugin starts from, and CHANGELOG.md
+js-engine/             the script engine that plugins run in: QuickJS, its bridge to the app and the prebuilt libraries for each processor type (scripts/build-js-engine.sh)
 site/                  React website (Vite): downloads, docs, Forums, Plugins and Source
 .github/               workflows: nightly.yml (every push to main), release.yml (stable, manual),
-                       site.yml, and the shared build-apk action
+                       site.yml, codeql.yml (code scanning), close-pull-requests.yml, and the shared
+                       build-apk action
 scripts/release-notes.py   turns RELEASE_NOTES.md into the release description
 RELEASE_NOTES.md       the notes for the next stable release, written by hand
 RELEASING.md           how releases, signing keys and the site are set up
@@ -215,3 +230,7 @@ Needs JDK 17 or newer and the Android SDK (platform 35).
 ./gradlew assembleRelease    # signed with a debug key unless KEYSTORE is set (see RELEASING.md)
 ```
 Override the version with `-PversionName=1.2.3 -PversionCode=42`.
+Release builds make a universal APK and one APK for each processor type. The plugin script engine is committed as
+prebuilt libraries in `js-engine/prebuilt/`, so the normal build needs no C compiler; run
+`scripts/build-js-engine.sh` only after changing `js-engine/`. `./gradlew test` runs the unit tests, which also
+check that `plugin-sdk/whatcode.d.ts` matches the plugin API.

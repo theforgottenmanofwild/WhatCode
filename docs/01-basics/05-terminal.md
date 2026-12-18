@@ -18,7 +18,7 @@ The terminal is a screen and a quick panel.
 - **The quick panel.** In the editor, the terminal button in the top bar (or **Ctrl+\`** on a hardware keyboard) shows a terminal under the text. Drag its top edge to change its height. The panel shows the same tab as the screen.
 - **Tabs.** The bar above the terminal has a **+** to open a tab and a **×** on each tab to close it. A tab is named by what the shell says its title is. A new tab opens in the explorer's current folder, or in the folder of the open file when you start it from the editor; **Settings > Tools > Terminal** can open it in the project root or the environment's home folder instead.
 - **Keys.** A row under the terminal holds **Esc**, **Tab**, **Ctrl**, **Alt**, the arrows and a few more keys, and scrolls sideways. **Ctrl** and **Alt** apply to the next key; tap twice to keep them on, a third time to release. Hardware keyboards work, with the usual Ctrl, Alt, function and arrow keys.
-- **Text.** Touch and hold to select, then copy. Paste from the key row or the selection menu. Pinch to change the font size. Programs that ask for the mouse get taps and scrolls. Screen readers read the visible terminal rows (see [Accessibility](../06-reference/03-accessibility.md)).
+- **Text.** Touch and hold to select, then copy. Paste from the key row or the selection menu. Pinch to change the font size. Programs that ask for the mouse get taps and scrolls. Screen readers read the visible terminal rows (see [Accessibility](../07-reference/03-accessibility.md)).
 
 ## Running code
 
@@ -52,7 +52,7 @@ If Android stops WhatCode while terminal sessions, preview servers or jobs were 
 - **Run** says how many projects and files have a remembered run command, and **Forget the remembered commands** clears them, so Run asks again. See [Run](../03-running-code/01-run.md#changing-the-command).
 - **Reset terminal settings** puts these choices back after asking. It does not touch Termux or the installed server.
 
-The terminal settings are part of [Import and export](../05-the-app/04-import-and-export.md). For permissions and troubleshooting, see [Permissions and privacy](../06-reference/02-permissions-and-privacy.md) and [Troubleshooting](../06-reference/04-troubleshooting.md).
+The terminal settings are part of [Import and export](../05-the-app/04-import-and-export.md). For permissions and troubleshooting, see [Permissions and privacy](../07-reference/02-permissions-and-privacy.md) and [Troubleshooting](../07-reference/04-troubleshooting.md).
 
 ## What it does not do
 

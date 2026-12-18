@@ -16,7 +16,7 @@ Once a token is saved, **Replace the token** and **Remove the token** appear und
 
 Tokens are encrypted in the Android Keystore (in `remote_private`) and locked to the exact host (`github.com` or your GitLab address), so changing the GitLab address cannot send an earlier token to a different server. Requests use HTTPS only and do not follow redirects.
 
-Tokens are left out of [Import and export](../05-the-app/04-import-and-export.md), [Settings sync](../05-the-app/08-settings-sync.md) and Android backups. Only the **Use GitHub and GitLab** switch and the GitLab address are kept in settings exports and sync. See [Permissions and privacy](../06-reference/02-permissions-and-privacy.md#what-goes-over-the-network).
+Tokens are left out of [Import and export](../05-the-app/04-import-and-export.md), [Settings sync](../05-the-app/08-settings-sync.md) and Android backups. Only the **Use GitHub and GitLab** switch and the GitLab address are kept in settings exports and sync. See [Permissions and privacy](../07-reference/02-permissions-and-privacy.md#what-goes-over-the-network).
 
 ## Opening Pull requests and CI
 

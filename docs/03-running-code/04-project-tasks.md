@@ -81,3 +81,11 @@ Built-in matchers recognize output from eight common tools:
 With `"auto"`, WhatCode tries all eight built-in matchers in that order and takes the first match on each line. Use `"none"` to skip problem matching.
 
 Up to 500 problems from tasks are kept at once; running a task again replaces that task's earlier problems. Problems from tasks appear in the editor's Problems list alongside [language server](../02-editing/07-language-servers.md#errors-and-warnings) diagnostics, and you can also open them from **Problems from tasks** in **Run and terminal** or the command palette. Tapping a row jumps straight to that file and line.
+
+## Tasks from plugins
+
+A [plugin](../06-plugins/01-using-plugins.md) can bring tasks of its own, declared in its `plugin.json` with the same fields as above. They are listed in **Run and terminal** and in the command palette with your project's tasks, and run in the same way.
+
+- A task of a plugin is a command that runs in the terminal environment, so it does nothing until you tap **Allow** next to it under **Waiting for you** on the plugin's page. The review screen shows each command word for word before the plugin is installed.
+- Switch the plugin off or remove it, and its tasks go.
+- A plugin's tasks are not written to `whatcode.tasks.json`. They are listed while a folder of the phone is open, as for your own tasks.

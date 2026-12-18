@@ -1,0 +1,21 @@
+# Changelog
+
+All notable changes to `whatcode-plugin-sdk`, the TypeScript definitions and starter template for [WhatCode](https://github.com/theforgottenmanofwild/WhatCode) plugins. Every release describes API version 1.
+
+## 0.2.0 (2026-12-18)
+
+Types for the calls that reach outside the editor, each under its own permission:
+
+- **Terminal**: `terminal.run({ program, args, cwd, timeoutMs })`, and the shape of its answer (`exit`, `output`, `truncated`, `timedOut`)
+- **Clipboard**: `clipboard.readText()` and `clipboard.writeText(text)`
+- **Git**: `git.status()`, `git.branches()`, `git.log()`, `git.diff()`, `git.stage()`, `git.commit()` and `git.push()`
+- **Secrets**: `secrets.get`, `set`, `delete` and `keys`
+- **Notifications**: `notifications.post()` and `notifications.cancel()`
+
+Also in the definitions since 0.1.0: the dialogs `ui.confirm`, `ui.prompt` and `ui.pick`, project files (`fs`), the internet (`net.fetch`), and the editor calls that open files, go to a line, save, mark up files, and add completions and hover explanations.
+
+## 0.1.0 (2026-12-15)
+
+- First release on npm, under the MIT license
+- `whatcode.d.ts` with the types of the plugin API
+- A starter template in `template/` that passes type checking
