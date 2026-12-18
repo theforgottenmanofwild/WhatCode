@@ -86,7 +86,7 @@ Add this line at the top of the script to get completion and type checking in an
 
 Plugins run without a DOM or Node, so set `"lib": ["ES2020"]` in `jsconfig.json` or `tsconfig.json`. The starter files are in `node_modules/whatcode-plugin-sdk/template/`. The definitions describe API version 1, the version in `"api"` of the manifest.
 
-The package has its own version, which grows when the definitions get new calls. Version 0.2.0 added the terminal, clipboard, Git, secrets and notifications calls, so a plugin that uses them needs that version or a newer one to be type checked. The [changelog](https://github.com/theforgottenmanofwild/WhatCode/blob/main/plugin-sdk/CHANGELOG.md) lists what each release added.
+The package has its own version, which grows when the definitions get new calls. Version 0.2.0 added the terminal, clipboard, Git, secrets and notifications calls, so a plugin that uses them needs that version or a newer one to be type checked. The [changelog](https://github.com/theforgottenmanofwild/WhatCode/tree/main/plugin-sdk) in the package's folder on GitHub lists what each release added.
 
 ## Sharing a plugin
 
