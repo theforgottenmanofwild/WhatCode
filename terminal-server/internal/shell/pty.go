@@ -2,6 +2,7 @@ package shell
 
 import (
 	"errors"
+	"math"
 	"os"
 	"os/exec"
 	"strconv"
@@ -45,9 +46,19 @@ func openPTY() (master *os.File, slaveName string, err error) {
 type winsize struct{ Row, Col, X, Y uint16 }
 
 func setWinsize(f *os.File, cols, rows int) error {
-	// Sizes come from the app: keep them inside what the terminal can hold (1..65535) so the conversion cannot wrap.
-	ws := winsize{Row: uint16(min(max(rows, 1), 65535)), Col: uint16(min(max(cols, 1), 65535))}
+	ws := winsize{Row: clampUint16(rows), Col: clampUint16(cols)}
 	return ioctl(f.Fd(), syscall.TIOCSWINSZ, unsafe.Pointer(&ws))
+}
+
+// clampUint16 keeps a size from the app between 1 and 65535, so the conversion to uint16 cannot wrap.
+func clampUint16(n int) uint16 {
+	if n < 1 {
+		return 1
+	}
+	if n > math.MaxUint16 {
+		return math.MaxUint16
+	}
+	return uint16(n)
 }
 
 // startShell runs shell on a new pseudo terminal of the given size and returns the master side.
