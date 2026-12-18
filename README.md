@@ -41,7 +41,7 @@ The documentation has a section on plugins: [using them](docs/06-plugins/01-usin
 and [the API](docs/06-plugins/06-plugin-api.md).
 
 The [Plugins page](https://theforgottenmanofwild.github.io/WhatCode/plugins) on the website lists the public plugins,
-with search, permissions, versions and a button that opens the review in the app. The list itself is kept in
+with search and tags, permissions, each plugin's readme, changelog, contributors and versions, and a button that opens the review in the app. The list itself is kept in
 [whatcode-plugins](https://github.com/theforgottenmanofwild/whatcode-plugins); the website picks up changes within
 about six hours.
 

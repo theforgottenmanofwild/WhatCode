@@ -112,3 +112,22 @@ export function searchPlugins(plugins, query) {
 /** The words after a version's tag in a list: whether it is the newest, a pre-release or a tag without a release, and its date. */
 export const versionMarks = (version, newestTag) =>
   [version.tag === newestTag && 'newest', version.prerelease && 'pre-release', !version.release && 'tag', version.date].filter(Boolean)
+
+/** The `count` most used tags of the plugins, most used first, as [{ tag, count }]; tags with the same count by name. */
+export function topTags(plugins, count = 8) {
+  const counts = new Map()
+  for (const p of plugins) {
+    for (const t of new Set(p.tags.map((x) => x.toLowerCase()))) counts.set(t, (counts.get(t) ?? 0) + 1)
+  }
+  return [...counts]
+    .map(([tag, n]) => ({ tag, count: n }))
+    .sort((a, b) => b.count - a.count || (a.tag < b.tag ? -1 : 1))
+    .slice(0, count)
+}
+
+/** A number from 0 to 359 for a plugin's icon color, the same every time for the same id. */
+export function hueOf(id) {
+  let h = 0
+  for (const c of String(id)) h = (h * 31 + c.codePointAt(0)) % 360
+  return h
+}

@@ -55,7 +55,16 @@ On a plugin's page, under **Versions**:
 
 ## On the website
 
-The [Plugins page](/plugins) lists the public plugins with search, a plugin's details and versions, a summary of what it asks for and an install button that opens the review in the app. The site is rebuilt every six hours, so a new plugin appears there within about six hours; the app reads the list itself and is not behind.
+The [Plugins page](/plugins) lists the public plugins with search, popular tags you can tap to filter by, a plugin's details and a summary of what it asks for, and an install button that opens the review in the app.
+
+A plugin's page has four tabs, the same pages as in the app:
+
+- **Readme**: the plugin's `README.md`. Pictures and HTML in it are not shown, and a long readme is cut; the page then links to the full text on GitHub.
+- **Changelog**: the plugin's `CHANGELOG.md`, or its GitHub release notes when it has no such file.
+- **Contributors**: the people who committed to the plugin's repository, most commits first, bots left out.
+- **Versions**: its releases and tags, newest first.
+
+The site is rebuilt every six hours and copies all of this from the plugin list and from each plugin's repository when it is built, so a new plugin, or a change to a readme, appears there within about six hours. The app reads the list and the repositories itself and is not behind.
 
 ## What goes over the network
 

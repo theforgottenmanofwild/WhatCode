@@ -3,6 +3,7 @@
 //
 //   public/plugin-data/index.json          { version, available, generatedAt, permissions, plugins: [...] }
 //   public/plugin-data/versions/<id>.json  { versions: [...] }, one plugin's releases and tags, read when its page opens
+//   public/plugin-data/details/<id>.json   { readme, changelog, contributors, ... }, copied from the plugin's repository
 //
 // Everything read here comes from outside, so it is checked the way the app checks it (RegistryFiles.kt): files are
 // capped, a format number higher than this reader knows is an error, a plugin that does not fit is left out, text is
@@ -111,6 +112,142 @@ export function cleanVersions(file, id) {
     }))
 }
 
+const RAW = 'https://raw.githubusercontent.com'
+const API = 'https://api.github.com'
+const MAX_ABOUT_BYTES = 100 * 1024
+const MAX_ABOUT_DOWNLOAD = 2_000_000
+const MAX_CONTRIBUTORS = 100
+const MAX_RELEASES = 30
+const LOGIN = /^[A-Za-z0-9][A-Za-z0-9-]{0,38}$/
+
+const refPath = (ref) => ref.split('/').map(encodeURIComponent).join('/')
+
+/** A fetch for GitHub: the token, when there is one, goes to the API and nowhere else. */
+export function githubFetch(token = '', fetch = globalThis.fetch) {
+  return (url, init = {}) => {
+    const headers = { 'User-Agent': 'whatcode-site', ...init.headers }
+    if (token && url.startsWith(`${API}/`)) headers.Authorization = `Bearer ${token}`
+    return fetch(url, { ...init, headers, signal: AbortSignal.timeout(30_000) })
+  }
+}
+
+/** Text from a repository made safe to keep: no control characters, one kind of line end. Null when nothing is left. */
+function tidyText(text) {
+  const one = text
+    .replace(/^\uFEFF/, '')
+    .replace(/\r\n?/g, '\n')
+    .replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f\u200e\u200f\u202a-\u202e\u2066-\u2069]/g, '')
+    .trim()
+  return one || null
+}
+
+/** At most `max` bytes of a text, cut at the end of a line. */
+function capText(text, max) {
+  const bytes = new TextEncoder().encode(text)
+  if (bytes.length <= max) return { text, truncated: false }
+  let cut = new TextDecoder().decode(bytes.slice(0, max)).replace(/\uFFFD+$/, '')
+  const line = cut.lastIndexOf('\n')
+  if (line > cut.length / 2) cut = cut.slice(0, line)
+  return { text: cut.trimEnd(), truncated: true }
+}
+
+/** A text file of a repository: null when it is not there, an error when GitHub could not be read. */
+async function readText(fetch, url) {
+  const res = await fetch(url)
+  if (res.status === 404) return null
+  if (!res.ok) throw new RegistryError(`${res.status}`)
+  const length = Number(res.headers?.get?.('content-length'))
+  if (Number.isFinite(length) && length > MAX_ABOUT_DOWNLOAD) return null
+  const bytes = new Uint8Array(await res.arrayBuffer())
+  if (bytes.length > MAX_ABOUT_DOWNLOAD) return null
+  const text = tidyText(new TextDecoder().decode(bytes))
+  return text ? capText(text, MAX_ABOUT_BYTES) : null
+}
+
+async function readList(fetch, url) {
+  const res = await fetch(url, { headers: { Accept: 'application/vnd.github+json' } })
+  if (!res.ok) throw new RegistryError(`${res.status}`)
+  const bytes = new Uint8Array(await res.arrayBuffer())
+  if (bytes.length > MAX_ABOUT_DOWNLOAD) throw new RegistryError('too large')
+  const data = JSON.parse(new TextDecoder().decode(bytes))
+  if (!Array.isArray(data)) throw new RegistryError('not a list')
+  return data
+}
+
+/** The release notes of a repository as one Markdown text, newest first. */
+export function releasesMarkdown(releases) {
+  return list(releases)
+    .filter((r) => r && r.draft !== true && goodTag(r.tag_name) && typeof r.body === 'string' && tidyText(r.body))
+    .slice(0, MAX_RELEASES)
+    .map((r) => {
+      const day = typeof r.published_at === 'string' ? r.published_at.slice(0, 10) : ''
+      return `## ${clean(r.tag_name, 100)}${DATE.test(day) ? ` (${day})` : ''}\n\n${tidyText(r.body)}`
+    })
+    .join('\n\n')
+}
+
+/** The people who committed, most commits first; bots and names that are not GitHub names are left out. */
+export function cleanContributors(people) {
+  return list(people)
+    .filter((m) => m && typeof m.login === 'string' && LOGIN.test(m.login) && m.type !== 'Bot')
+    .slice(0, MAX_CONTRIBUTORS)
+    .map((m) => ({ login: m.login, commits: Number.isInteger(m.contributions) && m.contributions >= 0 ? m.contributions : 0 }))
+}
+
+/**
+ * What a plugin's page shows besides the registry's entry: its readme, its changelog (or, without one, its release
+ * notes) and its contributors, read the way the app reads them (PluginAbout.kt): at the newest version's tag, and on
+ * the default branch when there is no such tag. Each part is read on its own, so one that fails leaves the others.
+ * Returns null when GitHub could not be reached for any of them.
+ */
+export async function readDetails(fetch, plugin) {
+  const refs = plugin.tag ? [`refs/tags/${refPath(plugin.tag)}`, 'HEAD'] : ['HEAD']
+  let reached = 0
+  const attempt = async (work) => {
+    try {
+      const result = await work()
+      reached++
+      return result
+    } catch {
+      return null
+    }
+  }
+  const file = (names) => async () => {
+    for (const ref of refs) {
+      for (const name of names) {
+        const got = await readText(fetch, `${RAW}/${plugin.repo}/${ref}/${name}`)
+        if (got) return got
+      }
+    }
+    return null
+  }
+  const readme = await attempt(file(['README.md', 'readme.md']))
+  let changelog = await attempt(file(['CHANGELOG.md', 'changelog.md']))
+  let changelogFrom = changelog ? 'file' : null
+  if (!changelog) {
+    const notes = await attempt(async () => {
+      const text = releasesMarkdown(await readList(fetch, `${API}/repos/${plugin.repo}/releases?per_page=${MAX_RELEASES}`))
+      return text ? capText(text, MAX_ABOUT_BYTES) : null
+    })
+    if (notes) {
+      changelog = notes
+      changelogFrom = 'releases'
+    }
+  }
+  const people = await attempt(async () => cleanContributors(await readList(fetch, `${API}/repos/${plugin.repo}/contributors?per_page=100`)))
+  if (reached === 0) return null
+  return {
+    version: 1,
+    ref: plugin.tag,
+    readme: readme?.text ?? null,
+    readmeTruncated: readme?.truncated === true,
+    changelog: changelog?.text ?? null,
+    changelogFrom,
+    changelogTruncated: changelog?.truncated === true,
+    contributors: people ?? [],
+  }
+}
+
 async function inParallel(items, work) {
   let next = 0
   await Promise.all(
@@ -125,7 +262,7 @@ async function inParallel(items, work) {
  * registry cannot be used at all (unreachable, not a registry, a newer format); one plugin whose versions cannot be
  * read just has no versions file.
  */
-export async function buildSnapshot({ base = DEFAULT_REGISTRY, fetch = globalThis.fetch, now = () => new Date() } = {}) {
+export async function buildSnapshot({ base = DEFAULT_REGISTRY, fetch = globalThis.fetch, repoFetch = null, now = () => new Date() } = {}) {
   if (!base.startsWith('https://') || !base.endsWith('/')) throw new RegistryError('the registry address must be an https folder')
   let index
   try {
@@ -167,6 +304,17 @@ export async function buildSnapshot({ base = DEFAULT_REGISTRY, fetch = globalThi
       // A plugin without a versions file shows no versions; the rest of the registry is still shown.
     }
   })
+  // Readmes, changelogs and contributors come from each plugin's own repository, only when a `repoFetch` is given.
+  if (repoFetch) {
+    await inParallel(plugins, async (p) => {
+      try {
+        const details = await readDetails(repoFetch, p)
+        if (details) out.set(`details/${p.id}.json`, JSON.stringify(details))
+      } catch {
+        // A plugin without a details file shows no readme; the rest of the registry is still shown.
+      }
+    })
+  }
   out.set('index.json', JSON.stringify({ version: SNAPSHOT_VERSION, available: true, generatedAt: now().toISOString(), permissions: titles, plugins }))
   return out
 }

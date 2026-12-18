@@ -76,3 +76,39 @@ function loadVersions(id) {
 
 /** { status: 'loading' | 'ready' | 'error', data } for the versions of the plugin `id`. */
 export const useVersions = (id) => useLazy(`versions:${id}`, () => loadVersions(id), Boolean(id))
+
+const detailFiles = new Map()
+
+const text = (v) => (typeof v === 'string' && v.length > 0 ? v : null)
+
+/**
+ * What a plugin's page shows besides its entry: { ref, readme, readmeTruncated, changelog, changelogFrom,
+ * changelogTruncated, contributors: [{ login, commits }] }. Read once and kept. Rejects when the build could not read
+ * the plugin's repository, so the page says so and the rest of it still works.
+ */
+function loadDetails(id) {
+  if (!detailFiles.has(id)) {
+    detailFiles.set(
+      id,
+      getJson(`details/${encodeURIComponent(id)}.json`).then((data) => {
+        if (data?.version !== 1) throw new Error('format')
+        return {
+          ref: text(data.ref),
+          readme: text(data.readme),
+          readmeTruncated: data.readmeTruncated === true,
+          changelog: text(data.changelog),
+          changelogFrom: data.changelogFrom === 'releases' ? 'releases' : data.changelog ? 'file' : null,
+          changelogTruncated: data.changelogTruncated === true,
+          contributors: (Array.isArray(data.contributors) ? data.contributors : [])
+            .filter((c) => c && typeof c.login === 'string' && /^[A-Za-z0-9][A-Za-z0-9-]{0,38}$/.test(c.login))
+            .map((c) => ({ login: c.login, commits: Number.isInteger(c.commits) && c.commits >= 0 ? c.commits : 0 })),
+        }
+      }),
+    )
+    detailFiles.get(id).catch(() => detailFiles.delete(id))
+  }
+  return detailFiles.get(id)
+}
+
+/** { status: 'loading' | 'ready' | 'error', data } for the readme, changelog and contributors of the plugin `id`. */
+export const useDetails = (id) => useLazy(`details:${id}`, () => loadDetails(id), Boolean(id))

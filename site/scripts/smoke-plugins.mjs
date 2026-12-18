@@ -11,7 +11,7 @@ import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { createElement as h } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
-import { buildSnapshot, cleanEntry, DEFAULT_REGISTRY, RegistryError, unavailable } from './plugins.mjs'
+import { buildSnapshot, cleanContributors, cleanEntry, DEFAULT_REGISTRY, githubFetch, readDetails, RegistryError, releasesMarkdown, unavailable } from './plugins.mjs'
 import { collectPages, renderPage } from './social.mjs'
 
 const here = (p) => fileURLToPath(new URL(p, import.meta.url))
@@ -45,6 +45,7 @@ export async function pluginsSmoke(server) {
   const { parseRoute } = await server.ssrLoadModule('/src/route.js')
   const { PluginsView, PluginPage, PluginList, VersionList } = await server.ssrLoadModule('/src/components/Plugins.jsx')
   const { SECTIONS } = await server.ssrLoadModule('/src/components/SiteMenu.jsx')
+  const { resolveLink, hasHidden } = await server.ssrLoadModule('/src/components/PluginMarkdown.jsx')
 
   // ---- the snapshot
   const { fetch, asked } = sampleFetch()
@@ -99,6 +100,91 @@ export async function pluginsSmoke(server) {
   assert.equal(cleanEntry(null), null)
   assert.equal(DEFAULT_REGISTRY, 'https://raw.githubusercontent.com/theforgottenmanofwild/whatcode-plugins/main/data/')
   assert.deepEqual(JSON.parse(unavailable('registry-unreachable', now)), { version: 1, available: false, reason: 'registry-unreachable', generatedAt: '2026-12-15T10:00:00.000Z' })
+
+  // ---- readmes, changelogs and contributors, copied from each plugin's repository
+  assert.ok(![...files.keys()].some((k) => k.startsWith('details/')), 'with no repository fetch given, no details are read')
+  const repoOf = (id) => index.plugins.find((p) => p.id === id).repo
+  const RAW = 'https://raw.githubusercontent.com/'
+  const API = 'https://api.github.com/repos/'
+  const todoRepo = repoOf('com.a.todo-lens')
+  const countRepo = repoOf('com.b.word-count')
+  const themeRepo = repoOf('com.c.night-theme')
+  const oldRepo = repoOf('com.g.old-helper')
+  const repoAsked = []
+  const repoFetch = async (url) => {
+    repoAsked.push(url)
+    const json = (data) => new Response(JSON.stringify(data), { status: 200 })
+    const text = (t) => new Response(t, { status: 200 })
+    if (url.startsWith(`${RAW}${oldRepo}/`) || url.startsWith(`${API}${oldRepo}/`)) throw new Error('offline')
+    // the readme of the todo plugin is only on the default branch; its notes are in the releases
+    if (url === `${RAW}${todoRepo}/HEAD/README.md`) return text('\uFEFF# Todo Lens\r\n\r\nMarks every TODO.\u0000\r\n\r\n')
+    if (url === `${API}${todoRepo}/releases?per_page=30`) {
+      return json([
+        { tag_name: 'v2.0.0', published_at: '2026-12-01T10:00:00Z', body: 'Big release', draft: false },
+        { tag_name: 'v1.9.0', body: 'Draft notes', draft: true },
+        { tag_name: 'v1.0.0', body: '   ', draft: false },
+        { tag_name: 'bad tag', body: 'x', draft: false },
+      ])
+    }
+    if (url === `${API}${todoRepo}/contributors?per_page=100`) {
+      return json([
+        { login: 'ana', type: 'User', contributions: 42 },
+        { login: 'dependabot[bot]', type: 'Bot', contributions: 9 },
+        { login: 'bo', type: 'User', contributions: 1 },
+        { login: '../evil', type: 'User', contributions: 3 },
+      ])
+    }
+    // a changelog file is used when there is one, and the releases are then not asked for
+    if (url === `${RAW}${countRepo}/refs/tags/${index.plugins.find((p) => p.id === 'com.b.word-count').tag}/CHANGELOG.md`) return text('## 1.0.0\n\n- First')
+    if (url === `${RAW}${themeRepo}/HEAD/README.md` || url.startsWith(`${RAW}${themeRepo}/refs/tags/`) && url.endsWith('/README.md')) return text('line of text\n'.repeat(30_000))
+    return new Response('not found', { status: 404 })
+  }
+  const withDetails = await buildSnapshot({ base: BASE, fetch: sampleFetch().fetch, repoFetch, now })
+  const d = read(withDetails, 'details/com.a.todo-lens.json')
+  assert.equal(d.readme, '# Todo Lens\n\nMarks every TODO.', 'one kind of line end, no control characters, trimmed')
+  assert.equal(d.ref, todo.tag)
+  assert.equal(d.changelogFrom, 'releases')
+  assert.equal(d.changelog, '## v2.0.0 (2026-12-01)\n\nBig release', 'drafts, empty notes and bad tags are left out')
+  assert.deepEqual(d.contributors, [{ login: 'ana', commits: 42 }, { login: 'bo', commits: 1 }], 'no bots, no names that are not GitHub names')
+  const tagFirst = repoAsked.findIndex((u) => u === `${RAW}${todoRepo}/refs/tags/${todo.tag}/README.md`)
+  assert.ok(tagFirst >= 0 && tagFirst < repoAsked.indexOf(`${RAW}${todoRepo}/HEAD/README.md`), 'the tag of the newest version is read first, then the default branch')
+  const counted = read(withDetails, 'details/com.b.word-count.json')
+  assert.equal(counted.changelogFrom, 'file')
+  assert.equal(counted.changelog, '## 1.0.0\n\n- First')
+  assert.equal(counted.readme, null, 'no readme is null, not an error')
+  assert.ok(!repoAsked.includes(`${API}${countRepo}/releases?per_page=30`), 'release notes are only the fallback')
+  const long = read(withDetails, 'details/com.c.night-theme.json')
+  assert.equal(long.readmeTruncated, true)
+  assert.ok(new TextEncoder().encode(long.readme).length <= 100 * 1024, 'a long readme is cut')
+  assert.ok(long.readme.endsWith('line of text'), 'and cut at the end of a line')
+  assert.ok(!withDetails.has('details/com.g.old-helper.json'), 'a repository that cannot be reached has no details file')
+  assert.equal(await readDetails(async () => { throw new Error('offline') }, todo), null)
+  assert.equal(read(withDetails, 'index.json').plugins.length, 7, 'the rest of the registry is unaffected')
+  assert.equal(releasesMarkdown([{ tag_name: 'v1', body: 'x' }]), '## v1\n\nx')
+  assert.deepEqual(cleanContributors([{ login: 'a-b', contributions: -1 }, null, { login: 5 }]), [{ login: 'a-b', commits: 0 }])
+  // the token only ever goes to the API
+  const sent = []
+  const guarded = githubFetch('SECRET', async (url, init) => (sent.push([url, init.headers]), new Response('[]')))
+  await guarded('https://raw.githubusercontent.com/a/b/HEAD/README.md')
+  await guarded('https://api.github.com/repos/a/b/contributors')
+  assert.equal(sent[0][1].Authorization, undefined, 'no token to raw.githubusercontent.com')
+  assert.equal(sent[1][1].Authorization, 'Bearer SECRET')
+  assert.equal(githubFetch('', async (url, init) => (sent.push([url, init.headers]), new Response('[]')))('https://api.github.com/x') instanceof Promise, true)
+  assert.equal(sent.at(-1)[1].Authorization, undefined, 'no token, no header')
+
+  // ---- a readme from outside is shown safely
+  assert.deepEqual(resolveLink('#usage', 'a/b', 'v1'), { kind: 'anchor', href: '#usage' })
+  assert.deepEqual(resolveLink('https://example.test/x', 'a/b', 'v1'), { kind: 'external', href: 'https://example.test/x' })
+  assert.deepEqual(resolveLink('docs/guide.md#top', 'a/b', 'v1.2'), { kind: 'external', href: 'https://github.com/a/b/blob/v1.2/docs/guide.md' })
+  assert.deepEqual(resolveLink('../../x/y', 'a/b', null), { kind: 'external', href: 'https://github.com/a/b/blob/HEAD/x/y' }, 'a link cannot climb out of the repository')
+  for (const bad of ['javascript:alert(1)', 'data:text/html,x', '//evil.test/x', 'vbscript:x', '']) assert.equal(resolveLink(bad, 'a/b', null).kind, 'none', bad)
+  assert.equal(hasHidden('Hello'), false)
+  assert.equal(hasHidden('![shot](a.png)'), true)
+  assert.equal(hasHidden('<img src="a.png">'), true)
+  const tops = lib.topTags([{ tags: ['A', 'b'] }, { tags: ['a'] }, { tags: ['c', 'c'] }], 2)
+  assert.deepEqual(tops, [{ tag: 'a', count: 2 }, { tag: 'b', count: 1 }], 'most used first, then by name, a tag counted once per plugin')
+  assert.equal(lib.hueOf('com.a.todo-lens'), lib.hueOf('com.a.todo-lens'))
+  assert.ok(lib.hueOf('com.a.todo-lens') >= 0 && lib.hueOf('com.a.todo-lens') < 360)
 
   // ---- the permission sentence and the install link
   assert.equal(lib.summaryOf(0, 0), 'It asks for no permissions.')
@@ -206,7 +292,7 @@ export async function pluginsSmoke(server) {
   assert.match(renderToStaticMarkup(h(PluginList, { registry, initialQuery: 'zzzz' })), /No plugin matches/)
   assert.match(renderToStaticMarkup(h(PluginList, { registry: { ...registry, plugins: [] } })), /no plugins yet/)
 
-  const page = (id, versions = { status: 'loading' }) => renderToStaticMarkup(h(PluginPage, { registry, id, versions }))
+  const page = (id, versions = { status: 'loading' }, extra = {}) => renderToStaticMarkup(h(PluginPage, { registry, id, versions, initialTab: 'versions', ...extra }))
   const detail = page('com.a.todo-lens', { status: 'ready', data: read(files, 'versions/com.a.todo-lens.json').versions })
   assert.match(detail, /<h1>Todo Lens<\/h1>/)
   assert.match(detail, /href="whatcode:\/\/plugin\/install\?repo=a%2Ftodo-lens"/, 'the button is the link the app reads')
@@ -222,6 +308,50 @@ export async function pluginsSmoke(server) {
   assert.match(page('com.a.todo-lens', { status: 'error' }), /could not be loaded/)
   assert.match(page('com.g.old-helper', { status: 'ready', data: [] }), /could not be read at the last check/)
   assert.match(page('com.d.git-blame', { status: 'ready', data: [] }), /built on your phone/)
+
+  // the tabs: the readme first, then the changelog, the contributors and the versions
+  const ready = {
+    status: 'ready',
+    data: {
+      ref: 'v1.2.0',
+      readme: '# Todo Lens\n\nMarks TODO.\n\n![shot](shot.png)\n\n[Guide](docs/guide.md) [Evil](javascript:alert(1)) <script>alert(1)</script>\n\n| a | b |\n|---|---|\n| 1 | 2 |',
+      readmeTruncated: false,
+      changelog: '## 1.2.0\n\n- Fixed it',
+      changelogFrom: 'releases',
+      changelogTruncated: true,
+      contributors: [{ login: 'ana', commits: 42 }, { login: 'bo', commits: 1 }, { login: 'cy', commits: 0 }],
+    },
+  }
+  const first = renderToStaticMarkup(h(PluginPage, { registry, id: 'com.a.todo-lens', versions: { status: 'loading' }, details: ready }))
+  assert.match(first, /role="tablist"/)
+  assert.match(first, /id="plugin-tab-readme"[^>]*aria-selected="true"|aria-selected="true"[^>]*id="plugin-tab-readme"/, 'the readme is open first')
+  assert.match(first, /role="tabpanel"/)
+  assert.match(first, /<h3 id="readme-todo-lens">Todo Lens<\/h3>/, 'headings are made smaller and given addresses of their own')
+  assert.match(first, /href="https:\/\/github\.com\/a\/todo-lens\/blob\/v1\.2\.0\/docs\/guide\.md"/, 'a link to a file goes to it on GitHub, at that version')
+  assert.match(first, /<div class="table-wrap"/)
+  assert.match(first, /<em class="md-image-alt">shot<\/em>/, 'a picture is shown as its description, never loaded')
+  assert.match(first, /Pictures and HTML are not shown here/)
+  assert.ok(!first.includes('javascript:') && !first.includes('<script') && !first.includes('<img'), 'nothing from a readme can run or load')
+  assert.match(first, /<span>Evil<\/span>/, 'a link that is not a web link is plain text')
+  const notes = page('com.a.todo-lens', undefined, { details: ready, initialTab: 'changelog' })
+  assert.match(notes, /Fixed it/)
+  assert.match(notes, /From the releases of the plugin/)
+  assert.match(notes, /The rest is left out because it is long/)
+  const people = page('com.a.todo-lens', undefined, { details: ready, initialTab: 'contributors' })
+  assert.match(people, /href="https:\/\/github\.com\/ana"/)
+  assert.match(people, /42 commits/)
+  assert.match(people, />1 commit</)
+  assert.ok(!/cy[^<]*<\/a><span[^>]*>0 commit/.test(people), 'no count is shown when it is not known')
+  assert.match(page('com.a.todo-lens', undefined, { initialTab: 'readme' }), /Loading the readme/)
+  assert.match(page('com.a.todo-lens', undefined, { details: { status: 'error' }, initialTab: 'readme' }), /readme was not copied[\s\S]*Read it on GitHub/)
+  assert.match(page('com.a.todo-lens', undefined, { details: { status: 'ready', data: { ...ready.data, readme: null } }, initialTab: 'readme' }), /has no readme/)
+  assert.match(page('com.a.todo-lens', undefined, { details: { status: 'ready', data: { ...ready.data, changelog: null } }, initialTab: 'changelog' }), /no changelog or release notes/)
+  assert.match(page('com.a.todo-lens', undefined, { details: { status: 'ready', data: { ...ready.data, contributors: [] } }, initialTab: 'contributors' }), /No contributors could be read/)
+  assert.match(page('com.a.todo-lens', undefined, { initialTab: 'nonsense' }), /Looking for versions|Loading the readme/, 'an unknown tab opens the readme')
+  assert.match(first, /<h2>Source<\/h2>[\s\S]*\/releases[\s\S]*\/issues/, 'links to the releases and the issues')
+  assert.match(renderToStaticMarkup(h(PluginList, { registry })), /class="plugin-icon"/)
+  assert.match(renderToStaticMarkup(h(PluginList, { registry })), /Strong warning/, 'a plugin with a strong permission says so in the list')
+  assert.match(renderToStaticMarkup(h(PluginList, { registry })), /aria-label="Popular tags"/)
   assert.match(page('com.nope.x'), /Plugin not found/)
   assert.match(renderToStaticMarkup(h(VersionList, { versions: [], newest: null })), /no releases or tags/)
   const hostile = lib.indexPlugins({ version: 1, plugins: [{ ...todo, name: '<img src=x onerror=alert(1)>', description: '<script>alert(1)</script>' }] })

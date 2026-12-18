@@ -22,6 +22,7 @@
 - **Developer mode**: **Load as plugin** in the file explorer's row menu loads a plugin from a folder, reads it again when you save, and starts a new folder from a template
 - **Plugin API** for the editor (read, change, follow, mark up, complete, step into saves and edits), project files, the internet, the terminal, the clipboard, Git, secrets, notifications, storage and settings, each under its own permission
 - **`whatcode-plugin-sdk`** on npm (MIT) with TypeScript definitions of the API and a starter template
+- **Plugin pages on the website** show each plugin's **Readme**, **Changelog** (or release notes), **Contributors** and **Versions** in tabs, with what it asks for and links to its releases and issues beside them. Pictures and HTML in a readme are not shown, and only web links in it work
 - **Crash report**: when the app crashes, a **WhatCode stopped** screen shows the report with a **Copy report** button. A native crash or a freeze is shown the next time the app starts (Android 11 and newer)
 
 ## 🔌 Plugins
@@ -48,6 +49,7 @@
 - The update screen waits and opens after another dialog is closed
 - Plugin update checks that hit GitHub's request limit are queued and tried again by themselves
 - The documentation index is laid out as a list of sections beside one aligned list of pages
+- The website's **Plugins** list has an icon for each plugin, a **Strong warning** mark, tags you can tap to filter by, and cards that open as a whole
 
 ## ⚙️ Changed
 
@@ -63,6 +65,7 @@
 - New **Plugins** section: using plugins, plugin permissions, finding and updating plugins, writing plugins, the `plugin.json` file and the plugin API
 - New pages and sections on the crash report, the zip backup, per-processor APKs, plugin buttons, tasks, language servers and themes, plus plugin entries in permissions and privacy and in troubleshooting
 - README, CONTRIBUTING and RELEASING describe plugins, the plugin SDK, the script engine and code scanning
+- **Finding and updating plugins** describes the website's plugin pages and their tabs
 - The plugin API page lists the limits of `terminal.run`, and **Writing plugins** explains the SDK's versions. The SDK has a changelog (`plugin-sdk/CHANGELOG.md`)
 
 ## 🔧 Under the hood
@@ -70,4 +73,5 @@
 - Plugins run in QuickJS, built into prebuilt libraries in `js-engine/prebuilt/` for every processor type
 - `plugin-sdk/whatcode.d.ts` is checked against the app by a unit test, so a change to the API has to change it too
 - CodeQL scans the workflows, Go, Java and Kotlin, JavaScript and TypeScript and Python; the Java and Kotlin scan builds the app by hand because the automatic build failed
+- The site build copies each plugin's readme, changelog and contributors into `details/<id>.json` next to the plugin list, with the same limits as the app (a readme is cut at 100 KB). The workflow gives that step its `GITHUB_TOKEN`, which raises GitHub's request limit and is sent to `api.github.com` only
 - Release builds make a universal APK and one for each processor type, each with a checksum file
