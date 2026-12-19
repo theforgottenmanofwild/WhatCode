@@ -32,7 +32,7 @@ The sections are:
 
 | Section | What it holds |
 | --- | --- |
-| **Basics** | Installing, the editor screen, the file explorer, APK files, the terminal, the files inside Termux, files on servers and Git. |
+| **Basics** | Installing, the editor screen, the file explorer, APK files, the terminal, the files inside Termux, Git and files on servers. |
 | **Editing** | The key rows, find and replace, files and folders, languages, autosave, tabs, language servers, Emmet and the command palette. |
 | **Running code** | Run, the web view, project tools, project tasks (`whatcode.tasks.json`), debugging, installing languages and what to do when a run fails. |
 | **Online tools** | Pull requests and CI checks for GitHub and GitLab, and the optional Assistant. |

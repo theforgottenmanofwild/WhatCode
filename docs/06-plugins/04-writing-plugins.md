@@ -5,7 +5,7 @@ A plugin is a folder of files with a `plugin.json` that says what it is and what
 ## What is in a plugin
 
 - **`plugin.json`**, the manifest: the plugin's id, name and version, when it starts, the commands it adds, the permissions it asks for, and the themes, snippets, tasks, language servers and settings it declares. See [The plugin.json file](./05-plugin-manifest.md).
-- **The main script**, named by `main` in the manifest (a `.js` or `.mjs` file). It runs in a bare JavaScript context: only the language itself, a global **`whatcode`** with the API, **`console`** (whose lines go to the plugin's log) and the timers `setTimeout`, `setInterval`, `clearTimeout` and `clearInterval`. There is no DOM, no Node and no `fetch`; the only way out is `whatcode`, and each call is checked against the manifest's permissions.
+- **The main script**, named by `main` in the manifest (a `.js` or `.mjs` file). It runs in a bare JavaScript context: only the language itself, a global **`whatcode`** with the API, **`console`** (whose lines go to the plugin's log) and the timers `setTimeout`, `setInterval`, `clearTimeout`, `clearInterval` and `queueMicrotask`. There is no DOM, no Node and no `fetch`; the only way out is `whatcode`, and each call is checked against the manifest's permissions.
 - Optional files: `README.md` and `CHANGELOG.md` (shown on the plugin's page), `.html` pages for screens, and any other files the plugin needs. A plugin may hold up to 500 files, 4 MB each and 8 MB together.
 
 The API is described in [The plugin API](./06-plugin-api.md).
@@ -86,7 +86,7 @@ Add this line at the top of the script to get completion and type checking in an
 
 Plugins run without a DOM or Node, so set `"lib": ["ES2020"]` in `jsconfig.json` or `tsconfig.json`. The starter files are in `node_modules/whatcode-plugin-sdk/template/`. The definitions describe API version 1, the version in `"api"` of the manifest.
 
-The package has its own version, which grows when the definitions get new calls. Version 0.2.0 added the terminal, clipboard, Git, secrets and notifications calls, so a plugin that uses them needs that version or a newer one to be type checked. The [changelog](https://github.com/theforgottenmanofwild/WhatCode/tree/main/plugin-sdk) in the package's folder on GitHub lists what each release added.
+The package has its own version, which grows when the definitions get new calls. Version 0.2.0 added the terminal, clipboard, Git, secrets and notifications calls, so a plugin that uses them needs that version or a newer one to be type checked; newer additions such as `UiTree` and `UiTreeNode` are in `whatcode.d.ts` in the repository and in the app's template until the next npm release. The [changelog](https://github.com/theforgottenmanofwild/WhatCode/tree/main/plugin-sdk) in the package's folder on GitHub lists what each release added.
 
 ## Sharing a plugin
 

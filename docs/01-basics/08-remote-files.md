@@ -36,7 +36,7 @@ For SFTP and SSH connections, **SSH shell** opens a tab in the [terminal](./05-t
 
 ## Language servers on a server
 
-**Settings > Tools > Remote connections > Language servers on a server** lets you turn on language servers per SFTP or SSH connection and optionally specify a custom command. When you open a matching file in a remote folder, the language server starts over SSH in the project root using the server's login shell and standard input/output (nothing is installed on the server for you). See [Language servers](../02-editing/07-language-servers.md#remote-servers-switching-a-language-on).
+**Settings > Tools > Remote connections > Language servers on a server** lets you turn on language servers per SFTP or SSH connection and optionally specify a custom command. When you open a matching file in a remote folder, the language server starts over SSH in the project root using the server's login shell and standard input/output (nothing is installed on the server for you). See [Language servers](../02-editing/07-language-servers.md#language-servers-on-a-server-over-ssh).
 
 ## Tabs after a restart
 

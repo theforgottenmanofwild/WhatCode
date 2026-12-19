@@ -43,9 +43,9 @@ Offsets count UTF-16 units, as positions in a JavaScript string do. Lines and co
 
 | Call | Needs | What it does |
 | --- | --- | --- |
-| `editor.getActiveFile()` | `editor.read` | The file being edited: its id, version, name, path, language and text |
+| `editor.getActiveFile()` | `editor.read` | The file being edited: its id, version, name, path, language, `modified`, `length` and `text` (`text` is `null` if the file has more than 2,000,000 characters) |
 | `editor.getOpenFiles()` | `editor.read`, scope `open` | Every open file |
-| `editor.getText(options)` | `editor.read` | The text of one file |
+| `editor.getText(options)` | `editor.read` | The text of one file (returns `unavailable` if it has more than 2,000,000 characters) |
 | `editor.getSelection(options)` | `editor.read` | The selection, with its line and column |
 | `editor.setSelection(start, end, options)` | `editor.edit` | Selects a range |
 | `editor.edit(edits, options)` | `editor.edit` | Makes the edits, each `{ start, end, text }`, as one undo step |
@@ -60,17 +60,17 @@ Offsets count UTF-16 units, as positions in a JavaScript string do. Lines and co
 
 `marks` hold `highlights` (`{ start, end, kind }`), `gutter` (`{ line, kind }`) and `notes` (`{ line, text, kind }`). A `kind` is `info`, `success`, `warning`, `error` or `accent`; the app chooses the shade.
 
-Ask for events at the top of the script, so the event that started the plugin is not missed. The events are the ones listed under [When a plugin starts](./05-plugin-manifest.md#when-a-plugin-starts). Each carries the `file` and whether it is the one being edited; `text.changed` also says where the change started, how much went and came and who made it (`by` is the id of a plugin, or `null` for you).
+Ask for events at the top of the script, so the event that started the plugin is not missed. The events are the ones listed under [When a plugin starts](./05-plugin-manifest.md#when-a-plugin-starts). Each carries the `file` and whether it is the one being edited; `text.changed` also says where the change started, how much went and came and who made it (`by` is the id of a plugin, or `null` for you), or `reloaded: true` when the whole file is reloaded from disk (omitting `start`, `removed`, `added` and `text`).
 
 ## Stepping into actions and answering questions
 
-`whatcode.hooks.on(name, handler)` calls a function before an action happens or when the app asks a question, and uses what it returns. A function that returns nothing lets the action go on as it is, and one that does not answer in time (one second) is passed over.
+`whatcode.hooks.on(name, handler)` calls a function before an action happens or when the app asks a question, and uses what it returns. A function that returns nothing lets the action go on as it is, and one that does not answer in time is passed over. Action hooks (`file.save`, `text.edit` and `command.run`) have a 1-second (1,000 ms) deadline and may include `reason` when cancelling; question hooks (`completion.request` and `hover.request`) have an 800 ms deadline.
 
 | Hook | Needs | What it is told | What it may return |
 | --- | --- | --- | --- |
 | `file.save` | `editor.intercept` | The file, and why (`manual` or `autosave`) | `{ cancel: true, reason }` or `{ edits }` |
-| `text.edit` | `editor.intercept` | What is being done (`paste`, `cut`, `replaceAll` or `textTool`) and the edits it would make | `{ cancel: true }` or `{ edits }` |
-| `command.run` | `app.override` | The command | `{ cancel: true }` or `{ command }` to run another instead |
+| `text.edit` | `editor.intercept` | What is being done (`paste`, `cut`, `replaceAll` or `textTool`) and the edits it would make (`null` with multiple cursors) | `{ cancel: true, reason }` or `{ edits }` (`cut` and `edits: null` can only be cancelled, not rewritten) |
+| `command.run` | `app.override` | The command | `{ cancel: true, reason }` or `{ command }` to run another instead |
 | `completion.request` | `editor.complete` | The word so far, where it is and what was typed to bring the list up | `{ items: [{ label, insert, detail, kind }] }` |
 | `hover.request` | `editor.complete` | The word at the place | `{ text, title }` |
 
@@ -80,14 +80,18 @@ Several plugins stepping into the same action are asked one at a time, in the or
 
 These need `ui.panels` (panels, screens and the messages below), `ui.keys` or `ui.status`.
 
-- **`ui.setPanel({ id, title, icon, body })`** makes or replaces a panel on the sidebar's strip. `removePanel(id)` takes it away.
-- **`ui.setScreen({ id, title, body })`** makes a screen that the app draws from `body`; `openScreen(id)` shows it and `removeScreen(id)` removes it. A screen can instead take `page`, a `.html` file inside the plugin shown in a sandboxed web view, which also needs `ui.webview`; `postToPage(id, data)` and `onPageMessage(handler)` pass messages to and from it. The page can load only its own files and has no network.
-- **`ui.setKey({ id, label, icon, description, action })`** adds a button to the [key rows](../02-editing/01-key-rows.md#plugin-buttons). It needs a `label` or an `icon`, and a `description` that screen readers read.
-- **`ui.setStatus({ id, text, tooltip, tone, action, priority })`** shows an item in the status bar.
+- **`ui.setPanel({ id, title, icon, body })`** makes or replaces a panel on the sidebar's strip (up to 8 panels). `removePanel(id)` takes it away.
+- **`ui.setScreen({ id, title, body })`** makes a screen that the app draws from `body` (up to 8 screens); `openScreen(id)` shows it and `removeScreen(id)` removes it. A screen can instead take `page`, a `.html` file inside the plugin shown in a sandboxed web view, which also needs `ui.webview`; `postToPage(id, data)` and `onPageMessage(handler)` pass messages to and from it. The page can load only its own files and has no network.
+- **`ui.setKey({ id, label, icon, description, action })`** adds a button to the [key rows](../02-editing/01-key-rows.md#plugin-buttons) (up to 12 keys). It needs a `label` (up to 6 characters) or an `icon`, and a `description` that screen readers read.
+- **`ui.setStatus({ id, text, tooltip, tone, action, priority })`** shows an item in the status bar (up to 8 items, `text` up to 40 characters).
 - **`ui.toast(text)`**, **`ui.confirm(message, title)`**, **`ui.prompt(title, { value, hint })`** and **`ui.pick(title, items)`** show a message, ask yes or no, ask for a line of text and offer a list. They appear under the plugin's name, and one question of a plugin is open at a time. Cancelling gives `false` or `null`.
-- **`ui.onAction(handler)`** is called when the person taps a button, key, status item or list item, or presses Done in a field. The event says which `action` it was, where it came from (`panel`, `screen`, `key` or `status`), the `item` that was tapped and the `values` of every field on the screen.
+- **`ui.onAction(handler)`** is called when the person taps a button, key, status item, list item or tree entry with an `action`, changes a `switch` or `choice` that has an `action`, or presses Done in a field. The event says which `action` it was, where it came from (`panel`, `screen`, `key` or `status`), the `item` that was tapped and the `values` of every field on the screen.
 
-A `body` is built from nodes: `column`, `row` and `card` (which hold `children`), `text` (with a `style` of `body`, `title`, `heading`, `caption` or `code`), `icon`, `button`, `input`, `switch`, `choice`, `list`, `progress`, `divider` and `spacer`. A plain string is a text. Colors are never named: a `tone` of `default`, `muted`, `accent`, `danger` or `success` is drawn in the app's own colors, so a plugin always matches the theme. Icons are chosen from the app's own set (`IconName` in the definitions).
+A `body` is built from nodes: `column`, `row` and `card` (which hold `children`), `text` (with a `style` of `body`, `title`, `heading`, `caption` or `code`), `icon`, `button`, `input`, `switch`, `choice`, `list`, `tree`, `progress`, `divider` and `spacer`. A plain string is a text. Colors are never named: a `tone` of `default`, `muted`, `accent`, `danger` or `success` is drawn in the app's own colors, so a plugin always matches the theme. Icons are chosen from the app's own set (`IconName` in the definitions).
+
+A `body` can have up to 400 nodes nested up to 10 levels deep, 300 list or tree items in total, 60 options in a `choice`, and 4,000 characters per `text` node.
+
+A `tree` node has the shape `{ type: "tree", nodes: [{ id?, title, subtitle?, icon?, action?, expanded?, children? }] }` and can nest up to 8 levels deep. Every entry counts toward the 300-item and 400-node limits and needs a distinct `id` (defaulting to its positional path, such as `"0"` or `"0.1"`). `expanded` sets the initial state, and the person's own open or closed state persists across redraws. Tapping an entry with `children` and no `action` toggles it open or closed; tapping an entry with `action` calls `onAction` with `item` set to the entry's `id`, and only its arrow toggles open or closed.
 
 ```js
 await whatcode.ui.setPanel({
@@ -125,13 +129,13 @@ Paths are relative to the open project's folder. Links that lead outside it and 
 | Call | Needs | What it does |
 | --- | --- | --- |
 | `terminal.run({ program, args, cwd, timeoutMs })` | `terminal.run` | Runs a listed program in the terminal environment without a shell, and answers with `exit`, `output` (up to 64 KB), `truncated` and `timedOut`. You see the whole command and must allow it every time. One command runs at a time. `timeoutMs` is from 1,000 to 600,000 and is 60,000 when left out; a command has at most 100 arguments of up to 4,000 characters each and 8,000 characters in all. |
-| `clipboard.readText()` | `clipboard.read` | The text on the clipboard, only while WhatCode is in front |
+| `clipboard.readText()` | `clipboard.read` | The text on the clipboard (or `null` when nothing is there), only while WhatCode is in front |
 | `clipboard.writeText(text)` | `clipboard.write` | Puts text on the clipboard |
 | `git.status()`, `git.branches()`, `git.log({ limit, path })`, `git.diff({ path, staged })` | `git.read` | Reads the repository whose top is the open project |
 | `git.stage(paths)`, `git.commit(message)` | `git.write` | Stages and commits; the repository's hooks may run |
 | `git.push({ remote, branch })` | `git.write` with scope `push` | Pushes, never forced, after asking you every time |
-| `secrets.get`, `set`, `delete`, `keys` | `secrets` | The plugin's own secrets, encrypted on the device and left out of backups |
-| `notifications.post({ key, title, text })`, `notifications.cancel(key)` | `notifications.post` | Shows a notification under the plugin's name, or replaces the one with the same key |
+| `secrets.get`, `set`, `delete`, `keys` | `secrets` | The plugin's own secrets (up to 50 secrets, keys up to 100 characters, values up to 16,000 characters), encrypted on the device and left out of backups |
+| `notifications.post({ key, title, text })`, `notifications.cancel(key)` | `notifications.post` | Shows a notification under the plugin's name, or replaces the one with the same key (at most 1 every 5 seconds and 20 per hour) |
 
 ## Storage and settings
 

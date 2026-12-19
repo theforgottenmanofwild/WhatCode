@@ -39,7 +39,7 @@ A manifest comes from outside the app, so nothing in it is trusted: sizes are ca
 | `version` | Yes | `1.2.0` or `1.2.0-beta.1`. The app compares versions to decide what is newer. |
 | `api` | Yes | The version of the API the plugin was written for. This version of WhatCode speaks `1`; a plugin that needs a higher one is not read, and says to update WhatCode. |
 | `main` | Yes | The script that runs, a `.js` or `.mjs` file inside the plugin. |
-| `activation` | Yes | When the plugin starts. A list with at least one entry. See [When a plugin starts](#when-a-plugin-starts). |
+| `activation` | Yes | When the plugin starts. A list of 1 to 50 entries. See [When a plugin starts](#when-a-plugin-starts). |
 | `description` | No | What it does, up to 500 characters. |
 | `author` | No | Up to 80 characters. |
 | `tags` | No | Up to 10 words that help the search find it. |
@@ -77,7 +77,7 @@ Each entry of `permissions` is an object:
 | `name` | One of the names in [Plugin permissions](./02-plugin-permissions.md#all-the-permissions). An unknown name makes the manifest unreadable. |
 | `mode` | `"strict"` for a permission the plugin cannot work without, `"slack"` for one it can do without. Required. |
 | `reason` | A sentence for the review screen that says why, up to 200 characters. Required. |
-| `scope` | For permissions that come in sizes: `"active"` or `"open"`, `"project"`, a list of hosts, languages or programs, `"commit"` or `"push"`, or `"app"`. See [Scopes](./02-plugin-permissions.md#scopes). |
+| `scope` | For permissions that come in sizes: `"active"` or `"open"`, `"project"`, a list of up to 20 hosts, languages or programs, `"commit"` or `"push"`, or `"app"`. See [Scopes](./02-plugin-permissions.md#scopes). |
 | `risky` | `true` asks the person again on first use, as a strong permission always does. |
 
 A permission may be listed once. A plugin that lists `commands` must have `ui.commands`, and one that lists `contributes` of a kind needs that kind's permission.

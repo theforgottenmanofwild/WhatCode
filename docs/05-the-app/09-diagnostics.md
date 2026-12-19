@@ -22,7 +22,7 @@ Before the report is shown or written, WhatCode automatically redacts:
 - URL logins and passwords (`scheme://user:pass@host`).
 - Known token prefixes (`ghp_`, `gho_`, `ghu_`, `ghs_`, `ghr_`, `github_pat_`, `glpat-`, `sk-`, `xox...`, `npm_`, `AKIA`, `AIza` and JWTs starting with `eyJ...`).
 - `Authorization`, `Proxy-Authorization`, `Bearer`, `Cookie` and `Set-Cookie` headers.
-- Key-value pairs and CLI flags for `password`, `passwd`, `pwd`, `passphrase`, `passcode`, `secret`, `token`, `api_key`, `access_key`, `private_key`, `ssh_key`, `credential` and `cookie`.
+- Key-value pairs for `password`, `passwd`, `pwd`, `passphrase`, `passcode`, `secret`, `token`, `api_key`, `access_key`, `private_key`, `ssh_key`, `credential` and `cookie`, and CLI flags for `password`, `passwd`, `passphrase`, `token`, `secret` and `api-key` / `apikey`.
 - Folder usernames (`/home/<user>`, `/Users/<user>` and `C:\Users\<user>`).
 - `user@host` usernames (`<user>@host`).
 - Long opaque mixed alphanumeric tokens of 40 or more characters.
