@@ -15,6 +15,7 @@ import com.whatcode.explorer.logic.ExplorerPaths
 import com.whatcode.explorer.logic.ExplorerSort
 import com.whatcode.explorer.logic.ExplorerTrash
 import com.whatcode.ui.AppTheme
+import com.whatcode.ui.Badges
 import com.whatcode.ui.Icon
 import com.whatcode.ui.VectorIcon
 import java.io.File
@@ -148,7 +149,7 @@ internal class ExplorerOptionsPanel(
             LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 1).apply { setMargins(0, dp(14), 0, dp(4)) }
         )
 
-        fun row(action: ExplorerAction, label: String) {
+        fun row(action: ExplorerAction, label: CharSequence) {
             rows.addView(
                 TextView(activity).apply {
                     text = label
@@ -174,7 +175,11 @@ internal class ExplorerOptionsPanel(
         val isBookmarked = settings.bookmarks.any { it.path == curPath }
         row(ExplorerAction.BOOKMARK_CURRENT, if (isBookmarked) "Remove folder bookmark" else "Bookmark this folder")
         row(ExplorerAction.TRASH, if (trashCount > 0) "Trash ($trashCount)" else "Trash")
-        row(ExplorerAction.SETTINGS, if (host.settingsNeedAttention()) "Settings \u25CF" else "Settings")
+        row(ExplorerAction.SETTINGS, if (host.settingsNeedAttention()) {
+            Badges.dot("Settings", palette.accent, activity.resources.displayMetrics.density)
+        } else {
+            "Settings"
+        })
 
         fun pathRow(label: String, path: String, onRemove: (() -> Unit)? = null) {
             val line = LinearLayout(activity).apply {

@@ -2,8 +2,12 @@ package com.whatcode.plugins
 
 import android.content.Context
 import android.content.Intent
+import android.content.res.ColorStateList
+import android.view.View
 import android.view.ViewGroup
 import android.widget.LinearLayout
+import android.widget.ProgressBar
+import android.widget.ScrollView
 import android.widget.TextView
 import android.widget.Toast
 import com.whatcode.ErrorLog
@@ -11,6 +15,8 @@ import com.whatcode.plugins.web.JobBuild
 import com.whatcode.plugins.web.SemVer
 import com.whatcode.plugins.web.UpdateRules
 import com.whatcode.terminal.TerminalHub
+import com.whatcode.ui.AppTheme
+import com.whatcode.ui.CappedScrollView
 import com.whatcode.ui.SettingsPage
 import java.io.IOException
 
@@ -168,8 +174,30 @@ class PluginReviewActivity : SettingsPage("Review plugin") {
         printedView = null
         if (printed.isNotEmpty() || building != null) {
             content.addView(sectionTitle(if (building != null) "BUILDING…" else "WHAT THE BUILD PRINTED"))
-            printedView = muted(printed.toString()).apply { typeface = android.graphics.Typeface.MONOSPACE; setTextIsSelectable(true) }
-            content.addView(printedView)
+            if (building != null) {
+                content.addView(
+                    ProgressBar(this, null, android.R.attr.progressBarStyleHorizontal).apply {
+                        isIndeterminate = true
+                        indeterminateTintList = ColorStateList.valueOf(colorAccent)
+                        contentDescription = "Building"
+                    },
+                    LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT),
+                )
+            }
+            val text = muted(printed.toString()).apply {
+                typeface = android.graphics.Typeface.MONOSPACE
+                setTextColor(colorText)
+                setTextIsSelectable(true)
+                setPadding(dp(12), dp(10), dp(12), dp(10))
+            }
+            printedView = text
+            val box = CappedScrollView(this, dp(260)).apply {
+                background = AppTheme.rounded(this@PluginReviewActivity, palette.code, 12f)
+                clipToOutline = true
+                addView(text)
+            }
+            content.addView(box, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
+            box.post { box.fullScroll(View.FOCUS_DOWN) }
         }
         if (building == null) {
             val label = when {
@@ -216,7 +244,11 @@ class PluginReviewActivity : SettingsPage("Review plugin") {
     private fun print(chunk: String) {
         printed.append(chunk)
         if (printed.length > MAX_PRINTED) printed.delete(0, printed.length - MAX_PRINTED)
-        printedView?.text = printed.toString()
+        printedView?.let { view ->
+            view.text = printed.toString()
+            val box = view.parent as? ScrollView
+            box?.post { box.fullScroll(View.FOCUS_DOWN) }
+        }
     }
 
     private fun built(job: JobBuild, source: StagedPlugin, zip: ByteArray?, error: String?) {

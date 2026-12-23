@@ -59,10 +59,11 @@ class PluginActivity : SettingsPage("Plugin") {
         content.addView(sectionTitle("ABOUT"))
         val origin = plugin.state.origin
         val repo = origin?.repo?.let(PluginLinks::repo)
-        for (page in AboutPage.values()) {
-            if (page == AboutPage.CONTRIBUTORS && repo == null) continue
-            action(page.title) { startActivity(PluginAboutActivity.intentFor(this, page, m.name, repo?.slug, origin?.ref, m.id)) }
-        }
+        actionGroup(
+            AboutPage.values().filter { it != AboutPage.CONTRIBUTORS || repo != null }.map { page ->
+                ActionRow(page.title) { startActivity(PluginAboutActivity.intentFor(this, page, m.name, repo?.slug, origin?.ref, m.id)) }
+            },
+        )
 
         content.addView(sectionTitle("STATE"))
         switchRow("On", plugin.state.enabled, "A plugin that is off does not start and cannot use any permission.") { on ->
@@ -120,10 +121,7 @@ class PluginActivity : SettingsPage("Plugin") {
 
         content.addView(sectionTitle("SETTINGS AND DATA"))
         if (m.settings.isNotEmpty()) {
-            content.addView(
-                wide("Settings of this plugin") { startActivity(PluginSettingsActivity.intentFor(this, m.id)) },
-                LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(48)).apply { setMargins(0, dp(4), 0, dp(4)) },
-            )
+            actionGroup(listOf(ActionRow("Settings of this plugin") { startActivity(PluginSettingsActivity.intentFor(this, m.id)) }))
         }
         val data = store.data(m.id)
         content.addView(muted("Saved data: ${data.keyCount()} keys, ${(data.usedBytes() + 1023) / 1024} of ${PluginData.MAX_BYTES / 1024} KB."))
@@ -136,10 +134,7 @@ class PluginActivity : SettingsPage("Plugin") {
 
         content.addView(sectionTitle("REMOVE"))
         content.addView(muted("Removing a plugin deletes it and everything it saved."))
-        content.addView(
-            wide("Remove plugin") { confirmRemove(m.name, m.id) },
-            LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(48)).apply { setMargins(0, dp(8), 0, 0) },
-        )
+        actionGroup(listOf(ActionRow("Remove plugin", danger = true) { confirmRemove(m.name, m.id) }))
     }
 
     /** Where it came from, a newer version that waits, staying on a version, and going back. */
@@ -163,26 +158,38 @@ class PluginActivity : SettingsPage("Plugin") {
         val pending = store.pending(id)
         if (pending != null) {
             content.addView(muted("Version ${pending.version} asks for more than the one that runs. It waits for you.").apply { setTextColor(colorText) })
-            action("Review version ${pending.version}") {
-                store.openPending(id)?.let { startActivity(PluginReviewActivity.intentFor(this, it)) }
-            }
-            action("Skip version ${pending.version}") { store.skip(id, pending.version); render() }
+            actionGroup(
+                listOf(
+                    ActionRow("Review version ${pending.version}") {
+                        store.openPending(id)?.let { startActivity(PluginReviewActivity.intentFor(this, it)) }
+                    },
+                    ActionRow("Skip version ${pending.version}") { store.skip(id, pending.version); render() },
+                ),
+            )
         }
         if (origin?.dev != null) {
-            action("Read the folder again now") {
-                PluginDevHost.reloadNow(this, PluginHub.runner(this), id) { if (!isDestroyed) render() }
-            }
-            action("Stop reading the folder") {
-                store.detach(id)
-                render()
-            }
+            actionGroup(
+                listOf(
+                    ActionRow("Read the folder again now") {
+                        PluginDevHost.reloadNow(this, PluginHub.runner(this), id) { if (!isDestroyed) render() }
+                    },
+                    ActionRow("Stop reading the folder") {
+                        store.detach(id)
+                        render()
+                    },
+                ),
+            )
             content.addView(muted("Stopping keeps what is installed. A newer version has to be installed again, as from a file."))
         }
         val available = state.available
         if (repo != null && available != null) {
             content.addView(muted("Version $available is available.").apply { setTextColor(colorText) })
-            action("Get $available") { startActivity(PluginAddActivity.intentFor(this, repo.url)) }
-            action("Skip $available") { store.skip(id, available); render() }
+            actionGroup(
+                listOf(
+                    ActionRow("Get $available") { startActivity(PluginAddActivity.intentFor(this, repo.url)) },
+                    ActionRow("Skip $available") { store.skip(id, available); render() },
+                ),
+            )
         }
 
         if (repo != null) {
@@ -190,7 +197,11 @@ class PluginActivity : SettingsPage("Plugin") {
                 store.setPinned(id, on)
                 render()
             }
-            action("All versions") { startActivity(PluginAddActivity.intentFor(this, repo.url)) }
+            val versions = mutableListOf(ActionRow("All versions") { startActivity(PluginAddActivity.intentFor(this, repo.url)) })
+            if (!state.pinned) {
+                versions.add(ActionRow("Check for updates now") { PluginUpdates.check(this, asked = true) { if (!isDestroyed) render() } })
+            }
+            actionGroup(versions)
             if (!state.pinned) {
                 content.addView(
                     muted(
@@ -198,24 +209,18 @@ class PluginActivity : SettingsPage("Plugin") {
                         else "Its developer turned automatic updates off. You are told when there is a newer version.",
                     ),
                 )
-                action("Check for updates now") { PluginUpdates.check(this, asked = true) { if (!isDestroyed) render() } }
             }
         }
 
-        for (version in store.kept(id).take(5)) {
-            action("Go back to $version") {
-                val result = store.stageKept(id, version)
-                val token = result.staged?.token
-                if (token != null) startActivity(PluginReviewActivity.intentFor(this, token))
-                else Toast.makeText(this, result.error, Toast.LENGTH_LONG).show()
-            }
-        }
-    }
-
-    private fun action(label: String, onClick: () -> Unit) {
-        content.addView(
-            wide(label, onClick),
-            LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(48)).apply { setMargins(0, dp(4), 0, dp(4)) },
+        actionGroup(
+            store.kept(id).take(5).map { version ->
+                ActionRow("Go back to $version") {
+                    val result = store.stageKept(id, version)
+                    val token = result.staged?.token
+                    if (token != null) startActivity(PluginReviewActivity.intentFor(this, token))
+                    else Toast.makeText(this, result.error, Toast.LENGTH_LONG).show()
+                }
+            },
         )
     }
 
@@ -234,16 +239,10 @@ class PluginActivity : SettingsPage("Plugin") {
                 },
             ),
         )
-        if (status == PluginHost.Status.STOPPED) {
-            content.addView(
-                wide("Start again") { runner.restart(id); render() },
-                LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(48)).apply { setMargins(0, dp(4), 0, dp(4)) },
-            )
-        }
-        content.addView(
-            wide("Log and errors (${PluginHub.logs.count(id)})") { startActivity(PluginLogActivity.intentFor(this, id)) },
-            LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(48)).apply { setMargins(0, dp(4), 0, dp(4)) },
-        )
+        val rows = mutableListOf<ActionRow>()
+        if (status == PluginHost.Status.STOPPED) rows.add(ActionRow("Start again") { runner.restart(id); render() })
+        rows.add(ActionRow("Log and errors (${PluginHub.logs.count(id)})") { startActivity(PluginLogActivity.intentFor(this, id)) })
+        actionGroup(rows)
     }
 
     private fun limits(plugin: InstalledPlugin) {

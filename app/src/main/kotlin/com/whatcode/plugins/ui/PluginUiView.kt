@@ -1,6 +1,7 @@
 package com.whatcode.plugins.ui
 
 import android.content.Context
+import android.graphics.Color
 import android.graphics.PorterDuff
 import android.graphics.Typeface
 import android.text.InputType
@@ -95,7 +96,8 @@ class PluginUiView(
             val view = node(child, row)
             val params = if (row) {
                 // A text in a row takes the room that is left and wraps; the other pieces keep their own size.
-                if (child is UiText) LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f)
+                // Fields and bars have no width of their own to keep, so they share what is left too.
+                if (child is UiText || child is UiInput || child is UiChoice || child is UiProgress) LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f)
                 else LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT)
             } else {
                 LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
@@ -228,6 +230,11 @@ class PluginUiView(
         button.minHeight = dp(48)
         button.gravity = Gravity.CENTER_VERTICAL or Gravity.START
         button.text = labelOf(values[c.id] ?: c.value)
+        val down = VectorIcon(Icon.DOWN, dp(18))
+        down.setBounds(0, 0, dp(18), dp(18))
+        down.setColorFilter(palette.muted, PorterDuff.Mode.SRC_IN)
+        button.setCompoundDrawables(null, null, down, null)
+        button.compoundDrawablePadding = dp(8)
         button.contentDescription = "${c.label}: ${button.text}"
         button.setOnClickListener {
             val labels = c.options.map { it.label }.toTypedArray()
@@ -290,7 +297,7 @@ class PluginUiView(
             if (action != null) {
                 row.isClickable = true
                 row.isFocusable = true
-                row.background = AppTheme.pressable(context, palette.background, palette.ripple, 8f)
+                row.background = AppTheme.pressable(context, Color.TRANSPARENT, palette.ripple, 8f)
                 row.setOnClickListener { onAction(action, item.id) }
             }
             column.addView(row, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
@@ -368,7 +375,7 @@ class PluginUiView(
                 if (action != null || branch) {
                     row.isClickable = true
                     row.isFocusable = true
-                    row.background = AppTheme.pressable(context, palette.background, palette.ripple, 8f)
+                    row.background = AppTheme.pressable(context, Color.TRANSPARENT, palette.ripple, 8f)
                     row.setOnClickListener {
                         if (action != null) {
                             onAction(action, n.id)

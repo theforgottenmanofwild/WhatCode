@@ -1,6 +1,7 @@
 package com.whatcode.explorer
 
 import android.app.Activity
+import android.text.TextUtils
 import android.view.Gravity
 import android.view.ViewGroup
 import android.widget.FrameLayout
@@ -27,6 +28,7 @@ internal class PluginPanelView(private val activity: Activity, private val palet
         setPadding(dp(14), 0, dp(14), 0)
         setBackgroundColor(palette.surface)
         maxLines = 2
+        ellipsize = TextUtils.TruncateAt.END
     }
     private val body = FrameLayout(activity).apply { setPadding(dp(12), dp(12), dp(12), dp(12)) }
     private val scroll = ScrollView(activity).apply { addView(body) }

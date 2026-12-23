@@ -1,13 +1,15 @@
 package com.whatcode.ui
 
 import android.app.Activity
+import android.graphics.Color
 import android.graphics.Typeface
 import android.os.Build
 import android.os.Bundle
+import android.text.InputType
 import android.view.Gravity
+import android.view.View
 import android.view.ViewGroup
 import android.view.WindowInsets
-import android.text.InputType
 import android.view.WindowManager
 import android.widget.Button
 import android.widget.EditText
@@ -110,6 +112,57 @@ abstract class SettingsPage(private val title: String) : Activity() {
         textSize = 15f
         gravity = Gravity.CENTER_VERTICAL or Gravity.START
         setPadding(dp(16), 0, dp(16), 0)
+    }
+
+    /** One row of [actionGroup]. A [danger] row removes something, and is drawn in the error colour. */
+    protected class ActionRow(val label: String, val danger: Boolean = false, val onClick: () -> Unit)
+
+    /** Adds the actions that belong together as one card, with a thin line between them. Adds nothing for no rows. */
+    protected fun actionGroup(rows: List<ActionRow>) {
+        if (rows.isEmpty()) return
+        val card = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            val stroke = if (rows.all { it.danger }) palette.error else palette.outline
+            background = AppTheme.rounded(this@SettingsPage, palette.surface, 14f, stroke)
+            clipToOutline = true
+            // Inside the border, so a row's ripple does not paint over it.
+            setPadding(1, 1, 1, 1)
+        }
+        rows.forEachIndexed { i, row ->
+            if (i > 0) {
+                card.addView(
+                    View(this).apply { setBackgroundColor(palette.outline) },
+                    LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 1).apply { setMargins(dp(16), 0, 0, 0) },
+                )
+            }
+            card.addView(actionRow(row), LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
+        }
+        content.addView(
+            card,
+            LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { setMargins(0, dp(4), 0, dp(4)) },
+        )
+    }
+
+    private fun actionRow(row: ActionRow) = LinearLayout(this).apply {
+        orientation = LinearLayout.HORIZONTAL
+        gravity = Gravity.CENTER_VERTICAL
+        minimumHeight = dp(52)
+        setPadding(dp(16), dp(8), dp(12), dp(8))
+        background = AppTheme.pressable(this@SettingsPage, Color.TRANSPARENT, palette.ripple, 0f)
+        isClickable = true
+        isFocusable = true
+        setOnClickListener { row.onClick() }
+        addView(TextView(this@SettingsPage).apply {
+            text = row.label
+            textSize = 15f
+            setTextColor(if (row.danger) palette.error else colorText)
+        }, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
+        addView(TextView(this@SettingsPage).apply {
+            text = "›"
+            textSize = 22f
+            setTextColor(if (row.danger) palette.error else colorMuted)
+            importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
+        })
     }
 
     protected fun sectionTitle(text: String) = TextView(this).apply {

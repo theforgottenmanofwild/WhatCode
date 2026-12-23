@@ -12,6 +12,7 @@ import android.widget.TextView
 import com.whatcode.tasks.TaskController
 import com.whatcode.tasks.TasksFile
 import com.whatcode.ui.AppTheme
+import com.whatcode.ui.Badges
 
 /**
  * The sidebar's Run and terminal panel: run the open file, change its command, open the terminal, and the tools the
@@ -98,26 +99,30 @@ internal class RunPanel(
         val parsed = tasks.load()
         parsed?.error?.let { note("${TasksFile.NAME}: $it") }
         for (task in parsed?.tasks.orEmpty()) {
-            val state = when {
-                tasks.isRunning(task) -> "  ·  running, tap to see"
-                task.background -> "  ·  background"
-                else -> ""
+            val title = when {
+                tasks.isRunning(task) -> running(task.name)
+                task.background -> "${task.name}  ·  background"
+                else -> task.name
             }
-            row(task.name + state, task.command, mono = true) { tasks.run(task) }
+            row(title, task.command, mono = true) { tasks.run(task) }
             if (task.background && !tasks.isRunning(task) && tasks.hasOutput(task)) {
                 row("Output of ${task.name}", null) { tasks.showOutput(task) }
             }
         }
         for (entry in tasks.pluginTasks()) {
             val task = entry.task
-            val state = if (tasks.isRunning(task)) "  ·  running, tap to see" else ""
-            row(task.name + state, task.command, mono = true) { tasks.run(entry) }
+            val title = if (tasks.isRunning(task)) running(task.name) else task.name
+            row(title, task.command, mono = true) { tasks.run(entry) }
             if (task.background && !tasks.isRunning(task) && tasks.hasOutput(task)) row("Output of ${task.name}", null) { tasks.showOutput(task) }
         }
         val problems = tasks.problemCount()
         if (problems > 0) row("Problems from tasks ($problems)", null) { tasks.showProblems() }
         row(if (parsed == null) "Create a tasks file" else "Edit tasks", TasksFile.NAME) { tasks.edit() }
     }
+
+    /** A task's name with a "running" pill; the row itself opens what it prints. */
+    private fun running(name: String): CharSequence =
+        Badges.pill(name, "running", palette.accent, palette.onAccent, activity.resources.displayMetrics.density)
 
     private fun section(title: String) {
         content.addView(TextView(activity).apply {
@@ -141,10 +146,10 @@ internal class RunPanel(
         content.addView(noteView(text))
     }
 
-    private fun row(title: String, subtitle: String?, mono: Boolean = false, tap: () -> Unit): LinearLayout =
+    private fun row(title: CharSequence, subtitle: String?, mono: Boolean = false, tap: () -> Unit): LinearLayout =
         rowView(title, subtitle, mono, tap).also { content.addView(it) }
 
-    private fun rowView(title: String, subtitle: String?, mono: Boolean = false, tap: () -> Unit): LinearLayout =
+    private fun rowView(title: CharSequence, subtitle: String?, mono: Boolean = false, tap: () -> Unit): LinearLayout =
         LinearLayout(activity).apply {
             orientation = LinearLayout.VERTICAL
             gravity = Gravity.CENTER_VERTICAL

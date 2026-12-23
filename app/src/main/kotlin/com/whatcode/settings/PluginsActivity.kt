@@ -1,6 +1,7 @@
 package com.whatcode.settings
 
 import android.content.Intent
+import android.graphics.Color
 import android.graphics.Typeface
 import android.net.Uri
 import android.text.InputType
@@ -15,14 +16,14 @@ import android.widget.Switch
 import android.widget.TextView
 import android.widget.Toast
 import com.whatcode.ErrorLog
+import com.whatcode.plugins.InstalledPlugin
 import com.whatcode.plugins.PluginActivity
 import com.whatcode.plugins.PluginAddActivity
 import com.whatcode.plugins.PluginHub
-import com.whatcode.plugins.InstalledPlugin
 import com.whatcode.plugins.PluginReview
 import com.whatcode.plugins.PluginReviewActivity
-import com.whatcode.plugins.runtime.Hook
 import com.whatcode.plugins.registry.RegistryView
+import com.whatcode.plugins.runtime.Hook
 import com.whatcode.plugins.runtime.HookOrder
 import com.whatcode.plugins.web.PluginLinks
 import com.whatcode.plugins.web.PluginUpdates
@@ -179,18 +180,26 @@ class PluginsActivity : SettingsHubPage("Plugins") {
         )
     }
 
-    /** One installed plugin: tap for its page, or switch it on and off here. */
+    /** One installed plugin, as two targets side by side: the plugin, which opens its page, and its switch. */
     private fun card(p: InstalledPlugin): LinearLayout = LinearLayout(this).apply {
         val m = p.manifest
         orientation = LinearLayout.HORIZONTAL
-        minimumHeight = dp(72)
-        background = AppTheme.pressable(this@PluginsActivity, palette.surface, palette.ripple, 16f, palette.outline)
-        setPadding(dp(14), dp(14), dp(10), dp(14))
-        isClickable = true
-        isFocusable = true
-        setOnClickListener { startActivity(PluginActivity.intentFor(this@PluginsActivity, m.id)) }
+        gravity = Gravity.CENTER_VERTICAL
+        background = AppTheme.card(this@PluginsActivity, palette, 16f)
+        clipToOutline = true
+        setPadding(0, 0, dp(10), 0)
 
-        addView(PluginTile.of(this@PluginsActivity, palette, m.name), LinearLayout.LayoutParams(dp(44), dp(44)).apply { marginEnd = dp(14) })
+        val open = LinearLayout(this@PluginsActivity).apply {
+            orientation = LinearLayout.HORIZONTAL
+            minimumHeight = dp(72)
+            background = AppTheme.pressable(this@PluginsActivity, Color.TRANSPARENT, palette.ripple, 16f)
+            setPadding(dp(14), dp(14), dp(10), dp(14))
+            isClickable = true
+            isFocusable = true
+            setOnClickListener { startActivity(PluginActivity.intentFor(this@PluginsActivity, m.id)) }
+        }
+
+        open.addView(PluginTile.of(this@PluginsActivity, palette, m.name), LinearLayout.LayoutParams(dp(44), dp(44)).apply { marginEnd = dp(14) })
 
         val labels = LinearLayout(this@PluginsActivity).apply { orientation = LinearLayout.VERTICAL }
         labels.addView(line(m.name, 16f, colorText).apply { typeface = Typeface.DEFAULT_BOLD })
@@ -210,7 +219,12 @@ class PluginsActivity : SettingsHubPage("Plugins") {
             if (strong == 0) null else if (strong == 1) "1 strong warning" else "$strong strong warnings",
         )
         if (notes.isNotEmpty()) labels.addView(line(notes.joinToString(" · "), 12f, colorAccent).apply { setPadding(0, dp(6), 0, 0) })
-        addView(labels, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
+        open.addView(labels, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
+        addView(open, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
+        addView(
+            View(this@PluginsActivity).apply { setBackgroundColor(palette.outline) },
+            LinearLayout.LayoutParams(1, dp(40)),
+        )
 
         val on = Switch(this@PluginsActivity).apply {
             isChecked = p.state.enabled
@@ -222,7 +236,7 @@ class PluginsActivity : SettingsHubPage("Plugins") {
                 PluginHub.runner(this@PluginsActivity).sync()
             }
         }
-        addView(on, LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, dp(44)).apply { marginStart = dp(8) })
+        addView(on, LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, dp(48)).apply { marginStart = dp(8) })
     }
 
     private fun line(value: String, size: Float, color: Int) = TextView(this).apply {

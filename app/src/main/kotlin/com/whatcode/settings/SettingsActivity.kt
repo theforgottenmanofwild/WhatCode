@@ -4,6 +4,7 @@ import android.content.Intent
 import android.os.Bundle
 import android.widget.TextView
 import com.whatcode.ui.AppTheme
+import com.whatcode.ui.Badges
 import com.whatcode.ui.ThemeMode
 import com.whatcode.update.ReleaseActivity
 import com.whatcode.update.UpdateAppActivity
@@ -107,6 +108,10 @@ class SettingsActivity : SettingsHubPage("Settings") {
 
     private fun renderUpdateButton(needsAttention: Boolean) {
         if (!::updateTitle.isInitialized) return
-        updateTitle.text = if (needsAttention) "Update App  •" else "Update App"
+        updateTitle.text = if (needsAttention) {
+            Badges.dot("Update App", palette.accent, resources.displayMetrics.density, "update available")
+        } else {
+            "Update App"
+        }
     }
 }
