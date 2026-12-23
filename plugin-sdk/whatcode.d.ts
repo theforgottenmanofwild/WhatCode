@@ -384,7 +384,9 @@ declare namespace WhatCode {
     | "sort_name"
     | "sort_size"
     | "sort_date"
-    | "sort_desc";
+    | "sort_desc"
+    | "more_vert"
+    | "back";
 
   /** How strongly something is drawn. The colors are the app's own; a plugin never names one. */
   type Tone = "default" | "muted" | "accent" | "danger" | "success";

@@ -343,12 +343,7 @@ abstract class SettingsPage(private val title: String) : Activity() {
             setBackgroundColor(colorBar)
             setPadding(dp(8), dp(6), dp(16), dp(6))
         }
-        val back = button("‹") { finish() }.apply {
-            textSize = 28f
-            contentDescription = "Back"
-            background = AppTheme.pressable(this@SettingsPage, colorBar, palette.ripple, 12f)
-            setPadding(0, 0, 0, 0)
-        }
+        val back = Icons.button(this, Icon.BACK, "Back", colorText) { finish() }
         bar.addView(back, LinearLayout.LayoutParams(dp(48), dp(44)))
         bar.addView(TextView(this).apply {
             text = title

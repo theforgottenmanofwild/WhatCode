@@ -11,6 +11,8 @@ import android.widget.LinearLayout
 import android.widget.TextView
 import com.whatcode.accessibility.AccessibilityText
 import com.whatcode.ui.AppTheme
+import com.whatcode.ui.Icon
+import com.whatcode.ui.Icons
 
 /**
  * The tab bar under the top bar: one tab per open file, the showing one highlighted, a dot on those with unsaved
@@ -87,14 +89,7 @@ internal class TabStrip(
                 LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.MATCH_PARENT)
             )
             line.addView(
-                TextView(context).apply {
-                    text = "×"
-                    textSize = 18f
-                    setTextColor(colorMuted)
-                    gravity = Gravity.CENTER
-                    contentDescription = "Close ${label.name}"
-                    setOnClickListener { onClose(i) }
-                },
+                Icons.button(context, Icon.CLOSE, "Close ${label.name}", colorMuted) { onClose(i) },
                 LinearLayout.LayoutParams(dp(34), ViewGroup.LayoutParams.MATCH_PARENT)
             )
             cell.addView(line, LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, 0, 1f))

@@ -55,6 +55,7 @@ import android.view.WindowInsets
 import android.view.inputmethod.InputMethodManager
 import android.widget.Button
 import android.widget.FrameLayout
+import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.TextView
 import android.widget.Toast
@@ -202,7 +203,7 @@ class MainActivity : Activity() {
     private lateinit var colouring: EditorColouring
     private lateinit var titleView: TextView
     private lateinit var status: EditorStatus
-    private lateinit var menuButton: Button
+    private lateinit var menuButton: ImageView
     private val commands = CommandRegistry()
     private val plugins by lazy { PluginHub.runner(this) }
     private val pluginBridge by lazy { PluginScreenBridge(this, ::pluginActiveFile, { if (::editor.isInitialized) pluginSurface else null }, ::pluginFolder, { if (::editor.isInitialized) pluginNavigate else null }) }
@@ -402,7 +403,7 @@ class MainActivity : Activity() {
         sessionStore = SessionStore(this)
         updates = UpdateController(this) {
             // The menu button turns blue while an update needs attention.
-            menuButton.setTextColor(if (updates.needsAttention()) colorAccent else colorText)
+            menuButton.setColorFilter(if (updates.needsAttention()) colorAccent else colorText)
         }
         val snapshot = pendingThemeSnapshot
         pendingThemeSnapshot = null
@@ -1045,11 +1046,7 @@ class MainActivity : Activity() {
             }
         }
         bar.addView(runButton, LinearLayout.LayoutParams(dp(44), dp(40)))
-        menuButton = button("\u22EE") { showMenu() }.apply {
-            textSize = 22f
-            contentDescription = "Menu"
-            background = AppTheme.pressable(this@MainActivity, colorBar, palette.ripple, 12f)
-        }
+        menuButton = Icons.button(this, Icon.MORE_VERT, "Menu", colorText) { showMenu() }
         bar.addView(menuButton, LinearLayout.LayoutParams(dp(44), dp(40)))
         root.addView(bar, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
         // A thin line under the bar, matching the cards on the Settings screens.
@@ -3857,14 +3854,7 @@ class MainActivity : Activity() {
         splitTitle = title
         header.addView(title, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
         header.addView(
-            TextView(this).apply {
-                text = "\u00D7"
-                textSize = 18f
-                setTextColor(colorMuted)
-                gravity = Gravity.CENTER
-                contentDescription = "Close split view"
-                setOnClickListener { closeSplitView() }
-            },
+            Icons.button(this, Icon.CLOSE, "Close split view", colorMuted) { closeSplitView() },
             LinearLayout.LayoutParams(dp(36), dp(32)),
         )
         pane.addView(header, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))

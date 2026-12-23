@@ -66,6 +66,11 @@ object AppTheme {
         val selection: Int,
         /** The soft background of the line with the cursor (Settings > Appearance > Highlight the current line). */
         val currentLine: Int,
+        /** Find's soft background behind every match, and the stronger one behind the current match. */
+        val findMatch: Int,
+        val findCurrent: Int,
+        /** Text that says something is wrong, such as a bad regular expression. */
+        val error: Int,
     )
 
     /** The ink used on a filled accent in the dark theme, where the accents are light. */
@@ -112,6 +117,9 @@ object AppTheme {
             lockedText = onAccent,
             selection = withAlpha(accent, 0x40),
             currentLine = Contrast.blend(editor, accent, 0.07f),
+            findMatch = 0x66FFC107,
+            findCurrent = 0xCCFF9800.toInt(),
+            error = 0xFFB3261E.toInt(),
         )
     }
 
@@ -143,6 +151,9 @@ object AppTheme {
             lockedText = onAccent,
             selection = withAlpha(accent, 0x55),
             currentLine = Contrast.blend(editor, accent, 0.10f),
+            findMatch = 0x40FFC107,
+            findCurrent = 0x80FF9800.toInt(),
+            error = 0xFFFF8A80.toInt(),
         )
     }
 

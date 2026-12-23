@@ -37,6 +37,9 @@ enum class Icon {
 
     // file explorer: the add button, the layouts, hidden files and the orders
     PLUS, VIEW_DETAILED, VIEW_COMPACT, VIEW_GRID, HIDDEN, SORT_NAME, SORT_SIZE, SORT_DATE, SORT_DESC,
+
+    // screen bars: the overflow menu and the way back
+    MORE_VERT, BACK,
 }
 
 /**
@@ -115,6 +118,8 @@ class VectorIcon(private val icon: Icon, private val sizePx: Int) : Drawable() {
             Icon.SORT_SIZE -> sortSize(canvas)
             Icon.SORT_DATE -> calendar(canvas)
             Icon.SORT_DESC -> swapArrows(canvas)
+            Icon.MORE_VERT -> moreVert(canvas)
+            Icon.BACK -> back(canvas)
         }
         canvas.restore()
     }
@@ -341,6 +346,19 @@ class VectorIcon(private val icon: Icon, private val sizePx: Int) : Drawable() {
         c.scale(0.75f, 0.75f)
         page(c, 0f, 0f)
         c.restore()
+    }
+
+    private fun moreVert(c: Canvas) {
+        for (y in floatArrayOf(5.5f, 12f, 18.5f)) c.drawCircle(12f, y, 1.8f, solid)
+    }
+
+    private fun back(c: Canvas) {
+        val p = Path().apply {
+            moveTo(15f, 5f)
+            lineTo(8f, 12f)
+            lineTo(15f, 19f)
+        }
+        c.drawPath(p, line)
     }
 
     private fun close(c: Canvas) {
@@ -621,6 +639,7 @@ object Icons {
             scaleType = ImageView.ScaleType.CENTER
             setColorFilter(color)
             contentDescription = description
+            background = AppTheme.pressable(context, Color.TRANSPARENT, AppTheme.palette(context).ripple, 12f)
             setOnClickListener { onClick() }
         }
 }

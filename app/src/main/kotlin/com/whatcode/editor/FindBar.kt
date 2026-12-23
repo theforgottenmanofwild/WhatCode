@@ -2,7 +2,7 @@ package com.whatcode.editor
 
 import android.app.Activity
 import android.content.Context
-import android.content.res.ColorStateList
+import android.graphics.drawable.StateListDrawable
 import android.text.Editable
 import android.text.InputType
 import android.text.Spanned
@@ -50,9 +50,6 @@ class FindBar(
 ) {
     private class FindSpan(color: Int) : BackgroundColorSpan(color)
 
-    private val matchColor = 0x66FFC107
-    private val currentColor = 0xCCFF9800.toInt()
-    private val errorColor = 0xFFF44747.toInt()
     private val palette by lazy { AppTheme.palette(activity) }
     private val maxHighlights = 3000
     private val inputWeight = 2.6f // the fields take about 40% of the width, the icon columns share the rest
@@ -158,12 +155,11 @@ class FindBar(
         this.hint = hint
         setHintTextColor(colorMuted())
         setTextColor(colorText)
-        background = AppTheme.rounded(activity, colorBg, 9f, palette.outline)
-        // Keep the default underline, light normally and in the accent colour while the field has focus.
-        backgroundTintList = ColorStateList(
-            arrayOf(intArrayOf(android.R.attr.state_focused), intArrayOf()),
-            intArrayOf(colorAccent, colorText)
-        )
+        // Only the outline changes with focus; the fill stays as it is.
+        background = StateListDrawable().apply {
+            addState(intArrayOf(android.R.attr.state_focused), AppTheme.rounded(activity, colorBg, 9f, palette.accent))
+            addState(intArrayOf(), AppTheme.rounded(activity, colorBg, 9f, palette.outline))
+        }
         textSize = 14f
         setSingleLine()
         inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS
@@ -278,7 +274,7 @@ class FindBar(
         val t = editor.text
         for ((n, h) in hits.withIndex()) {
             if (n >= maxHighlights) break
-            t.setSpan(FindSpan(matchColor), h.start, h.end, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
+            t.setSpan(FindSpan(palette.findMatch), h.start, h.end, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
         }
         markCurrent()
     }
@@ -288,7 +284,7 @@ class FindBar(
         currentSpan?.let { t.removeSpan(it) }
         currentSpan = null
         if (current in hits.indices) {
-            val sp = FindSpan(currentColor)
+            val sp = FindSpan(palette.findCurrent)
             t.setSpan(sp, hits[current].start, hits[current].end, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
             currentSpan = sp
         }
@@ -301,7 +297,7 @@ class FindBar(
 
     private fun updateCount(q: String) {
         val bad = q.isNotEmpty() && pattern == null
-        countView.setTextColor(if (bad) errorColor else colorText)
+        countView.setTextColor(if (bad) palette.error else colorText)
         countView.text = when {
             bad -> "bad regex"
             note != null -> note

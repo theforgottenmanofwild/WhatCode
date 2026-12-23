@@ -64,6 +64,19 @@ class ThemeContrastTest {
     }
 
     @Test
+    fun findColorsKeepTheTextReadable() {
+        for ((name, _, p) in all()) {
+            for ((what, color) in listOf("a match" to p.findMatch, "the current match" to p.findCurrent)) {
+                val under = Contrast.blend(p.editor, color or 0xFF000000.toInt(), (color ushr 24) / 255f)
+                atLeast(name, "text on $what", p.text, under, Contrast.TEXT)
+            }
+            for ((surfaceName, surface) in listOf("background" to p.background, "surface" to p.surface)) {
+                atLeast(name, "error text on $surfaceName", p.error, surface, Contrast.TEXT)
+            }
+        }
+    }
+
+    @Test
     fun trueBlackOnlyChangesTheDarkTheme() {
         for (accent in AccentColor.values()) {
             assertEquals(AppTheme.buildPalette(true, accent, false), AppTheme.buildPalette(true, accent, true))
