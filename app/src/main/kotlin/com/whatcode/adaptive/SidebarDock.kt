@@ -5,6 +5,7 @@ import android.view.Gravity
 import android.view.View
 import android.view.ViewGroup
 import android.widget.FrameLayout
+import com.whatcode.ui.LayoutMotion
 
 /**
  * Puts the sidebar beside the editor, instead of sliding over it, when the window is wide ([WindowSize.docksSidebar]).
@@ -53,6 +54,7 @@ class SidebarDock(
         if (!docked) return
         hidden = !hidden
         prefs.edit().putBoolean(HIDDEN, hidden).apply()
+        LayoutMotion.animateNext(view.parent as? ViewGroup)
         place()
     }
 

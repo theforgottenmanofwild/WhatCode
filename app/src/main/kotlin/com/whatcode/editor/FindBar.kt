@@ -95,7 +95,9 @@ class FindBar(
         visibility = View.GONE
     }
 
-    val isShown: Boolean get() = view.visibility == View.VISIBLE
+    /** False from the moment [hide] is called, while the bar is still sliding away. */
+    var isShown = false
+        private set
 
     init {
         settingsButton = icon(Icon.SETTINGS, "Search options") { showOptions() }
@@ -212,7 +214,8 @@ class FindBar(
     // ------------------------------------------------------------------ show / hide
 
     fun show() {
-        view.visibility = View.VISIBLE
+        if (!isShown) slideIn()
+        isShown = true
         val s = minOf(editor.selectionStart, editor.selectionEnd)
         val e = maxOf(editor.selectionStart, editor.selectionEnd)
         if (e > s && e - s <= 100) {
@@ -233,8 +236,25 @@ class FindBar(
         hits = emptyList()
         current = -1
         editor.navigation.jumps.endRun()
-        view.visibility = View.GONE
+        if (isShown) slideOut()
+        isShown = false
         editor.requestFocus()
+    }
+
+    private fun slideIn() {
+        view.animate().cancel()
+        if (view.visibility != View.VISIBLE) {
+            view.alpha = 0f
+            view.translationY = dp(SLIDE_DP).toFloat()
+            view.visibility = View.VISIBLE
+        }
+        view.animate().alpha(1f).translationY(0f).setDuration(SLIDE_MS).withEndAction(null).start()
+    }
+
+    private fun slideOut() {
+        view.animate().cancel()
+        view.animate().alpha(0f).translationY(dp(SLIDE_DP).toFloat()).setDuration(SLIDE_MS)
+            .withEndAction { view.visibility = View.GONE }.start()
     }
 
     // ---------------------------------------------------------------------- matching
@@ -508,5 +528,10 @@ class FindBar(
             refresh(false)
             Toast.makeText(activity, "Replaced ${r.count}", Toast.LENGTH_SHORT).show()
         }
+    }
+
+    private companion object {
+        const val SLIDE_MS = 150L
+        const val SLIDE_DP = 48
     }
 }

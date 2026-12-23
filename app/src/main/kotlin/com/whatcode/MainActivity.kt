@@ -156,6 +156,7 @@ import com.whatcode.ui.AppTheme
 import com.whatcode.ui.BusyDialog
 import com.whatcode.ui.Icon
 import com.whatcode.ui.Icons
+import com.whatcode.ui.LayoutMotion
 import com.whatcode.ui.ThemeMode
 import com.whatcode.update.UpdateController
 import java.io.File
@@ -1282,7 +1283,7 @@ class MainActivity : Activity() {
         override fun tasks(): TaskController = this@MainActivity.tasks
 
         override fun openTerminalPanel() {
-            if (quickPanel.view.visibility != View.VISIBLE) toggleQuickPanel()
+            if (!quickPanel.isOpen) toggleQuickPanel()
         }
 
         override fun newTerminalTab() = this@MainActivity.newTerminalTabShown()
@@ -1569,7 +1570,7 @@ class MainActivity : Activity() {
 
         override fun runInTerminal(dir: String, command: String, after: String, started: (TerminalSession) -> Unit) {
             openTerminal {
-                if (!terminalShowing && !explorerShowing && !termuxShowing && quickPanel.view.visibility != View.VISIBLE) showQuickPanel()
+                if (!terminalShowing && !explorerShowing && !termuxShowing && !quickPanel.isOpen) showQuickPanel()
                 started(TerminalHub.runIn(dir, command, after))
                 terminalPane.tabsChanged()
             }
@@ -1735,7 +1736,7 @@ class MainActivity : Activity() {
     private fun placeTerminal() {
         val target = when {
             terminalShowing -> terminalHolder
-            quickPanel.view.visibility == View.VISIBLE -> quickPanel.holder
+            quickPanel.isOpen -> quickPanel.holder
             else -> return
         }
         val view = terminalPane.view
@@ -1776,7 +1777,7 @@ class MainActivity : Activity() {
         // With no tab yet, opening the terminal makes the first one in this folder.
         val hadTabs = TerminalHub.sessions.isNotEmpty()
         openTerminal {
-            if (!terminalShowing && quickPanel.view.visibility != View.VISIBLE) showQuickPanel()
+            if (!terminalShowing && !quickPanel.isOpen) showQuickPanel()
             if (hadTabs) TerminalHub.newTab(folder)
             terminalPane.tabsChanged()
             terminalPane.terminal.showKeyboard()
@@ -1852,7 +1853,7 @@ class MainActivity : Activity() {
 
     private fun toggleQuickPanel() {
         if (!TerminalHub.settings.enabled || explorerShowing || terminalShowing || termuxShowing) return
-        if (quickPanel.view.visibility == View.VISIBLE) {
+        if (quickPanel.isOpen) {
             hideQuickPanel()
             TerminalHub.settings.panelLastOpen = false
         } else {
@@ -1863,16 +1864,15 @@ class MainActivity : Activity() {
         }
     }
 
-    private fun showQuickPanel() {
-        quickPanel.view.visibility = View.VISIBLE
-        quickPanel.setPercent(TerminalHub.settings.openingPanelHeight)
+    private fun showQuickPanel(animate: Boolean = true) {
+        quickPanel.open(TerminalHub.settings.openingPanelHeight, animate)
         TerminalHub.settings.panelLastOpen = true
         placeTerminal()
     }
 
     private fun hideQuickPanel() {
         val hadFocus = terminalPane.terminal.hasFocus()
-        quickPanel.view.visibility = View.GONE
+        quickPanel.close()
         if (hadFocus) editor.requestFocus()
         applyKeyBarVisibility()
     }
@@ -1881,7 +1881,7 @@ class MainActivity : Activity() {
     private fun restoreQuickPanel() {
         val s = TerminalHub.settings
         if (!s.enabled || !s.panelReopen || !s.panelLastOpen || TerminalHub.sessions.isEmpty()) return
-        showQuickPanel()
+        showQuickPanel(animate = false)
         TerminalHub.resume()
     }
 
@@ -1895,12 +1895,12 @@ class MainActivity : Activity() {
             hideQuickPanel()
             if (terminalShowing) setScreen(explorerOn = terminalFromExplorer)
             if (termuxShowing) setScreen(explorerOn = termuxFromExplorer)
-        } else if (quickPanel.view.visibility == View.VISIBLE) {
+        } else if (quickPanel.isOpen) {
             quickPanel.setPercent(TerminalHub.settings.openingPanelHeight)
         }
         terminalPane.apply()
         terminalSetup.onResume()
-        if (on && TerminalHub.sessions.isNotEmpty() && (terminalShowing || quickPanel.view.visibility == View.VISIBLE)) {
+        if (on && TerminalHub.sessions.isNotEmpty() && (terminalShowing || quickPanel.isOpen)) {
             TerminalHub.resume()
         }
     }
@@ -3879,12 +3879,20 @@ class MainActivity : Activity() {
         val title = if (tabIndex == activeTab) fileName else t.name
         splitTitle?.text = "$title (Split · Read-only)"
         se.setTextNoHistory(content)
-        pane.visibility = View.VISIBLE
+        setSplitPaneShown(true)
     }
 
     private fun closeSplitView() {
         splitTabIndex = -1
-        splitPane?.visibility = View.GONE
+        setSplitPaneShown(false)
+    }
+
+    private fun setSplitPaneShown(shown: Boolean) {
+        val pane = splitPane ?: return
+        val visibility = if (shown) View.VISIBLE else View.GONE
+        if (pane.visibility == visibility) return
+        LayoutMotion.animateNext(pane.parent as? ViewGroup)
+        pane.visibility = visibility
     }
 
     private fun stampFor(u: Uri): Pair<Long, Long> {
