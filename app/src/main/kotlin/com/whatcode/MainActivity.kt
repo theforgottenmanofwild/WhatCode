@@ -1662,14 +1662,14 @@ class MainActivity : Activity() {
         explorerShowing = explorerOn
         terminalShowing = terminalOn
         termuxShowing = termuxOn
-        if (::explorer.isInitialized) explorer.view.visibility = if (explorerOn) View.VISIBLE else View.GONE
-        if (::editorScreen.isInitialized) editorScreen.visibility = if (explorerOn || terminalOn || termuxOn) View.GONE else View.VISIBLE
+        if (::explorer.isInitialized) LayoutMotion.reveal(explorer.view, explorerOn)
+        if (::editorScreen.isInitialized) LayoutMotion.reveal(editorScreen, !(explorerOn || terminalOn || termuxOn))
         if (::terminalScreen.isInitialized) {
-            terminalScreen.visibility = if (terminalOn) View.VISIBLE else View.GONE
+            LayoutMotion.reveal(terminalScreen, terminalOn)
             placeTerminal()
         }
         if (::termuxFiles.isInitialized) {
-            termuxFiles.view.visibility = if (termuxOn) View.VISIBLE else View.GONE
+            LayoutMotion.reveal(termuxFiles.view, termuxOn)
             // The connection to the server is only held while the screen shows.
             if (termuxOn && !wasTermux) termuxFiles.show() else if (!termuxOn && wasTermux) termuxFiles.hide()
         }

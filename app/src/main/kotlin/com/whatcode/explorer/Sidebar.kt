@@ -28,6 +28,7 @@ import com.whatcode.tasks.TaskController
 import com.whatcode.ui.AppTheme
 import com.whatcode.ui.Icon
 import com.whatcode.ui.Icons
+import com.whatcode.ui.LayoutMotion
 import com.whatcode.ui.VectorIcon
 
 /** What the sidebar needs from the editor screen it sits on. */
@@ -588,21 +589,21 @@ class Sidebar(
     private fun showPanel(panel: Panel) {
         current = panel
         if (panel == Panel.FILES || panel == Panel.SEARCH || panel == Panel.RUN || panel == Panel.GIT || panel == Panel.REGISTRY || panel == Panel.PLUGIN) editorPanel = panel
-        pluginView.view.visibility = if (panel == Panel.PLUGIN) View.VISIBLE else View.GONE
+        LayoutMotion.reveal(pluginView.view, panel == Panel.PLUGIN)
         for ((id, item) in pluginRailItems) {
             val on = panel == Panel.PLUGIN && id == pluginShown
             item.first.setBackgroundColor(if (on) colorRailOn else colorRail)
             (item.first.tag as View).visibility = if (on) View.VISIBLE else View.INVISIBLE
             item.second.setColorFilter(if (on) colorText else colorMuted)
         }
-        files.view.visibility = if (panel == Panel.FILES) View.VISIBLE else View.GONE
-        searchPanel.view.visibility = if (panel == Panel.SEARCH) View.VISIBLE else View.GONE
-        runPanel.view.visibility = if (panel == Panel.RUN) View.VISIBLE else View.GONE
-        gitPanel.view.visibility = if (panel == Panel.GIT) View.VISIBLE else View.GONE
-        registryPanel.view.visibility = if (panel == Panel.REGISTRY) View.VISIBLE else View.GONE
-        explorerPanel.view.visibility = if (panel == Panel.EXPLORER) View.VISIBLE else View.GONE
-        terminalPanel.visibility = if (panel == Panel.TERMINAL) View.VISIBLE else View.GONE
-        termuxPanel.visibility = if (panel == Panel.TERMUX) View.VISIBLE else View.GONE
+        LayoutMotion.reveal(files.view, panel == Panel.FILES)
+        LayoutMotion.reveal(searchPanel.view, panel == Panel.SEARCH)
+        LayoutMotion.reveal(runPanel.view, panel == Panel.RUN)
+        LayoutMotion.reveal(gitPanel.view, panel == Panel.GIT)
+        LayoutMotion.reveal(registryPanel.view, panel == Panel.REGISTRY)
+        LayoutMotion.reveal(explorerPanel.view, panel == Panel.EXPLORER)
+        LayoutMotion.reveal(terminalPanel, panel == Panel.TERMINAL)
+        LayoutMotion.reveal(termuxPanel, panel == Panel.TERMUX)
         for ((p, item) in railItems) {
             val on = p == panel
             item.first.setBackgroundColor(if (on) colorRailOn else colorRail)

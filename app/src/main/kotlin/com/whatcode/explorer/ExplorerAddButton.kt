@@ -38,6 +38,8 @@ internal class ExplorerAddButton(
                 orientation = LinearLayout.HORIZONTAL
                 gravity = Gravity.CENTER_VERTICAL
                 setOnClickListener {
+                    // A row that is still fading out has already been used.
+                    if (!addOpen) return@setOnClickListener
                     setOpen(false)
                     action()
                 }
@@ -92,8 +94,30 @@ internal class ExplorerAddButton(
     }
 
     fun setOpen(open: Boolean) {
+        if (open == addOpen) return
         addOpen = open
-        addMenu.visibility = if (open) View.VISIBLE else View.GONE
         addButton.animate().rotation(if (open) 45f else 0f).setDuration(150).start()
+        if (open) addMenu.visibility = View.VISIBLE
+        val count = addMenu.childCount
+        for (i in 0 until count) {
+            val item = addMenu.getChildAt(i)
+            item.animate().cancel()
+            if (open) {
+                item.alpha = 0f
+                item.translationY = dp(12).toFloat()
+                item.scaleX = 0.9f
+                item.scaleY = 0.9f
+            }
+            // The one nearest the + comes out first.
+            item.animate()
+                .alpha(if (open) 1f else 0f)
+                .translationY(if (open) 0f else dp(12).toFloat())
+                .scaleX(if (open) 1f else 0.9f)
+                .scaleY(if (open) 1f else 0.9f)
+                .setStartDelay(if (open) (count - 1 - i) * 35L else 0L)
+                .setDuration(if (open) 130L else 90L)
+                .withEndAction(if (!open && i == 0) Runnable { if (!addOpen) addMenu.visibility = View.GONE } else null)
+                .start()
+        }
     }
 }

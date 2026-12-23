@@ -1,6 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <style name="WhatCodeTheme" parent="@android:style/Theme.Material.NoActionBar">
+        <item name="android:windowAnimationStyle">@style/WhatCodeWindowAnimation</item>
         <item name="android:fontFamily">sans</item>
         <item name="android:colorAccent">#65B2F7</item>
         <item name="android:windowBackground">#181B20</item>
@@ -10,6 +11,7 @@
     </style>
 
     <style name="WhatCodeTheme.Dark" parent="@android:style/Theme.Material.NoActionBar">
+        <item name="android:windowAnimationStyle">@style/WhatCodeWindowAnimation</item>
         <item name="android:fontFamily">sans</item>
         <item name="android:colorAccent">#65B2F7</item>
         <item name="android:windowBackground">#181B20</item>
@@ -19,6 +21,7 @@
     </style>
 
     <style name="WhatCodeTheme.Light" parent="@android:style/Theme.Material.Light.NoActionBar">
+        <item name="android:windowAnimationStyle">@style/WhatCodeWindowAnimation</item>
         <item name="android:fontFamily">sans</item>
         <item name="android:colorAccent">#176EB5</item>
         <item name="android:windowBackground">#F3F6FA</item>
@@ -28,9 +31,22 @@
     </style>
 
     <style name="WhatCodeDialog.Dark" parent="@android:style/Theme.Material.Dialog.Alert">
+        <item name="android:windowAnimationStyle">@style/WhatCodePopupAnimation</item>
         <item name="android:colorAccent">#65B2F7</item>
     </style>
     <style name="WhatCodeDialog.Light" parent="@android:style/Theme.Material.Light.Dialog.Alert">
+        <item name="android:windowAnimationStyle">@style/WhatCodePopupAnimation</item>
         <item name="android:colorAccent">#176EB5</item>
+    </style>
+
+    <style name="WhatCodeWindowAnimation" parent="@android:style/Animation.Activity">
+        <item name="android:activityOpenEnterAnimation">@anim/window_in</item>
+        <item name="android:activityOpenExitAnimation">@anim/window_hold</item>
+        <item name="android:activityCloseEnterAnimation">@anim/window_hold</item>
+        <item name="android:activityCloseExitAnimation">@anim/window_out</item>
+    </style>
+    <style name="WhatCodePopupAnimation" parent="@android:style/Animation.Dialog">
+        <item name="android:windowEnterAnimation">@anim/popup_in</item>
+        <item name="android:windowExitAnimation">@anim/popup_out</item>
     </style>
 </resources>

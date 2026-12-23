@@ -9,6 +9,7 @@ import android.view.View
 import android.view.ViewGroup
 import android.widget.PopupWindow
 import android.widget.TextView
+import com.whatcode.R
 import com.whatcode.editor.CodeEditText
 import com.whatcode.ui.AppTheme
 
@@ -34,6 +35,7 @@ internal class AbbreviationHint(private val editor: CodeEditText) {
         isTouchable = false
         isOutsideTouchable = false
         inputMethodMode = PopupWindow.INPUT_METHOD_NOT_NEEDED
+        animationStyle = R.style.WhatCodePopupAnimation
         elevation = dp(4).toFloat()
     }
 

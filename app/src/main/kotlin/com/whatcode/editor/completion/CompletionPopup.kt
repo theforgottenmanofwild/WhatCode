@@ -15,6 +15,7 @@ import android.widget.LinearLayout
 import android.widget.PopupWindow
 import android.widget.ScrollView
 import android.widget.TextView
+import com.whatcode.R
 import com.whatcode.accessibility.AccessibilityText
 import com.whatcode.editor.CodeEditText
 import com.whatcode.lsp.CompletionEntry
@@ -58,6 +59,7 @@ internal class CompletionPopup(private val editor: CodeEditText, private val onP
         isTouchable = true
         isOutsideTouchable = false
         inputMethodMode = PopupWindow.INPUT_METHOD_NOT_NEEDED
+        animationStyle = R.style.WhatCodePopupAnimation
         elevation = dp(6).toFloat()
     }
 
