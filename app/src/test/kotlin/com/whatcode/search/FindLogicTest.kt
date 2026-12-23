@@ -17,6 +17,13 @@ class FindLogicTest {
     private fun starts(f: FindLogic.Found) = f.hits.map { it.start }
 
     @Test
+    fun onlyTheOptionsThatAreOnHaveALabel() {
+        assertEquals(emptyList<String>(), FindLogic.optionLabels(false, false, false))
+        assertEquals(listOf("\\b"), FindLogic.optionLabels(false, true, false))
+        assertEquals(listOf("Aa", "\\b", ".*"), FindLogic.optionLabels(true, true, true))
+    }
+
+    @Test
     fun anEmptyOrBrokenQueryHasNoPattern() {
         assertNull(FindLogic.buildPattern("", false, false, false))
         assertNull(FindLogic.buildPattern("(", false, false, true))

@@ -1163,7 +1163,7 @@ class MainActivity : Activity() {
             override fun toggleRuler() = changeGuides { appearance.ruler = !appearance.ruler }
 
             override fun save() = this@MainActivity.save()
-            override fun openFind() = findBar.show()
+            override fun openFind(replace: Boolean) = findBar.show(replace)
             override fun closeFind(): Boolean {
                 if (!findBar.isShown) return false
                 findBar.hide()

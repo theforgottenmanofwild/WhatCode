@@ -23,6 +23,10 @@ object FindLogic {
 
     class Span(val start: Int, val end: Int)
 
+    /** The short labels of the search options that are on, in the order the options menu lists them. */
+    fun optionLabels(caseSensitive: Boolean, wholeWord: Boolean, regex: Boolean): List<String> =
+        listOfNotNull("Aa".takeIf { caseSensitive }, "\\b".takeIf { wholeWord }, ".*".takeIf { regex })
+
     class Found(val hits: List<Span>, val capped: Boolean)
 
     /** The new text for [from] until [to] of the old one, and how many matches it replaces. */

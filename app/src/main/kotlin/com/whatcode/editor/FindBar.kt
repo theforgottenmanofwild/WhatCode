@@ -2,6 +2,8 @@ package com.whatcode.editor
 
 import android.app.Activity
 import android.content.Context
+import android.graphics.Typeface
+import android.graphics.drawable.Drawable
 import android.graphics.drawable.StateListDrawable
 import android.text.Editable
 import android.text.InputType
@@ -25,6 +27,8 @@ import com.whatcode.search.FindLogic
 import com.whatcode.ui.AppTheme
 import com.whatcode.ui.Icon
 import com.whatcode.ui.Icons
+import com.whatcode.ui.LayoutMotion
+import com.whatcode.ui.VectorIcon
 import java.util.concurrent.CancellationException
 import java.util.concurrent.atomic.AtomicBoolean
 import java.util.regex.Pattern
@@ -32,9 +36,10 @@ import java.util.regex.Pattern
 /**
  * Find and replace for the open file. It is a bar above the key rows, not a dialog, so the matches
  * stay visible (highlighted in the text) while you step through them and edit.
- * Layout: search and replace fields on the left, icon buttons in columns on the right (previous, next, options, close
- * above; replace, replace all and the match counter below). The gear holds the options: match case, whole word, and
- * regular expressions (with $1 groups, \n and \t in the replacement); it is tinted while any option is on.
+ * Layout: one search row (chevron, search box, previous, next, close). The chevron opens a second row with the replace
+ * field, replace, replace all and the gear. The gear holds the options: match case, whole word, and regular expressions
+ * (with $1 groups, \n and \t in the replacement). The options that are on show as chips in the search box, and a touch
+ * on them opens the same menu, so they can be changed while the second row is closed. The match counter is in the box too.
  *
  * A short text is searched at once. A long one (see [FindLogic.SYNC_BELOW]), or a search that takes too long, runs on
  * another thread: the counter shows the progress, a touch on it stops the search, and a result that is overtaken by
@@ -52,7 +57,6 @@ class FindBar(
 
     private val palette by lazy { AppTheme.palette(activity) }
     private val maxHighlights = 3000
-    private val inputWeight = 2.6f // the fields take about 40% of the width, the icon columns share the rest
 
     private val handler = Handler(Looper.getMainLooper())
 
@@ -74,10 +78,21 @@ class FindBar(
     private val replaceInput = field("Replace")
     private val countView = TextView(activity).apply {
         setTextColor(colorText)
-        textSize = 15f
+        textSize = 13f
         gravity = Gravity.CENTER
+        setPadding(dp(4), 0, dp(8), 0)
+        visibility = View.GONE
     }
+    private val chips by lazy {
+        row().apply {
+            gravity = Gravity.CENTER
+            setPadding(dp(4), 0, dp(4), 0)
+            background = AppTheme.pressable(activity, 0, palette.ripple, 9f)
+        }
+    }
+    private lateinit var expandButton: ImageView
     private lateinit var settingsButton: ImageView
+    private lateinit var replaceRow: LinearLayout
 
     private var caseSensitive = false
     private var wholeWord = false
@@ -100,24 +115,38 @@ class FindBar(
         private set
 
     init {
-        settingsButton = icon(Icon.SETTINGS, "Search options") { showOptions() }
-        paintToggles()
+        expandButton = icon(Icon.CHEVRON_RIGHT, "Show replace") { setReplaceOpen(replaceRow.visibility != View.VISIBLE) }
+        settingsButton = icon(Icon.SETTINGS, "Search options") { showOptions(settingsButton) }
+        chips.setOnClickListener { showOptions(chips) }
 
+        // The box draws the outline and takes the focus state from the field in it.
+        findInput.background = null
+        val searchBox = row().apply {
+            background = fieldBackground()
+            setAddStatesFromChildren(true)
+            addView(findInput, LinearLayout.LayoutParams(0, dp(TARGET_DP), 1f))
+            addView(chips, LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, dp(TARGET_DP)))
+            addView(countView, LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, dp(TARGET_DP)))
+        }
         val top = row().apply {
-            addView(findInput, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, inputWeight))
+            addView(expandButton, cell())
+            addView(searchBox, wide())
             addView(icon(Icon.PREVIOUS, "Previous match") { step(-1) }, cell())
             addView(icon(Icon.NEXT, "Next match") { step(1) }, cell())
-            addView(settingsButton, cell())
             addView(icon(Icon.CLOSE, "Close") { hide() }, cell())
         }
-        val bottom = row().apply {
-            addView(replaceInput, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, inputWeight))
+        // The same columns as above: the field starts where the search box does, and the buttons line up.
+        replaceRow = row().apply {
+            visibility = View.GONE
+            setPadding(dp(TARGET_DP), dp(4), 0, 0)
+            addView(replaceInput, wide())
             addView(icon(Icon.REPLACE, "Replace") { replaceOne() }, cell())
             addView(icon(Icon.REPLACE_ALL, "Replace all") { replaceAll() }, cell())
-            addView(countView, LinearLayout.LayoutParams(0, dp(44), 2f))
+            addView(settingsButton, cell())
         }
         view.addView(top)
-        view.addView(bottom)
+        view.addView(replaceRow)
+        paintToggles()
 
         countView.setOnClickListener {
             if (stopFlag != null) {
@@ -157,15 +186,17 @@ class FindBar(
         this.hint = hint
         setHintTextColor(colorMuted())
         setTextColor(colorText)
-        // Only the outline changes with focus; the fill stays as it is.
-        background = StateListDrawable().apply {
-            addState(intArrayOf(android.R.attr.state_focused), AppTheme.rounded(activity, colorBg, 9f, palette.accent))
-            addState(intArrayOf(), AppTheme.rounded(activity, colorBg, 9f, palette.outline))
-        }
+        background = fieldBackground()
         textSize = 14f
         setSingleLine()
         inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS
         setPadding(dp(8), dp(6), dp(8), dp(6))
+    }
+
+    /** Only the outline changes with focus; the fill stays as it is. */
+    private fun fieldBackground(): Drawable = StateListDrawable().apply {
+        addState(intArrayOf(android.R.attr.state_focused), AppTheme.rounded(activity, colorBg, 9f, palette.accent))
+        addState(intArrayOf(), AppTheme.rounded(activity, colorBg, 9f, palette.outline))
     }
 
     /** The icons are drawn in Icons.kt; this tints them to match the bar. */
@@ -177,18 +208,52 @@ class FindBar(
         gravity = Gravity.CENTER_VERTICAL
     }
 
-    /** One icon column: every button on the right of the bar shares the same width, so the two rows line up. */
-    private fun cell(): LinearLayout.LayoutParams = LinearLayout.LayoutParams(0, dp(44), 1f)
+    /** One icon column: every button in the bar is this size, so the two rows line up. */
+    private fun cell(): LinearLayout.LayoutParams = LinearLayout.LayoutParams(dp(TARGET_DP), dp(TARGET_DP))
 
-    /** The gear is tinted while any option is on, and the search field says when it is a regex. */
+    /** A field takes all the width the buttons leave. */
+    private fun wide(): LinearLayout.LayoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f)
+
+    private fun setReplaceOpen(open: Boolean) {
+        // Do not leave the keyboard typing into a field that is about to go away.
+        if (!open && replaceInput.hasFocus()) findInput.requestFocus()
+        LayoutMotion.animateNext(view.parent as? ViewGroup)
+        replaceRow.visibility = if (open) View.VISIBLE else View.GONE
+        val kind = if (open) Icon.CHEVRON_DOWN else Icon.CHEVRON_RIGHT
+        expandButton.setImageDrawable(VectorIcon(kind, dp(22)))
+        expandButton.contentDescription = if (open) "Hide replace" else "Show replace"
+    }
+
+    /** Shows a chip for each option that is on, and the search field says when it is a regex. */
     private fun paintToggles() {
-        settingsButton.setColorFilter(if (caseSensitive || wholeWord || useRegex) colorAccent else colorText)
+        val labels = FindLogic.optionLabels(caseSensitive, wholeWord, useRegex)
+        chips.removeAllViews()
+        for (label in labels) {
+            val chip = TextView(activity).apply {
+                text = label
+                textSize = 11f
+                typeface = Typeface.MONOSPACE
+                setTextColor(colorAccent)
+                background = AppTheme.rounded(activity, palette.accentSoft, 6f)
+                setPadding(dp(4), dp(1), dp(4), dp(1))
+            }
+            val params = LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT)
+            params.setMargins(dp(1), 0, dp(1), 0)
+            chips.addView(chip, params)
+        }
+        chips.visibility = if (labels.isEmpty()) View.GONE else View.VISIBLE
+        val on = listOfNotNull(
+            "match case".takeIf { caseSensitive },
+            "whole word".takeIf { wholeWord },
+            "regular expression".takeIf { useRegex },
+        )
+        chips.contentDescription = "Search options, on: ${on.joinToString()}"
         findInput.hint = if (useRegex) "Search (regex)" else "Search"
     }
 
     /** The gear's menu: each option flips its flag, repaints, and searches again. */
-    private fun showOptions() {
-        val popup = AppTheme.popup(activity, settingsButton, Gravity.END)
+    private fun showOptions(anchor: View) {
+        val popup = AppTheme.popup(activity, anchor, Gravity.END)
         fun option(id: Int, title: String, on: Boolean) {
             popup.menu.add(0, id, id, title).apply {
                 isCheckable = true
@@ -213,9 +278,10 @@ class FindBar(
 
     // ------------------------------------------------------------------ show / hide
 
-    fun show() {
+    fun show(replace: Boolean = false) {
         if (!isShown) slideIn()
         isShown = true
+        if (replace) setReplaceOpen(true)
         val s = minOf(editor.selectionStart, editor.selectionEnd)
         val e = maxOf(editor.selectionStart, editor.selectionEnd)
         if (e > s && e - s <= 100) {
@@ -317,7 +383,8 @@ class FindBar(
 
     private fun updateCount(q: String) {
         val bad = q.isNotEmpty() && pattern == null
-        countView.setTextColor(if (bad) palette.error else colorText)
+        countView.setTextColor(if (bad) palette.error else colorMuted())
+        countView.visibility = if (q.isEmpty()) View.GONE else View.VISIBLE
         countView.text = when {
             bad -> "bad regex"
             note != null -> note
@@ -533,5 +600,6 @@ class FindBar(
     private companion object {
         const val SLIDE_MS = 150L
         const val SLIDE_DP = 48
+        const val TARGET_DP = 48
     }
 }

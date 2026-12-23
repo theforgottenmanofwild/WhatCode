@@ -41,7 +41,8 @@ import com.whatcode.ui.KeyView
 /** What the key rows need from the screen they sit on. */
 interface KeyActions {
     fun save()
-    fun openFind()
+    /** Opens the find bar; with [replace], its replace row too. */
+    fun openFind(replace: Boolean = false)
 
     /** Closes the find bar if it is open and returns true; returns false if there was nothing to close. */
     fun closeFind(): Boolean
@@ -711,7 +712,7 @@ class KeyBar(
         if (!ctrl || alt) return false
         when (ch) {
             's' -> actions.save()
-            'f', 'h' -> actions.openFind()
+            'f', 'h' -> actions.openFind(replace = ch == 'h')
             'z' -> if (shift) editor.redo() else editor.undo()
             'y' -> if (shift) actions.previewFile() else editor.redo()
             'a' -> editor.selectAll()

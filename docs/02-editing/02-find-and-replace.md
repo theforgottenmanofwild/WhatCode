@@ -10,10 +10,12 @@ Tap the **Find** key, the magnifying glass (or press **CTRL** then **F**, or **H
 
 ## The bar
 
-| | Search side | Buttons |
+The bar opens as one search row. Tap the chevron on the left to show or hide the replace row; **CTRL** then **H** opens the bar with it already shown.
+
+| Row | Field | Buttons |
 | --- | --- | --- |
-| Top row | **Search** field | left arrow: previous match, right arrow: next match, cog: options, **✕**: close |
-| Bottom row | **Replace** field | replace this match, replace all matches, and the match counter |
+| Search | **Search** field, with the match counter and a chip for each option that is on | chevron: show or hide replace, left arrow: previous match, right arrow: next match, **✕**: close |
+| Replace | **Replace** field | replace this match, replace all matches, cog: options |
 
 The replace buttons are drawn as a dashed selection box with an arrow to one box (replace this match) or to a row of three boxes (replace all).
 
@@ -26,7 +28,7 @@ The replace buttons are drawn as a dashed selection box with an arrow to one box
 
 ## The options
 
-Tap the cog to open a menu with three checkboxes. The cog is blue while any of them is on.
+Tap the cog, in the replace row, to open a menu with three checkboxes. Each option that is on shows as a chip in the search field (**Aa**, **\\b**, **.\***), and tapping the chips opens the same menu.
 
 | Option | Effect |
 | --- | --- |

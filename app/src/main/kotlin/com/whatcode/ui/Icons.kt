@@ -40,6 +40,9 @@ enum class Icon {
 
     // screen bars: the overflow menu and the way back
     MORE_VERT, BACK,
+
+    // find bar: the replace row is closed or open
+    CHEVRON_RIGHT, CHEVRON_DOWN,
 }
 
 /**
@@ -120,6 +123,8 @@ class VectorIcon(private val icon: Icon, private val sizePx: Int) : Drawable() {
             Icon.SORT_DESC -> swapArrows(canvas)
             Icon.MORE_VERT -> moreVert(canvas)
             Icon.BACK -> back(canvas)
+            Icon.CHEVRON_RIGHT -> chevron(canvas, 0f)
+            Icon.CHEVRON_DOWN -> chevron(canvas, 90f)
         }
         canvas.restore()
     }
@@ -359,6 +364,19 @@ class VectorIcon(private val icon: Icon, private val sizePx: Int) : Drawable() {
             lineTo(15f, 19f)
         }
         c.drawPath(p, line)
+    }
+
+    /** A chevron pointing right, turned by [degrees]. */
+    private fun chevron(c: Canvas, degrees: Float) {
+        c.save()
+        c.rotate(degrees, 12f, 12f)
+        val p = Path().apply {
+            moveTo(9f, 5f)
+            lineTo(16f, 12f)
+            lineTo(9f, 19f)
+        }
+        c.drawPath(p, line)
+        c.restore()
     }
 
     private fun close(c: Canvas) {
