@@ -63,6 +63,19 @@ class RegistryView(
     private var searchRun = 0
     private var versionsRun = 0
 
+    /** Told when a plugin is opened or left, so the screen around can hide what belongs to the list. */
+    var onNavigate: () -> Unit = {}
+
+    /** True while one plugin is open instead of the list. */
+    fun canGoBack(): Boolean = opened != null
+
+    /** Leaves the open plugin for the list; false when the list is already showing. */
+    fun goBack(): Boolean {
+        if (!canGoBack()) return false
+        close()
+        return true
+    }
+
     private fun dp(v: Int): Int = (v * activity.resources.displayMetrics.density).toInt()
 
     private fun params(width: Int, height: Int, left: Int = 0, top: Int = 0, right: Int = 0, bottom: Int = 0) =
@@ -289,6 +302,7 @@ class RegistryView(
         versionsProblem = null
         val run = ++versionsRun
         render()
+        onNavigate()
         background({ client.versions(entry) }) { found, error ->
             if (run != versionsRun) return@background
             versions = found
@@ -301,6 +315,7 @@ class RegistryView(
         opened = null
         versionsRun++
         render()
+        onNavigate()
     }
 
     private fun detail(entry: RegistryEntry) {

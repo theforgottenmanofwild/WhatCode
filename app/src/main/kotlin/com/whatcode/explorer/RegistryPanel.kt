@@ -23,6 +23,8 @@ internal class RegistryPanel(private val activity: Activity, palette: AppTheme.P
         activity.startActivity(PluginAddActivity.intentFor(activity, entry.repo.url, review = tag == null, version = tag))
     }
 
+    fun goBack(): Boolean = registry.goBack()
+
     val view = LinearLayout(activity).apply {
         orientation = LinearLayout.VERTICAL
         val title = TextView(activity).apply {

@@ -3,6 +3,7 @@ package com.whatcode.ui
 import android.content.Context
 import android.graphics.Color
 import android.graphics.drawable.ColorDrawable
+import android.text.TextUtils
 import android.util.TypedValue
 import android.view.Gravity
 import android.view.Menu
@@ -32,6 +33,16 @@ class ThemedPopup(
 
     val menu: Menu get() = holder.menu
 
+    private val shortcuts = HashMap<Int, String>()
+
+    /** Draws a line between neighbouring items whose group ids differ. */
+    var groupDividers = false
+
+    /** Writes [label], the keys that do the same, at the right of the item [itemId]. */
+    fun setShortcut(itemId: Int, label: String) {
+        shortcuts[itemId] = label
+    }
+
     fun setOnMenuItemClickListener(listener: PopupMenu.OnMenuItemClickListener?) {
         this.listener = listener
     }
@@ -52,14 +63,28 @@ class ThemedPopup(
                 setTextSize(TypedValue.COMPLEX_UNIT_SP, 16f)
                 setTextColor(if (item.isEnabled) palette.text else palette.muted)
                 maxLines = 1
+                ellipsize = TextUtils.TruncateAt.END
             }
-            return LinearLayout(context).apply {
+            val line = LinearLayout(context).apply {
                 orientation = LinearLayout.HORIZONTAL
                 gravity = Gravity.CENTER_VERTICAL
                 minimumHeight = dp(48)
                 setPadding(dp(18), if (position == 0) dp(4) else 0, dp(18), if (position == last) dp(4) else 0)
                 background = AppTheme.pressable(context, Color.TRANSPARENT, palette.ripple, 0f)
                 addView(title, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
+                shortcuts[item.itemId]?.let { label ->
+                    val keys = TextView(context).apply {
+                        text = label
+                        setTextSize(TypedValue.COMPLEX_UNIT_SP, 13f)
+                        setTextColor(palette.muted)
+                        maxLines = 1
+                    }
+                    addView(
+                        keys,
+                        LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT)
+                            .apply { marginStart = dp(16) },
+                    )
+                }
                 if (anyCheckable) {
                     val mark = TextView(context).apply {
                         text = "\u2713"
@@ -73,6 +98,12 @@ class ThemedPopup(
                             .apply { marginStart = dp(16) },
                     )
                 }
+            }
+            if (!groupDividers || position == 0 || items[position - 1].groupId == item.groupId) return line
+            return LinearLayout(context).apply {
+                orientation = LinearLayout.VERTICAL
+                addView(View(context).apply { setBackgroundColor(palette.outline) }, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 1))
+                addView(line, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
             }
         }
 

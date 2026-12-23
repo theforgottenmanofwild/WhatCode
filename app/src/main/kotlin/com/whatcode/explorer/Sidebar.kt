@@ -204,6 +204,9 @@ class Sidebar(
     private val railSwitch = LinearLayout(activity)
     private val switchItems = HashMap<Screen, Triple<FrameLayout, ImageView, TextView>>()
 
+    /** Goes back to the editor's icons; only the editor's screen has them. */
+    private lateinit var switchBack: View
+
     /** The editor's panel that was showing, so it comes back after a visit to the explorer. */
     private var editorPanel = Panel.FILES
 
@@ -368,6 +371,9 @@ class Sidebar(
         }.start()
     }
 
+    /** Back inside the sidebar: from a plugin's details to the list. False when there is nowhere to go back to. */
+    fun goBack(): Boolean = shown && current == Panel.REGISTRY && registryPanel.goBack()
+
     private fun hideKeyboard() {
         val imm = activity.getSystemService(Context.INPUT_METHOD_SERVICE) as InputMethodManager
         imm.hideSoftInputFromWindow(view.windowToken, 0)
@@ -457,6 +463,9 @@ class Sidebar(
         item(Panel.REGISTRY, Icon.PLUGINS, "Find plugins")
         railEditor.addView(pluginRail, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
 
+        switchBack = Icons.button(activity, Icon.CLOSE, "Back to the editor's panels", colorMuted) { setSwitching(false) }
+        railSwitch.addView(switchBack, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(52)))
+
         fun option(icon: Icon, description: String, caption: String, tap: () -> Unit): Triple<FrameLayout, ImageView, TextView> {
             val img = ImageView(activity).apply {
                 setImageDrawable(VectorIcon(icon, dp(22)))
@@ -504,8 +513,12 @@ class Sidebar(
             addView(railEditor)
         }
         rail.addView(editorScroll, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
-        rail.addView(railSwitch, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
-        railSwitch.visibility = View.GONE
+        val switchScroll = ScrollView(activity).apply {
+            isVerticalScrollBarEnabled = false
+            addView(railSwitch)
+            visibility = View.GONE
+        }
+        rail.addView(switchScroll, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
         return rail
     }
 
@@ -519,8 +532,9 @@ class Sidebar(
     /** Shows the strip's screen options when [on], or the editor's own icons. */
     private fun setSwitching(on: Boolean) {
         (railEditor.parent as View).visibility = if (on) View.GONE else View.VISIBLE
-        railSwitch.visibility = if (on) View.VISIBLE else View.GONE
+        (railSwitch.parent as View).visibility = if (on) View.VISIBLE else View.GONE
         val now = showing()
+        switchBack.visibility = if (now == Screen.EDITOR) View.VISIBLE else View.GONE
         switchItems[Screen.TERMINAL]?.first?.visibility = if (host.terminalEnabled()) View.VISIBLE else View.GONE
         for ((screen, item) in switchItems) {
             val here = screen == now

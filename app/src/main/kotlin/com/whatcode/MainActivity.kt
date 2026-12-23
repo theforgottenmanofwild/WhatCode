@@ -1,5 +1,7 @@
 package com.whatcode
 
+import com.whatcode.adaptive.HardwareShortcuts
+import com.whatcode.palette.MenuGroups
 import com.whatcode.run.RunController
 import com.whatcode.run.Task
 import com.whatcode.run.WebViewActivity
@@ -772,6 +774,7 @@ class MainActivity : Activity() {
     @Deprecated("Deprecated in Java")
     override fun onBackPressed() {
         when {
+            sidebar.goBack() -> Unit
             sidebar.isOpen -> sidebar.close()
             terminalShowing -> if (terminalFromExplorer) showExplorerScreen() else showEditorScreen()
             // Back goes up a folder in Termux, and leaves the screen from the top.
@@ -1989,7 +1992,11 @@ class MainActivity : Activity() {
     private fun showMenu() {
         val popup = AppTheme.popup(this, menuButton, Gravity.END)
         val items = menuCommands()
-        items.forEachIndexed { i, command -> popup.menu.add(0, i, i, command.title) }
+        items.forEachIndexed { i, command ->
+            popup.menu.add(MenuGroups.of(command.id), i, i, command.title)
+            command.labelled(HardwareShortcuts::labelFor).shortcut?.let { popup.setShortcut(i, it) }
+        }
+        popup.groupDividers = true
         popup.setOnMenuItemClickListener { item ->
             items.getOrNull(item.itemId)?.let { commands.guarded(it).run() }
             true

@@ -42,7 +42,10 @@ class PluginsActivity : SettingsHubPage("Plugins") {
     /** The public plugin list, drawn for a screen of its own; what it found stays when the screen is drawn again. */
     private val registry by lazy {
         RegistryView(this, palette, roomy = true) { entry, tag -> startActivity(PluginAddActivity.intentFor(this, entry.repo.url, review = tag == null, version = tag)) }
+            .also { it.onNavigate = ::fitTabs }
     }
+
+    private var tabsView: View? = null
 
     /** What the last attempt to install did, when it did not get as far as the review. */
     private var problem: String? = null
@@ -63,8 +66,21 @@ class PluginsActivity : SettingsHubPage("Plugins") {
 
     override fun render() {
         content.removeAllViews()
-        content.addView(tabs(), fullWidth(bottom = 16))
+        tabsView = tabs().also { content.addView(it, fullWidth(bottom = 16)) }
+        fitTabs()
         if (exploring) explore() else installed()
+    }
+
+    /** A plugin opened from the list has the screen to itself, without the tabs. */
+    private fun fitTabs() {
+        tabsView?.visibility = if (exploring && registry.canGoBack()) View.GONE else View.VISIBLE
+    }
+
+    @Deprecated("Deprecated in Java")
+    override fun onBackPressed() {
+        if (exploring && registry.goBack()) return
+        @Suppress("DEPRECATION")
+        super.onBackPressed()
     }
 
     /** The two tabs as one rounded track with the chosen one filled, as a switch between two views. */
