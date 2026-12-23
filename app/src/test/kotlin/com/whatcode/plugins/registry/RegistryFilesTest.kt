@@ -37,7 +37,7 @@ class RegistryFilesTest {
         assertEquals(listOf("search/co-1.json", "search/co-2.json"), index.searchFiles["co"])
         assertEquals(listOf("search/x65e5-672c-1.json"), index.searchFiles["日本"])
         assertEquals("Read files", index.permissionTitles["fs.read"])
-        assertEquals(20, index.permissionTitles.size)
+        assertEquals(29, index.permissionTitles.size)
         assertEquals("versions/", index.versionsFolder)
     }
 
