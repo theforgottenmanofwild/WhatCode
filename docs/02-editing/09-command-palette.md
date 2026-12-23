@@ -16,6 +16,10 @@ As you type, the palette matches space-separated words fuzzily across command ti
 - Tap any row to run it, or use **Up** and **Down** arrows and **Enter** on a hardware keyboard.
 - If a command acts on an open file and you opened the palette from the file explorer or terminal, the app switches to the editor automatically before running it.
 
+## Categories
+
+Some rows, such as those that open a sidebar panel, show a short category name on the right.
+
 ## Hardware shortcut hints
 
 Commands that have a hardware keyboard shortcut display that shortcut on the right side of their row. See [Keyboard shortcuts](../07-reference/01-keyboard-shortcuts.md) for the full list of shortcuts.
