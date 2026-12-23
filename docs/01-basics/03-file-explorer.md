@@ -40,6 +40,8 @@ Tap outside the menu, or press Back, to close it.
 
 ## Making a file or a folder
 
+When a folder has nothing to list, the middle of the screen says why and offers one button: **New file** in an empty folder, **Show hidden files** when everything in it is hidden, or **Allow access** when the access to all files is off.
+
 Tap the round **+** at the bottom right. It opens two smaller buttons above it, **New folder** and **New file**. **New file** lets you pick a starter template (Empty, Kotlin, Java, Python, HTML, CSS, JSON, Markdown or Shell) and asks for a name; **New folder** creates an empty folder. Tap the **+** again (it has turned into an x) to close them without making anything.
 
 ## Working with files and folders

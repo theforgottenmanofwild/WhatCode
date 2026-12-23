@@ -22,6 +22,7 @@ import com.whatcode.plugins.PluginAboutActivity
 import com.whatcode.plugins.web.AboutPage
 import com.whatcode.plugins.web.RepoClient
 import com.whatcode.ui.AppTheme
+import com.whatcode.ui.Loading
 import com.whatcode.ui.PluginTile
 import java.io.IOException
 
@@ -53,6 +54,13 @@ class RegistryView(
     private val ui = Handler(Looper.getMainLooper())
     private val input = EditText(activity)
     private val status = TextView(activity)
+    private val spinner = Loading.spinner(activity, palette).apply { visibility = View.GONE }
+
+    /** [spinner] and [status] on one line. */
+    private val statusLine = LinearLayout(activity).apply {
+        orientation = LinearLayout.HORIZONTAL
+        gravity = Gravity.CENTER_VERTICAL
+    }
     private val searchBar = LinearLayout(activity)
     private val body = LinearLayout(activity).apply { orientation = LinearLayout.VERTICAL }
 
@@ -132,9 +140,9 @@ class RegistryView(
             text = "Nothing is read until you press Search."
             textSize = 12f
             setTextColor(palette.muted)
-            setPadding(0, 0, 0, dp(6))
         }
-        view.addView(status)
+        statusLine.setPadding(0, 0, 0, dp(6))
+        addStatusLine()
     }
 
     /** One rounded bar that holds the field and its Search, with the count of what was found under it. */
@@ -167,9 +175,15 @@ class RegistryView(
         status.apply {
             textSize = 13f
             setTextColor(palette.muted)
-            setPadding(dp(4), dp(16), 0, dp(8))
         }
-        view.addView(status)
+        statusLine.setPadding(dp(4), dp(16), 0, dp(8))
+        addStatusLine()
+    }
+
+    private fun addStatusLine() {
+        statusLine.addView(spinner, LinearLayout.LayoutParams(dp(18), dp(18)).apply { marginEnd = dp(8) })
+        statusLine.addView(status, LinearLayout.LayoutParams(0, wrap, 1f))
+        view.addView(statusLine, params(fill, wrap))
     }
 
     private fun text(value: String, size: Float, color: Int, bold: Boolean = false) = TextView(activity).apply {
@@ -220,8 +234,10 @@ class RegistryView(
         val run = ++searchRun
         opened = null
         status.text = "Looking…"
+        spinner.visibility = View.VISIBLE
         background({ if (all) client.browse() else client.search(query) }) { found, error ->
             if (run != searchRun) return@background
+            spinner.visibility = View.GONE
             results = found
             status.text = when {
                 error != null -> error
@@ -242,7 +258,7 @@ class RegistryView(
         if (roomy) {
             val listing = if (entry == null) View.VISIBLE else View.GONE
             searchBar.visibility = listing
-            status.visibility = listing
+            statusLine.visibility = listing
         }
         if (entry != null) {
             if (roomy) roomyDetail(entry) else detail(entry)
@@ -365,7 +381,7 @@ class RegistryView(
         val list = versions
         when {
             versionsProblem != null -> body.addView(text(versionsProblem.orEmpty(), 13f, palette.muted))
-            list == null -> body.addView(text("Looking for versions…", 13f, palette.muted))
+            list == null -> body.addView(Loading.row(activity, palette, "Looking for versions…"))
             list.isEmpty() -> body.addView(text("The registry lists no releases or tags for it.", 13f, palette.muted))
             else -> {
                 for (v in list) {
@@ -468,7 +484,7 @@ class RegistryView(
         val list = versions
         when {
             versionsProblem != null -> body.addView(text(versionsProblem.orEmpty(), 13f, palette.muted).apply { setPadding(dp(4), 0, 0, 0) })
-            list == null -> body.addView(text("Looking for versions…", 13f, palette.muted).apply { setPadding(dp(4), 0, 0, 0) })
+            list == null -> body.addView(Loading.row(activity, palette, "Looking for versions…"))
             list.isEmpty() -> body.addView(text("The registry lists no releases or tags for it.", 13f, palette.muted).apply { setPadding(dp(4), 0, 0, 0) })
             else -> {
                 body.addView(card(list.map { v -> link(v.tag, v.marks(entry.tag).joinToString(" · ").ifEmpty { null }) { onInstall(entry, v.tag) } }))

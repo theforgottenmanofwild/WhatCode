@@ -1,7 +1,13 @@
 package com.whatcode.settings
 
 import android.content.Intent
-import android.os.Bundle
+import android.text.Editable
+import android.text.InputType
+import android.text.TextWatcher
+import android.view.ViewGroup
+import android.view.inputmethod.EditorInfo
+import android.widget.EditText
+import android.widget.LinearLayout
 import android.widget.TextView
 import com.whatcode.ui.AppTheme
 import com.whatcode.ui.Badges
@@ -16,6 +22,12 @@ class SettingsActivity : SettingsHubPage("Settings") {
     private lateinit var updateTitle: TextView
     private lateinit var updates: UpdateController
     private var themeAtCreate: ThemeMode = ThemeMode.SYSTEM
+
+    /** The search box. It is kept while what is under it changes, so typing is not interrupted. */
+    private val search by lazy { searchField() }
+
+    /** The groups of pages, or what the search found. */
+    private val list by lazy { LinearLayout(this).apply { orientation = LinearLayout.VERTICAL } }
 
     override fun onPrepare() {
         themeAtCreate = AppTheme.mode(this)
@@ -37,16 +49,64 @@ class SettingsActivity : SettingsHubPage("Settings") {
 
     override fun render() {
         content.removeAllViews()
+        // The page takes the focus first, so that opening Settings does not bring up the keyboard.
+        content.isFocusableInTouchMode = true
+        content.addView(search, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(48)).apply { topMargin = dp(8) })
+        content.addView(list)
+        renderList()
+    }
 
-        content.addView(groupTitle("LOOK"))
-        content.addView(group(
+    private fun searchField() = EditText(this).apply {
+        hint = "Search settings"
+        textSize = 15f
+        setTextColor(palette.text)
+        setHintTextColor(palette.muted)
+        setSingleLine()
+        inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS
+        imeOptions = EditorInfo.IME_ACTION_SEARCH
+        background = AppTheme.rounded(this@SettingsActivity, palette.surface, 14f, palette.outline)
+        setPadding(dp(16), 0, dp(16), 0)
+        addTextChangedListener(object : TextWatcher {
+            override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) = Unit
+            override fun onTextChanged(s: CharSequence?, start: Int, before: Int, count: Int) = Unit
+            override fun afterTextChanged(s: Editable?) = renderList()
+        })
+    }
+
+    private fun renderList() {
+        list.removeAllViews()
+        val query = search.text.toString()
+        if (query.isBlank()) showGroups() else showFound(SettingsIndex.search(query))
+    }
+
+    private fun showFound(found: List<SettingsIndex.Entry>) {
+        if (found.isEmpty()) {
+            list.addView(muted("No settings page matches.").apply { setPadding(dp(4), dp(22), dp(4), 0) })
+            return
+        }
+        list.addView(groupTitle(if (found.size == 1) "1 PAGE" else "${found.size} PAGES"))
+        val rows = found.map { entry ->
+            settingRow(entry.glyph, entry.title, "${entry.where} · ${entry.summary}") { open(entry) }
+        }
+        list.addView(group(*rows.toTypedArray()))
+    }
+
+    private fun open(entry: SettingsIndex.Entry) {
+        val intent = Intent(this, entry.page)
+        if (entry.page == ReleaseActivity::class.java) intent.putExtra(ReleaseActivity.EXTRA_MODE, ReleaseActivity.MODE_ABOUT)
+        startActivity(intent)
+    }
+
+    private fun showGroups() {
+        list.addView(groupTitle("LOOK"))
+        list.addView(group(
             settingRow(SettingsGlyph.APPEARANCE, "Appearance", "Theme, accent, font, line numbers and syntax colors") {
                 startActivity(Intent(this, AppearanceActivity::class.java))
             },
         ))
 
-        content.addView(groupTitle("TOOLS"))
-        content.addView(group(
+        list.addView(groupTitle("TOOLS"))
+        list.addView(group(
             settingRow(SettingsGlyph.CODE_EDITOR, "Code editor", "Keys, typing, tabs, navigation, snippets, autosave and large files") {
                 startActivity(Intent(this, CodeEditorSettingsActivity::class.java))
             },
@@ -79,8 +139,8 @@ class SettingsActivity : SettingsHubPage("Settings") {
             },
         ))
 
-        content.addView(groupTitle("BACKUP"))
-        content.addView(group(
+        list.addView(groupTitle("BACKUP"))
+        list.addView(group(
             settingRow(SettingsGlyph.BACKUP, "Import and export", "Save or restore your settings as JSON") {
                 startActivity(Intent(this, BackupActivity::class.java))
             },
@@ -89,12 +149,12 @@ class SettingsActivity : SettingsHubPage("Settings") {
             },
         ))
 
-        content.addView(groupTitle("ABOUT APP"))
+        list.addView(groupTitle("ABOUT APP"))
         val updateRow = settingRow(SettingsGlyph.UPDATE, "Update App", "Check for updates and manage downloads", keepTitle = true) {
             startActivity(Intent(this, UpdateAppActivity::class.java))
         }
         updateTitle = updateRow.tag as TextView
-        content.addView(group(
+        list.addView(group(
             updateRow,
             settingRow(SettingsGlyph.ABOUT, "Share diagnostics", "The error log and environment check in one file, with secrets taken out") {
                 startActivity(Intent(this, DiagnosticsActivity::class.java))

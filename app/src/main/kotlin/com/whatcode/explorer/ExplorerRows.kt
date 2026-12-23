@@ -130,24 +130,12 @@ internal class ExplorerRows(
         return box
     }
 
-    fun row(entry: ExplorerSort.Entry?, text: String?, look: Look, onMenu: (ExplorerSort.Entry, View) -> Unit): View {
+    fun row(entry: ExplorerSort.Entry?, look: Look, onMenu: (ExplorerSort.Entry, View) -> Unit): View {
         val compact = look.compact
         val line = LinearLayout(activity).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
             setPadding(dp(14), 0, dp(6), 0)
-        }
-        if (text != null) {
-            line.addView(
-                TextView(activity).apply {
-                    this.text = text
-                    setTextColor(palette.muted)
-                    textSize = 13f
-                    setPadding(0, dp(14), dp(8), dp(14))
-                },
-                LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f)
-            )
-            return line
         }
         line.background = AppTheme.pressable(activity, backdrop(entry, look), palette.ripple, 0f)
         val name = label(entry, look)

@@ -37,6 +37,7 @@ import com.whatcode.apk.HexViewerActivity
 import com.whatcode.bigfile.LargeFileViewerActivity
 import com.whatcode.explorer.logic.ExplorerAccess
 import com.whatcode.explorer.logic.ExplorerBookmarks
+import com.whatcode.explorer.logic.ExplorerEmpty
 import com.whatcode.explorer.logic.ExplorerPaths
 import com.whatcode.explorer.logic.ExplorerSort
 import com.whatcode.explorer.logic.ExplorerTrash
@@ -118,8 +119,8 @@ class FileExplorer(
     private var lastUndo: UndoBatch? = null
 
 
-    /** One row of the list: a file or folder, the way up, or a line of text. */
-    private class Item(val entry: ExplorerSort.Entry? = null, val up: String? = null, val text: String? = null)
+    /** One row of the list: a file or folder, or the way up. */
+    private class Item(val entry: ExplorerSort.Entry? = null, val up: String? = null)
 
     /** The explorer's screen. It fills the space it is given and is hidden while the editor shows. */
     val view = FrameLayout(activity)
@@ -164,8 +165,15 @@ class FileExplorer(
     private val listView = ListView(activity)
     private val gridView = GridView(activity)
 
-    /** A line of text above the tiles (an empty folder), as a tile cannot hold one. */
-    private val message = TextView(activity)
+    /** Says why there is nothing to list, and offers what would help. */
+    private val empty = ExplorerEmptyView(activity, palette) { state ->
+        when (state) {
+            ExplorerEmpty.NEEDS_ACCESS -> askAccess()
+            ExplorerEmpty.EMPTY -> newFile()
+            ExplorerEmpty.HIDDEN_ONLY -> options.setShowHidden(true)
+            else -> Unit
+        }
+    }
 
     /** What the folder showing holds, as it was read; null when it could not be read. */
     private var loaded: List<ExplorerSort.Entry>? = null
@@ -249,12 +257,6 @@ class FileExplorer(
         pullNote.visibility = View.GONE
         page.addView(pullNote, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
 
-        message.setTextColor(palette.muted)
-        message.textSize = 13f
-        message.setPadding(dp(14), dp(14), dp(14), dp(6))
-        message.visibility = View.GONE
-        page.addView(message, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
-
         listView.divider = null
         listView.dividerHeight = 0
         // Room under the last row, so the add button never covers it.
@@ -291,6 +293,7 @@ class FileExplorer(
         val body = FrameLayout(activity)
         body.addView(listView, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
         body.addView(gridView, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
+        body.addView(empty.view, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.CENTER))
         page.addView(body, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f))
 
         view.addView(
@@ -305,11 +308,10 @@ class FileExplorer(
         override fun getCount() = items.size
         override fun getItem(position: Int): Any = items[position]
         override fun getItemId(position: Int) = position.toLong()
-        override fun isEnabled(position: Int) = items[position].text == null
         override fun getView(position: Int, convertView: View?, parent: ViewGroup?): View =
             items[position].let { item ->
                 if (options.mode == ExplorerSort.Mode.GRID) rows.tile(item.entry, look)
-                else rows.row(item.entry, item.text, look) { entry, anchor -> rowMenu(entry, anchor) }
+                else rows.row(item.entry, look) { entry, anchor -> rowMenu(entry, anchor) }
             }
     }
 
@@ -710,29 +712,14 @@ class FileExplorer(
         } else {
             ExplorerPaths.parent(path, rootFor(path))?.let { list.add(Item(up = it)) }
         }
-        when {
-            entries == null -> list.add(
-                Item(
-                    text = if (arch != null) "Could not read ${arch.name}."
-                    else if (StorageAccess.granted(activity)) "This folder can't be read."
-                    else "This folder can't be read without access to all files."
-                )
-            )
-            entries.isEmpty() -> list.add(Item(text = "(empty folder)"))
-            else -> {
-                val shown = ExplorerSort.arrange(entries, options.sort, options.descending, options.showHidden, options.order)
-                if (shown.isEmpty()) list.add(Item(text = "(only hidden files here: turn on Hidden in the menu)"))
-                shown.forEach { list.add(Item(entry = it)) }
-            }
-        }
+        val shown = entries?.let { ExplorerSort.arrange(it, options.sort, options.descending, options.showHidden, options.order) }.orEmpty()
+        shown.forEach { list.add(Item(entry = it)) }
         look = makeLook()
-        // A tile cannot hold a line of text, so in the grid it goes above the tiles.
         val grid = options.mode == ExplorerSort.Mode.GRID
         gridView.columnWidth = dp(look.tileDp)
-        val line = list.firstOrNull { it.text != null }?.text
-        items = if (grid) list.filter { it.text == null } else list
-        message.text = if (grid) line.orEmpty() else ""
-        message.visibility = if (grid && line != null) View.VISIBLE else View.GONE
+        items = list
+        val needsAccess = arch == null && !StorageAccess.granted(activity) && needsAccessHere()
+        empty.show(ExplorerEmpty.of(entries?.size, shown.size, arch != null, needsAccess))
         listView.visibility = if (grid) View.GONE else View.VISIBLE
         gridView.visibility = if (grid) View.VISIBLE else View.GONE
         adapter.notifyDataSetChanged()

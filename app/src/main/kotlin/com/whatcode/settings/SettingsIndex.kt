@@ -1,0 +1,87 @@
+package com.whatcode.settings
+
+import android.app.Activity
+import com.whatcode.keys.KeyEditorActivity
+import com.whatcode.settings.explorer.ExplorerApkActivity
+import com.whatcode.settings.explorer.ExplorerRowMenuActivity
+import com.whatcode.settings.explorer.ExplorerSafetyActivity
+import com.whatcode.settings.explorer.ExplorerSettingsActivity
+import com.whatcode.settings.explorer.ExplorerSortActivity
+import com.whatcode.settings.explorer.ExplorerStartActivity
+import com.whatcode.settings.explorer.ExplorerTapsActivity
+import com.whatcode.settings.explorer.ExplorerViewActivity
+import com.whatcode.update.ReleaseActivity
+import com.whatcode.update.UpdateAppActivity
+
+/**
+ * Every settings page that can be opened on its own, for the search box of the Settings screen. [where] is the way
+ * there from Settings, and [words] are things on the page that its title and summary do not say.
+ */
+object SettingsIndex {
+    class Entry(
+        val page: Class<out Activity>,
+        val glyph: SettingsGlyph,
+        val title: String,
+        val summary: String,
+        val where: String,
+        val words: String = "",
+    )
+
+    private const val LOOK = "Look"
+    private const val TOOLS = "Tools"
+    private const val EDITOR = "Code editor"
+    private const val EXPLORER = "File explorer"
+    private const val BACKUP = "Backup"
+    private const val ABOUT = "About app"
+
+    val entries: List<Entry> = listOf(
+        Entry(AppearanceActivity::class.java, SettingsGlyph.APPEARANCE, "Appearance", "Theme, accent, font, line numbers and syntax colors", LOOK, "dark light color mode text size spacing"),
+        Entry(SyntaxColorsActivity::class.java, SettingsGlyph.APPEARANCE, "Syntax colors", "The colors of code", "Appearance", "highlighting theme"),
+        Entry(CodeEditorSettingsActivity::class.java, SettingsGlyph.CODE_EDITOR, EDITOR, "Keys, typing, tabs, navigation, snippets, autosave and large files", TOOLS),
+        Entry(KeyEditorActivity::class.java, SettingsGlyph.KEYS, "Key Editor", "Choose the extra keys above the keyboard", EDITOR, "key row"),
+        Entry(TypingActivity::class.java, SettingsGlyph.TYPING, "Typing", "Brackets, tags, indentation, clipboard and keyboard", EDITOR, "quotes wrap long lines save pinch zoom shortcuts html xml"),
+        Entry(TabsActivity::class.java, SettingsGlyph.TABS, "Tabs", "Open files, and reopening them on start", EDITOR, "preview split view javascript sidebar"),
+        Entry(NavigationActivity::class.java, SettingsGlyph.NAVIGATION, "Navigation", "Code folding, scope, bookmarks and going back", EDITOR, "status bar inline helpers"),
+        Entry(TextToolsActivity::class.java, SettingsGlyph.TEXT_TOOLS, "Text tools", "Lines, case, indentation and line endings", EDITOR, "sort duplicate json"),
+        Entry(SnippetsActivity::class.java, SettingsGlyph.SNIPPETS, "Snippets", "Short words that Tab turns into code", EDITOR, "emmet abbreviation"),
+        Entry(CompletionActivity::class.java, SettingsGlyph.COMPLETION, "Completion", "Suggested words while you type", EDITOR, "autocomplete suggestions"),
+        Entry(MultiCursorActivity::class.java, SettingsGlyph.MULTI_CURSOR, "Multiple cursors", "Type in several places at once", EDITOR, "paste selection"),
+        Entry(AutosaveActivity::class.java, SettingsGlyph.AUTOSAVE, "Autosave", "Choose when changes are saved", EDITOR, "delay leaving"),
+        Entry(LargeFileActivity::class.java, SettingsGlyph.LARGE_FILES, "Large files", "What a big file turns off, very long lines and colors", EDITOR, "viewer performance"),
+        Entry(ExplorerSettingsActivity::class.java, SettingsGlyph.EXPLORER, EXPLORER, "View, sorting, start folder and what taps do", TOOLS),
+        Entry(ExplorerViewActivity::class.java, SettingsGlyph.VIEW, "View", "Layout, row height, tile size, sizes, dates and icons", EXPLORER, "grid compact"),
+        Entry(ExplorerSortActivity::class.java, SettingsGlyph.SORT, "Sorting", "Order, folders first, numbers, capitals and hidden files", EXPLORER),
+        Entry(ExplorerStartActivity::class.java, SettingsGlyph.START, "Start and navigation", "Start folder, typing a path, pull to refresh and Back", EXPLORER),
+        Entry(ExplorerTapsActivity::class.java, SettingsGlyph.TAPS, "Taps", "The ⋮ button, pressing and holding, and what tapping a file does", EXPLORER, "long press open with"),
+        Entry(ExplorerSafetyActivity::class.java, SettingsGlyph.SAFETY, "Safety", "Asking before deleting, and what a paste does when a name is taken", EXPLORER, "confirm delete replace"),
+        Entry(ExplorerRowMenuActivity::class.java, SettingsGlyph.ROW_MENU, "Row menu", "Which actions the menu of a row shows, and in what order", EXPLORER),
+        Entry(ExplorerApkActivity::class.java, SettingsGlyph.APK, "APK files", "What tapping an APK does, install prompts, hashes and icon cache", EXPLORER),
+        Entry(LspActivity::class.java, SettingsGlyph.LSP, "Language servers", "Errors, suggestions, hover, go to definition, format and rename from a server", TOOLS, "lsp diagnostics"),
+        Entry(RemoteServersActivity::class.java, SettingsGlyph.LSP, "Language servers on a server", "Run language servers over a remote connection", "Remote connections", "ssh lsp"),
+        Entry(DebuggersActivity::class.java, SettingsGlyph.PROCESSES, "Debuggers", "Install or remove the Python and Node.js debuggers", TOOLS, "debug breakpoints"),
+        Entry(GitHostingActivity::class.java, SettingsGlyph.REMOTE, "GitHub and GitLab", "Pull requests, merge requests and CI, with your token", TOOLS, "git"),
+        Entry(AssistantActivity::class.java, SettingsGlyph.CODE_EDITOR, "Assistant", "Explain code, help with problems and write commit messages, with your own key", TOOLS, "service"),
+        Entry(RemoteActivity::class.java, SettingsGlyph.REMOTE, "Remote connections", "FTP, FTPS, SFTP and SSH servers, and your SSH keys", TOOLS),
+        Entry(TerminalActivity::class.java, SettingsGlyph.TERMINAL, "Terminal", "Termux, the server, sessions, look and keys", TOOLS, "shell folder input quick panel run environment alpine"),
+        Entry(EnvCheckActivity::class.java, SettingsGlyph.TERMINAL, "Environment check", "Check what the terminal can use", "Terminal", "termux"),
+        Entry(PluginsActivity::class.java, SettingsGlyph.PLUGINS, "Plugins", "JavaScript plugins, and what each one may do", TOOLS, "extensions permissions"),
+        Entry(ProcessesActivity::class.java, SettingsGlyph.PROCESSES, "Processes", "See and stop everything the app is running", TOOLS),
+        Entry(BackupActivity::class.java, SettingsGlyph.BACKUP, "Import and export", "Save or restore your settings as JSON", BACKUP),
+        Entry(SettingsSyncActivity::class.java, SettingsGlyph.BACKUP, "Settings sync", "Keep settings and snippets in step through a folder or file", BACKUP),
+        Entry(UpdateAppActivity::class.java, SettingsGlyph.UPDATE, "Update App", "Check for updates and manage downloads", ABOUT, "version release"),
+        Entry(DiagnosticsActivity::class.java, SettingsGlyph.ABOUT, "Share diagnostics", "The error log and environment check in one file, with secrets taken out", ABOUT, "crash report"),
+        Entry(ReleaseActivity::class.java, SettingsGlyph.ABOUT, "About", "Version, what's new and community", ABOUT, "discord changelog"),
+    )
+
+    /** The pages that have every word of [query] somewhere, those with all of them in the title first. */
+    fun search(query: String): List<Entry> {
+        val wanted = query.lowercase().split(Regex("\\s+")).filter { it.isNotEmpty() }
+        if (wanted.isEmpty()) return emptyList()
+        return entries
+            .filter { entry ->
+                val text = "${entry.title} ${entry.summary} ${entry.where} ${entry.words}".lowercase()
+                wanted.all { it in text }
+            }
+            .sortedBy { entry -> if (wanted.all { it in entry.title.lowercase() }) 0 else 1 }
+    }
+}

@@ -13,6 +13,7 @@ import com.whatcode.tasks.TaskController
 import com.whatcode.tasks.TasksFile
 import com.whatcode.ui.AppTheme
 import com.whatcode.ui.Badges
+import com.whatcode.ui.Loading
 
 /**
  * The sidebar's Run and terminal panel: run the open file, change its command, open the terminal, and the tools the
@@ -74,7 +75,7 @@ internal class RunPanel(
         section("PROJECT TOOLS")
         val tools = LinearLayout(activity).apply { orientation = LinearLayout.VERTICAL }
         content.addView(tools)
-        tools.addView(noteView("Looking at the project…"))
+        tools.addView(Loading.row(activity, palette, "Looking at the project…"))
         note("Anything else, like installing packages, git or your own scripts, is typed in the terminal.")
 
         host.runTools { found ->
