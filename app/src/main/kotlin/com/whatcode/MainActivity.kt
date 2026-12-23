@@ -1026,7 +1026,7 @@ class MainActivity : Activity() {
         }
         bar.addView(
             Icons.button(this, Icon.MENU, "Sidebar", colorText) { sidebar.toggle() },
-            LinearLayout.LayoutParams(dp(44), dp(40))
+            LinearLayout.LayoutParams(dp(48), dp(48))
         )
         titleView = TextView(this).apply {
             setTextColor(colorAccent)
@@ -1037,18 +1037,18 @@ class MainActivity : Activity() {
             setPadding(dp(6), 0, 0, 0)
         }
         bar.addView(titleView, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
-        bar.addView(commandButton(), LinearLayout.LayoutParams(dp(44), dp(40)))
+        bar.addView(commandButton(), LinearLayout.LayoutParams(dp(48), dp(48)))
         panelButton = Icons.button(this, Icon.TERMINAL, "Show or hide the terminal", colorText) { toggleQuickPanel() }
-        bar.addView(panelButton, LinearLayout.LayoutParams(dp(44), dp(40)))
+        bar.addView(panelButton, LinearLayout.LayoutParams(dp(48), dp(48)))
         runButton = Icons.button(this, Icon.RUN, "Run (long-press to change the command)", colorAccent) { commands.guarded(Command("menu.run", "Run") { runner.run() }).run() }.apply {
             setOnLongClickListener {
                 runner.run(change = true)
                 true
             }
         }
-        bar.addView(runButton, LinearLayout.LayoutParams(dp(44), dp(40)))
+        bar.addView(runButton, LinearLayout.LayoutParams(dp(48), dp(48)))
         menuButton = Icons.button(this, Icon.MORE_VERT, "Menu", colorText) { showMenu() }
-        bar.addView(menuButton, LinearLayout.LayoutParams(dp(44), dp(40)))
+        bar.addView(menuButton, LinearLayout.LayoutParams(dp(48), dp(48)))
         root.addView(bar, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
         // A thin line under the bar, matching the cards on the Settings screens.
         root.addView(View(this).apply { setBackgroundColor(palette.outline) }, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 1))
@@ -1060,7 +1060,7 @@ class MainActivity : Activity() {
             onClose = { closeTabs(listOf(tabs[it])) },
             onMenu = { i, anchor -> tabMenu(tabs[i], anchor) },
         )
-        root.addView(tabStrip.view, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(38)))
+        root.addView(tabStrip.view, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(50)))
 
         status = EditorStatus(this, palette, handler, { editor }, { lang })
 
@@ -1131,6 +1131,7 @@ class MainActivity : Activity() {
         }
         colouring.configure(largeFiles.longLineLimit, largeFiles.highlightMargin)
         status.onTap = { if (largePlan.active) showLargeFileInfo() }
+        status.onPositionTap = { keyBar.shortcut('g', ctrl = true, alt = false, shift = false) }
         status.onServerTap = { lsp?.showStatus() }
         status.serverScope = { offset -> lsp?.scopeNames(offset) }
         status.onScopeTap = { lsp?.showBreadcrumbs() == true }
@@ -1711,7 +1712,7 @@ class MainActivity : Activity() {
         }
         bar.addView(
             Icons.button(this, Icon.MENU, "Sidebar", colorText) { sidebar.toggle() },
-            LinearLayout.LayoutParams(dp(44), dp(40))
+            LinearLayout.LayoutParams(dp(48), dp(48))
         )
         bar.addView(TextView(this).apply {
             text = "Terminal"
@@ -1720,7 +1721,7 @@ class MainActivity : Activity() {
             typeface = Typeface.DEFAULT_BOLD
             setPadding(dp(6), 0, 0, 0)
         }, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
-        bar.addView(commandButton(), LinearLayout.LayoutParams(dp(44), dp(40)))
+        bar.addView(commandButton(), LinearLayout.LayoutParams(dp(48), dp(48)))
         terminalScreen.addView(bar, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
         terminalHolder = FrameLayout(this)
         terminalScreen.addView(terminalHolder, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f))
@@ -2352,7 +2353,6 @@ class MainActivity : Activity() {
     }
 
     private fun refreshTitle() {
-        titleView.text = (if (modified) "● " else "") + fileName
         refreshTabs()
     }
 
@@ -2385,6 +2385,9 @@ class MainActivity : Activity() {
     private fun refreshTabs() {
         if (!::tabStrip.isInitialized) return
         tabStrip.render(tabs.map { TabStrip.Label(nameOf(it), isModified(it)) }, activeTab)
+        // The tab already carries the unsaved dot, so the title has it only while the tab bar is hidden.
+        val dot = modified && tabStrip.view.visibility != View.VISIBLE
+        titleView.text = (if (dot) "\u25CF " else "") + fileName
         guard("plugins") { pluginFilesChanged() }
     }
 
@@ -3855,7 +3858,7 @@ class MainActivity : Activity() {
         header.addView(title, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
         header.addView(
             Icons.button(this, Icon.CLOSE, "Close split view", colorMuted) { closeSplitView() },
-            LinearLayout.LayoutParams(dp(36), dp(32)),
+            LinearLayout.LayoutParams(dp(48), dp(48)),
         )
         pane.addView(header, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
         pane.addView(View(this).apply { setBackgroundColor(palette.outline) }, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 1))

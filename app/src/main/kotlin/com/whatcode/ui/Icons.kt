@@ -43,6 +43,9 @@ enum class Icon {
 
     // find bar: the replace row is closed or open
     CHEVRON_RIGHT, CHEVRON_DOWN,
+
+    // key rows: set a bookmark, and go to the next or previous one
+    BOOKMARK, BOOKMARK_NEXT, BOOKMARK_PREVIOUS,
 }
 
 /**
@@ -125,6 +128,9 @@ class VectorIcon(private val icon: Icon, private val sizePx: Int) : Drawable() {
             Icon.BACK -> back(canvas)
             Icon.CHEVRON_RIGHT -> chevron(canvas, 0f)
             Icon.CHEVRON_DOWN -> chevron(canvas, 90f)
+            Icon.BOOKMARK -> ribbon(canvas, 7f, 17f)
+            Icon.BOOKMARK_NEXT -> bookmarkStep(canvas, forward = true)
+            Icon.BOOKMARK_PREVIOUS -> bookmarkStep(canvas, forward = false)
         }
         canvas.restore()
     }
@@ -377,6 +383,31 @@ class VectorIcon(private val icon: Icon, private val sizePx: Int) : Drawable() {
         }
         c.drawPath(p, line)
         c.restore()
+    }
+
+    private fun ribbon(c: Canvas, left: Float, right: Float) {
+        val p = Path().apply {
+            moveTo(left, 4f)
+            lineTo(right, 4f)
+            lineTo(right, 20f)
+            lineTo((left + right) / 2f, 15.5f)
+            lineTo(left, 20f)
+            close()
+        }
+        c.drawPath(p, line)
+    }
+
+    /** A narrow bookmark with a chevron on the side it leads to. */
+    private fun bookmarkStep(c: Canvas, forward: Boolean) {
+        ribbon(c, if (forward) 3f else 12f, if (forward) 12f else 21f)
+        val tip = if (forward) 21f else 3f
+        val back = if (forward) 16f else 8f
+        val p = Path().apply {
+            moveTo(back, 7f)
+            lineTo(tip, 12f)
+            lineTo(back, 17f)
+        }
+        c.drawPath(p, line)
     }
 
     private fun close(c: Canvas) {
@@ -632,6 +663,15 @@ class VectorIcon(private val icon: Icon, private val sizePx: Int) : Drawable() {
 class KeyView(context: Context) : TextView(context) {
     private var icon: VectorIcon? = null
 
+    /** Draws a bar under the label, for a modifier that stays on. */
+    var locked = false
+        set(v) {
+            if (field == v) return
+            field = v
+            invalidate()
+        }
+    private val lockBar = Paint(Paint.ANTI_ALIAS_FLAG)
+
     fun setIcon(kind: Icon, color: Int, sizeDp: Int = 22) {
         val px = (sizeDp * resources.displayMetrics.density).toInt()
         icon = VectorIcon(kind, px).also { it.setColorFilter(color, PorterDuff.Mode.SRC_ATOP) }
@@ -640,6 +680,11 @@ class KeyView(context: Context) : TextView(context) {
 
     override fun onDraw(canvas: Canvas) {
         super.onDraw(canvas)
+        if (locked) {
+            val dp = resources.displayMetrics.density
+            lockBar.color = currentTextColor
+            canvas.drawRoundRect(width / 2f - 10 * dp, height - 9 * dp, width / 2f + 10 * dp, height - 6 * dp, 2 * dp, 2 * dp, lockBar)
+        }
         val d = icon ?: return
         val l = (width - d.intrinsicWidth) / 2
         val t = (height - d.intrinsicHeight) / 2

@@ -3,8 +3,10 @@ package com.whatcode
 import android.content.Context
 import android.graphics.Typeface
 import android.os.Handler
+import android.view.Gravity
 import android.view.MotionEvent
 import android.view.View
+import android.widget.HorizontalScrollView
 import android.widget.TextView
 import com.whatcode.bigfile.LargeFileText
 import com.whatcode.editor.CodeEditText
@@ -29,13 +31,25 @@ internal class EditorStatus(
     private val editor: () -> CodeEditText,
     private val lang: () -> Lang,
 ) {
-    val view = TextView(context).apply {
+    private val label = TextView(context).apply {
         val density = context.resources.displayMetrics.density
         setTextColor(palette.onStatus)
-        setBackgroundColor(palette.status)
         textSize = 12f
         setTypeface(Typeface.DEFAULT, Typeface.BOLD)
+        maxLines = 1
+        gravity = Gravity.CENTER_VERTICAL
         setPadding((14 * density).toInt(), (7 * density).toInt(), (14 * density).toInt(), (7 * density).toInt())
+    }
+
+    /** The bar: one line, which scrolls sideways when it does not fit. */
+    val view = HorizontalScrollView(context).apply {
+        isHorizontalScrollBarEnabled = false
+        isHorizontalFadingEdgeEnabled = true
+        setFadingEdgeLength((24 * context.resources.displayMetrics.density).toInt())
+        overScrollMode = View.OVER_SCROLL_NEVER
+        isFillViewport = true
+        setBackgroundColor(palette.status)
+        addView(label)
     }
 
     /** Remembers where the line count reached, so the status bar does not count a big file from its start each time. */
@@ -144,6 +158,10 @@ internal class EditorStatus(
     /** Called when the bar is tapped anywhere but on the line ending (or there too, if that is not taken). */
     var onTap: (() -> Unit)? = null
 
+    /** Called when the line and column in the bar are tapped. */
+    var onPositionTap: (() -> Unit)? = null
+    private var positionSpot = IntRange.EMPTY
+
     /** Called when the line ending in the bar is tapped. Returns false if it does nothing, so [onTap] runs instead. */
     var onLineEndingTap: (() -> Boolean)? = null
 
@@ -158,17 +176,18 @@ internal class EditorStatus(
     private var tappedAt = -1
 
     init {
-        view.setOnTouchListener { _, event ->
-            if (event.actionMasked == MotionEvent.ACTION_UP) tappedAt = view.getOffsetForPosition(event.x, event.y)
+        label.setOnTouchListener { _, event ->
+            if (event.actionMasked == MotionEvent.ACTION_UP) tappedAt = label.getOffsetForPosition(event.x, event.y)
             false
         }
-        view.setOnClickListener {
+        label.setOnClickListener {
             val at = tappedAt
             tappedAt = -1
             val item = StatusLine.hit(pluginSpots, at)
             when {
                 item != null -> onPluginTap?.invoke(item)
                 at in serverSpot -> onServerTap?.invoke()
+                at in positionSpot -> onPositionTap?.invoke()
                 at in endingSpot && onLineEndingTap?.invoke() == true -> Unit
                 at in encodingSpot && onEncodingTap?.invoke() == true -> Unit
                 at in scopeSpot && onScopeTap?.invoke() == true -> Unit
@@ -195,7 +214,10 @@ internal class EditorStatus(
         val scope = scopeText(text, pos)
         val first = if (server.isEmpty()) "" else "$server  \u00B7  "
         serverSpot = if (server.isEmpty()) IntRange.EMPTY else 0..(server.length + 1)
-        val head = "${first}Ln ${at.line}, Col ${at.column}  \u00B7  ${text.length} chars  \u00B7  ${lang().name}"
+        val position = "Ln ${at.line}, Col ${at.column}"
+        // Starts just before the text, for a finger, but not inside the server's words.
+        positionSpot = maxOf(0, first.length - 1)..(first.length + position.length)
+        val head = "$first$position  \u00B7  ${text.length} chars  \u00B7  ${lang().name}"
         endingSpot = if (ending.isEmpty()) IntRange.EMPTY else (head.length + 2)..(head.length + ending.length + 1)
         val encStart = head.length + ending.length
         encodingSpot = (encStart + 2)..(encStart + enc.length + 1)
@@ -204,7 +226,7 @@ internal class EditorStatus(
         scopeSpot = if (scopeFromServer && scope.isNotEmpty()) (scopeStart + 1)..(scopeStart + scope.length + 1) else IntRange.EMPTY
         val laid = StatusLine.lay("$head$ending$enc$ro$scope$long$big", pluginItems)
         pluginSpots = laid.spots
-        view.text = laid.text
+        label.text = laid.text
     }
 
     /** The line ending of the showing text; null while a big file is still being scanned. */

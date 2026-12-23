@@ -138,9 +138,12 @@ class KeyBar(
             val scroll = HorizontalScrollView(activity).apply {
                 isHorizontalScrollBarEnabled = false
                 overScrollMode = View.OVER_SCROLL_NEVER
+                // A faded edge says that there are more keys that way.
+                isHorizontalFadingEdgeEnabled = true
+                setFadingEdgeLength(dp(24))
                 addView(rowLayouts[i])
             }
-            view.addView(scroll, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(46)))
+            view.addView(scroll, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(48)))
         }
         rebuild()
     }
@@ -218,7 +221,7 @@ class KeyBar(
         }
         val act = keyAction(id) ?: return null
         return when (id) {
-            "tab" -> key("TAB", "Tab (with SHFT: outdent)", action = act)
+            "tab" -> key(Icon.TAB, "Tab (with SHFT: outdent)", action = act)
             "find" -> key(Icon.FIND, "Find and replace", action = act)
             "undo" -> key(Icon.UNDO, "Undo", action = act).also { undoKeys.add(it) }
             "redo" -> key(Icon.REDO, "Redo", action = act).also { redoKeys.add(it) }
@@ -234,9 +237,9 @@ class KeyBar(
             "comment" -> key("//", "Toggle comment", action = act)
             "goto" -> key("Go", "Go to line", action = act)
             "symbol" -> key("Fn", "Go to symbol", action = act)
-            "bookmark" -> key("Mk", "Add or remove a bookmark", action = act)
-            "nextmark" -> key("Mk>", "Next bookmark", action = act)
-            "prevmark" -> key("Mk<", "Previous bookmark", action = act)
+            "bookmark" -> key(Icon.BOOKMARK, "Add or remove a bookmark", action = act)
+            "nextmark" -> key(Icon.BOOKMARK_NEXT, "Next bookmark", action = act)
+            "prevmark" -> key(Icon.BOOKMARK_PREVIOUS, "Previous bookmark", action = act)
             "back" -> key("<-", "Back to where you jumped from", action = act)
             "forward" -> key("->", "Forward again after Back", action = act)
             "fold" -> key("Fld", "Fold or unfold block", action = act)
@@ -408,6 +411,13 @@ class KeyBar(
     private fun paintMods() {
         for (i in 0..2) {
             for (v in modViews[i]) {
+                // A bar under the name, and the words read out, tell the states apart without color.
+                (v as? KeyView)?.locked = mods[i] == 2
+                v.contentDescription = v.text.toString() + when (mods[i]) {
+                    0 -> ""
+                    1 -> ", on for the next key"
+                    else -> ", locked"
+                }
                 v.background = AppTheme.pressable(activity, modBackground(i), palette.ripple, 8f, palette.outline)
                 v.setTextColor(
                     when (mods[i]) {

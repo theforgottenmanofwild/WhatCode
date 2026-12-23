@@ -7,7 +7,7 @@ Tabs let you keep several files open at once and switch between them without los
 The tab bar sits under the top bar and shows once **two or more files** are open. Each tab has the file name and a **×** to close it.
 
 - Tap a tab to show that file. Every tab keeps its own cursor, scroll position and undo history, so you pick up exactly where you left off.
-- A dot before the name means the file has unsaved changes.
+- A dot before the name means the file has unsaved changes. While the tab bar shows, the dot is only on the tab; with one file open it is beside the name in the top bar.
 - Long-press a tab to open a small menu: **Close**, **Close others** (only when more than one file is open), **Open in split view** (on wide screens when **Split view** is on) and **Close all**. **Close other files** and **Close all files** are also in the [command palette](./09-command-palette.md).
 - Screen readers announce each tab as `"<name>, tab N of M"`, or `"<name>, tab N of M, unsaved changes"` when it has unsaved edits (see [Accessibility](../07-reference/03-accessibility.md)).
 

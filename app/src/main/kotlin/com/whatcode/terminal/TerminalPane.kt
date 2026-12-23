@@ -90,9 +90,9 @@ class TerminalPane(
         top.addView(tabs.view, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.MATCH_PARENT, 1f))
         top.addView(
             Icons.button(activity, Icon.PLUS, "New terminal tab", palette.text) { onNewTab() },
-            LinearLayout.LayoutParams(dp(44), ViewGroup.LayoutParams.MATCH_PARENT),
+            LinearLayout.LayoutParams(dp(48), ViewGroup.LayoutParams.MATCH_PARENT),
         )
-        view.addView(top, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(38)))
+        view.addView(top, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(50)))
 
         bar.addView(barText, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
         bar.addView(

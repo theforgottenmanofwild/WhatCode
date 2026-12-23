@@ -4,14 +4,14 @@ Two rows sit above the keyboard. **Each row scrolls sideways on its own**: the m
 
 Keys act when you lift your finger, so you can drag along a row without pressing anything. The arrows and the line-move keys repeat while held.
 
-Most keys are drawn icons. The modifiers (SHFT, CTRL, ALT), TAB, ESC, `//`, Go and the symbols show text.
+Most keys are drawn icons. The modifiers (SHFT, CTRL, ALT), ESC, `//`, Go and the symbols show text. A row fades at an edge when there are more keys that way, and a locked modifier has a bar under its name.
 
 ## The default keys
 
 These are the keys for all languages. The tools are the same in every file, but with **Change keys by language** on (it is on by default, see [Keys by language](#keys-by-language)) the symbols change to suit the language of the open file.
 
 - **Row 1:** SHFT, TAB, Find, Undo, Redo, Up, Save, ESC, `//`, Go, Fn, Jump to matching, Expand selection, Wrap in tag, Txt, then the symbols `{ } ( ) [ ] < >`
-- **Row 2:** CTRL, ALT, Move line down, Move line up, Left, Down, Right, Copy line down, Delete line, Mk, Mk<, Mk>, <-, ->, then the symbols `; : " ' / \ = + - _ * & | ! # $`
+- **Row 2:** CTRL, ALT, Move line down, Move line up, Left, Down, Right, Copy line down, Delete line, Bookmark, Previous bookmark, Next bookmark, <-, ->, then the symbols `; : " ' / \ = + - _ * & | ! # $`
 
 ## What the keys do
 
@@ -30,8 +30,8 @@ These are the keys for all languages. The tools are the same in every file, but 
 | **Go** | Go to a line number. A box asks for it and shows how many lines there are; a number outside that range goes to the nearest line. |
 | **Fn** | Go to symbol: lists the functions, classes and headings of the file, with a box to filter them, and goes to the one you tap. It also works as **Ctrl+O**. A plain text file shows a message instead. See [Using the editor](../01-basics/02-using-the-editor.md#navigation). |
 | **Delete line** (a bin) | Delete the current line (or every selected line). |
-| **Mk** | Put a bookmark on the cursor's line, or take it away. A bar at the left edge of the editor shows a marked line. See [Using the editor](../01-basics/02-using-the-editor.md#navigation). |
-| **Mk>** and **Mk<** | Go to the next or the previous bookmarked line, and round to the first or last one after the end. A message says so if there are no bookmarks. |
+| **Bookmark** | Put a bookmark on the cursor's line, or take it away. A bar at the left edge of the editor shows a marked line. See [Using the editor](../01-basics/02-using-the-editor.md#navigation). |
+| **Next bookmark** and **Previous bookmark** | Go to the next or the previous bookmarked line, and round to the first or last one after the end. A message says so if there are no bookmarks. |
 | **<-** and **->** | Go back to where the cursor was before the last jump, and forward again. Go to line, Go to symbol, the bookmark keys and a search hit count as jumps. A run of search hits is one jump. |
 | **Fld**, **Fld-** and **Fld+** | Fold or unfold the block at the cursor, fold every block, or unfold every block. They are not in the default rows; add them in the Key Editor. See [Using the editor](../01-basics/02-using-the-editor.md#navigation). |
 | **Jump to matching** (two square brackets with an arrow between them) | Move the cursor to the partner of the tag it is in (HTML, XML and SVG), or of the bracket next to it. Press it again to go back. With **SHFT** lit, the selection stretches to the partner instead. A message says so if there is nothing to jump to. See [Using the editor](../01-basics/02-using-the-editor.md#writing-code). |

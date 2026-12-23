@@ -49,59 +49,75 @@ internal class TabStrip(
 
     private fun dp(v: Int): Int = (v * context.resources.displayMetrics.density).toInt()
 
+    /** The views of one tab. They are kept and filled again, so a press or a scroll survives an edit. */
+    private class Cell(val box: LinearLayout, val name: TextView, val close: View, val mark: View)
+
+    private val cells = ArrayList<Cell>()
+
+    /** Which tab the bar last scrolled to; it scrolls again only when this changes. */
+    private var scrolledTo: String? = null
+
     /** Draws the bar for [labels], with the tab at [active] highlighted. */
     fun render(labels: List<Label>, active: Int) {
         if (labels.isEmpty() || (labels.size < 2 && !always)) {
             view.visibility = View.GONE
+            scrolledTo = null
             return
         }
         view.visibility = View.VISIBLE
-        row.removeAllViews()
-        labels.forEachIndexed { i, label ->
-            val isActive = i == active
-            val cell = LinearLayout(context).apply {
-                orientation = LinearLayout.VERTICAL
-                setBackgroundColor(if (isActive) colorBg else colorBar)
-            }
-            val line = LinearLayout(context).apply {
-                orientation = LinearLayout.HORIZONTAL
-                gravity = Gravity.CENTER_VERTICAL
-            }
-            line.addView(
-                TextView(context).apply {
-                    text = (if (label.modified) "● " else "") + label.name
-                    setTextColor(if (isActive) colorAccent else colorText)
-                    textSize = 13f
-                    typeface = Typeface.MONOSPACE
-                    maxLines = 1
-                    maxWidth = dp(170)
-                    ellipsize = TextUtils.TruncateAt.MIDDLE
-                    gravity = Gravity.CENTER_VERTICAL
-                    setPadding(dp(12), 0, dp(4), 0)
-                    contentDescription = AccessibilityText.tab(label.name, i, labels.size, label.modified)
-                    isSelected = isActive
-                    setOnClickListener { onSelect(i) }
-                    setOnLongClickListener {
-                        onMenu(i, this)
-                        true
-                    }
-                },
-                LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.MATCH_PARENT)
-            )
-            line.addView(
-                Icons.button(context, Icon.CLOSE, "Close ${label.name}", colorMuted) { onClose(i) },
-                LinearLayout.LayoutParams(dp(34), ViewGroup.LayoutParams.MATCH_PARENT)
-            )
-            cell.addView(line, LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, 0, 1f))
-            cell.addView(
-                View(context).apply { setBackgroundColor(if (isActive) colorAccent else colorBar) },
-                LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(2))
-            )
-            row.addView(cell, LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.MATCH_PARENT))
-        }
+        while (cells.size > labels.size) row.removeView(cells.removeAt(cells.lastIndex).box)
+        while (cells.size < labels.size) addCell(cells.size)
+        labels.forEachIndexed { i, label -> fill(cells[i], label, i, labels.size, i == active) }
+
+        val target = "$active/${labels.size}/${labels.getOrNull(active)?.name}"
+        if (target == scrolledTo) return
+        scrolledTo = target
         view.post {
             val v = row.getChildAt(active) ?: return@post
             view.smoothScrollTo(maxOf(0, v.left - dp(48)), 0)
         }
+    }
+
+    /** Adds the tab at [index]. A tab stays at its place in the row, so its taps always report [index]. */
+    private fun addCell(index: Int) {
+        val box = LinearLayout(context).apply { orientation = LinearLayout.VERTICAL }
+        val line = LinearLayout(context).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+        }
+        val name = TextView(context).apply {
+            textSize = 13f
+            typeface = Typeface.MONOSPACE
+            maxLines = 1
+            maxWidth = dp(170)
+            ellipsize = TextUtils.TruncateAt.MIDDLE
+            gravity = Gravity.CENTER_VERTICAL
+            setPadding(dp(12), 0, dp(4), 0)
+            setOnClickListener { onSelect(index) }
+            setOnLongClickListener {
+                onMenu(index, this)
+                true
+            }
+        }
+        line.addView(name, LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.MATCH_PARENT))
+        val close = Icons.button(context, Icon.CLOSE, "Close", colorMuted) { onClose(index) }
+        line.addView(close, LinearLayout.LayoutParams(dp(48), ViewGroup.LayoutParams.MATCH_PARENT))
+        box.addView(line, LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, 0, 1f))
+        val mark = View(context)
+        box.addView(mark, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(2)))
+        row.addView(box, LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.MATCH_PARENT))
+        cells.add(Cell(box, name, close, mark))
+    }
+
+    private fun fill(cell: Cell, label: Label, index: Int, count: Int, isActive: Boolean) {
+        cell.box.setBackgroundColor(if (isActive) colorBg else colorBar)
+        cell.mark.setBackgroundColor(if (isActive) colorAccent else colorBar)
+        val text = (if (label.modified) "\u25CF " else "") + label.name
+        // Setting the same text again would lay the row out again at every key.
+        if (cell.name.text.toString() != text) cell.name.text = text
+        cell.name.setTextColor(if (isActive) colorAccent else colorText)
+        cell.name.contentDescription = AccessibilityText.tab(label.name, index, count, label.modified)
+        cell.name.isSelected = isActive
+        cell.close.contentDescription = "Close ${label.name}"
     }
 }
