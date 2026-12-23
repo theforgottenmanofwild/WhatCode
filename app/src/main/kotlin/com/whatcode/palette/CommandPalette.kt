@@ -55,29 +55,52 @@ class CommandPalette(
             setTextColor(color)
         }
 
+        class Row(val title: TextView, val category: TextView, val shortcut: TextView) {
+            var highlighted = false
+        }
+
+        fun newRow(): View {
+            val title = text(16f, palette.text)
+            val category = text(11f, palette.muted)
+            val shortcut = text(12f, palette.muted)
+            return LinearLayout(activity).apply {
+                gravity = Gravity.CENTER_VERTICAL
+                minimumHeight = dp(48)
+                setPadding(dp(20), dp(6), dp(20), dp(6))
+                addView(title, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
+                for (end in listOf(category, shortcut)) {
+                    addView(
+                        end,
+                        LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT)
+                            .apply { marginStart = dp(12) },
+                    )
+                }
+                tag = Row(title, category, shortcut)
+            }
+        }
+
+        fun TextView.showIfAny(value: String?) {
+            text = value
+            visibility = if (value == null) View.GONE else View.VISIBLE
+        }
+
         val adapter = object : BaseAdapter() {
             override fun getCount() = shown.size
             override fun getItem(position: Int) = shown[position]
             override fun getItemId(position: Int) = position.toLong()
             override fun getView(position: Int, convertView: View?, parent: ViewGroup): View {
                 val command = shown[position]
-                return LinearLayout(activity).apply {
-                    gravity = Gravity.CENTER_VERTICAL
-                    minimumHeight = dp(48)
-                    setPadding(dp(20), dp(6), dp(20), dp(6))
-                    setBackgroundColor(if (position == selected) palette.keyPressed else Color.TRANSPARENT)
-                    addView(
-                        text(16f, palette.text).apply { this.text = command.title },
-                        LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f),
-                    )
-                    command.shortcut?.let { keys ->
-                        addView(
-                            text(12f, palette.muted).apply { this.text = keys },
-                            LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT)
-                                .apply { marginStart = dp(12) },
-                        )
-                    }
+                val view = convertView ?: newRow()
+                val row = view.tag as Row
+                row.title.text = command.title
+                row.category.showIfAny(command.category)
+                row.shortcut.showIfAny(command.shortcut)
+                val highlighted = position == selected
+                if (row.highlighted != highlighted) {
+                    row.highlighted = highlighted
+                    view.setBackgroundColor(if (highlighted) palette.keyPressed else Color.TRANSPARENT)
                 }
+                return view
             }
         }
 
@@ -86,12 +109,18 @@ class CommandPalette(
             setSingleLine()
             inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS
             imeOptions = EditorInfo.IME_ACTION_GO or EditorInfo.IME_FLAG_NO_EXTRACT_UI
+            setTextSize(TypedValue.COMPLEX_UNIT_SP, 16f)
+            setTextColor(palette.text)
+            setHintTextColor(palette.muted)
+            background = AppTheme.rounded(activity, palette.code, 12f, palette.outline)
+            minHeight = dp(48)
+            setPadding(dp(14), dp(10), dp(14), dp(10))
         }
         val none = text(14f, palette.muted).apply {
             this.text = "No command fits"
             setPadding(dp(20), dp(14), dp(20), dp(14))
         }
-        val list = ListView(activity).apply {
+        val list = CappedListView(activity, dp(LIST_MAX_DP)).apply {
             this.adapter = adapter
             divider = null
         }
@@ -103,7 +132,7 @@ class CommandPalette(
                     .apply { setMargins(dp(16), dp(8), dp(16), dp(4)) },
             )
             addView(none)
-            addView(list, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f))
+            addView(list, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
         }
 
         fun refresh() {
@@ -172,7 +201,18 @@ class CommandPalette(
         input.requestFocus()
     }
 
+    /** A list no taller than [maxHeight], and shorter still where the keyboard leaves less room. */
+    private class CappedListView(context: Context, private val maxHeight: Int) : ListView(context) {
+        override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) {
+            val room = if (MeasureSpec.getMode(heightMeasureSpec) == MeasureSpec.UNSPECIFIED) maxHeight
+            else minOf(MeasureSpec.getSize(heightMeasureSpec), maxHeight)
+            super.onMeasure(widthMeasureSpec, MeasureSpec.makeMeasureSpec(room, MeasureSpec.AT_MOST))
+        }
+    }
+
     companion object {
+        private const val LIST_MAX_DP = 420
+
         /** Ctrl+Shift+P on a hardware keyboard. */
         fun isShortcut(event: KeyEvent): Boolean =
             event.keyCode == KeyEvent.KEYCODE_P && event.isCtrlPressed && event.isShiftPressed &&

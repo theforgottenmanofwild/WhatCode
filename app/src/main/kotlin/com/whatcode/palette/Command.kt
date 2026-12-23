@@ -11,13 +11,15 @@ class Command(
     val title: String,
     val shortcut: String? = null,
     val needsEditor: Boolean = false,
+    /** A short word for the area it belongs to, shown beside it in the palette. */
+    val category: String? = null,
     val run: () -> Unit,
 ) {
     /** The same command with the keys [labelOf] gives for its id written beside it, unless it already shows some. */
     fun labelled(labelOf: (String) -> String?): Command {
         if (shortcut != null) return this
         val label = labelOf(id) ?: return this
-        return Command(id, title, label, needsEditor, run)
+        return Command(id, title, label, needsEditor, category, run)
     }
 }
 
@@ -40,7 +42,7 @@ class CommandRegistry {
     /** [command] with [before] in front of it. */
     fun guarded(command: Command): Command {
         if (command.id == "menu.settings" || command.id.startsWith("settings.")) return command
-        return Command(command.id, command.title, command.shortcut, command.needsEditor) {
+        return Command(command.id, command.title, command.shortcut, command.needsEditor, command.category) {
             before?.invoke(command, command.run) ?: command.run()
         }
     }

@@ -20,10 +20,10 @@ class AppCommands(
     fun commands(): List<Command> = screens() + settings()
 
     private fun screens(): List<Command> = buildList {
-        add(Command("app.sidebar", "Show or hide the sidebar", needsEditor = true, run = toggleSidebar))
+        add(Command("app.sidebar", "Show or hide the sidebar", needsEditor = true, category = "View", run = toggleSidebar))
         for (panel in Sidebar.Panel.values()) panelCommand(panel)?.let { add(it) }
         if (host.terminalEnabled()) {
-            add(Command("app.terminalpanel", "Show or hide the terminal panel", "Ctrl+`", true, toggleTerminalPanel))
+            add(Command("app.terminalpanel", "Show or hide the terminal panel", "Ctrl+`", true, "View", toggleTerminalPanel))
             add(Command("app.newterminal", "New terminal tab", needsEditor = !host.terminalShowing()) { host.newTerminalTab() })
         }
         add(Command("app.remote", "Remote files") { host.showRemoteFiles() })
@@ -39,7 +39,7 @@ class AppCommands(
 
     /** Exhaustive, so that a new panel does not compile until it has a command (or is left out on purpose). */
     private fun panelCommand(panel: Sidebar.Panel): Command? {
-        fun side(title: String) = Command("panel.${panel.name}", title, needsEditor = true) { openPanel(panel) }
+        fun side(title: String) = Command("panel.${panel.name}", title, needsEditor = true, category = "View") { openPanel(panel) }
         return when (panel) {
             Sidebar.Panel.FILES -> side("Show the files sidebar")
             Sidebar.Panel.SEARCH -> side("Search in files")

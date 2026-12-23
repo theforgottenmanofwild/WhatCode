@@ -1949,7 +1949,7 @@ class MainActivity : Activity() {
     /** What the ⋮ menu offers right now. The command palette lists the same, so an entry added here is in both. */
     private fun menuCommands(): List<Command> = buildList {
         fun item(id: String, title: String, shortcut: String? = null, onFile: Boolean = true, run: () -> Unit) =
-            add(Command("menu.$id", title, shortcut, onFile, run))
+            add(Command("menu.$id", title, shortcut, onFile, run = run))
         item("new", "New") { newFile() }
         item("open", "Open") { openPicker() }
         item("recent", "Recent files") { showRecentFiles() }
@@ -2012,9 +2012,9 @@ class MainActivity : Activity() {
         commands.register("tabs") {
             buildList {
                 if (tabs.size > 1) {
-                    add(Command("tabs.closeothers", "Close other files", needsEditor = true) { closeTabs(tabs.filterIndexed { i, _ -> i != activeTab }) })
+                    add(Command("tabs.closeothers", "Close other files", needsEditor = true, category = "Tabs") { closeTabs(tabs.filterIndexed { i, _ -> i != activeTab }) })
                 }
-                add(Command("tabs.closeall", "Close all files", needsEditor = true) { closeTabs(tabs.toList()) })
+                add(Command("tabs.closeall", "Close all files", needsEditor = true, category = "Tabs") { closeTabs(tabs.toList()) })
             }
         }
         commands.register("remote") { remoteCommands() }
@@ -2060,7 +2060,7 @@ class MainActivity : Activity() {
         for (id in plugins.installedIds()) {
             commands.register("plugin:$id") {
                 val own = plugins.commands(id).map { c ->
-                    Command("plugin.$id.${c.command}", "${c.pluginName}: ${c.title}", needsEditor = true) { plugins.run(id, c.command) }
+                    Command("plugin.$id.${c.command}", "${c.pluginName}: ${c.title}", needsEditor = true, category = "Plugin") { plugins.run(id, c.command) }
                 }
                 // Named "settings." so that, like the app's own settings, no plugin can step in front of it.
                 val page = plugins.settingsPage(id)?.let { name ->

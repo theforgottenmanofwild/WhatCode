@@ -310,8 +310,8 @@ class FileExplorer(
         override fun getItemId(position: Int) = position.toLong()
         override fun getView(position: Int, convertView: View?, parent: ViewGroup?): View =
             items[position].let { item ->
-                if (options.mode == ExplorerSort.Mode.GRID) rows.tile(item.entry, look)
-                else rows.row(item.entry, look) { entry, anchor -> rowMenu(entry, anchor) }
+                if (options.mode == ExplorerSort.Mode.GRID) rows.tile(item.entry, look, convertView)
+                else rows.row(item.entry, look, convertView) { entry, anchor -> rowMenu(entry, anchor) }
             }
     }
 
