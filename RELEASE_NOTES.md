@@ -14,24 +14,42 @@
 
 ## ✨ Newly added
 
-
+- Search box at the top of **Settings** ([`c1f9926`](https://github.com/theforgottenmanofwild/WhatCode/commit/c1f9926c6ab4535644709bc536e9c72ef0c2a960))
+- Plugins can draw trees that open and close ([`3f42959`](https://github.com/theforgottenmanofwild/WhatCode/commit/3f429599b3e16dcb71e7a511f11ac3f15725f6f5))
+- Keyboard shortcuts and dividers in the **⋮** menu ([`1f329d5`](https://github.com/theforgottenmanofwild/WhatCode/commit/1f329d56a429e436b9c54635f3cc90617454a835))
+- Category names on some command palette rows ([`0500df0`](https://github.com/theforgottenmanofwild/WhatCode/commit/0500df019649566ecc054e8758b32e6eb5e23604))
+- Tap the line and column to go to a line ([`ccaae78`](https://github.com/theforgottenmanofwild/WhatCode/commit/ccaae785ca59210cda29a622d0d080915ac10cc2))
+- Vibration on editor keys, breakpoints and pull to refresh ([`0e9e40a`](https://github.com/theforgottenmanofwild/WhatCode/commit/0e9e40acaecbd80692dcc28f31633c5f50981b90))
+- Button to go back from the sidebar's screen options ([`1f329d5`](https://github.com/theforgottenmanofwild/WhatCode/commit/1f329d56a429e436b9c54635f3cc90617454a835))
 
 ## 🚀 Improved
 
-
+- Smoother panels, menus, popups and screen changes ([`03b8365`](https://github.com/theforgottenmanofwild/WhatCode/commit/03b8365c57d4624472bea3ae10f56753571c3ae1), [`2d95610`](https://github.com/theforgottenmanofwild/WhatCode/commit/2d95610b8376cbe6a6d177ec019a1f8b768a6837))
+- Loading spinners, and buttons to fix empty folders ([`c1f9926`](https://github.com/theforgottenmanofwild/WhatCode/commit/c1f9926c6ab4535644709bc536e9c72ef0c2a960))
+- Cleaner plugin pages with cards and badges ([`69c72b0`](https://github.com/theforgottenmanofwild/WhatCode/commit/69c72b0b6d97443436d26a4463ef97c76521ea6f))
+- Tabs keep their scroll position while you type ([`ccaae78`](https://github.com/theforgottenmanofwild/WhatCode/commit/ccaae785ca59210cda29a622d0d080915ac10cc2))
+- Larger buttons in the top bar, tabs and terminal ([`ccaae78`](https://github.com/theforgottenmanofwild/WhatCode/commit/ccaae785ca59210cda29a622d0d080915ac10cc2))
+- Faded key row edges show there are more keys ([`ccaae78`](https://github.com/theforgottenmanofwild/WhatCode/commit/ccaae785ca59210cda29a622d0d080915ac10cc2))
+- Bar under locked modifier keys ([`ccaae78`](https://github.com/theforgottenmanofwild/WhatCode/commit/ccaae785ca59210cda29a622d0d080915ac10cc2))
+- Drawn icons and press ripples on bar buttons ([`e85eed1`](https://github.com/theforgottenmanofwild/WhatCode/commit/e85eed1587646e5fccced291dbbd831fff697749))
+- Faster file explorer and command palette lists ([`0500df0`](https://github.com/theforgottenmanofwild/WhatCode/commit/0500df019649566ecc054e8758b32e6eb5e23604))
 
 ## ⚙️ Changed
 
-
+- Find starts as one row; a chevron opens replace ([`34f484b`](https://github.com/theforgottenmanofwild/WhatCode/commit/34f484b3110d8432cc70c11813c4327002922e89))
+- Find options that are on show as chips ([`34f484b`](https://github.com/theforgottenmanofwild/WhatCode/commit/34f484b3110d8432cc70c11813c4327002922e89))
+- Status bar is one line you can swipe ([`ccaae78`](https://github.com/theforgottenmanofwild/WhatCode/commit/ccaae785ca59210cda29a622d0d080915ac10cc2))
+- **Tab** and bookmark keys show icons ([`ccaae78`](https://github.com/theforgottenmanofwild/WhatCode/commit/ccaae785ca59210cda29a622d0d080915ac10cc2))
 
 ## 🧩 Bug fixes
 
-
+- Back now leaves plugin details before closing the screen ([`1f329d5`](https://github.com/theforgottenmanofwild/WhatCode/commit/1f329d56a429e436b9c54635f3cc90617454a835))
+- Find fields are no longer tinted the text color ([`e85eed1`](https://github.com/theforgottenmanofwild/WhatCode/commit/e85eed1587646e5fccced291dbbd831fff697749))
 
 ## 🧹 Removed
 
-
+Nothing to show here.
 
 ## 🔧 Under the hood
 
-
+- Registry sample test updated for the full permission list ([`7610de8`](https://github.com/theforgottenmanofwild/WhatCode/commit/7610de8eb6ed5a3d7a77609fd1118c13e2d1200b), [`da14233`](https://github.com/theforgottenmanofwild/WhatCode/commit/da14233a1f0036f12e0a2cc464022b5cc4e700f7))
