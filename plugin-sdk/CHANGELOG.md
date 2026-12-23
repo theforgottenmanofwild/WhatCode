@@ -2,6 +2,11 @@
 
 All notable changes to `whatcode-plugin-sdk`, the TypeScript definitions and starter template for [WhatCode](https://github.com/theforgottenmanofwild/WhatCode) plugins. Every release describes API version 1.
 
+## 0.3.0 (2026-12-23)
+
+- **Trees**: `UiTree` and `UiTreeNode`, a list whose entries open and close, up to 8 levels deep
+- **Icons**: `more_vert`, `back`, `chevron_right`, `chevron_down`, `bookmark`, `bookmark_next` and `bookmark_previous` in `IconName`
+
 ## 0.2.0 (2026-12-18)
 
 Types for the calls that reach outside the editor, each under its own permission:

@@ -1,6 +1,6 @@
 {
   "name": "whatcode-plugin-sdk",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "description": "TypeScript definitions and a starter template for WhatCode plugins.",
   "license": "MIT",
   "repository": {
