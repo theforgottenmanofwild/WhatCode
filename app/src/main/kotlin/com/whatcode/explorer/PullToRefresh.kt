@@ -1,6 +1,7 @@
 package com.whatcode.explorer
 
 import android.app.Activity
+import android.view.HapticFeedbackConstants
 import android.view.MotionEvent
 import android.widget.AbsListView
 
@@ -38,6 +39,7 @@ internal class PullToRefresh(activity: Activity, private val onState: (State) ->
                     return
                 }
                 val pulled = event.y - downY
+                val wasReady = state == State.READY
                 set(
                     when {
                         pulled >= far -> State.READY
@@ -45,6 +47,7 @@ internal class PullToRefresh(activity: Activity, private val onState: (State) ->
                         else -> State.IDLE
                     }
                 )
+                if (!wasReady && state == State.READY) list.performHapticFeedback(HapticFeedbackConstants.CONTEXT_CLICK)
             }
             MotionEvent.ACTION_UP -> {
                 val ready = state == State.READY

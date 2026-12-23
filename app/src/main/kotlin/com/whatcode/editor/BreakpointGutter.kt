@@ -2,6 +2,7 @@ package com.whatcode.editor
 
 import android.graphics.Canvas
 import android.graphics.Paint
+import android.view.HapticFeedbackConstants
 import android.view.MotionEvent
 import android.view.ViewConfiguration
 import com.whatcode.debug.Breakpoints
@@ -107,6 +108,7 @@ internal class BreakpointGutter(private val view: CodeEditText) {
                 pending = 0
                 if (line == 0 || event.eventTime - event.downTime >= ViewConfiguration.getLongPressTimeout()) return false
                 cancel(event)
+                view.performHapticFeedback(HapticFeedbackConstants.CONTEXT_CLICK)
                 tap(line)
                 return true
             }

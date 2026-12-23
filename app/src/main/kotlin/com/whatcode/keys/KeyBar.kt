@@ -8,6 +8,7 @@ import android.os.Looper
 import android.text.InputType
 import android.text.Selection
 import android.view.Gravity
+import android.view.HapticFeedbackConstants
 import android.view.MotionEvent
 import android.view.KeyEvent
 import android.view.View
@@ -32,6 +33,7 @@ import com.whatcode.palette.Command
 import com.whatcode.plugins.ui.PluginKey
 import com.whatcode.plugins.ui.Surface
 import com.whatcode.settings.EditorSettings
+import com.whatcode.terminal.terminalSettings
 import com.whatcode.ui.AppTheme
 import com.whatcode.ui.Icon
 import com.whatcode.ui.KeyView
@@ -102,11 +104,11 @@ class KeyBar(
     }
 
     private val palette by lazy { AppTheme.palette(activity) }
-    private val colorPressed: Int get() = palette.keyPressed
     private val colorLockedText: Int get() = palette.lockedText
     private val ui = Handler(Looper.getMainLooper())
     private val prefs = activity.getSharedPreferences("keys", Context.MODE_PRIVATE)
     private val settings = EditorSettings(activity)
+    private val terminal = terminalSettings(activity)
 
     /** The language of the open file; with "keys by language" on, it decides which rows are shown. */
     private var language: Lang? = null
@@ -313,7 +315,7 @@ class KeyBar(
         }
 
     /**
-     * One key. It acts when the finger lifts, so dragging across keys scrolls the row instead of pressing them.
+     * One key. It is an ordinary clickable view, so dragging across keys scrolls the row instead of pressing them.
      * Keys marked [repeat] start repeating after a short hold. One-shot modifiers are used up by the key they apply to.
      */
     private fun key(
@@ -331,42 +333,56 @@ class KeyBar(
         v.setTextColor(colorText)
         v.background = AppTheme.pressable(activity, rest(), palette.ripple, 8f, palette.outline)
         v.contentDescription = description
-        var repeater: Runnable? = null
         var fired = false
+        v.setOnClickListener {
+            // The click that ends a hold has already been acted on by the repeats.
+            if (!fired) {
+                tapHaptic(v)
+                action()
+                if (releases) releaseOneShot()
+            }
+            fired = false
+        }
+        if (repeat) repeatWhileHeld(v, action) { held ->
+            fired = held
+            if (held && releases) releaseOneShot()
+        }
+        return v
+    }
+
+    /**
+     * Runs [action] again and again while [v] is held. [onEnd] is told, when the finger leaves, whether a click that
+     * follows belongs to a hold that already acted.
+     */
+    private fun repeatWhileHeld(v: View, action: () -> Unit, onEnd: (Boolean) -> Unit) {
+        var fired = false
+        val repeater = object : Runnable {
+            override fun run() {
+                if (!fired) tapHaptic(v)
+                fired = true
+                action()
+                ui.postDelayed(this, 55)
+            }
+        }
         v.setOnTouchListener { _, ev ->
             when (ev.actionMasked) {
                 MotionEvent.ACTION_DOWN -> {
                     fired = false
-                    v.background = AppTheme.rounded(activity, colorPressed, 8f, palette.outline)
-                    if (repeat) {
-                        val r = object : Runnable {
-                            override fun run() {
-                                fired = true
-                                action()
-                                ui.postDelayed(this, 55)
-                            }
-                        }
-                        repeater = r
-                        ui.postDelayed(r, 380)
-                    }
+                    ui.postDelayed(repeater, 380)
                 }
-                MotionEvent.ACTION_UP -> {
-                    repeater?.let { ui.removeCallbacks(it) }
-                    repeater = null
-                    if (!fired) action()
-                    if (releases) releaseOneShot()
-                    v.background = AppTheme.pressable(activity, rest(), palette.ripple, 8f, palette.outline)
-                }
-                MotionEvent.ACTION_CANCEL -> {
-                    repeater?.let { ui.removeCallbacks(it) }
-                    repeater = null
-                    if (fired && releases) releaseOneShot()
-                    v.background = AppTheme.pressable(activity, rest(), palette.ripple, 8f, palette.outline)
+                MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
+                    ui.removeCallbacks(repeater)
+                    onEnd(fired)
+                    // No click follows a cancel, or a finger lifted after it slid off the key.
+                    if (ev.actionMasked == MotionEvent.ACTION_CANCEL || !v.isPressed) onEnd(false)
                 }
             }
-            true
+            false
         }
-        return v
+    }
+
+    private fun tapHaptic(v: View) {
+        if (terminal.haptic) v.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP)
     }
 
     /** A key shown as a drawn icon (see Icons.kt) rather than as text. */
