@@ -23,6 +23,7 @@
 - Button to go back from the sidebar's screen options ([`1f329d5`](https://github.com/theforgottenmanofwild/WhatCode/commit/1f329d56a429e436b9c54635f3cc90617454a835))
 - **Git** settings page under **Settings > Tools** ([`4d5b62b`](https://github.com/theforgottenmanofwild/WhatCode/commit/4d5b62bc0d82b300451725959728fc96e3286daa))
 - **Return to default** on six more settings pages ([`b3e2a75`](https://github.com/theforgottenmanofwild/WhatCode/commit/b3e2a755227e681e4e586d38dc4ca3f48c55635b))
+- **Editor advanced** page under **Settings > Tools > Code editor** ([`77042a2`](https://github.com/theforgottenmanofwild/WhatCode/commit/77042a25ee83ec459fb4fb355c324b9534338ad4))
 
 ## 🚀 Improved
 
