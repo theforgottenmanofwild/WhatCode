@@ -176,6 +176,7 @@ app/src/main/kotlin/com/whatcode/
     SettingsActivity.kt  the settings hub (every settings screen is built on ui/SettingsPage.kt)
     SettingsHubPage.kt   a settings page that lists other pages (the hub, File explorer, Code editor)
     SettingsIndex.kt     what the Search settings box finds, by page name and words about what is on it (plain logic, unit tested)
+    SettingsRows.kt      every single setting with its page, for the same search box
     CodeEditorSettingsActivity.kt   Settings > Tools > Code editor: links to the editor's settings pages
     explorer/            Settings > Tools > File explorer and its pages (View, Sorting, Start and navigation, Taps, Safety, Row menu, Archives and APKs)
     sync/                Settings sync engine and SAF folder/file targets (SafTarget, SettingsSync, SyncEngine, SyncPlan, SyncSettings)

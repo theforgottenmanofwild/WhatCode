@@ -4,7 +4,7 @@ Appearance changes how the app and the editor look: the theme, the accent color,
 
 ## Opening it
 
-Open **Settings** (from the file explorer's menu, or **⋮ > Settings** in the editor) and tap **Appearance** under **Look**. To find a page without going through the groups, type part of its name or of what is on it in **Search settings** at the top of the screen. A picture of the editor at the top shows each choice as you make it.
+Open **Settings** (from the file explorer's menu, or **⋮ > Settings** in the editor) and tap **Appearance** under **Look**. To find a page without going through the groups, type part of its name or of what is on it in **Search settings** at the top of the screen. Matching pages are listed first, then single settings with the page each is on; tap one to open that page. A picture of the editor at the top shows each choice as you make it.
 
 ## Light, Dark or System
 

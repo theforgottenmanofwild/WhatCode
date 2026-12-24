@@ -76,24 +76,38 @@ class SettingsActivity : SettingsHubPage("Settings") {
     private fun renderList() {
         list.removeAllViews()
         val query = search.text.toString()
-        if (query.isBlank()) showGroups() else showFound(SettingsIndex.search(query))
+        if (query.isBlank()) showGroups() else showFound(SettingsIndex.search(query), SettingsIndex.searchSettings(query))
     }
 
-    private fun showFound(found: List<SettingsIndex.Entry>) {
-        if (found.isEmpty()) {
-            list.addView(muted("No settings page matches.").apply { setPadding(dp(4), dp(22), dp(4), 0) })
+    private fun showFound(pages: List<SettingsIndex.Entry>, settings: List<SettingsIndex.Found>) {
+        if (pages.isEmpty() && settings.isEmpty()) {
+            list.addView(muted("No setting or page matches.").apply { setPadding(dp(4), dp(22), dp(4), 0) })
             return
         }
-        list.addView(groupTitle(if (found.size == 1) "1 PAGE" else "${found.size} PAGES"))
-        val rows = found.map { entry ->
-            settingRow(entry.glyph, entry.title, "${entry.where} · ${entry.summary}") { open(entry) }
+        if (pages.isNotEmpty()) {
+            list.addView(groupTitle(if (pages.size == 1) "1 PAGE" else "${pages.size} PAGES"))
+            val rows = pages.map { entry ->
+                settingRow(entry.glyph, entry.title, "${entry.where} · ${entry.summary}") { open(entry) }
+            }
+            list.addView(group(*rows.toTypedArray()))
         }
-        list.addView(group(*rows.toTypedArray()))
+        if (settings.isNotEmpty()) {
+            list.addView(groupTitle(if (settings.size == 1) "1 SETTING" else "${settings.size} SETTINGS"))
+            val rows = settings.take(MOST_SETTINGS).map { found ->
+                val under = "${found.page.title} · ${found.row.description}"
+                settingRow(found.page.glyph, found.row.title, under) { open(found.page, found.row.part) }
+            }
+            list.addView(group(*rows.toTypedArray()))
+            if (settings.size > MOST_SETTINGS) {
+                list.addView(muted("Type more to narrow the list.").apply { setPadding(dp(4), dp(10), dp(4), 0) })
+            }
+        }
     }
 
-    private fun open(entry: SettingsIndex.Entry) {
+    private fun open(entry: SettingsIndex.Entry, part: LspActivity.Part? = null) {
         val intent = Intent(this, entry.page)
         if (entry.page == ReleaseActivity::class.java) intent.putExtra(ReleaseActivity.EXTRA_MODE, ReleaseActivity.MODE_ABOUT)
+        if (part != null) intent.putExtra(LspActivity.EXTRA_PART, part.name)
         startActivity(intent)
     }
 
@@ -174,6 +188,11 @@ class SettingsActivity : SettingsHubPage("Settings") {
             },
         ))
         renderUpdateButton(updates.needsAttention())
+    }
+
+    private companion object {
+        /** The most settings listed at once, so that one typed letter does not build hundreds of rows. */
+        const val MOST_SETTINGS = 30
     }
 
     private fun renderUpdateButton(needsAttention: Boolean) {

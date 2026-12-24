@@ -79,9 +79,33 @@ object SettingsIndex {
         Entry(ReleaseActivity::class.java, SettingsGlyph.ABOUT, "About", "Version, what's new and community", ABOUT, "discord changelog"),
     )
 
+    /** One setting that was found, with the page it is on. */
+    class Found(val row: SettingsRows.Row, val page: Entry)
+
+    private val pages by lazy { entries.associateBy { it.page } }
+
+    /**
+     * The settings that have every word of [query] in their title, description or page title, and at least one of
+     * them in the setting itself, so that a page's name alone does not list all of it. Title matches come first.
+     */
+    fun searchSettings(query: String): List<Found> {
+        val wanted = words(query)
+        if (wanted.isEmpty()) return emptyList()
+        return SettingsRows.all
+            .mapNotNull { row -> pages[row.page]?.let { Found(row, it) } }
+            .filter { found ->
+                val own = "${found.row.title} ${found.row.description}".lowercase()
+                val all = "$own ${found.page.title.lowercase()}"
+                wanted.all { it in all } && wanted.any { it in own }
+            }
+            .sortedBy { found -> if (wanted.all { it in found.row.title.lowercase() }) 0 else 1 }
+    }
+
+    private fun words(query: String) = query.lowercase().split(Regex("\\s+")).filter { it.isNotEmpty() }
+
     /** The pages that have every word of [query] somewhere, those with all of them in the title first. */
     fun search(query: String): List<Entry> {
-        val wanted = query.lowercase().split(Regex("\\s+")).filter { it.isNotEmpty() }
+        val wanted = words(query)
         if (wanted.isEmpty()) return emptyList()
         return entries
             .filter { entry ->
