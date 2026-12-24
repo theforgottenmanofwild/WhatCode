@@ -24,6 +24,7 @@
 - **Git** settings page under **Settings > Tools** ([`4d5b62b`](https://github.com/theforgottenmanofwild/WhatCode/commit/4d5b62bc0d82b300451725959728fc96e3286daa))
 - **Return to default** on six more settings pages ([`b3e2a75`](https://github.com/theforgottenmanofwild/WhatCode/commit/b3e2a755227e681e4e586d38dc4ca3f48c55635b))
 - **Editor advanced** page under **Settings > Tools > Code editor** ([`77042a2`](https://github.com/theforgottenmanofwild/WhatCode/commit/77042a25ee83ec459fb4fb355c324b9534338ad4))
+- Find, suggestion and snippet limits on **Editor advanced** ([`5ad5668`](https://github.com/theforgottenmanofwild/WhatCode/commit/5ad56682ce982fdbeddc608646502822c30ad658))
 
 ## 🚀 Improved
 
@@ -40,6 +41,7 @@
 - Links between the completion and language server pages ([`4d5b62b`](https://github.com/theforgottenmanofwild/WhatCode/commit/4d5b62bc0d82b300451725959728fc96e3286daa))
 - Turned-off settings are dimmed, and a tap says why ([`b8bba55`](https://github.com/theforgottenmanofwild/WhatCode/commit/b8bba55aeb88235b1a66d8dd5490da52ea4a5b44))
 - Own icons for more rows on the Settings page ([`b8bba55`](https://github.com/theforgottenmanofwild/WhatCode/commit/b8bba55aeb88235b1a66d8dd5490da52ea4a5b44))
+- Find options are remembered ([`5ad5668`](https://github.com/theforgottenmanofwild/WhatCode/commit/5ad56682ce982fdbeddc608646502822c30ad658))
 
 ## ⚙️ Changed
 
