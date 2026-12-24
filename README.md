@@ -175,6 +175,7 @@ app/src/main/kotlin/com/whatcode/
   settings/            the Settings screens and the saved choices
     SettingsActivity.kt  the settings hub (every settings screen is built on ui/SettingsPage.kt)
     SettingsHubPage.kt   a settings page that lists other pages (the hub, File explorer, Code editor)
+    SettingsIndex.kt     what the Search settings box finds, by page name and words about what is on it (plain logic, unit tested)
     CodeEditorSettingsActivity.kt   Settings > Tools > Code editor: links to the editor's settings pages
     explorer/            Settings > Tools > File explorer and its pages (View, Sorting, Start and navigation, Taps, Safety, Row menu, Archives and APKs)
     sync/                Settings sync engine and SAF folder/file targets (SafTarget, SettingsSync, SyncEngine, SyncPlan, SyncSettings)
@@ -183,6 +184,7 @@ app/src/main/kotlin/com/whatcode/
     RemoteServersActivity.kt   Settings > Tools > Remote connections > Language servers on a server: enable remote LSPs per SSH connection
     LspActivity.kt       Settings > Tools > Language servers: the servers on this phone, the limits, custom servers, and a switch and an address for each remote language
     LspServerActivity.kt one server's page: install, update and remove with a progress bar, startup timeout, initialization options and feature switches
+    PluginsActivity.kt   Settings > Tools > Plugins: the installed plugins and the public list to explore
     DebuggersActivity.kt Settings > Runtime and tools > Debuggers: install, check and remove Python and Node.js debug adapters
     GitSettingsActivity.kt   Settings > Tools > Git: pull, diff and change bar choices
     GitHostingActivity.kt   Settings > Tools > GitHub and GitLab: switch, GitLab host and Keystore-locked tokens
@@ -194,6 +196,7 @@ app/src/main/kotlin/com/whatcode/
     SettingsSyncActivity.kt   Settings > Settings sync: sync folder/file target, status, manual sync and conflict resolution
     DiagnosticsActivity.kt    Settings > Share diagnostics: previews and shares the redacted diagnostics report
     SettingsBackup.kt    what a settings backup holds and how it is read and checked (plain logic, unit tested)
+    BackupZip.kt         the zip file of a backup: the settings and what each plugin saved
     SettingsBackupStore.kt   reads and writes the saved settings for a backup
     EditorSettings.kt, Autosave.kt, AppearanceSettings.kt, LargeFileSettings.kt, ApkSettings.kt   the saved choices
     SettingsGlyphs.kt    the small pictures on the settings rows

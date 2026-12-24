@@ -138,7 +138,7 @@ A tab is left out when its file could not be read, and a message names the file 
 
 Open the server's page under **Settings > Tools > Language servers**. A failed install shows a short reason and **Copy log**, which copies what the installer printed. If every install fails, open **Settings > Tools > Terminal > Environment check**: it tests, step by step, whether the built-in Linux can run its programs, **apk**, Node.js with **npm** and Python with **pip**, and the result can be copied. A server marked as not confirmed may have no build for your phone's processor.
 
-An installed server starts only when a file of its languages is on screen, the file has a path on the phone, and, for servers that need a project, a folder above the file holds the project's marker, such as `go.mod` or `package.json`. The status in the editor says when it is waiting because **Max servers running at once** is reached, and **Settings > Tools > Processes** shows what is running, with **View log** for a server and **Restart**. Check that the server is **Enabled** on its page.
+An installed server starts only when a file of its languages is on screen, the file has a path on the phone, and, for servers that need a project, a folder above the file holds the project's marker, such as `go.mod` or `package.json`. The status in the editor says when it is waiting because **Max servers running at once** is reached, and **Settings > Runtime and tools > Processes** shows what is running, with **View log** for a server and **Restart**. Check that the server is **Enabled** on its page.
 
 **Could not find a valid TypeScript installation** (or, in the editor, that TypeScript 7 has no tsserver) means a server was installed with TypeScript 7. Open the server's page, tap **Check for update**, then **Update**; it installs TypeScript 6.
 
@@ -184,7 +184,7 @@ A server's blocks are used only when a server of the file can give them, so firs
 
 ### The status bar path does not come from the server
 
-The path is the server's only when a server of the file can give an outline, so first look at the status bar: the server has to be working (see **Errors or suggestions do not show**). Check that **Breadcrumbs from servers** is on under **Settings > Tools > Language servers > Editing**, **Definitions, references and symbols** on the server's own page, and **Show the current scope** under **Settings > Tools > Code editor > Navigation**. The server is asked a moment after you stop typing, so wait a little. Until it answers, or when it has nothing, the path is the one found from the indentation. A file over 200,000 characters shows none. See [Breadcrumbs](../02-editing/07-language-servers.md#breadcrumbs).
+The path is the server's only when a server of the file can give an outline, so first look at the status bar: the server has to be working (see **Errors or suggestions do not show**). Check that **Breadcrumbs from servers** is on under **Settings > Tools > Language servers > Editing**, **Definitions, references and symbols** on the server's own page, and **Show the current scope** under **Settings > Tools > Code editor > Bars and chrome**. The server is asked a moment after you stop typing, so wait a little. Until it answers, or when it has nothing, the path is the one found from the indentation. A file over 200,000 characters shows none. See [Breadcrumbs](../02-editing/07-language-servers.md#breadcrumbs).
 
 ### A link in the text does not open a card
 

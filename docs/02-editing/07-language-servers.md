@@ -228,7 +228,7 @@ Tap the names in the status bar, or choose **⋮ > Breadcrumbs…**, to open **W
 
 The server is asked a moment after you stop typing. Until it answers, the names move with your typing, so the path does not jump. A server that has no outline, cannot give one, is slow or fails leaves the status bar with its own path, and nothing is shown as a failure. A file of more than 200,000 characters has no path from a server.
 
-Switch it off for all servers with **Breadcrumbs from servers** under **Settings > Tools > Language servers > Editing**. It uses the outline, so the switch **Definitions, references and symbols** on a server's page decides whether that server is asked. Whether the status bar shows a path at all is **Show the current scope** under **Settings > Tools > Code editor > Navigation**.
+Switch it off for all servers with **Breadcrumbs from servers** under **Settings > Tools > Language servers > Editing**. It uses the outline, so the switch **Definitions, references and symbols** on a server's page decides whether that server is asked. Whether the status bar shows a path at all is **Show the current scope** under **Settings > Tools > Code editor > Bars and chrome**.
 
 ### Links in the text
 
