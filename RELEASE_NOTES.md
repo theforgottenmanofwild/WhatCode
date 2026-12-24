@@ -37,6 +37,8 @@
 - Drawn icons and press ripples on bar buttons ([`e85eed1`](https://github.com/theforgottenmanofwild/WhatCode/commit/e85eed1587646e5fccced291dbbd831fff697749))
 - Faster file explorer and command palette lists ([`0500df0`](https://github.com/theforgottenmanofwild/WhatCode/commit/0500df019649566ecc054e8758b32e6eb5e23604))
 - Links between the completion and language server pages ([`4d5b62b`](https://github.com/theforgottenmanofwild/WhatCode/commit/4d5b62bc0d82b300451725959728fc96e3286daa))
+- Turned-off settings are dimmed, and a tap says why ([`b8bba55`](https://github.com/theforgottenmanofwild/WhatCode/commit/b8bba55aeb88235b1a66d8dd5490da52ea4a5b44))
+- Own icons for more rows on the Settings page ([`b8bba55`](https://github.com/theforgottenmanofwild/WhatCode/commit/b8bba55aeb88235b1a66d8dd5490da52ea4a5b44))
 
 ## ⚙️ Changed
 
@@ -51,6 +53,7 @@
 - Key row, status bar and scope options moved to **Bars and chrome** ([`4d5b62b`](https://github.com/theforgottenmanofwild/WhatCode/commit/4d5b62bc0d82b300451725959728fc96e3286daa))
 - **APK files** settings are now **Archives and APKs** ([`4d5b62b`](https://github.com/theforgottenmanofwild/WhatCode/commit/4d5b62bc0d82b300451725959728fc96e3286daa))
 - Debuggers, Environment check and Processes are under **Runtime and tools** ([`4d5b62b`](https://github.com/theforgottenmanofwild/WhatCode/commit/4d5b62bc0d82b300451725959728fc96e3286daa))
+- The viewer wrap switch is now **Word wrap in the viewer** ([`b8bba55`](https://github.com/theforgottenmanofwild/WhatCode/commit/b8bba55aeb88235b1a66d8dd5490da52ea4a5b44))
 
 ## 🧩 Bug fixes
 
@@ -58,6 +61,7 @@
 - Find fields are no longer tinted the text color ([`e85eed1`](https://github.com/theforgottenmanofwild/WhatCode/commit/e85eed1587646e5fccced291dbbd831fff697749))
 - The maximum zoom size can no longer be below the minimum ([`4d5b62b`](https://github.com/theforgottenmanofwild/WhatCode/commit/4d5b62bc0d82b300451725959728fc96e3286daa))
 - Bad extract folders and model names now say why ([`b3e2a75`](https://github.com/theforgottenmanofwild/WhatCode/commit/b3e2a755227e681e4e586d38dc4ca3f48c55635b))
+- Settings that depend on a switch now update right away ([`b8bba55`](https://github.com/theforgottenmanofwild/WhatCode/commit/b8bba55aeb88235b1a66d8dd5490da52ea4a5b44))
 
 ## 🧹 Removed
 
