@@ -128,7 +128,7 @@ class CodeEditText(context: Context) : EditText(context) {
                 val min = zoomMinSp.toFloat()
                 val max = maxOf(zoomMinSp, zoomMaxSp).toFloat()
                 val next = (currentSp * detector.scaleFactor).coerceIn(min, max)
-                if (kotlin.math.abs(next - currentSp) >= 0.25f) {
+                if (kotlin.math.abs(next - currentSp) >= EditorTuning.current.zoomStep / 100f) {
                     currentSp = next
                     setTextSize(TypedValue.COMPLEX_UNIT_SP, next)
                     onZoomChanged?.invoke(kotlin.math.round(next).toInt())

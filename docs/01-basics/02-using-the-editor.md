@@ -58,7 +58,7 @@ Tap **⋮** at the top right to open the menu: **New**, **Open**, **Recent files
 - `( )`, `[ ]` and `{ }` are paired in every language.
 - `< >` are paired only where they mean something: as the two ends of a tag in HTML, XML and SVG, and as the brackets of generics such as `List<String>` in TypeScript, Kotlin, Java, C#, C++, Rust, Swift, Dart and Scala. Comparisons and arrows such as `a < b`, `a >= b` and `->` are not brackets.
 - A bracket inside text that is colored as a string, a comment or a regular expression is never highlighted and is not counted while looking for a partner. In `f("(", x)` the first `(` is paired with the last `)`.
-- The partner is looked for up to 10,000 characters away, so a huge file or one very long line stays quick. A bracket whose partner is farther away is not highlighted. The same goes for a bracket that has no partner.
+- The partner is looked for up to 10,000 characters away (changeable, see [Editor advanced](#editor-advanced)), so a huge file or one very long line stays quick. A bracket whose partner is farther away is not highlighted. The same goes for a bracket that has no partner.
 
 **Expand selection.** The **Expand selection** key grows the selection one step each time you press it. A step is the next bigger of these: the word, the line, the inside of the brackets around the selection, those brackets included, the inside of the tag around it, the whole element, and at last the whole file. When a language server is working on the file, its own steps, such as a whole call or a statement, are taken too (see [Expand selection](../02-editing/07-language-servers.md#expand-selection)). Brackets and tags inside one line therefore come before the line itself. Light **SHFT** first to shrink back through exactly the steps you took. Moving the cursor, selecting by hand or editing the text starts afresh. Brackets in text that is colored as a string, a comment or a regular expression do not count, tags are used in HTML, XML and SVG, and brackets and tags are looked for up to 200,000 characters away. It also works as **Ctrl+E**, with **Shift** to shrink. It is in the default keys of row 1; if you changed your keys earlier, add it from the list of built-in keys in the Key Editor.
 
@@ -85,6 +85,18 @@ Tap **⋮** at the top right to open the menu: **New**, **Open**, **Recent files
 **Diff, split view and recovery.** **Compare with saved** opens a unified diff of unsaved changes against the saved file. On wide screens, **Split view** (or **Open in split view** from a tab's menu) shows a second tab side by side. Crash recovery and external file-change checks are configurable in **Settings > Tools > Code editor > Files and recovery**.
 
 **Assistant.** When the optional [Assistant](../04-online-tools/02-assistant.md) is configured and enabled, **Assistant: explain the selection** and **Assistant: fix a problem** are available in the command palette, and problem cards offer help with errors and warnings.
+
+## Editor advanced
+
+**Settings > Tools > Code editor > Editor advanced** holds limits and lists that rarely need a change. A change applies when you go back to the editor. **Return to default** at the bottom puts every choice on the page back, after asking.
+
+| Section | Choices (default) |
+| --- | --- |
+| Undo | **Join edits made within** (1000 ms), **Undo steps of an ordinary file** (1,000), **Undo memory** (4,000,000 characters). A big file can keep fewer steps (see [Large files](../05-the-app/06-large-files.md)). |
+| Pairs closed as you type | A switch for each of `( )`, `[ ]`, `{ }`, double quotes, single quotes and backticks (all on), and **Open a bracket pair before** (`)]}>,;:`). The pair switches apply while **Close brackets and quotes** is on. |
+| Indentation | **Languages that indent after a colon** (Python, YAML), **Languages indented with tabs** (Go, Go module, Makefile), **Quote search length** (5,000 characters), **Indentation search length** (200,000 characters). |
+| Bracket matching | **Bracket search distance** (10,000 characters), **Match angle brackets** (on; covers tags too), **Languages with generics**. |
+| Drawing and zoom | **Whitespace mark strength** (130 of 255), **Whitespace mark size** (100%), **Indent guide search** (200 rows), **Pinch zoom step** (0.25 sp). |
 
 ## Text tools
 

@@ -78,7 +78,7 @@ internal class GuidePainter(private val view: TextView) {
     private fun nearest(t: CharSequence, l: Layout, row: Int, direction: Int): Int {
         var r = row + direction
         var looked = 0
-        while (r in 0 until l.lineCount && looked < SEARCH_ROWS) {
+        while (r in 0 until l.lineCount && looked < EditorTuning.current.guideRows) {
             if (l.getLineBottom(r) > l.getLineTop(r) && startsLine(t, l, r) && IndentGuides.indent(t, l.getLineStart(r), 4) >= 0) {
                 return l.getLineStart(r)
             }
@@ -86,10 +86,5 @@ internal class GuidePainter(private val view: TextView) {
             looked++
         }
         return -1
-    }
-
-    private companion object {
-        /** How many rows are searched for a line with text round an empty one. */
-        const val SEARCH_ROWS = 200
     }
 }

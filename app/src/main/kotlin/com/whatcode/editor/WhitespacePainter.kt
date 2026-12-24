@@ -29,8 +29,10 @@ internal class WhitespacePainter(private val view: TextView) {
         val size = paint.textSize
         val spaceWidth = paint.measureText(" ")
         markPaint.color = color
-        markPaint.alpha = WHITESPACE_ALPHA
-        markPaint.strokeWidth = maxOf(1f, size * 0.06f)
+        val tuning = EditorTuning.current
+        val mark = tuning.markPercent / 100f
+        markPaint.alpha = tuning.whitespaceAlpha
+        markPaint.strokeWidth = maxOf(1f, size * 0.06f * mark)
         canvas.save()
         view.clipToText(canvas)
         canvas.clipRect(scrollX + compoundPaddingLeft, scrollY, scrollX + view.width - view.compoundPaddingRight, scrollY + view.height)
@@ -65,15 +67,10 @@ internal class WhitespacePainter(private val view: TextView) {
                     canvas.drawLine(tip - head, y - head, tip, y, markPaint)
                     canvas.drawLine(tip - head, y + head, tip, y, markPaint)
                 } else {
-                    canvas.drawCircle((left + right) / 2f, y, maxOf(1f, size * 0.07f), markPaint)
+                    canvas.drawCircle((left + right) / 2f, y, maxOf(1f, size * 0.07f * mark), markPaint)
                 }
             }
         }
         canvas.restore()
-    }
-
-    private companion object {
-        /** How strong the marks are, out of 255. */
-        const val WHITESPACE_ALPHA = 130
     }
 }

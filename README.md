@@ -63,6 +63,7 @@ app/src/main/kotlin/com/whatcode/
   editor/              the text view and what it does with text
     CodeEditText.kt      the editor view (undo, shortcuts, smart typing hooks)
     TypingLogic.kt       auto-closing brackets and smart indentation (plain logic, unit tested)
+    EditorTuning.kt      the limits and lists set on the Editor advanced page
     IndentDefault.kt     the indentation chosen for files that show no pattern (plain logic, unit tested)
     BracketMatch.kt      the bracket next to the cursor and its partner, for the highlight (plain logic, unit tested)
     TagMatch.kt          closing tags, renaming a tag pair and the pair to highlight in HTML, XML and SVG (plain logic, unit tested)
@@ -196,6 +197,7 @@ app/src/main/kotlin/com/whatcode/
     BackupActivity.kt    the Import and export page
     SettingsSyncActivity.kt   Settings > Settings sync: sync folder/file target, status, manual sync and conflict resolution
     DiagnosticsActivity.kt    Settings > Share diagnostics: previews and shares the redacted diagnostics report
+    AdvancedEditorActivity.kt   Settings > Tools > Code editor > Editor advanced, with TuningSettings.kt (the saved choices)
     SettingsBackup.kt    what a settings backup holds and how it is read and checked (plain logic, unit tested)
     BackupZip.kt         the zip file of a backup: the settings and what each plugin saved
     SettingsBackupStore.kt   reads and writes the saved settings for a backup

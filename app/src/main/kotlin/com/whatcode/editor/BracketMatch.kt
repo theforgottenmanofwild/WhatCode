@@ -26,13 +26,12 @@ object BracketMatch {
     /** What `<` and `>` mean in a language: nothing, the ends of a tag, or the brackets of generics. */
     private enum class Angles { NONE, TAGS, GENERICS }
 
-    private val GENERIC_LANGUAGES = setOf("TypeScript", "Kotlin", "Java", "C#", "C++", "Rust", "Swift", "Dart", "Scala")
-
     private val NOT_SKIPPED: (Int) -> Boolean = { false }
 
     private fun anglesFor(lang: Lang): Angles = when {
+        !EditorTuning.current.matchAngles -> Angles.NONE
         lang.family == Family.MARKUP -> Angles.TAGS
-        lang.name in GENERIC_LANGUAGES -> Angles.GENERICS
+        lang.name in EditorTuning.current.genericLanguages -> Angles.GENERICS
         else -> Angles.NONE
     }
 
@@ -86,7 +85,7 @@ object BracketMatch {
     }
 
     private fun forward(text: CharSequence, from: Int, open: Char, close: Char, angles: Angles, skipped: (Int) -> Boolean): Int {
-        val end = minOf(text.length, from + 1 + MAX_SCAN)
+        val end = minOf(text.length, from + 1 + EditorTuning.current.bracketScan)
         val generics = open == '<' && angles == Angles.GENERICS
         var depth = 1
         var i = from + 1
@@ -105,7 +104,7 @@ object BracketMatch {
     }
 
     private fun backward(text: CharSequence, from: Int, open: Char, close: Char, angles: Angles, skipped: (Int) -> Boolean): Int {
-        val end = maxOf(0, from - MAX_SCAN)
+        val end = maxOf(0, from - EditorTuning.current.bracketScan)
         val generics = open == '<' && angles == Angles.GENERICS
         var depth = 1
         var i = from - 1
@@ -139,7 +138,7 @@ object BracketMatch {
 
     /** In markup `>` ends a tag only when the nearest `<` or `>` before it is the `<` that starts a tag. */
     private fun isTagClose(text: CharSequence, i: Int, skipped: (Int) -> Boolean): Boolean {
-        val end = maxOf(0, i - MAX_SCAN)
+        val end = maxOf(0, i - EditorTuning.current.bracketScan)
         var k = i - 1
         while (k >= end) {
             val c = text[k]

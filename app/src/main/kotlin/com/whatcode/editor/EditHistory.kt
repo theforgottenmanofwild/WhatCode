@@ -87,7 +87,7 @@ class EditHistory(private var maxEdits: Int = MAX_EDITS, private val maxChars: I
         for (e in redoStack) chars -= size(e)
         redoStack.clear()
         val last = undoStack.lastOrNull()
-        if (last != null && !sealed && now - last.time < MERGE_MS && last.multi == multi) {
+        if (last != null && !sealed && now - last.time < EditorTuning.current.mergeMs && last.multi == multi) {
             val before = size(last)
             val merged = if (multi) mergeMulti(last, start, removed, added) else merge(last, start, removed, added)
             if (merged) {
@@ -115,9 +115,21 @@ class EditHistory(private var maxEdits: Int = MAX_EDITS, private val maxChars: I
         trim()
     }
 
+    /** The chosen number of steps, or fewer where a big file keeps fewer. */
+    private fun stepLimit(): Int {
+        val chosen = EditorTuning.current.undoSteps
+        return when {
+            maxEdits == MAX_EDITS -> chosen
+            maxEdits < MAX_EDITS -> minOf(maxEdits, chosen)
+            else -> maxEdits
+        }
+    }
+
+    private fun charLimit(): Int = if (maxChars == MAX_CHARS) EditorTuning.current.undoChars else maxChars
+
     /** Drops the oldest steps while there are too many, with the steps joined to them. */
     private fun trim() {
-        while (undoStack.size > 1 && (undoStack.size > maxEdits || chars > maxChars)) {
+        while (undoStack.size > 1 && (undoStack.size > stepLimit() || chars > charLimit())) {
             chars -= size(undoStack.removeAt(0))
             while (undoStack.size > 1 && undoStack[0].joined) chars -= size(undoStack.removeAt(0))
         }
@@ -139,7 +151,7 @@ class EditHistory(private var maxEdits: Int = MAX_EDITS, private val maxChars: I
             val a2 = undoStack[n - 1]
             val b1 = undoStack[n - 2]
             val a1 = undoStack[n - 3]
-            if (b1.joined && !a2.joined && !a1.joined && b1.added == removed && now - b1.time < MERGE_MS) {
+            if (b1.joined && !a2.joined && !a1.joined && b1.added == removed && now - b1.time < EditorTuning.current.mergeMs) {
                 // The partner edit is before the typed one in the text, so it moved what comes after it.
                 val shift = if (b1.start < a2.start) b1.added.length - b1.removed.length else 0
                 val sizes = size(a1) + size(b1) + size(a2)
@@ -217,7 +229,6 @@ class EditHistory(private var maxEdits: Int = MAX_EDITS, private val maxChars: I
     companion object {
         const val MAX_EDITS = 1000
         const val MAX_CHARS = 4_000_000
-        const val MERGE_MS = 1000L
         private const val COMPOSING_MAX = 100
     }
 }

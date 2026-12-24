@@ -54,6 +54,9 @@ class CodeEditorSettingsActivity : SettingsHubPage("Code editor") {
             settingRow(SettingsGlyph.LARGE_FILES, "Large files", "What a big file turns off, very long lines and colors") {
                 startActivity(Intent(this, LargeFileActivity::class.java))
             },
+            settingRow(SettingsGlyph.ADVANCED, "Editor advanced", "Undo, pairs, search limits and drawing") {
+                startActivity(Intent(this, AdvancedEditorActivity::class.java))
+            },
         ))
     }
 }

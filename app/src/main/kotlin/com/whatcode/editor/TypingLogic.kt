@@ -17,15 +17,6 @@ object TypingLogic {
     private const val CLOSERS = ")]}"
     private const val QUOTES = "\"'`"
 
-    /** A new pair may be opened right before one of these (or white space, or the end of the text). */
-    private const val BEFORE_PAIR = ")]}>,;:"
-
-    /** Languages in which a line ending in a colon opens an indented block. */
-    private val COLON_BLOCKS = setOf("Python", "YAML")
-
-    /** Languages that are indented with tabs unless the file shows otherwise. */
-    private val TAB_LANGUAGES = setOf("Go", "Go module", "Makefile")
-
     /** True for the characters that [typed] can act on. */
     fun isTrigger(c: Char): Boolean = c in OPENERS || c in CLOSERS || c in QUOTES || c == '>' || c == '='
 
@@ -36,16 +27,16 @@ object TypingLogic {
         else -> c
     }
 
+    private fun openerOf(c: Char): Char = when (c) {
+        ')' -> '('
+        ']' -> '['
+        else -> '{'
+    }
+
     private fun isBlank(text: CharSequence, from: Int, to: Int): Boolean {
         for (i in from until to) if (text[i] != ' ' && text[i] != '\t') return false
         return true
     }
-
-    /** How far back along a line the quotes are counted; on a longer line (minified code) typing must not stall. */
-    private const val LINE_SCAN_LIMIT = 5000
-
-    /** How much of the start of a text is read to find its indentation. */
-    private const val INDENT_SCAN_LIMIT = 200_000
 
     /** Python style string prefixes: r"", b"", f"" and the pairs of them. */
     private val STRING_PREFIXES = setOf("r", "b", "u", "f", "rb", "br", "fr", "rf")
@@ -54,7 +45,7 @@ object TypingLogic {
     private fun countInLine(text: CharSequence, pos: Int, c: Char): Int {
         var n = 0
         var i = pos - 1
-        while (i >= 0 && text[i] != '\n' && pos - i <= LINE_SCAN_LIMIT) {
+        while (i >= 0 && text[i] != '\n' && pos - i <= EditorTuning.current.lineScan) {
             if (text[i] == c) n++
             i--
         }
@@ -68,10 +59,11 @@ object TypingLogic {
      * for languages that are normally indented with tabs).
      */
     fun indentUnit(text: CharSequence, lang: Lang, fallback: String? = null): String {
+        val tuning = EditorTuning.current
         var pos = 0
         var lines = 0
         var min = Int.MAX_VALUE
-        while (pos < text.length && lines < 400 && pos < INDENT_SCAN_LIMIT) {
+        while (pos < text.length && lines < 400 && pos < tuning.indentScan) {
             var i = pos
             var spaces = 0
             while (i < text.length && text[i] == ' ') {
@@ -86,13 +78,13 @@ object TypingLogic {
             } else if (spaces >= 2 && hasText) {
                 min = minOf(min, spaces)
             }
-            while (i < text.length && i < INDENT_SCAN_LIMIT && text[i] != '\n') i++
+            while (i < text.length && i < tuning.indentScan && text[i] != '\n') i++
             pos = i + 1
             lines++
         }
         if (min in 2..4) return " ".repeat(min)
         if (!fallback.isNullOrEmpty()) return fallback
-        return if (lang.name in TAB_LANGUAGES) "\t" else "    "
+        return if (lang.name in tuning.tabLanguages) "\t" else "    "
     }
 
     /**
@@ -128,19 +120,19 @@ object TypingLogic {
                 return TextEdit(s, e, ">" + "</" + name + ">", s + 1)
             }
             c in OPENERS -> {
-                if (!autoClose) return null
+                if (!autoClose || c !in EditorTuning.current.pairs) return null
                 val close = closerOf(c)
                 if (s != e) {
                     // Typing a bracket over a selection wraps the selection and keeps it selected.
                     val inner = text.subSequence(s, e).toString()
                     return TextEdit(s, e, "$c$inner$close", s + 1, s + 1 + inner.length)
                 }
-                if (!(next == NUL || next.isWhitespace() || next in BEFORE_PAIR)) return null
+                if (!(next == NUL || next.isWhitespace() || next in EditorTuning.current.beforePair)) return null
                 return TextEdit(s, e, "$c$close", s + 1)
             }
             c in CLOSERS -> {
                 if (s != e) return null
-                if (autoClose && next == c) return TextEdit(s, s, "", s + 1) // step over the closing one
+                if (autoClose && next == c && openerOf(c) in EditorTuning.current.pairs) return TextEdit(s, s, "", s + 1) // step over the closing one
                 if (smartIndent) {
                     // A closing bracket alone at the start of a line moves back one level.
                     val ls = EditOps.lineStart(text, s)
@@ -152,7 +144,7 @@ object TypingLogic {
                 return null
             }
             c in QUOTES -> {
-                if (!autoClose || c !in lang.pairQuotes) return null
+                if (!autoClose || c !in lang.pairQuotes || c !in EditorTuning.current.pairs) return null
                 if (s != e) {
                     val inner = text.subSequence(s, e).toString()
                     return TextEdit(s, e, "$c$inner$c", s + 1, s + 1 + inner.length)
@@ -201,7 +193,7 @@ object TypingLogic {
             val next = text[s]
             val bracket = prev in OPENERS && next == closerOf(prev)
             val quote = prev == next && prev in QUOTES && prev in lang.pairQuotes && (s < 2 || !text[s - 2].isLetterOrDigit())
-            if (bracket || quote) return TextEdit(s - 1, s + 1, "", s - 1)
+            if ((bracket || quote) && prev in EditorTuning.current.pairs) return TextEdit(s - 1, s + 1, "", s - 1)
         }
         if (smartIndent && text[s - 1] == ' ') {
             val ls = EditOps.lineStart(text, s)
@@ -257,7 +249,7 @@ object TypingLogic {
             val first = "\n$indent${indentUnit(text, lang, indentFallback)}"
             return TextEdit(start, end, "$first\n$indent", start + first.length)
         }
-        if (last == ':' && lang.name in COLON_BLOCKS && !hasComment(text, ls, p)) {
+        if (last == ':' && lang.name in EditorTuning.current.colonLanguages && !hasComment(text, ls, p)) {
             return plain(indentUnit(text, lang, indentFallback))
         }
         return plain("")

@@ -234,7 +234,7 @@ object SettingsBackup {
                 else -> null
             }
         },
-        Section("editor", "Typing, Tabs, Navigation, Text tools, Completion and Multiple cursors") { key ->
+        Section("editor", "Typing, Tabs, Navigation, Text tools, Completion, Multiple cursors and Editor advanced") { key ->
             when {
                 key == "indent_default" -> INDENT
                 key == "fold_by" -> FOLD_BY
@@ -247,7 +247,9 @@ object SettingsBackup {
                 key == "multi_cursor_max" -> MULTI_CURSOR_MAX
                 key == "zoom_min_sp" -> ZOOM_MIN_SP
                 key == "zoom_max_sp" -> ZOOM_MAX_SP
-                key in EDITOR_FLAGS -> Kind.Flag
+                key in EDITOR_FLAGS || key in TuningSettings.FLAG_KEYS -> Kind.Flag
+                key in TuningSettings.TEXT_KEYS -> Kind.Text(TuningSettings.MAX_TEXT)
+                key in TuningSettings.BOUNDS -> TuningSettings.BOUNDS.getValue(key).let { Kind.Whole(it.first, it.last) }
                 else -> null
             }
         },

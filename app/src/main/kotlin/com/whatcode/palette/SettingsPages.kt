@@ -28,6 +28,7 @@ object SettingsPages {
         ".settings.SnippetsActivity" to "Snippets",
         ".settings.AutosaveActivity" to "Autosave",
         ".settings.LargeFileActivity" to "Large files",
+        ".settings.AdvancedEditorActivity" to "Editor advanced",
         ".settings.explorer.ExplorerSettingsActivity" to "File explorer",
         ".settings.explorer.ExplorerViewActivity" to "Explorer view",
         ".settings.explorer.ExplorerSortActivity" to "Explorer sorting",

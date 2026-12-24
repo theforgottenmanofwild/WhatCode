@@ -62,6 +62,7 @@ import android.widget.Toast
 import com.whatcode.editor.BackgroundEdit
 import com.whatcode.editor.CodeEditText
 import com.whatcode.editor.EditorColouring
+import com.whatcode.editor.EditorTuning
 import com.whatcode.editor.FindBar
 import com.whatcode.editor.Highlighter
 import com.whatcode.editor.LineDiff
@@ -82,6 +83,7 @@ import com.whatcode.explorer.FileExplorer
 import com.whatcode.explorer.Sidebar
 import com.whatcode.explorer.SidebarHost
 import com.whatcode.settings.PluginsActivity
+import com.whatcode.settings.TuningSettings
 import com.whatcode.explorer.logic.ExplorerBookmarks
 import com.whatcode.explorer.logic.ExplorerPaths
 import com.whatcode.files.CrashRecovery
@@ -899,6 +901,7 @@ class MainActivity : Activity() {
 
     /** Hands the typing options, tags, clipboard, shortcuts, word wrap and the key rows their current settings. */
     private fun applySettings() {
+        EditorTuning.current = TuningSettings(this).read()
         applyLargeFileSettings()
         editor.autoClose = editorSettings.autoClose
         editor.smartIndent = editorSettings.smartIndent

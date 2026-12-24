@@ -8,7 +8,7 @@ import android.graphics.Typeface
 import android.view.View
 
 /** The small pictures shown at the start of each row on the Settings screen. */
-enum class SettingsGlyph { APPEARANCE, KEYS, TYPING, TABS, AUTOSAVE, BACKUP, UPDATE, ABOUT, EXPLORER, VIEW, SORT, START, TAPS, SAFETY, ROW_MENU, APK, LARGE_FILES, NAVIGATION, TEXT_TOOLS, SNIPPETS, COMPLETION, MULTI_CURSOR, TERMINAL, CODE_EDITOR, LSP, REMOTE, PROCESSES, PLUGINS, LAYOUT, RECOVERY, PREVIEW, BARS, GIT, ASSISTANT, HOSTING, DEBUGGER, ENV_CHECK, SYNC, DIAGNOSTICS }
+enum class SettingsGlyph { APPEARANCE, KEYS, TYPING, TABS, AUTOSAVE, BACKUP, UPDATE, ABOUT, EXPLORER, VIEW, SORT, START, TAPS, SAFETY, ROW_MENU, APK, LARGE_FILES, NAVIGATION, TEXT_TOOLS, SNIPPETS, COMPLETION, MULTI_CURSOR, TERMINAL, CODE_EDITOR, LSP, REMOTE, PROCESSES, PLUGINS, LAYOUT, RECOVERY, PREVIEW, BARS, GIT, ASSISTANT, HOSTING, DEBUGGER, ENV_CHECK, SYNC, DIAGNOSTICS, ADVANCED }
 
 /** A rounded tile with one [SettingsGlyph] drawn in [tint] on top of it. */
 class SettingsGlyphView(
@@ -360,6 +360,14 @@ class SettingsGlyphView(
                     val y = cy + i * 6f * d
                     canvas.drawLine(cx - 9f * d, y, cx + 3f * d, y, paint)
                     canvas.drawLine(cx + 6f * d, y - 2.5f * d, cx + 6f * d, y + 2.5f * d, paint)
+                }
+            }
+            SettingsGlyph.ADVANCED -> {
+                // Three sliders, each with its knob at a different place.
+                paint.style = Paint.Style.STROKE
+                for ((row, knob) in listOf(-6f to 3f, 0f to -4f, 6f to 1f)) {
+                    canvas.drawLine(cx - 9f * d, cy + row * d, cx + 9f * d, cy + row * d, paint)
+                    canvas.drawCircle(cx + knob * d, cy + row * d, 2.2f * d, paint)
                 }
             }
             SettingsGlyph.LARGE_FILES -> {
