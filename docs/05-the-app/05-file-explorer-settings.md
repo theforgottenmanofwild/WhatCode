@@ -33,11 +33,12 @@ The **View** and **Sort** choices in [the explorer's menu](../01-basics/03-file-
 
 ## Start and navigation
 
+What the explorer's sidebar lists is chosen in **Settings > Tools > Code editor > Layout and sidebar**.
+
 - **Start in**: where the explorer opens when the app starts. **Phone storage** (as at first), **The last folder** it showed, or **A folder I choose**. For the last one, type the folder's full path in the box (it starts with `/`, for example `/storage/emulated/0/Projects`) and tap **Use this folder**, or tap **Use the last folder shown**. A path that is not a folder is not accepted. If the folder is gone when the app starts, the explorer opens **Phone storage** instead.
 - **Type a path in the path bar**: tapping the last step of the path, the folder you are in, turns the path into a box to type where to go. See [The list](../01-basics/03-file-explorer.md#the-list).
 - **Pull down to refresh**: pulling the top of the list down and letting go reads the folder again.
 - **Back goes up a folder**: on, Back goes up one folder and leaves the app only from the top of the path. Off, Back leaves the app from any folder.
-- **Show bookmarks**, **Show recent files** and **Show storage volumes (SD card / USB)**: toggle which quick-access sections appear in the explorer sidebar.
 
 ## Taps
 

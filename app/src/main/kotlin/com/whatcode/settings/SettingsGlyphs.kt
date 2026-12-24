@@ -8,7 +8,7 @@ import android.graphics.Typeface
 import android.view.View
 
 /** The small pictures shown at the start of each row on the Settings screen. */
-enum class SettingsGlyph { APPEARANCE, KEYS, TYPING, TABS, AUTOSAVE, BACKUP, UPDATE, ABOUT, EXPLORER, VIEW, SORT, START, TAPS, SAFETY, ROW_MENU, APK, LARGE_FILES, NAVIGATION, TEXT_TOOLS, SNIPPETS, COMPLETION, MULTI_CURSOR, TERMINAL, CODE_EDITOR, LSP, REMOTE, PROCESSES, PLUGINS }
+enum class SettingsGlyph { APPEARANCE, KEYS, TYPING, TABS, AUTOSAVE, BACKUP, UPDATE, ABOUT, EXPLORER, VIEW, SORT, START, TAPS, SAFETY, ROW_MENU, APK, LARGE_FILES, NAVIGATION, TEXT_TOOLS, SNIPPETS, COMPLETION, MULTI_CURSOR, TERMINAL, CODE_EDITOR, LSP, REMOTE, PROCESSES, PLUGINS, LAYOUT, RECOVERY, PREVIEW }
 
 /** A rounded tile with one [SettingsGlyph] drawn in [tint] on top of it. */
 class SettingsGlyphView(
@@ -77,6 +77,25 @@ class SettingsGlyphView(
                 canvas.drawText("{}", cx, cy + 5.5f * d, paint)
                 paint.textAlign = Paint.Align.LEFT
                 paint.typeface = Typeface.DEFAULT
+            }
+            SettingsGlyph.LAYOUT -> {
+                // A window with a sidebar.
+                paint.style = Paint.Style.STROKE
+                canvas.drawRoundRect(RectF(cx - 9f * d, cy - 8f * d, cx + 9f * d, cy + 8f * d), 3f * d, 3f * d, paint)
+                canvas.drawLine(cx - 3f * d, cy - 8f * d, cx - 3f * d, cy + 8f * d, paint)
+            }
+            SettingsGlyph.RECOVERY -> {
+                // A clock.
+                paint.style = Paint.Style.STROKE
+                canvas.drawCircle(cx, cy, 9f * d, paint)
+                canvas.drawLine(cx, cy, cx, cy - 5f * d, paint)
+                canvas.drawLine(cx, cy, cx + 4f * d, cy + 2f * d, paint)
+            }
+            SettingsGlyph.PREVIEW -> {
+                // An eye.
+                paint.style = Paint.Style.STROKE
+                canvas.drawOval(RectF(cx - 10f * d, cy - 6f * d, cx + 10f * d, cy + 6f * d), paint)
+                canvas.drawCircle(cx, cy, 3f * d, paint)
             }
             SettingsGlyph.TABS -> {
                 paint.style = Paint.Style.STROKE

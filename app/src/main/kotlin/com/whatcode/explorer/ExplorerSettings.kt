@@ -109,8 +109,11 @@ class ExplorerSettings(context: Context) {
 
     /** Puts the Start and navigation page's choices back to their defaults. */
     fun resetNavigation() = remove(
-        listOf(KEY_START, KEY_START_FOLDER, KEY_PATH_BOX, KEY_PULL, KEY_BACK_UP, KEY_SHOW_BOOKMARKS, KEY_SHOW_RECENT, KEY_SHOW_ROOTS),
+        listOf(KEY_START, KEY_START_FOLDER, KEY_PATH_BOX, KEY_PULL, KEY_BACK_UP),
     )
+
+    /** Puts what the sidebar lists, chosen on the Layout and sidebar page, back to its default. */
+    fun resetSidebar() = remove(listOf(KEY_SHOW_BOOKMARKS, KEY_SHOW_RECENT, KEY_SHOW_ROOTS))
 
     /** Puts the Taps page's choices back to their defaults. */
     fun resetTaps() = remove(listOf(KEY_MENU_BUTTON, KEY_LONG_PRESS, KEY_TEXT_TAP, KEY_OTHER_TAP))

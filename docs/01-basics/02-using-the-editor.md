@@ -15,7 +15,7 @@ From top to bottom:
 | Key rows | Two rows of extra keys: modifiers, arrows, undo, redo, save, line tools and symbols. Each row scrolls sideways on its own. See [The key rows](../02-editing/01-key-rows.md). |
 | Status bar | Line and column, character count, language (such as JavaScript or YAML), line ending (LF, CRLF, CR or Mixed), character encoding (tappable), Read-only state, current scope, language server status, plugin status items (added by active plugins), and `Long lines` / `Large file mode` indicators when active. It is one line: swipe it sideways to see the rest. Tap the line and column to go to a line. |
 
-On wide screens such as tablets and unfolded foldables, **Settings > Tools > Code editor > Tabs > Keep the sidebar open on wide screens** (on by default) docks the sidebar beside the editor instead of sliding it over the text. Toggle it with the sidebar button or **Ctrl+Alt+B**.
+On wide screens such as tablets and unfolded foldables, **Settings > Tools > Code editor > Layout and sidebar > Keep the sidebar open on wide screens** (on by default) docks the sidebar beside the editor instead of sliding it over the text. Toggle it with the sidebar button or **Ctrl+Alt+B**.
 
 ## Command palette
 
@@ -33,7 +33,7 @@ Tap **⋮** at the top right to open the menu: **New**, **Open**, **Recent files
 
 **Run** (▶ in the top bar) runs the open file: Markdown opens in the preview, an HTML or SVG page opens in the [web view](../03-running-code/02-web-view.md), and other files and projects run in the terminal with a command you confirm once per project. Long-press it to change the command. See [Run](../03-running-code/01-run.md).
 
-**Preview** (**Ctrl+Shift+Y**, or in the **⋮** menu) shows the text in the editor as it is now, saved or not: Markdown as a clean document, HTML and SVG as a page. JavaScript in the preview is off unless **Settings > Tools > Code editor > Tabs > Run JavaScript in HTML preview** is on. For a page with its own styles, scripts and images, use **Run**, which opens the saved file in the web view.
+**Preview** (**Ctrl+Shift+Y**, or in the **⋮** menu) shows the text in the editor as it is now, saved or not: Markdown as a clean document, HTML and SVG as a page. JavaScript in the preview is off unless **Settings > Tools > Code editor > Preview and web view > Run JavaScript in HTML preview** is on. For a page with its own styles, scripts and images, use **Run**, which opens the saved file in the web view.
 
 ## Writing code
 
@@ -82,7 +82,7 @@ Tap **⋮** at the top right to open the menu: **New**, **Open**, **Recent files
 
 **Pinch zoom, color swatches and clickable links.** Pinch with two fingers to scale editor font size within **Settings > Tools > Code editor > Typing > Pinch to zoom font size**, with **Minimum zoom size** (`10 sp` default) and **Maximum zoom size** (`32 sp` default). Inline hex color literals (`#RGB`, `#RRGGBB`, `#AARRGGBB`) show a color bar underneath, and `http://` or `https://` links are underlined and open when tapped twice (configurable in **Settings > Tools > Code editor > Navigation**).
 
-**Diff, split view and recovery.** **Compare with saved** opens a unified diff of unsaved changes against the saved file. On wide screens, **Split view** (or **Open in split view** from a tab's menu) shows a second tab side by side. Crash recovery and external file-change checks are configurable in **Settings > Tools > Code editor > Tabs**.
+**Diff, split view and recovery.** **Compare with saved** opens a unified diff of unsaved changes against the saved file. On wide screens, **Split view** (or **Open in split view** from a tab's menu) shows a second tab side by side. Crash recovery and external file-change checks are configurable in **Settings > Tools > Code editor > Files and recovery**.
 
 **Assistant.** When the optional [Assistant](../04-online-tools/02-assistant.md) is configured and enabled, **Assistant: explain the selection** and **Assistant: fix a problem** are available in the command palette, and problem cards offer help with errors and warnings.
 

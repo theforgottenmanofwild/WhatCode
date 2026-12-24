@@ -38,12 +38,6 @@ Open **⋮ > Settings** and tap **Code editor** under **Tools**, then **Tabs**. 
 
 - **Open files in tabs** is on by default. Turn it off and opening a file replaces the one in the editor, after asking about unsaved changes, and **New** does the same. Tabs that are already open stay in the bar until you close them.
 - **Reopen last files** is on by default. When you open the app, the files that were open when you left it come back in their tabs, with the cursor and scroll position where you left them. Local phone tabs are restored first and [Termux](../01-basics/06-termux-files.md) or [server](../01-basics/08-remote-files.md) tabs load afterwards so slow networks do not block the editor (see [Termux and server files](#termux-and-server-files)). The app still starts on the [file explorer](../01-basics/03-file-explorer.md); switch to the code editor to see the tabs. Files that were moved or deleted are skipped, and a message names them. With this off, the app starts on the explorer with no tabs.
-- **Crash recovery journal** is on by default. It saves a recovery journal in app storage while you edit and offers to restore unsaved edits if the app stopped unexpectedly.
-- **Detect external file changes** is on by default. It checks when returning to a tab whether the file changed on disk, and offers to reload or compare it.
-- **Split view on wide screens** is on by default. It lets you open a second tab side by side (read-only) on screens 600 dp or wider (via **Split view** / **Close split view** in the **⋮** menu, or **Open in split view** on a tab).
-- **Keep the sidebar open on wide screens** is on by default. On screens 840 dp or wider (such as a tablet, an unfolded foldable or a wide window), the sidebar stays beside the editor instead of covering it; toggle it with the menu button or **Ctrl+Alt+B** (see [Files and folders](./03-files-and-folders.md#the-sidebar)).
-- **Run JavaScript in HTML preview** is off by default for safety; turn it on to allow scripts in HTML previews.
-- **Remember web view console lines** is off by default. Turned on, the lines you type in the [web view console](../03-running-code/02-web-view.md#the-console) are saved on the phone for the up and down arrows next time; turned off, they are erased. They are not part of a backup.
 - **Return to default** at the bottom of the page puts all of these back to their defaults. It asks you to confirm first.
 
 ## Termux and server files
@@ -58,3 +52,23 @@ Tabs of files from [Termux files](../01-basics/06-termux-files.md) and [Remote f
 - Only files that have a place on your device are remembered. A new file that was never saved with **Save as** is not reopened.
 - If the app crashed while reopening your files, it does not try again on the next start, so it cannot get stuck in a loop. It starts on the file explorer and says so. Your files themselves are not affected.
 - With **Autosave** on and **Also save when I leave the app** on, leaving the app saves every tab that has unsaved changes and a file to save to, not only the one on screen. See [Autosave](./05-autosave.md).
+
+## Related pages
+
+These are also under **Settings > Tools > Code editor**, each on its own page with its own reset.
+
+### Files and recovery
+
+- **Crash recovery journal** is on by default. It saves a recovery journal in app storage while you edit and offers to restore unsaved edits if the app stopped unexpectedly.
+- **Detect external file changes** is on by default. It checks when returning to a tab whether the file changed on disk, and offers to reload or compare it.
+
+### Layout and sidebar
+
+- **Split view on wide screens** is on by default. It lets you open a second tab side by side (read-only) on screens 600 dp or wider (via **Split view** / **Close split view** in the **⋮** menu, or **Open in split view** on a tab).
+- **Keep the sidebar open on wide screens** is on by default. On screens 840 dp or wider (such as a tablet, an unfolded foldable or a wide window), the sidebar stays beside the editor instead of covering it; toggle it with the menu button or **Ctrl+Alt+B** (see [Files and folders](./03-files-and-folders.md#the-sidebar)).
+- **Show bookmarks**, **Show recent files** and **Show storage volumes (SD card / USB)** choose what the file explorer's sidebar lists. All three are on by default.
+
+### Preview and web view
+
+- **Run JavaScript in HTML preview** is off by default for safety; turn it on to allow scripts in HTML previews.
+- **Remember web view console lines** is off by default. Turned on, the lines you type in the [web view console](../03-running-code/02-web-view.md#the-console) are saved on the phone for the up and down arrows next time; turned off, they are erased. They are not part of a backup.

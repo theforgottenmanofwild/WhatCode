@@ -55,8 +55,8 @@ The line at the bottom of the console runs what you type in the page, as the con
 
 **▲** brings back the line before, and **▼** the line after, as the up and down keys do in a terminal. A swipe up or down on the text field does the same. The line you were typing comes back after the newest one. A line you type again moves to the end instead of being listed twice, and the last 50 are kept.
 
-The lines are kept only while the web view is open, unless you turn on **Settings > Tools > Code editor > Tabs > Remember web view console lines**. Then they are saved on the phone for next time, and turning it off erases them. They are not part of a settings backup, because a line can hold a password or a token.
+The lines are kept only while the web view is open, unless you turn on **Settings > Tools > Code editor > Preview and web view > Remember web view console lines**. Then they are saved on the phone for next time, and turning it off erases them. They are not part of a settings backup, because a line can hold a password or a token.
 
 ## Compared with the preview
 
-The [preview](../01-basics/02-using-the-editor.md#running-and-previewing) shows the text in the editor, saved or not, and is made for reading: Markdown is drawn as a document, and JavaScript in HTML is off unless **Settings > Tools > Code editor > Tabs > Run JavaScript in HTML preview** is on. The web view shows saved files from their folder, with everything a page needs, as a browser would.
+The [preview](../01-basics/02-using-the-editor.md#running-and-previewing) shows the text in the editor, saved or not, and is made for reading: Markdown is drawn as a document, and JavaScript in HTML is off unless **Settings > Tools > Code editor > Preview and web view > Run JavaScript in HTML preview** is on. The web view shows saved files from their folder, with everything a page needs, as a browser would.

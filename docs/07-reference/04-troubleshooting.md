@@ -16,7 +16,7 @@ The explorer needs **All files access** to show the folders on the phone's stora
 
 ### Files I changed outside the app do not show
 
-Tap **Rescan** in **Find file**, or **Refresh** in the sidebar's **Files** panel. With **Settings > Tools > Code editor > Tabs > Detect external file changes** on, a tab offers to reload when you come back to a file that changed on disk. See [Tabs](../02-editing/06-tabs.md#settings).
+Tap **Rescan** in **Find file**, or **Refresh** in the sidebar's **Files** panel. With **Settings > Tools > Code editor > Files and recovery > Detect external file changes** on, a tab offers to reload when you come back to a file that changed on disk. See [Tabs](../02-editing/06-tabs.md#related-pages).
 
 ### I deleted something by mistake
 

@@ -39,42 +39,6 @@ class TabsActivity : SettingsPage("Tabs") {
             )
         )
 
-        content.addView(sectionTitle("SAFETY AND SYNC"))
-        switchRow(
-            "Crash recovery journal", settings.crashRecovery,
-            note = "Keeps unsaved edits in app storage so a sudden close offers to restore them next launch.",
-        ) { settings.crashRecovery = it }
-        switchRow(
-            "Detect external file changes", settings.watchExternalChanges,
-            note = "Checks if an open file changed on disk and offers to reload or compare it.",
-        ) { settings.watchExternalChanges = it }
-
-        content.addView(sectionTitle("PREVIEW AND SPLIT VIEW"))
-        switchRow(
-            "Split view on wide screens", settings.splitView,
-            note = "Shows a second tab side by side on tablets or wide landscape screens.",
-        ) { settings.splitView = it }
-        switchRow(
-            "Keep the sidebar open on wide screens", settings.dockSidebar,
-            note = "On a tablet, an unfolded foldable or a wide window, the sidebar stays beside the editor instead of " +
-                "covering it. The menu button hides and shows it.",
-        ) { settings.dockSidebar = it }
-        switchRow(
-            "Run JavaScript in HTML preview", settings.previewJavascript,
-            note = "Off by default for safety. Turn on only when previewing HTML files you trust.",
-        ) { settings.previewJavascript = it }
-        switchRow(
-            "Remember web view console lines", settings.consoleHistory,
-            note = "Keeps the lines you type in the web view console, so the up and down arrows bring them back next time. " +
-                "Off by default, because a line can hold a password or a token. Turning it off erases them. They are not part of a backup.",
-        ) {
-            settings.consoleHistory = it
-            if (!it) com.whatcode.run.ConsoleHistoryStore(this).clear()
-        }
-
-        defaultsSection("Open files in tabs and reopen the last files?", "Tabs returned to default") {
-            settings.resetTabs()
-            com.whatcode.run.ConsoleHistoryStore(this).clear()
-        }
+        defaultsSection("Open files in tabs and reopen the last files?", "Tabs returned to default") { settings.resetTabs() }
     }
 }

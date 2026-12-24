@@ -8,6 +8,15 @@ class SettingsIndexTest {
     private fun titles(query: String) = SettingsIndex.search(query).map { it.title }
 
     @Test
+    fun `settings moved off the Tabs page are found on their new pages`() {
+        assertTrue("Files and recovery" in titles("crash"))
+        assertTrue("Preview and web view" in titles("javascript preview"))
+        assertTrue("Layout and sidebar" in titles("split view"))
+        assertTrue("Layout and sidebar" in titles("bookmarks sidebar"))
+        assertTrue("Tabs" !in titles("javascript"))
+    }
+
+    @Test
     fun blankQueryFindsNothing() {
         assertTrue(SettingsIndex.search("   ").isEmpty())
     }

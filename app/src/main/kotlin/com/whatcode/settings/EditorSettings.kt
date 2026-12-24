@@ -353,8 +353,22 @@ class EditorSettings(context: Context) {
 
     /** Puts the choices of the Tabs page back to its default. */
     fun resetTabs() {
-        prefs.edit().remove("open_in_tabs").remove("reopen_last")
-            .remove("crash_recovery").remove("watch_external_changes").remove("split_view").remove("dock_sidebar").remove("preview_javascript").remove("console_history").apply()
+        prefs.edit().remove("open_in_tabs").remove("reopen_last").apply()
+    }
+
+    /** Puts the choices of the Files and recovery page back to their defaults. */
+    fun resetFilesRecovery() {
+        prefs.edit().remove("crash_recovery").remove("watch_external_changes").apply()
+    }
+
+    /** Puts the choices of the Preview and web view page back to their defaults. */
+    fun resetWebView() {
+        prefs.edit().remove("preview_javascript").remove("console_history").apply()
+    }
+
+    /** Puts the editor's choices on the Layout and sidebar page back to their defaults. */
+    fun resetLayout() {
+        prefs.edit().remove("split_view").remove("dock_sidebar").apply()
     }
 
     companion object {

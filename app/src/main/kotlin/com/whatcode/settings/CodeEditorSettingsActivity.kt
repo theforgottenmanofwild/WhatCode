@@ -21,6 +21,15 @@ class CodeEditorSettingsActivity : SettingsHubPage("Code editor") {
             settingRow(SettingsGlyph.TABS, "Tabs", "Open files, and reopening them on start") {
                 startActivity(Intent(this, TabsActivity::class.java))
             },
+            settingRow(SettingsGlyph.LAYOUT, "Layout and sidebar", "Split view, the docked sidebar and what it lists") {
+                startActivity(Intent(this, LayoutActivity::class.java))
+            },
+            settingRow(SettingsGlyph.RECOVERY, "Files and recovery", "Crash recovery and changes made on disk") {
+                startActivity(Intent(this, FilesRecoveryActivity::class.java))
+            },
+            settingRow(SettingsGlyph.PREVIEW, "Preview and web view", "JavaScript in the preview and console history") {
+                startActivity(Intent(this, WebViewSettingsActivity::class.java))
+            },
             settingRow(SettingsGlyph.NAVIGATION, "Navigation", "Code folding, scope, bookmarks and going back") {
                 startActivity(Intent(this, NavigationActivity::class.java))
             },
