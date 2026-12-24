@@ -68,6 +68,13 @@ class SyncSettings(private val values: ValueStore) {
         values.put(LAST_AT, at.toString())
     }
 
+    /** Turns sync off and forgets the place and how the last pass ended. The file itself is not touched. */
+    fun reset() {
+        for (name in listOf(ENABLED, KIND, URI, LABEL, BASE_LOCAL, BASE_REMOTE, LAST_OUTCOME, LAST_WORDS, LAST_AT)) {
+            values.put(name, null)
+        }
+    }
+
     companion object {
         const val FILE = "settings_sync"
         const val ENABLED = "enabled"

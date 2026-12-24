@@ -23,8 +23,15 @@ class GitHostingActivity : SettingsPage("GitHub and GitLab") {
             settings.enabled = it
             render()
         }
-        if (!settings.enabled) return
+        if (settings.enabled) services()
 
+        defaultsSection(
+            question = "Turn GitHub and GitLab off and go back to gitlab.com? Saved tokens are kept; remove them with Remove the token.",
+            done = "GitHub and GitLab returned to default",
+        ) { settings.reset() }
+    }
+
+    private fun services() {
         content.addView(sectionTitle("GITLAB ADDRESS"))
         content.addView(muted("Change it for a GitLab of your own. Its token has to be typed again after a change."))
         action(settings.gitlabHost) {

@@ -124,6 +124,9 @@ class Updater(context: Context) {
         get() = prefs.getBoolean("auto_check", true)
         set(v) = prefs.edit().putBoolean("auto_check", v).apply()
 
+    /** Puts the check when the app opens back to on. What was found or downloaded is kept. */
+    fun resetSettings() = prefs.edit().remove("auto_check").apply()
+
     /** The project on GitHub, or null when this build has no repository set. */
     val repoUrl: String? get() = repo?.let { "https://github.com/$it" }
 

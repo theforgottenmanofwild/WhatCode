@@ -12,6 +12,8 @@ The app knows whether it is a **stable** or a **nightly** build and only looks a
 - **About**, also under **About App** in Settings, opens the release notes of the version you have installed, with buttons for the project's GitHub page, its releases, the website, the docs and the Discord server. The GitHub and website buttons only appear if their pages can be reached; the Discord button is always there.
 - The release notes of every stable version are also listed on the website's [Changelog](/changelog) page.
 
+**Return to default** at the bottom of **Settings > Update App** switches **Check for updates when the app opens** back on. A downloaded update is kept.
+
 ## Installing an update
 
 1. Tap **Download** on the update page. A progress bar shows the download, and **Cancel** stops it. Leaving the page also stops it. The file is checked against the build's SHA-256 checksum. Each release has an APK for every processor type as well as a universal one, and the app downloads the one that matches your phone, which is smaller. If a release has none for your phone, it takes the universal APK.

@@ -72,7 +72,7 @@ The same order is used for the **Actions** of a selection, which only has the ac
 - **Compute SHA-256 hash** and **Compute MD5 hash**: turn file checksum calculation on or off in **APK info**.
 - **Show app icon and name on APK rows** and **APK icon cache limit**: read each APK's icon and app name in the background, kept in a bounded cache (1 to 32 MB, 4 MB by default).
 - **Show Latest build shortcut in sidebar**: pins the newest APK under `app/build/outputs/apk/` or `build/outputs/apk/` at the top of the **Files** sidebar panel. See [Latest build shortcut](../01-basics/04-apk-files.md#latest-build-shortcut).
-- **Default extract folder**, **Archive size limit** and **Archive entry limit** (both **No limit** by default): control where archives extract by default and an optional fixed ceiling. A zip bomb is caught by how much an archive unpacks compared with its size, and extraction stops before it starts if the disk does not have room, so a big project with thousands of files extracts normally.
+- **Default extract folder**, **Archive size limit** and **Archive entry limit** (both **No limit** by default): control where archives extract by default and an optional fixed ceiling. A zip bomb is caught by how much an archive unpacks compared with its size, and extraction stops before it starts if the disk does not have room, so a big project with thousands of files extracts normally. The folder has to be a full path, such as `/storage/emulated/0/Extracted`; one that does not exist yet is made when you extract.
 
 ## In a backup
 

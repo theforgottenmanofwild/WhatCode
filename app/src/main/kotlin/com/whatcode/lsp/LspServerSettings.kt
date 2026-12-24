@@ -55,6 +55,11 @@ class LspServerSettings(private val store: ValueStore) {
 
     fun setFeature(id: String, feature: Feature, on: Boolean) = store.put(key(id, feature.key), on)
 
+    /** Forgets every choice about the server [id]: whether it may run, its timeout, its options and its features. */
+    fun reset(id: String) {
+        for (what in listOf(ON, TIMEOUT, OPTIONS) + Feature.values().map { it.key }) store.put(key(id, what), null)
+    }
+
     var maxRunning: Int
         get() = (store.get(MAX) as? Int)?.takeIf { it in MAX_RANGE } ?: DEFAULT_MAX
         set(v) = store.put(MAX, v.coerceIn(MAX_RANGE))

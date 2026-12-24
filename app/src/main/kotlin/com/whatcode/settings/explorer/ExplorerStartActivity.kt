@@ -38,7 +38,8 @@ class ExplorerStartActivity : SettingsPage("Start and navigation") {
         ) { settings.backGoesUp = it }
 
         defaultsSection(
-            question = "Start in Phone storage, with the path box, pull to refresh and Back going up a folder?",
+            question = "Start in Phone storage and forget the chosen start folder, and turn typing a path, pull to refresh and " +
+                "Back goes up a folder back on?",
             done = "Start and navigation returned to default",
         ) { settings.resetNavigation() }
     }

@@ -55,6 +55,9 @@ class UpdateController(private val activity: Activity, private val onChanged: ()
             updater.autoCheck = v
         }
 
+    /** Puts [checkOnOpen] back to its default. */
+    fun resetSettings() = updater.resetSettings()
+
     /** Call when a screen comes back: picks up a finished update and refreshes whatever shows the state. */
     fun refresh() {
         updater.confirmInstalled()

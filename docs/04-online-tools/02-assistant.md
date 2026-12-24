@@ -9,6 +9,8 @@ Use an optional AI assistant with your own API key and any HTTPS OpenAI-compatib
 3. Adjust **Most text sent** if needed. The default is `20,000` characters (range `1,000` to `200,000`, with presets at `5,000`, `20,000` and `60,000`). Longer selections and diffs are cut to fit, and the preview notes what was left out.
 4. Under **KEY**, tap **Add a key** and enter your API key. You must set **Address** before saving a key.
 
+A model name has no spaces and at most 100 characters. **Return to default** at the bottom of the page switches the assistant off and forgets the address, the model and **Most text sent**. A saved key is kept for the address it was typed for; **Remove the key** deletes it.
+
 ## What it can do
 
 - **Explain selected code**: Select code in the editor and run **Assistant: explain the selection** from the [Command palette](../02-editing/09-command-palette.md). This prepares a request containing the file name and your selected code.

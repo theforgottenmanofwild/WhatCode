@@ -42,6 +42,7 @@ class RemoteServersActivity : SettingsPage("Language servers on a server") {
         content.addView(sectionTitle("CONNECTION"))
         choices(ssh, current, { "${it.name}  ·  ${RemoteConnection.summary(it)}" }) {
             chosen = it.id
+            cancelReset()
             render()
         }
         content.addView(sectionTitle("SERVERS ON ${current.name.uppercase()}"))
@@ -60,6 +61,11 @@ class RemoteServersActivity : SettingsPage("Language servers on a server") {
                 )
             }
         }
+
+        defaultsSection(
+            question = "Switch off every server on ${current.name} and forget the commands typed for it? Other connections are not changed.",
+            done = "Servers on ${current.name} returned to default",
+        ) { settings.reset(current.id, LspCatalog.remote.map { it.id }) }
     }
 
     private fun askCommand(c: RemoteConnection, serverId: String, usual: String, typed: String) {

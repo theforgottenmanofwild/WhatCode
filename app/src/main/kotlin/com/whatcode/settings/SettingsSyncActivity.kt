@@ -73,7 +73,18 @@ class SettingsSyncActivity : SettingsPage("Settings sync") {
         action("Choose an existing file") { pickExistingFile() }
         if (place != null) action("Stop using this place") { forget(place) }
 
-        if (place == null) return
+        if (place != null) statusSection(place)
+
+        defaultsSection(
+            question = "Turn settings sync off and stop using the chosen place? The file is not changed or deleted.",
+            done = "Settings sync returned to default",
+        ) {
+            sync.place?.let { release(it) }
+            sync.reset()
+        }
+    }
+
+    private fun statusSection(place: Place) {
         content.addView(sectionTitle("STATUS"))
         content.addView(muted(status()))
         action("Sync now") { SettingsSync.syncNow(this) }

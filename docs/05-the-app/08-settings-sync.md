@@ -19,6 +19,8 @@ Under **Place**, pick where the sync file lives using Android's document picker:
 
 Because this uses Android's document picker, it works with local folders as well as folders kept in sync between devices by another app or cloud storage provider.
 
+**Return to default** at the bottom of the page switches settings sync off and stops using the chosen folder or file. The file itself is not changed or deleted.
+
 ## When it syncs
 
 Once **Keep settings in step** is on and a place is chosen, sync runs:

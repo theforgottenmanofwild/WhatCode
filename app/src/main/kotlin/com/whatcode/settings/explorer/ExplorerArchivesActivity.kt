@@ -105,11 +105,7 @@ class ExplorerArchivesActivity : SettingsPage("Archives and APKs") {
         val dialog = AppTheme.dialogBuilder(this)
             .setTitle("Default extract folder")
             .setView(box)
-            .setPositiveButton("Save") { _, _ ->
-                val raw = input.text.toString().trim()
-                settings.extractFolder = if (raw.isEmpty()) "" else ExplorerPaths.normalize(raw)
-                render()
-            }
+            .setPositiveButton("Save", null)
             .setNeutralButton("Reset to default") { _, _ ->
                 settings.extractFolder = ""
                 render()
@@ -119,5 +115,17 @@ class ExplorerArchivesActivity : SettingsPage("Archives and APKs") {
         dialog.window?.setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_STATE_VISIBLE)
         dialog.show()
         AppTheme.styleDialog(dialog, this)
+        // A path that is no good is explained and the dialog stays, so the click is set after show().
+        dialog.getButton(android.app.AlertDialog.BUTTON_POSITIVE).setOnClickListener {
+            val raw = input.text.toString().trim()
+            val problem = ApkSettings.extractFolderProblem(raw)
+            if (problem != null) {
+                input.error = problem
+            } else {
+                settings.extractFolder = ExplorerPaths.normalize(raw)
+                dialog.dismiss()
+                render()
+            }
+        }
     }
 }

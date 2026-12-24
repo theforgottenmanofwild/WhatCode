@@ -24,8 +24,16 @@ class AssistantActivity : SettingsPage("Assistant") {
             settings.enabled = it
             render()
         }
-        if (!settings.enabled) return
+        if (settings.enabled) service()
 
+        defaultsSection(
+            question = "Turn the assistant off and forget the address, the model and the most text sent? A saved key is kept for the " +
+                "address it was typed for.",
+            done = "Assistant returned to default",
+        ) { settings.reset() }
+    }
+
+    private fun service() {
         content.addView(sectionTitle("SERVICE"))
         content.addView(muted("Any service that accepts chat completion requests over https. Type its address (such as https://host/v1), the name of a model and your own key."))
         action(settings.address.ifEmpty { "Set the address" }) {
@@ -41,8 +49,13 @@ class AssistantActivity : SettingsPage("Assistant") {
         }
         action(settings.model.ifEmpty { "Set the model" }) {
             GitUi.ask(this, "Model", listOf(Triple("Name of the model", settings.model, false)), "Save") { v ->
-                settings.model = v[0]
-                render()
+                val text = v[0].trim()
+                if (text.isEmpty() || AssistantSettings.isModel(text)) {
+                    settings.model = text
+                    render()
+                } else {
+                    GitUi.toast(this, "A model name has no spaces and at most ${AssistantSettings.MAX_MODEL} characters.")
+                }
             }
         }
         if (settings.address.isNotEmpty()) content.addView(muted("The key is kept for this address only. Changing the address means typing the key again."))

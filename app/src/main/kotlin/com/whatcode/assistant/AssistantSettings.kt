@@ -86,7 +86,10 @@ class AssistantSettings(private val values: ValueStore, private val secrets: Val
         else -> null
     }
 
-    private fun isModel(text: String) = text.isNotEmpty() && text.length <= MAX_MODEL && text.none { it < ' ' || it.isWhitespace() }
+    /** Turns the assistant off and forgets the address, the model and the limit. The key stays, tied to its address. */
+    fun reset() {
+        for (name in listOf(ENABLED, ENDPOINT, MODEL, MAX_CHARS)) values.put(name, null)
+    }
 
     companion object {
         const val FILE = "assistant"
@@ -98,6 +101,9 @@ class AssistantSettings(private val values: ValueStore, private val secrets: Val
 
         const val MAX_MODEL = 100
         const val DEFAULT_CHARS = 20_000
+
+        /** A name of a model that can be saved: not empty, no spaces or control characters, at most [MAX_MODEL] long. */
+        fun isModel(text: String) = text.isNotEmpty() && text.length <= MAX_MODEL && text.none { it < ' ' || it.isWhitespace() }
         val CHARS_RANGE = 1_000..200_000
         val CHARS_PRESETS = listOf(5_000, 20_000, 60_000)
     }

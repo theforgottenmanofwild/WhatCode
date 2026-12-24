@@ -56,5 +56,10 @@ class UpdateAppActivity : SettingsPage("Update App") {
             }
         )
         content.addView(muted("When this is on, the app looks for a newer build each time it opens and asks before downloading anything."))
+
+        defaultsSection(
+            question = "Check for updates when the app opens again? A downloaded update is kept.",
+            done = "Update settings returned to default",
+        ) { updates.resetSettings() }
     }
 }

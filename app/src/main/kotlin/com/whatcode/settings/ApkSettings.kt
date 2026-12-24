@@ -2,6 +2,8 @@ package com.whatcode.settings
 
 import android.content.Context
 import com.whatcode.explorer.ExplorerSettings
+import com.whatcode.explorer.logic.ExplorerPaths
+import java.io.File
 
 /**
  * How the explorer handles `.apk` files and archives, saved on the device. Changed on Settings > Tools > File explorer >
@@ -99,6 +101,23 @@ class ApkSettings(context: Context) {
         const val KEY_MD5 = "show_md5"
         const val KEY_WARN_DOWNGRADE = "warn_downgrade"
         const val KEY_WARN_SIGNATURE = "warn_signature"
+        /**
+         * Why [text] cannot be the default extract folder, in words for the person; null when it can. Blank means
+         * beside the archive. A folder that is not there yet is allowed, since extracting makes it.
+         */
+        fun extractFolderProblem(text: String): String? {
+            val raw = text.trim()
+            if (raw.isEmpty()) return null
+            if (!raw.startsWith("/")) return "Type a full path, such as /storage/emulated/0/Extracted."
+            val path = ExplorerPaths.normalize(raw)
+            if (path.length > ExplorerSettings.MAX_PATH || path.any { it < ' ' }) {
+                return "A folder path can be at most ${ExplorerSettings.MAX_PATH} characters on one line."
+            }
+            var there: File? = File(path)
+            while (there != null && !there.exists()) there = there.parentFile
+            return if (there != null && !there.isDirectory) "There is a file in the way of this path, not a folder." else null
+        }
+
         const val KEY_EXTRACT_FOLDER = "extract_folder"
         const val KEY_BOMB_MB = "zip_bomb_max_mb"
         const val KEY_BOMB_ENTRIES = "zip_bomb_max_entries"

@@ -39,6 +39,6 @@ class TabsActivity : SettingsPage("Tabs") {
             )
         )
 
-        defaultsSection("Open files in tabs and reopen the last files?", "Tabs returned to default") { settings.resetTabs() }
+        defaultsSection("Turn Open files in tabs and Reopen last files back on?", "Tabs returned to default") { settings.resetTabs() }
     }
 }

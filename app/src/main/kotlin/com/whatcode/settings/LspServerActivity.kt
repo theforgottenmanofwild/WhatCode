@@ -92,6 +92,12 @@ class LspServerActivity : SettingsPage("Language server") {
         )) {
             switchRow(f.label, settings.feature(d.id, f)) { settings.setFeature(d.id, f, it) }
         }
+
+        defaultsSection(
+            question = "Put ${d.spec.name} back to its defaults: whether it is enabled, the startup timeout, the initialization " +
+                "options and every feature? An installed program stays installed.",
+            done = "${d.spec.name} returned to default",
+        ) { settings.reset(d.id) }
     }
 
     private fun add(view: android.view.View) = content.addView(

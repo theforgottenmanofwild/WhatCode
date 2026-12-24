@@ -18,6 +18,8 @@ Tokens are encrypted in the Android Keystore (in `remote_private`) and locked to
 
 Tokens are left out of [Import and export](../05-the-app/04-import-and-export.md), [Settings sync](../05-the-app/08-settings-sync.md) and Android backups. Only the **Use GitHub and GitLab** switch and the GitLab address are kept in settings exports and sync. See [Permissions and privacy](../07-reference/02-permissions-and-privacy.md#what-goes-over-the-network).
 
+**Return to default** at the bottom of the page switches GitHub and GitLab off and goes back to `gitlab.com`. Saved tokens are kept; **Remove the token** deletes one.
+
 ## Opening Pull requests and CI
 
 Open the Git screen (see [Git](../01-basics/07-git.md#the-git-screen)) and tap **Pull requests & CI**, or run **Pull requests and CI** from the [Command palette](../02-editing/09-command-palette.md) while a folder is open.

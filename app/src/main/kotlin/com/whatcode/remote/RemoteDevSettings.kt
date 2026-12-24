@@ -37,6 +37,14 @@ class RemoteDevSettings(private val store: ValueStore) {
         return true
     }
 
+    /** Switches off each of [serverIds] on the connection [connectionId] and forgets the commands typed for them. */
+    fun reset(connectionId: String, serverIds: List<String>) {
+        for (id in serverIds) {
+            setServerOn(connectionId, id, false)
+            setCommand(connectionId, id, "")
+        }
+    }
+
     companion object {
         const val FILE = "remote_dev"
         private const val PREFIX = "srv."

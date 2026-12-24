@@ -163,8 +163,9 @@ class TypingActivity : SettingsPage("Typing") {
         )
 
         defaultsSection(
-            "Turn on closing brackets and tags, smart indentation, tag renaming, attribute quotes, matching, the clipboard options, word wrap, " +
-                "and keyboard shortcuts, indent with Automatic, and stop trimming whitespace on save?",
+            "Turn on closing brackets and quotes, smart indentation, closing, splitting and renaming tags, attribute quotes, " +
+                "match highlighting, both clipboard options, word wrap and keyboard shortcuts, set indentation to Automatic, " +
+                "and turn off trimming whitespace on save?",
             "Typing returned to default"
         ) { settings.resetTyping() }
     }

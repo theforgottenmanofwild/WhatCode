@@ -19,6 +19,12 @@ class HostSettings(private val values: ValueStore, private val secrets: ValueSto
         get() = (values.get(GITLAB_HOST) as? String)?.takeIf(HostProject::isHost) ?: HostProject.GITLAB_DEFAULT
         set(v) = values.put(GITLAB_HOST, v.takeIf(HostProject::isHost))
 
+    /** Turns the two services off and goes back to gitlab.com. Tokens stay, each tied to the address it was typed for. */
+    fun reset() {
+        values.put(ENABLED, null)
+        values.put(GITLAB_HOST, null)
+    }
+
     private fun hostOf(provider: Provider): String = if (provider == Provider.GITHUB) "github.com" else gitlabHost.lowercase()
 
     private fun key(provider: Provider) = "hosting.token." + provider.name.lowercase()
