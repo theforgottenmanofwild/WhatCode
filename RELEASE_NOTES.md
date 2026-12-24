@@ -22,6 +22,7 @@
 - Vibration on editor keys, breakpoints and pull to refresh ([`0e9e40a`](https://github.com/theforgottenmanofwild/WhatCode/commit/0e9e40acaecbd80692dcc28f31633c5f50981b90))
 - Button to go back from the sidebar's screen options ([`1f329d5`](https://github.com/theforgottenmanofwild/WhatCode/commit/1f329d56a429e436b9c54635f3cc90617454a835))
 - **Git** settings page under **Settings > Tools** ([`4d5b62b`](https://github.com/theforgottenmanofwild/WhatCode/commit/4d5b62bc0d82b300451725959728fc96e3286daa))
+- **Return to default** on six more settings pages ([`b3e2a75`](https://github.com/theforgottenmanofwild/WhatCode/commit/b3e2a755227e681e4e586d38dc4ca3f48c55635b))
 
 ## 🚀 Improved
 
@@ -56,6 +57,7 @@
 - Back now leaves plugin details before closing the screen ([`1f329d5`](https://github.com/theforgottenmanofwild/WhatCode/commit/1f329d56a429e436b9c54635f3cc90617454a835))
 - Find fields are no longer tinted the text color ([`e85eed1`](https://github.com/theforgottenmanofwild/WhatCode/commit/e85eed1587646e5fccced291dbbd831fff697749))
 - The maximum zoom size can no longer be below the minimum ([`4d5b62b`](https://github.com/theforgottenmanofwild/WhatCode/commit/4d5b62bc0d82b300451725959728fc96e3286daa))
+- Bad extract folders and model names now say why ([`b3e2a75`](https://github.com/theforgottenmanofwild/WhatCode/commit/b3e2a755227e681e4e586d38dc4ca3f48c55635b))
 
 ## 🧹 Removed
 
