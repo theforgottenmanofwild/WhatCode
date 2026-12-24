@@ -43,7 +43,7 @@ class ExplorerSafetyActivity : SettingsPage("Safety") {
                     }
                     .setNegativeButton("Cancel", null)
                     .show().also { AppTheme.styleDialog(it, this) }
-            }.apply { isEnabled = trashed.isNotEmpty(); alpha = if (trashed.isNotEmpty()) 1f else 0.45f },
+            }.apply { if (trashed.isEmpty()) disableRow(this, "The Trash is already empty.") },
             LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(48)).apply { setMargins(0, dp(4), 0, dp(4)) },
         )
 

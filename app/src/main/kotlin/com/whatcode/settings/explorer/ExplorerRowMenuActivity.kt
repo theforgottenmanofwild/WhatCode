@@ -32,7 +32,7 @@ class ExplorerRowMenuActivity : SettingsPage("Row menu") {
                 else -> ""
             }
             line.addView(
-                toggle(label, item.shown, enabled = !(item.shown && lastShown)) { on ->
+                toggle(label, item.shown, enabled = !(item.shown && lastShown), why = "At least one action has to stay in the menu.") { on ->
                     settings.rowMenu = items.toMutableList().also { it[index] = RowMenu.Item(item.action, on) }
                     render()
                 },
@@ -60,8 +60,11 @@ class ExplorerRowMenuActivity : SettingsPage("Row menu") {
         if (enabled) onClick()
     }.apply {
         contentDescription = description
-        alpha = if (enabled) 1f else 0.3f
         setPadding(0, 0, 0, 0)
+        if (!enabled) {
+            disableRow(this, "This action cannot move further that way.")
+            contentDescription = "$description, unavailable"
+        }
     }
 
     private fun move(items: List<RowMenu.Item>, index: Int, by: Int) {

@@ -125,8 +125,11 @@ class LspActivity : SettingsPage("Language servers") {
         if (open) body()
     }
 
-    private fun flagRow(label: String, on: Boolean, note: String? = null, enabled: Boolean = true, set: (Boolean) -> Unit) {
-        switchRow(label, on, note, enabled) {
+    private fun flagRow(
+        label: String, on: Boolean, note: String? = null, enabled: Boolean = true,
+        why: String? = null, set: (Boolean) -> Unit,
+    ) {
+        switchRow(label, on, note, enabled, why) {
             set(it)
             // Some rows are dimmed by others, so the page is drawn again.
             ui.post { render() }
@@ -134,7 +137,10 @@ class LspActivity : SettingsPage("Language servers") {
     }
 
     /** A row that shows the chosen one of a short list, which a tap opens. */
-    private fun <E : LspUiSettings.Keyed> pickRow(label: String, all: Array<E>, chosen: E, note: String? = null, pick: (E) -> Unit) {
+    private fun <E : LspUiSettings.Keyed> pickRow(
+        label: String, all: Array<E>, chosen: E, note: String? = null, off: String? = null,
+        pick: (E) -> Unit,
+    ) {
         val row = wide("$label\n${chosen.label}  \u25BE") {}
         row.textSize = 14f
         row.setOnClickListener {
@@ -149,6 +155,7 @@ class LspActivity : SettingsPage("Language servers") {
             popup.show()
         }
         row.background = AppTheme.pressable(this, palette.surface, palette.ripple, 12f, palette.outline)
+        if (off != null) disableRow(row, off)
         content.addView(row, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(62)).apply { setMargins(0, dp(4), 0, dp(4)) })
         if (note != null) content.addView(muted(note))
     }
@@ -163,7 +170,7 @@ class LspActivity : SettingsPage("Language servers") {
         flagRow("State and counts in the status bar", look.statusChip) { look.statusChip = it }
         flagRow(
             "Say why nothing works", look.chipHints, "Such as set up, switched off or no project, in the status bar.",
-            enabled = look.statusChip,
+            enabled = look.statusChip, why = "Turn on State and counts in the status bar first.",
         ) { look.chipHints = it }
     }
 
@@ -173,6 +180,7 @@ class LspActivity : SettingsPage("Language servers") {
         numberRow(
             "Lines before More", look.popupLines, LspUiSettings.POPUP_LINES_PRESETS,
             LspUiSettings.POPUP_LINES_RANGE.first, LspUiSettings.POPUP_LINES_RANGE.last,
+            enabled = !look.popupExpanded, why = "Turn off Show the whole reason at once first.",
         ) { look.popupLines = it }
         numberRow(
             "Tallest popup", look.popupHeight, LspUiSettings.POPUP_HEIGHT_PRESETS,
@@ -184,7 +192,7 @@ class LspActivity : SettingsPage("Language servers") {
             show = { if (it == 0) "Never" else "After $it seconds" },
         ) { look.popupSeconds = it }
         flagRow("Buttons", look.popupActions, "Quick fix, definition, references and copy.") { look.popupActions = it }
-        flagRow("Offer quick fixes", look.fixesInPopup, enabled = look.popupActions) { look.fixesInPopup = it }
+        flagRow("Offer quick fixes", look.fixesInPopup, enabled = look.popupActions, why = "Turn on Buttons first.") { look.fixesInPopup = it }
         flagRow("Styled text", look.markdown, "Code and headings in the information about a name.") { look.markdown = it }
         numberRow(
             "Mouse or pen rest", look.hoverDelay, LspUiSettings.HOVER_DELAY_PRESETS,
@@ -212,7 +220,7 @@ class LspActivity : SettingsPage("Language servers") {
             LspUiSettings.COMPLETION_ROWS_RANGE.first, LspUiSettings.COMPLETION_ROWS_RANGE.last,
         ) { look.completionRows = it }
         flagRow("Signature help", look.signature, "The parameters of the call you are typing.") { look.signature = it }
-        flagRow("Follow the parameter", look.signatureFollows, enabled = look.signature) { look.signatureFollows = it }
+        flagRow("Follow the parameter", look.signatureFollows, enabled = look.signature, why = "Turn on Signature help first.") { look.signatureFollows = it }
     }
 
     private fun editingChoices() {
@@ -225,34 +233,38 @@ class LspActivity : SettingsPage("Language servers") {
         numberRow(
             "Biggest file", look.semanticMax, LspUiSettings.SEMANTIC_MAX_PRESETS,
             LspUiSettings.SEMANTIC_MAX_RANGE.first, LspUiSettings.SEMANTIC_MAX_RANGE.last,
-            show = { "${it / 1000}k characters" }, enabled = look.semanticColors,
+            show = { "${it / 1000}k characters" }, enabled = look.semanticColors, why = "Turn on Semantic colors first.",
             note = "Longer files get no semantic colors. A file longer than 60k is asked about a screenful at a time.",
         ) { look.semanticMax = it }
         flagRow(
             "Inlay hints", look.inlayHints,
             "Types and parameter names the server knows, written faintly at the end of the line. Tap one to read it in full.",
         ) { look.inlayHints = it }
-        pickRow("Which hints", LspUiSettings.InlayKinds.values(), look.inlayKinds) { look.inlayKinds = it }
+        pickRow("Which hints", LspUiSettings.InlayKinds.values(), look.inlayKinds,
+            off = "Turn on Inlay hints first.".takeUnless { look.inlayHints },
+        ) { look.inlayKinds = it }
         flagRow(
             "Hide hints and lenses on the line you type on", look.inlayHideTyping,
             "The hints and the code lens of that line come back when the cursor moves to another line.",
-            enabled = look.inlayHints || look.codeLens,
+            enabled = look.inlayHints || look.codeLens, why = "Turn on Inlay hints or Code lens first.",
         ) { look.inlayHideTyping = it }
         numberRow(
             "Biggest file for hints", look.inlayMax, LspUiSettings.INLAY_MAX_PRESETS,
             LspUiSettings.INLAY_MAX_RANGE.first, LspUiSettings.INLAY_MAX_RANGE.last,
-            show = { "${it / 1000}k characters" }, enabled = look.inlayHints,
+            show = { "${it / 1000}k characters" }, enabled = look.inlayHints, why = "Turn on Inlay hints first.",
             note = "Longer files get no hints. A file longer than 30k is asked about a screenful at a time.",
         ) { look.inlayMax = it }
         flagRow(
             "Code lens", look.codeLens,
             "Small tappable lines at the end of a line of code, such as 3 references or Run test.",
         ) { look.codeLens = it }
-        pickRow("Which lenses", LspUiSettings.LensKinds.values(), look.lensKinds) { look.lensKinds = it }
+        pickRow("Which lenses", LspUiSettings.LensKinds.values(), look.lensKinds,
+            off = "Turn on Code lens first.".takeUnless { look.codeLens },
+        ) { look.lensKinds = it }
         numberRow(
             "Biggest file for code lens", look.lensMax, LspUiSettings.LENS_MAX_PRESETS,
             LspUiSettings.LENS_MAX_RANGE.first, LspUiSettings.LENS_MAX_RANGE.last,
-            show = { "${it / 1000}k characters" }, enabled = look.codeLens,
+            show = { "${it / 1000}k characters" }, enabled = look.codeLens, why = "Turn on Code lens first.",
             note = "Longer files get no code lens.",
         ) { look.lensMax = it }
         pickRow(
@@ -271,13 +283,13 @@ class LspActivity : SettingsPage("Language servers") {
         numberRow(
             "Deepest hierarchy level", look.hierarchyDepth, LspUiSettings.HIERARCHY_DEPTH_PRESETS,
             LspUiSettings.HIERARCHY_DEPTH_RANGE.first, LspUiSettings.HIERARCHY_DEPTH_RANGE.last,
-            show = { "$it levels" }, enabled = look.hierarchy,
+            show = { "$it levels" }, enabled = look.hierarchy, why = "Turn on Call and type hierarchy first.",
             note = "An entry this many levels down is shown but not opened further.",
         ) { look.hierarchyDepth = it }
         numberRow(
             "Most entries under one name", look.hierarchyMax, LspUiSettings.HIERARCHY_MAX_PRESETS,
             LspUiSettings.HIERARCHY_MAX_RANGE.first, LspUiSettings.HIERARCHY_MAX_RANGE.last,
-            enabled = look.hierarchy,
+            enabled = look.hierarchy, why = "Turn on Call and type hierarchy first.",
             note = "A name with more below it lists the first ones and counts the rest.",
         ) { look.hierarchyMax = it }
         flagRow(
@@ -294,7 +306,7 @@ class LspActivity : SettingsPage("Language servers") {
         ) { look.documentLinks = it }
         flagRow(
             "Underline links", look.linksMarked, "A faint line under each link the server found, so that you see what can be tapped.",
-            enabled = look.documentLinks,
+            enabled = look.documentLinks, why = "Turn on Links from servers first.",
         ) { look.linksMarked = it }
         flagRow(
             "Breadcrumbs from servers", look.breadcrumbs,

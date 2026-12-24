@@ -29,7 +29,10 @@ class TypingActivity : SettingsPage("Typing") {
             )
         )
 
-        content.addView(toggle("Smart indentation", settings.smartIndent) { settings.smartIndent = it })
+        content.addView(toggle("Smart indentation", settings.smartIndent) {
+            settings.smartIndent = it
+            render()
+        })
         content.addView(
             muted(
                 "Enter after an opening bracket (or a colon in Python and YAML) indents one more level, Enter " +
@@ -47,7 +50,9 @@ class TypingActivity : SettingsPage("Typing") {
                     "that have no closing tag, or inside a script, a style or a quoted attribute value."
             )
         )
-        content.addView(toggle("Split a tag pair on Enter", settings.splitTags) { settings.splitTags = it })
+        content.addView(toggle("Split a tag pair on Enter", settings.splitTags, enabled = settings.smartIndent, why = "Turn on Smart indentation first.") {
+            settings.splitTags = it
+        })
         content.addView(
             muted(
                 "Enter between an opening and a closing tag, as in <div>|</div>, puts the cursor on an empty " +

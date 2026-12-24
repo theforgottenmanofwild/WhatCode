@@ -35,7 +35,10 @@ class SnippetsActivity : SettingsPage("Snippets") {
             note = "A snippet is a short word that stands for a piece of code, such as fn or for. Type the word and press Tab " +
                 "to put the code in, then press Tab again to go to the next place to fill in. Shift+Tab goes back, and " +
                 "ESC stops. The Snip key (Ctrl+.) lists the snippets of the open language. Each snippet is one undo step.",
-        ) { settings.snippets = it }
+        ) {
+            settings.snippets = it
+            render()
+        }
 
         val on = settings.snippets
         content.addView(sectionTitle("WHICH SNIPPETS"))
@@ -43,7 +46,7 @@ class SnippetsActivity : SettingsPage("Snippets") {
             "Built-in snippets", settings.snippetsBuiltIn,
             note = "The ones that come with the editor, for JavaScript, TypeScript, Python, Kotlin, Java, Go, Rust, C, C++, C#, " +
                 "Swift, Ruby, shell, HTML, CSS, Markdown and SQL. One of yours with the same word takes the place of a built-in one.",
-            enabled = on,
+            enabled = on, why = "Turn on Snippets first.",
         ) { settings.snippetsBuiltIn = it }
 
         content.addView(sectionTitle("PUTTING ONE IN"))
@@ -51,7 +54,7 @@ class SnippetsActivity : SettingsPage("Snippets") {
             "Expand with Tab", settings.snippetsTab,
             note = "Tab after a snippet's word puts the snippet in. A word that follows a . - $ @ # or \\ is left alone. " +
                 "When this is off, only the Snip key puts a snippet in, and Tab always indents.",
-            enabled = on,
+            enabled = on, why = "Turn on Snippets first.",
         ) { settings.snippetsTab = it }
 
         content.addView(sectionTitle("HTML AND CSS"))
@@ -61,9 +64,12 @@ class SnippetsActivity : SettingsPage("Snippets") {
                 "with its id or text: > puts one tag in another, + after it, * repeats, and $ is the number of the copy. " +
                 "In CSS, Tab after m10 writes margin: 10px; and after df, display: flex;. Only tag names HTML has are " +
                 "taken, so a plain word is left alone.",
-        ) { settings.abbreviations = it }
+        ) {
+            settings.abbreviations = it
+            render()
+        }
         content.addView(muted("After Tab expands HTML, XML or JSX, the cursor goes:"))
-        choices(AbbreviationCursor.entries.toList(), settings.abbreviationCursor, { it.label }, enabled = settings.abbreviations) {
+        choices(AbbreviationCursor.entries.toList(), settings.abbreviationCursor, { it.label }, enabled = settings.abbreviations, why = "Turn on Abbreviations first.") {
             settings.abbreviationCursor = it
         }
         content.addView(

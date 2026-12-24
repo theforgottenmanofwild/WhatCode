@@ -158,7 +158,7 @@ object SettingsRows {
             "Lines colored around the screen" to "Coloring of a long text",
             "Open in viewer above" to "Size that uses the read-only viewer",
             "When opening a file this large" to "Ask, use the viewer or use the editor",
-            "Turn off word wrap in the viewer" to "Long lines in the large-file viewer",
+            "Word wrap in the viewer" to "Long lines in the large-file viewer",
             "Follow the end of the file (tail)" to "Scrolls to new lines of a growing log",
             "Line index checkpoint interval" to "Seek speed of the viewer",
             "Search match cap" to "Most matches the viewer counts",

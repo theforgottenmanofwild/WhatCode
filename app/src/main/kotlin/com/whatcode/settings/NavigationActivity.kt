@@ -34,15 +34,18 @@ class NavigationActivity : SettingsPage("Navigation") {
             note = "Fold blocks of code out of sight so only their first line stays visible, with a … mark at its end. " +
                 "Use the gutter markers, the Fld key (Ctrl+Shift+[ to fold, Ctrl+Shift+] to unfold), or Ctrl+9 and Ctrl+0 " +
                 "for every block. Folded blocks stay with their tab until it is closed.",
-        ) { settings.codeFolding = it }
+        ) {
+            settings.codeFolding = it
+            render()
+        }
         switchRow(
             "Gutter markers", settings.foldMarkers,
             note = "Show ▾ and ▸ arrows beside line numbers on foldable lines. When off, you can still fold with keys " +
                 "and tap … to unfold.",
-            enabled = settings.codeFolding,
+            enabled = settings.codeFolding, why = "Turn on Code folding first.",
         ) { settings.foldMarkers = it }
         content.addView(muted("Find blocks by:"))
-        choices(FoldBy.entries.toList(), settings.foldBy, { it.label }, enabled = settings.codeFolding) {
+        choices(FoldBy.entries.toList(), settings.foldBy, { it.label }, enabled = settings.codeFolding, why = "Turn on Code folding first.") {
             settings.foldBy = it
         }
         numberRow(
@@ -50,7 +53,7 @@ class NavigationActivity : SettingsPage("Navigation") {
             EditorSettings.MIN_FOLD_MIN_LINES, EditorSettings.MAX_FOLD_MIN_LINES,
             show = { if (it == 1) "1 line" else "$it lines" },
             note = "Only blocks that hide at least this many lines can be folded.",
-            enabled = settings.codeFolding,
+            enabled = settings.codeFolding, why = "Turn on Code folding first.",
         ) { settings.foldMinLines = it }
 
         content.addView(sectionTitle("INLINE HELPERS"))

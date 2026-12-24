@@ -69,7 +69,7 @@ Under **Large-file viewer (Tier 3)** in **Settings > Tools > Code editor > Large
 
 - **Open in viewer above**: file size threshold (20,000 to 100,000,000; default `8,000,000 bytes`).
 - **When opening a file this large**: **Ask (recommend the viewer, allow the editor)** (default), **Always open in the large-file viewer** or **Always open in the editor**.
-- **Turn off word wrap in the viewer**: keeps word wrap off when opening the viewer (on by default).
+- **Word wrap in the viewer**: wraps long lines when the viewer opens (off by default).
 - **Follow the end of the file (tail)**: starts **Tail** turned on automatically when opening a file (off by default).
 - **Line index checkpoint interval**: lines between byte checkpoints in the index (32 to 4,096 lines; default `256 lines`).
 - **Search match cap**: maximum matches collected by a streaming search (100 to 50,000 matches; default `5,000 matches`).

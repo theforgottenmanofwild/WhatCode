@@ -81,8 +81,7 @@ class SyntaxColorsActivity : SettingsPage("Syntax colors") {
                     render()
                 }
             }.apply {
-                isEnabled = changed > 0
-                alpha = if (changed > 0) 1f else 0.5f
+                if (changed == 0) disableRow(this, "No color has been changed.")
             },
             LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(48)).apply { setMargins(0, dp(12), 0, 0) }
         )

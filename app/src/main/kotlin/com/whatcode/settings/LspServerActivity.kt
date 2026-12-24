@@ -68,18 +68,23 @@ class LspServerActivity : SettingsPage("Language server") {
         content.addView(muted("${d.description}\nLanguages: ${d.spec.languages.joinToString()}"))
         switchRow("Enabled", settings.enabled(d.id, d.defaultEnabled), "Allowed to run. It starts only when a file needs it.") {
             settings.setEnabled(d.id, it)
+            render()
         }
+        val off = "Turn on Enabled first.".takeUnless { settings.enabled(d.id, d.defaultEnabled) }
+        lockedBecause = off
         numberRow(
             "Startup timeout", settings.startTimeoutSeconds(d.id), LspServerSettings.TIMEOUT_PRESETS,
             LspServerSettings.TIMEOUT_RANGE.first, LspServerSettings.TIMEOUT_RANGE.last, show = { "$it seconds" },
         ) { settings.setStartTimeoutSeconds(d.id, it) }
 
+        lockedBecause = null
         installation(d)
+        lockedBecause = off
 
         content.addView(sectionTitle("INITIALIZATION OPTIONS"))
         val options = settings.initOptions(d.id)
         content.addView(muted(options.ifEmpty { "None." }).apply { setTextIsSelectable(true) })
-        add(wide("Edit options (JSON)") { editOptions(d) })
+        add(wide("Edit options (JSON)") { editOptions(d) }.also { if (off != null) disableRow(it, off) })
 
         content.addView(sectionTitle("FEATURES"))
         for (f in listOf(
@@ -93,6 +98,7 @@ class LspServerActivity : SettingsPage("Language server") {
             switchRow(f.label, settings.feature(d.id, f)) { settings.setFeature(d.id, f, it) }
         }
 
+        lockedBecause = null
         defaultsSection(
             question = "Put ${d.spec.name} back to its defaults: whether it is enabled, the startup timeout, the initialization " +
                 "options and every feature? An installed program stays installed.",

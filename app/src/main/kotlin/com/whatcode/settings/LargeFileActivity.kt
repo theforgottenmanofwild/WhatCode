@@ -31,12 +31,14 @@ class LargeFileActivity : SettingsPage("Large files") {
             LargeFileConfig.MIN_SIZE, LargeFileConfig.MAX_SIZE, ::characters,
             note = "A text with more characters than this is a large file. A file of plain English is about one byte " +
                 "for each character.",
+            enabled = settings.largeFileMode, why = "Turn on Large file mode first.",
         ) { settings.largeAbove = it }
         numberRow(
             "Very large files start at", settings.veryLargeAbove, LargeFileSettings.VERY_LARGE_PRESETS,
             LargeFileConfig.MIN_SIZE, LargeFileConfig.MAX_SIZE, ::characters,
             note = "A text with more characters than this turns off the next list as well. A number below the first " +
                 "is read as the same size.",
+            enabled = settings.largeFileMode, why = "Turn on Large file mode first.",
         ) { settings.veryLargeAbove = it }
 
         content.addView(sectionTitle("TURNED OFF IN A LARGE FILE"))
@@ -47,6 +49,7 @@ class LargeFileActivity : SettingsPage("Large files") {
             "Undo steps kept", settings.undoSteps, LargeFileSettings.UNDO_PRESETS,
             LargeFileConfig.MIN_UNDO_STEPS, LargeFileConfig.NORMAL_UNDO_STEPS, ::steps,
             note = "How many steps of undo a big text keeps when fewer are kept. An ordinary file keeps ${LargeFileConfig.NORMAL_UNDO_STEPS}.",
+            enabled = settings.largeFileMode, why = "Turn on Large file mode first.",
         ) { settings.undoSteps = it }
 
         content.addView(sectionTitle("VERY LONG LINES"))
@@ -78,7 +81,7 @@ class LargeFileActivity : SettingsPage("Large files") {
         ) { settings.viewerAbove = it }
         content.addView(muted("When opening a file this large:"))
         choices(ViewerOpen.values().toList(), settings.viewerOpen, { it.label }) { settings.viewerOpen = it }
-        switchRow("Turn off word wrap in the viewer", !settings.viewerWrap) { settings.viewerWrap = !it }
+        switchRow("Word wrap in the viewer", settings.viewerWrap) { settings.viewerWrap = it }
         switchRow(
             "Follow the end of the file (tail)", settings.viewerFollowEnd,
             note = "Watches growing files such as live logs and scrolls to new lines automatically.",
@@ -102,7 +105,7 @@ class LargeFileActivity : SettingsPage("Large files") {
     /** One switch of the lists of what a big text turns off; on means that it is turned off. */
     private fun savingRow(saving: Saving, very: Boolean) {
         val on = (if (very) settings.veryLargeOff else settings.largeOff) and saving.bit != 0
-        switchRow(saving.label, on, enabled = settings.largeFileMode) { settings.setSaving(very, saving, it) }
+        switchRow(saving.label, on, enabled = settings.largeFileMode, why = "Turn on Large file mode first.") { settings.setSaving(very, saving, it) }
     }
 
     private fun steps(n: Int) = "$n steps"

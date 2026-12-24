@@ -4,6 +4,7 @@ import android.app.AlertDialog
 import android.os.Bundle
 import android.text.InputType
 import android.view.ViewGroup
+import android.widget.Button
 import android.widget.EditText
 import android.widget.FrameLayout
 import android.widget.LinearLayout
@@ -75,13 +76,14 @@ class TerminalActivity : SettingsPage("Terminal") {
             wide(label) {
                 cancelReset()
                 onClick()
-            },
+            }.also { row -> lockedBecause?.let { disableRow(row, it) } },
             LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(48)).apply { setMargins(0, dp(4), 0, dp(4)) },
         )
     }
 
     override fun render() {
         content.removeAllViews()
+        lockedBecause = null
 
         content.addView(sectionTitle("TERMINAL"))
         switchRow("Terminal", settings.enabled, note = "Off hides the Terminal menu entry and the editor's button, and stops the server.") {
@@ -89,6 +91,7 @@ class TerminalActivity : SettingsPage("Terminal") {
             if (!it) TerminalHub.stopServer { check() }
             render()
         }
+        lockedBecause = "Turn on Terminal first.".takeUnless { settings.enabled }
         content.addView(muted("Terminal backend"))
         choices(TerminalSettings.Backend.values().toList(), settings.backend, { it.label }) { picked ->
             if (picked != settings.backend) {
@@ -176,6 +179,9 @@ class TerminalActivity : SettingsPage("Terminal") {
             render()
         }
         add("Keys in the row") { askKeys() }
+        if (!settings.extraKeys && lockedBecause == null) {
+            disableRow(content.getChildAt(content.childCount - 1) as Button, "Turn on Extra-keys row first.")
+        }
         switchRow("Mouse reporting", settings.mouse, note = "Taps and scrolls reach programs that ask for the mouse.") { settings.mouse = it }
         switchRow("Bracketed paste", settings.bracketedPaste, note = "Lets a program tell pasted text from typed text.") {
             settings.bracketedPaste = it
@@ -218,6 +224,7 @@ class TerminalActivity : SettingsPage("Terminal") {
             }
         }
 
+        lockedBecause = null
         defaultsSection(
             question = "Put the terminal settings back to their defaults? Termux and the installed server stay as they are.",
             done = "Terminal settings returned to default",

@@ -26,7 +26,7 @@ class BarsActivity : SettingsPage("Bars and chrome") {
         switchRow(
             "Hide the extra keys with a hardware keyboard", settings.hideKeysWithKeyboard,
             note = "Hides the rows while a physical keyboard is connected, and shows them again when it is removed.",
-            enabled = settings.showKeyRows,
+            enabled = settings.showKeyRows, why = "Turn on Show the extra keys first.",
         ) { settings.hideKeysWithKeyboard = it }
 
         content.addView(sectionTitle("STATUS BAR"))
@@ -42,7 +42,7 @@ class BarsActivity : SettingsPage("Bars and chrome") {
             note = "The status bar names the class and function that contain the cursor, such as Foo \u203a run, or the " +
                 "Markdown heading above it. It is found from the indentation of the lines, and it is not shown in a text " +
                 "of over 200,000 characters or in large file mode.",
-            enabled = settings.showStatusBar,
+            enabled = settings.showStatusBar, why = "Turn on Show the status bar first.",
         ) { settings.showScope = it }
 
         defaultsSection(

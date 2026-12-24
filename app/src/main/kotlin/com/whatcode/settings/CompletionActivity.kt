@@ -24,7 +24,10 @@ class CompletionActivity : SettingsPage("Completion") {
                 "you typed. Tab takes the first one, the up and down keys of a keyboard choose another, and Esc closes " +
                 "the list. The Cmp key (Ctrl+Space) asks for suggestions at any time. Taking one is a single undo step. " +
                 "After a snippet word or an abbreviation, Tab still puts the snippet in.",
-        ) { settings.completion = it }
+        ) {
+            settings.completion = it
+            render()
+        }
 
         val on = settings.completion
         content.addView(sectionTitle("WHEN"))
@@ -33,16 +36,18 @@ class CompletionActivity : SettingsPage("Completion") {
             EditorSettings.MAX_COMPLETION_MIN,
             show = { if (it == 1) "1 letter" else "$it letters" },
             note = "How many letters of a word are typed before words are suggested. The Cmp key ignores this.",
+            enabled = on, why = "Turn on Suggest words first.",
         ) { settings.completionMinLetters = it }
         numberRow(
             "Wait after typing", settings.completionDelay, listOf(0, 150, 250, 500), 0, EditorSettings.MAX_COMPLETION_DELAY,
             show = { if (it == 0) "No wait" else "$it ms" },
             note = "How long to wait after the last letter before looking for words.",
+            enabled = on, why = "Turn on Suggest words first.",
         ) { settings.completionDelay = it }
 
         content.addView(sectionTitle("WHERE FROM"))
         switchRow(
-            "Words of the other open tabs", settings.completionOtherFiles, enabled = on,
+            "Words of the other open tabs", settings.completionOtherFiles, enabled = on, why = "Turn on Suggest words first.",
             note = "Words found only in your other tabs come after the words of the file you are in. At most 10 tabs, " +
                 "and the first 300,000 characters of each, are read. A big file is never read whole: only 100,000 " +
                 "characters on each side of the cursor are looked at.",
@@ -50,7 +55,7 @@ class CompletionActivity : SettingsPage("Completion") {
 
         content.addView(sectionTitle("KEYS"))
         switchRow(
-            "Enter takes the suggestion", settings.completionEnter, enabled = on,
+            "Enter takes the suggestion", settings.completionEnter, enabled = on, why = "Turn on Suggest words first.",
             note = "With this off, Enter always starts a new line and closes the list.",
         ) { settings.completionEnter = it }
 

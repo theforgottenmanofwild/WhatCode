@@ -43,9 +43,9 @@ class ExplorerViewActivity : SettingsPage("View") {
 
         val dates = options.showDate
         content.addView(sectionTitle("DATES"))
-        choices(ExplorerFormat.DateStyle.values().toList(), options.dateStyle, ::dateLabel, enabled = dates) { options.dateStyle = it }
+        choices(ExplorerFormat.DateStyle.values().toList(), options.dateStyle, ::dateLabel, enabled = dates, why = "Turn on Show the date first.") { options.dateStyle = it }
         content.addView(sectionTitle("TIME"))
-        choices(ExplorerOptions.Clock.values().toList(), options.clock, { it.label }, enabled = dates) { options.clock = it }
+        choices(ExplorerOptions.Clock.values().toList(), options.clock, { it.label }, enabled = dates, why = "Turn on Show the date first.") { options.clock = it }
 
         content.addView(sectionTitle("SIZES"))
         choices(listOf(false, true), options.decimalSizes, { if (it) "1 kB is 1000 bytes" else "1 KB is 1024 bytes" }) {

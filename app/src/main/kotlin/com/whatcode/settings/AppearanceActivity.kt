@@ -81,7 +81,7 @@ class AppearanceActivity : SettingsPage("Appearance") {
         }
 
         content.addView(sectionTitle("DARK STYLE"))
-        content.addView(toggle("True black", settings.pureBlack) {
+        content.addView(toggle("True black", settings.pureBlack, enabled = mode != ThemeMode.LIGHT, why = "True black only changes the dark theme.") {
             settings.pureBlack = it
             rebuild()
         })
@@ -164,11 +164,15 @@ class AppearanceActivity : SettingsPage("Appearance") {
             "Ruler column", settings.rulerColumn, listOf(80, 100, 120),
             AppearanceSettings.MIN_RULER_COLUMN, AppearanceSettings.MAX_RULER_COLUMN,
             note = "A line down the editor after this many characters. The Rul key (Ctrl+Q) shows or hides it.",
+            enabled = settings.ruler, why = "Turn on Column ruler first.",
         ) { settings.rulerColumn = it }
 
         // ---- syntax colours
         content.addView(sectionTitle("SYNTAX COLORS"))
-        content.addView(toggle("Syntax highlighting", settings.syntaxHighlighting) { settings.syntaxHighlighting = it })
+        content.addView(toggle("Syntax highlighting", settings.syntaxHighlighting) {
+            settings.syntaxHighlighting = it
+            render()
+        })
         content.addView(muted("Colors keywords, strings, comments and the rest by the language of the file. With this off the text keeps one color."))
         content.addView(muted("Choose your own colors for keywords, strings, comments and the rest, for the light and the dark theme.").apply {
             setPadding(0, dp(8), 0, dp(4))
@@ -177,7 +181,7 @@ class AppearanceActivity : SettingsPage("Appearance") {
         content.addView(
             wide(if (custom == 0) "Syntax colors" else "Syntax colors  ·  $custom changed") {
                 startActivity(Intent(this, SyntaxColorsActivity::class.java))
-            },
+            }.also { if (!settings.syntaxHighlighting) disableRow(it, "Turn on Syntax highlighting first.") },
             LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(48)).apply { setMargins(0, dp(8), 0, 0) }
         )
 
@@ -208,12 +212,12 @@ class AppearanceActivity : SettingsPage("Appearance") {
         numberRow(
             "Minimum zoom size", lowest, listOf(8, 10, 12, 14).filter { it <= minLimit },
             EditorSettings.MIN_ZOOM_BOUND, minLimit,
-            show = { "$it sp" }, enabled = editor.pinchZoom,
+            show = { "$it sp" }, enabled = editor.pinchZoom, why = "Turn on Pinch to zoom font size first.",
         ) { editor.zoomMinSp = it }
         numberRow(
             "Maximum zoom size", highest, listOf(24, 28, 32, 40, 48).filter { it >= maxLimit },
             maxLimit, EditorSettings.MAX_ZOOM_BOUND,
-            show = { "$it sp" }, enabled = editor.pinchZoom,
+            show = { "$it sp" }, enabled = editor.pinchZoom, why = "Turn on Pinch to zoom font size first.",
         ) { editor.zoomMaxSp = it }
     }
 

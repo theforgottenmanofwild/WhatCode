@@ -1,12 +1,14 @@
 package com.whatcode.ui
 
 import android.app.Activity
+import android.content.Context
 import android.graphics.Color
 import android.graphics.Typeface
 import android.os.Build
 import android.os.Bundle
 import android.text.InputType
 import android.view.Gravity
+import android.view.MotionEvent
 import android.view.View
 import android.view.ViewGroup
 import android.view.WindowInsets
@@ -55,6 +57,32 @@ abstract class SettingsPage(private val title: String) : Activity() {
 
     /** True while "Return to default" is waiting for its second tap. */
     private var confirmReset = false
+
+    /**
+     * When set, every switch, choice and number row added from now on is dimmed, and a tap on it says this. A page sets
+     * it for a whole part that another setting turns off, and clears it after that part.
+     */
+    protected var lockedBecause: String? = null
+
+    /** Why a row is off, or null when it works. */
+    private fun offReason(enabled: Boolean, why: String?): String? =
+        lockedBecause ?: if (enabled) null else why ?: "Not available with the current settings."
+
+    /** Dims a button row and makes a tap on it say [why] instead of doing what it did. */
+    protected fun disableRow(row: Button, why: String) {
+        row.alpha = DISABLED_ALPHA
+        row.contentDescription = "${row.text}. Unavailable: $why"
+        row.setOnClickListener { Toast.makeText(this, why, Toast.LENGTH_SHORT).show() }
+    }
+
+    /** A disabled switch ignores taps, so this one answers them with the reason. */
+    private class ExplainedSwitch(context: Context, private val why: String?) : Switch(context) {
+        override fun onTouchEvent(event: MotionEvent): Boolean {
+            if (why == null) return super.onTouchEvent(event)
+            if (event.actionMasked == MotionEvent.ACTION_UP) Toast.makeText(context, why, Toast.LENGTH_SHORT).show()
+            return true
+        }
+    }
 
     /** Fills [content] from the saved settings. Starts by removing everything that is there. */
     protected abstract fun render()
@@ -183,9 +211,11 @@ abstract class SettingsPage(private val title: String) : Activity() {
 
     /**
      * A switch with its label. [onChange] gets the new state; the choice is not saved by this helper. A switch that
-     * is not [enabled] is dimmed and does nothing.
+     * is not [enabled] is dimmed, and a tap on it says [why].
      */
-    protected fun toggle(label: String, on: Boolean, enabled: Boolean = true, onChange: (Boolean) -> Unit): Switch = Switch(this).apply {
+    protected fun toggle(
+        label: String, on: Boolean, enabled: Boolean = true, why: String? = null, onChange: (Boolean) -> Unit,
+    ): Switch = ExplainedSwitch(this, offReason(enabled, why)).apply {
         text = label
         setTextColor(colorText)
         textSize = 15f
@@ -194,8 +224,10 @@ abstract class SettingsPage(private val title: String) : Activity() {
         trackTintList = AppTheme.switchTint(palette)
         background = AppTheme.card(this@SettingsPage, palette, 14f)
         setPadding(dp(16), dp(10), dp(12), dp(10))
-        isEnabled = enabled
-        alpha = if (enabled) 1f else 0.4f
+        val off = offReason(enabled, why)
+        isEnabled = off == null
+        alpha = if (off == null) 1f else DISABLED_ALPHA
+        if (off != null) contentDescription = "$label. Unavailable: $off"
         setOnCheckedChangeListener { _, checked ->
             confirmReset = false
             onChange(checked)
@@ -204,38 +236,40 @@ abstract class SettingsPage(private val title: String) : Activity() {
 
     /**
      * One choice in a list of choices, of which a tick shows the chosen one. [onPick] saves the choice; the page is
-     * drawn again afterwards, so the tick moves. A choice that is not [enabled] is dimmed and does nothing.
+     * drawn again afterwards, so the tick moves. A choice that is not [enabled] is dimmed, and a tap on it says [why].
      */
-    protected fun choice(label: String, chosen: Boolean, enabled: Boolean = true, onPick: () -> Unit): Button =
+    protected fun choice(label: String, chosen: Boolean, enabled: Boolean = true, why: String? = null, onPick: () -> Unit): Button =
         wide((if (chosen) "✓  " else "     ") + label) {
-            if (enabled) {
-                confirmReset = false
-                onPick()
-                render()
-            }
+            confirmReset = false
+            onPick()
+            render()
         }.apply {
             if (chosen) setTextColor(colorAccent)
             background = AppTheme.pressable(this@SettingsPage, if (chosen) palette.accentSoft else palette.surface, palette.ripple, 12f, palette.outline)
-            alpha = if (enabled) 1f else 0.4f
+            offReason(enabled, why)?.let { disableRow(this, it) }
         }
 
     /**
      * Adds a list of choices, one row per item of [options], with a tick on [chosen]. [onPick] saves the one tapped,
      * and the page is drawn again.
      */
-    protected fun <T> choices(options: List<T>, chosen: T, label: (T) -> String, enabled: Boolean = true, onPick: (T) -> Unit) {
+    protected fun <T> choices(
+        options: List<T>, chosen: T, label: (T) -> String, enabled: Boolean = true, why: String? = null, onPick: (T) -> Unit,
+    ) {
         for (option in options) {
             content.addView(
-                choice(label(option), option == chosen, enabled) { onPick(option) },
+                choice(label(option), option == chosen, enabled, why) { onPick(option) },
                 LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(46)).apply { setMargins(0, 0, 0, dp(4)) }
             )
         }
     }
 
     /** Adds a switch, with [note] under it in small grey text when there is one. */
-    protected fun switchRow(label: String, on: Boolean, note: String? = null, enabled: Boolean = true, onChange: (Boolean) -> Unit) {
+    protected fun switchRow(
+        label: String, on: Boolean, note: String? = null, enabled: Boolean = true, why: String? = null, onChange: (Boolean) -> Unit,
+    ) {
         content.addView(
-            toggle(label, on, enabled, onChange),
+            toggle(label, on, enabled, why, onChange),
             LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { setMargins(0, dp(4), 0, dp(4)) }
         )
         if (note != null) content.addView(muted(note))
@@ -248,10 +282,11 @@ abstract class SettingsPage(private val title: String) : Activity() {
      */
     protected fun numberRow(
         label: String, value: Int, presets: List<Int>, min: Int, max: Int,
-        show: (Int) -> String = { it.toString() }, note: String? = null, enabled: Boolean = true, onPick: (Int) -> Unit,
+        show: (Int) -> String = { it.toString() }, note: String? = null, enabled: Boolean = true, why: String? = null, onPick: (Int) -> Unit,
     ) {
         val row = wide("$label   ·   ${show(value)}  ▾") {}
-        if (enabled) {
+        val off = offReason(enabled, why)
+        if (off == null) {
             row.setOnClickListener {
                 val popup = ThemedPopup(this, row)
                 presets.forEachIndexed { i, v -> popup.menu.add(0, i, i, show(v)).apply { isCheckable = true; isChecked = v == value } }
@@ -273,7 +308,7 @@ abstract class SettingsPage(private val title: String) : Activity() {
             }
         }
         row.background = AppTheme.pressable(this, palette.surface, palette.ripple, 12f, palette.outline)
-        row.alpha = if (enabled) 1f else 0.4f
+        if (off != null) disableRow(row, off)
         content.addView(
             row,
             LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(50)).apply { setMargins(0, dp(4), 0, dp(4)) }
@@ -366,6 +401,10 @@ abstract class SettingsPage(private val title: String) : Activity() {
             LinearLayout.LayoutParams(0, dp(48), 1f)
         )
         content.addView(line)
+    }
+
+    protected companion object {
+        const val DISABLED_ALPHA = 0.4f
     }
 
     private fun buildUi() {

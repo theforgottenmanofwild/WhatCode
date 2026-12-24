@@ -8,7 +8,7 @@ import android.graphics.Typeface
 import android.view.View
 
 /** The small pictures shown at the start of each row on the Settings screen. */
-enum class SettingsGlyph { APPEARANCE, KEYS, TYPING, TABS, AUTOSAVE, BACKUP, UPDATE, ABOUT, EXPLORER, VIEW, SORT, START, TAPS, SAFETY, ROW_MENU, APK, LARGE_FILES, NAVIGATION, TEXT_TOOLS, SNIPPETS, COMPLETION, MULTI_CURSOR, TERMINAL, CODE_EDITOR, LSP, REMOTE, PROCESSES, PLUGINS, LAYOUT, RECOVERY, PREVIEW, BARS, GIT }
+enum class SettingsGlyph { APPEARANCE, KEYS, TYPING, TABS, AUTOSAVE, BACKUP, UPDATE, ABOUT, EXPLORER, VIEW, SORT, START, TAPS, SAFETY, ROW_MENU, APK, LARGE_FILES, NAVIGATION, TEXT_TOOLS, SNIPPETS, COMPLETION, MULTI_CURSOR, TERMINAL, CODE_EDITOR, LSP, REMOTE, PROCESSES, PLUGINS, LAYOUT, RECOVERY, PREVIEW, BARS, GIT, ASSISTANT, HOSTING, DEBUGGER, ENV_CHECK, SYNC, DIAGNOSTICS }
 
 /** A rounded tile with one [SettingsGlyph] drawn in [tint] on top of it. */
 class SettingsGlyphView(
@@ -36,6 +36,58 @@ class SettingsGlyphView(
         paint.strokeCap = Paint.Cap.ROUND
         paint.strokeJoin = Paint.Join.ROUND
         when (glyph) {
+            // A speech bubble with three dots.
+            SettingsGlyph.ASSISTANT -> {
+                paint.style = Paint.Style.STROKE
+                canvas.drawRoundRect(RectF(cx - 9f * d, cy - 8f * d, cx + 9f * d, cy + 5f * d), 4f * d, 4f * d, paint)
+                canvas.drawLine(cx - 4f * d, cy + 5f * d, cx - 6f * d, cy + 9f * d, paint)
+                paint.style = Paint.Style.FILL
+                for (x in listOf(-4f, 0f, 4f)) canvas.drawCircle(cx + x * d, cy - 1.5f * d, 1.3f * d, paint)
+            }
+            // Two branches that join: a pull request.
+            SettingsGlyph.HOSTING -> {
+                paint.style = Paint.Style.STROKE
+                canvas.drawCircle(cx - 5f * d, cy - 6f * d, 2.5f * d, paint)
+                canvas.drawCircle(cx - 5f * d, cy + 6f * d, 2.5f * d, paint)
+                canvas.drawCircle(cx + 5f * d, cy + 6f * d, 2.5f * d, paint)
+                canvas.drawLine(cx - 5f * d, cy - 3.5f * d, cx - 5f * d, cy + 3.5f * d, paint)
+                canvas.drawLine(cx + 5f * d, cy + 3.5f * d, cx + 5f * d, cy - 6f * d, paint)
+                canvas.drawLine(cx + 5f * d, cy - 6f * d, cx, cy - 6f * d, paint)
+            }
+            // A bug: a body with three legs on each side.
+            SettingsGlyph.DEBUGGER -> {
+                paint.style = Paint.Style.STROKE
+                canvas.drawOval(RectF(cx - 4.5f * d, cy - 6f * d, cx + 4.5f * d, cy + 8f * d), paint)
+                for (y in listOf(-2f, 2f, 6f)) {
+                    canvas.drawLine(cx - 4.5f * d, cy + y * d, cx - 9f * d, cy + y * d, paint)
+                    canvas.drawLine(cx + 4.5f * d, cy + y * d, cx + 9f * d, cy + y * d, paint)
+                }
+                canvas.drawLine(cx - 2f * d, cy - 6f * d, cx - 4f * d, cy - 9f * d, paint)
+                canvas.drawLine(cx + 2f * d, cy - 6f * d, cx + 4f * d, cy - 9f * d, paint)
+            }
+            // A circle with a tick.
+            SettingsGlyph.ENV_CHECK -> {
+                paint.style = Paint.Style.STROKE
+                canvas.drawCircle(cx, cy, 9f * d, paint)
+                canvas.drawLine(cx - 4f * d, cy, cx - 1f * d, cy + 3.5f * d, paint)
+                canvas.drawLine(cx - 1f * d, cy + 3.5f * d, cx + 4.5f * d, cy - 3f * d, paint)
+            }
+            // Two arrows going opposite ways.
+            SettingsGlyph.SYNC -> {
+                paint.style = Paint.Style.STROKE
+                canvas.drawLine(cx - 8f * d, cy - 4f * d, cx + 8f * d, cy - 4f * d, paint)
+                canvas.drawLine(cx + 4f * d, cy - 8f * d, cx + 8f * d, cy - 4f * d, paint)
+                canvas.drawLine(cx - 8f * d, cy + 4f * d, cx + 8f * d, cy + 4f * d, paint)
+                canvas.drawLine(cx - 4f * d, cy + 8f * d, cx - 8f * d, cy + 4f * d, paint)
+            }
+            // A heartbeat line.
+            SettingsGlyph.DIAGNOSTICS -> {
+                paint.style = Paint.Style.STROKE
+                val points = listOf(-10f to 0f, -5f to 0f, -2f to -7f, 2f to 7f, 5f to 0f, 10f to 0f)
+                for ((a, b) in points.zipWithNext()) {
+                    canvas.drawLine(cx + a.first * d, cy + a.second * d, cx + b.first * d, cy + b.second * d, paint)
+                }
+            }
             // A plug: a block with two prongs on top.
             SettingsGlyph.PLUGINS -> {
                 paint.style = Paint.Style.STROKE

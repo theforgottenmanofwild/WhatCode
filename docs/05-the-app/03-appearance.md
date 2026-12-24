@@ -6,13 +6,15 @@ Appearance changes how the app and the editor look: the theme, the accent color,
 
 Open **Settings** (from the file explorer's menu, or **⋮ > Settings** in the editor) and tap **Appearance** under **Look**. To find a page without going through the groups, type part of its name or of what is on it in **Search settings** at the top of the screen. Matching pages are listed first, then single settings with the page each is on; tap one to open that page. A picture of the editor at the top shows each choice as you make it.
 
+A row that another choice has turned off is dimmed. Tap it to see why, such as which setting to turn on first. This works the same on the other settings pages.
+
 ## Light, Dark or System
 
 - **Light** uses bright surfaces with strong contrast.
 - **Dark** uses low-glare colors for dim rooms.
 - **System** follows your device's light or dark setting, and the app changes with it. This is the default.
 
-**True black** under **Dark style** swaps the dark grey backgrounds of the dark theme for black. It saves battery on OLED screens and has no effect in the light theme.
+**True black** under **Dark style** swaps the dark grey backgrounds of the dark theme for black. It saves battery on OLED screens and has no effect in the light theme, where it is dimmed.
 
 ## Accent color
 

@@ -133,10 +133,10 @@ class SettingsActivity : SettingsHubPage("Settings") {
             settingRow(SettingsGlyph.GIT, "Git", "Pull, diffs and change bars") {
                 startActivity(Intent(this, GitSettingsActivity::class.java))
             },
-            settingRow(SettingsGlyph.REMOTE, "GitHub and GitLab", "Pull requests, merge requests and CI, with your token") {
+            settingRow(SettingsGlyph.HOSTING, "GitHub and GitLab", "Pull requests, merge requests and CI, with your token") {
                 startActivity(Intent(this, GitHostingActivity::class.java))
             },
-            settingRow(SettingsGlyph.CODE_EDITOR, "Assistant", "Explain code, help with problems and write commit messages, with your own key") {
+            settingRow(SettingsGlyph.ASSISTANT, "Assistant", "Explain code, help with problems and write commit messages, with your own key") {
                 startActivity(Intent(this, AssistantActivity::class.java))
             },
             settingRow(SettingsGlyph.REMOTE, "Remote connections", "FTP, FTPS, SFTP and SSH servers, and your SSH keys") {
@@ -152,10 +152,10 @@ class SettingsActivity : SettingsHubPage("Settings") {
 
         list.addView(groupTitle("RUNTIME AND TOOLS"))
         list.addView(group(
-            settingRow(SettingsGlyph.PROCESSES, "Debuggers", "Install or remove the Python and Node.js debuggers") {
+            settingRow(SettingsGlyph.DEBUGGER, "Debuggers", "Install or remove the Python and Node.js debuggers") {
                 startActivity(Intent(this, DebuggersActivity::class.java))
             },
-            settingRow(SettingsGlyph.TERMINAL, "Environment check", "Check what the terminal can use") {
+            settingRow(SettingsGlyph.ENV_CHECK, "Environment check", "Check what the terminal can use") {
                 startActivity(Intent(this, EnvCheckActivity::class.java))
             },
             settingRow(SettingsGlyph.PROCESSES, "Processes", "See and stop everything the app is running") {
@@ -168,7 +168,7 @@ class SettingsActivity : SettingsHubPage("Settings") {
             settingRow(SettingsGlyph.BACKUP, "Import and export", "Save or restore your settings as JSON") {
                 startActivity(Intent(this, BackupActivity::class.java))
             },
-            settingRow(SettingsGlyph.BACKUP, "Settings sync", "Keep settings and snippets in step through a folder or file") {
+            settingRow(SettingsGlyph.SYNC, "Settings sync", "Keep settings and snippets in step through a folder or file") {
                 startActivity(Intent(this, SettingsSyncActivity::class.java))
             },
         ))
@@ -180,7 +180,7 @@ class SettingsActivity : SettingsHubPage("Settings") {
         updateTitle = updateRow.tag as TextView
         list.addView(group(
             updateRow,
-            settingRow(SettingsGlyph.ABOUT, "Share diagnostics", "The error log and environment check in one file, with secrets taken out") {
+            settingRow(SettingsGlyph.DIAGNOSTICS, "Share diagnostics", "The error log and environment check in one file, with secrets taken out") {
                 startActivity(Intent(this, DiagnosticsActivity::class.java))
             },
             settingRow(SettingsGlyph.ABOUT, "About", "Version, what's new and community") {

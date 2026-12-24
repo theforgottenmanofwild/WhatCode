@@ -20,16 +20,19 @@ class MultiCursorActivity : SettingsPage("Multiple cursors") {
                 "with the same text. The +All key (Ctrl+Shift+L) puts one at every place. What you type, delete, cut, " +
                 "paste or move then happens at each cursor, and one undo takes it all back. Esc, a touch on the text, " +
                 "or any other change drops the extra cursors. Add the keys in the Key Editor.",
-        ) { settings.multiCursor = it }
+        ) {
+            settings.multiCursor = it
+            render()
+        }
 
         val on = settings.multiCursor
         content.addView(sectionTitle("FINDING PLACES"))
         switchRow(
-            "Match capitals", settings.multiCursorMatchCase, enabled = on,
+            "Match capitals", settings.multiCursorMatchCase, enabled = on, why = "Turn on Multiple cursors first.",
             note = "With this off, Name also matches name and NAME.",
         ) { settings.multiCursorMatchCase = it }
         switchRow(
-            "Whole words only", settings.multiCursorWholeWord, enabled = on,
+            "Whole words only", settings.multiCursorWholeWord, enabled = on, why = "Turn on Multiple cursors first.",
             note = "With this on, the word cat is not found inside concatenate.",
         ) { settings.multiCursorWholeWord = it }
         numberRow(
@@ -37,11 +40,12 @@ class MultiCursorActivity : SettingsPage("Multiple cursors") {
             EditorSettings.MAX_MULTI_CURSOR_MAX,
             show = { "$it cursors" },
             note = "Adding more is refused. Every cursor is drawn and edited at once, so a big number can be slow on a long text.",
+            enabled = on, why = "Turn on Multiple cursors first.",
         ) { settings.multiCursorMax = it }
 
         content.addView(sectionTitle("PASTE"))
         switchRow(
-            "One line to each cursor", settings.multiCursorPasteLines, enabled = on,
+            "One line to each cursor", settings.multiCursorPasteLines, enabled = on, why = "Turn on Multiple cursors first.",
             note = "Pasting text with as many lines as there are cursors gives the first line to the first cursor, the " +
                 "second to the second, and so on. With any other number of lines, all of the text goes in at every cursor.",
         ) { settings.multiCursorPasteLines = it }

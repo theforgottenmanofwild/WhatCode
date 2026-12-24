@@ -33,7 +33,7 @@ class AutosaveActivity : SettingsPage("Autosave") {
         content.addView(sectionTitle("SAVE AFTER YOU STOP TYPING FOR"))
         for (seconds in AutosaveSettings.DELAYS) {
             content.addView(
-                choice(AutosaveSettings.label(seconds), seconds == settings.delaySeconds, enabled = on) {
+                choice(AutosaveSettings.label(seconds), seconds == settings.delaySeconds, enabled = on, why = "Turn on Autosave first.") {
                     settings.delaySeconds = seconds
                 },
                 LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(46)).apply { setMargins(0, 0, 0, dp(4)) }
@@ -43,7 +43,7 @@ class AutosaveActivity : SettingsPage("Autosave") {
 
         // Also when leaving the app.
         content.addView(sectionTitle("LEAVING THE APP"))
-        content.addView(toggle("Also save when I leave the app", settings.saveOnLeave, enabled = on) { settings.saveOnLeave = it })
+        content.addView(toggle("Also save when I leave the app", settings.saveOnLeave, enabled = on, why = "Turn on Autosave first.") { settings.saveOnLeave = it })
         content.addView(muted("Saves straight away when you switch to another app or close this one, without waiting."))
 
         // Back to the defaults.

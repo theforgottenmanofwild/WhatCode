@@ -71,12 +71,15 @@ class ExplorerArchivesActivity : SettingsPage("Archives and APKs") {
         switchRow(
             "Show app icon and name on APK rows", settings.showRowAppInfo,
             note = "Reads the app icon and label from each APK in the background and keeps them in a bounded cache.",
-        ) { settings.showRowAppInfo = it }
+        ) {
+            settings.showRowAppInfo = it
+            render()
+        }
         numberRow(
             "APK icon cache limit", settings.iconCacheMb, ApkSettings.CACHE_PRESETS,
             ApkSettings.MIN_CACHE_MB, ApkSettings.MAX_CACHE_MB,
             show = { "$it MB" },
-            enabled = settings.showRowAppInfo,
+            enabled = settings.showRowAppInfo, why = "Turn on Show app icon and name on APK rows first.",
         ) { settings.iconCacheMb = it }
 
         content.addView(sectionTitle("BUILD SHORTCUT"))
