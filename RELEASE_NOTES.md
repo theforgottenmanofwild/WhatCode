@@ -21,6 +21,7 @@
 - Tap the line and column to go to a line ([`ccaae78`](https://github.com/theforgottenmanofwild/WhatCode/commit/ccaae785ca59210cda29a622d0d080915ac10cc2))
 - Vibration on editor keys, breakpoints and pull to refresh ([`0e9e40a`](https://github.com/theforgottenmanofwild/WhatCode/commit/0e9e40acaecbd80692dcc28f31633c5f50981b90))
 - Button to go back from the sidebar's screen options ([`1f329d5`](https://github.com/theforgottenmanofwild/WhatCode/commit/1f329d56a429e436b9c54635f3cc90617454a835))
+- **Git** settings page under **Settings > Tools** ([`4d5b62b`](https://github.com/theforgottenmanofwild/WhatCode/commit/4d5b62bc0d82b300451725959728fc96e3286daa))
 
 ## 🚀 Improved
 
@@ -33,6 +34,7 @@
 - Bar under locked modifier keys ([`ccaae78`](https://github.com/theforgottenmanofwild/WhatCode/commit/ccaae785ca59210cda29a622d0d080915ac10cc2))
 - Drawn icons and press ripples on bar buttons ([`e85eed1`](https://github.com/theforgottenmanofwild/WhatCode/commit/e85eed1587646e5fccced291dbbd831fff697749))
 - Faster file explorer and command palette lists ([`0500df0`](https://github.com/theforgottenmanofwild/WhatCode/commit/0500df019649566ecc054e8758b32e6eb5e23604))
+- Links between the completion and language server pages ([`4d5b62b`](https://github.com/theforgottenmanofwild/WhatCode/commit/4d5b62bc0d82b300451725959728fc96e3286daa))
 
 ## ⚙️ Changed
 
@@ -43,11 +45,16 @@
 - Split and sidebar options moved to **Layout and sidebar** ([`1a2e76f`](https://github.com/theforgottenmanofwild/WhatCode/commit/1a2e76f96789a4c815bdde1d26dd63fe1767877e))
 - Recovery options moved to **Files and recovery** ([`1a2e76f`](https://github.com/theforgottenmanofwild/WhatCode/commit/1a2e76f96789a4c815bdde1d26dd63fe1767877e))
 - Preview and console options moved to **Preview and web view** ([`1a2e76f`](https://github.com/theforgottenmanofwild/WhatCode/commit/1a2e76f96789a4c815bdde1d26dd63fe1767877e))
+- Pinch zoom options moved to **Appearance** ([`4d5b62b`](https://github.com/theforgottenmanofwild/WhatCode/commit/4d5b62bc0d82b300451725959728fc96e3286daa))
+- Key row, status bar and scope options moved to **Bars and chrome** ([`4d5b62b`](https://github.com/theforgottenmanofwild/WhatCode/commit/4d5b62bc0d82b300451725959728fc96e3286daa))
+- **APK files** settings are now **Archives and APKs** ([`4d5b62b`](https://github.com/theforgottenmanofwild/WhatCode/commit/4d5b62bc0d82b300451725959728fc96e3286daa))
+- Debuggers, Environment check and Processes are under **Runtime and tools** ([`4d5b62b`](https://github.com/theforgottenmanofwild/WhatCode/commit/4d5b62bc0d82b300451725959728fc96e3286daa))
 
 ## 🧩 Bug fixes
 
 - Back now leaves plugin details before closing the screen ([`1f329d5`](https://github.com/theforgottenmanofwild/WhatCode/commit/1f329d56a429e436b9c54635f3cc90617454a835))
 - Find fields are no longer tinted the text color ([`e85eed1`](https://github.com/theforgottenmanofwild/WhatCode/commit/e85eed1587646e5fccced291dbbd831fff697749))
+- The maximum zoom size can no longer be below the minimum ([`4d5b62b`](https://github.com/theforgottenmanofwild/WhatCode/commit/4d5b62bc0d82b300451725959728fc96e3286daa))
 
 ## 🧹 Removed
 
