@@ -1,5 +1,7 @@
 package com.whatcode.editor.completion
 
+import com.whatcode.editor.EditorTuning
+
 /**
  * Word completion: the words of the open files that start with the letters before the cursor. Plain logic, no Android.
  *
@@ -24,7 +26,7 @@ object WordCompletion {
         if (cursor <= 0 || cursor > t.length) return -1
         if (cursor < t.length && isWordChar(t[cursor])) return -1
         var start = cursor
-        while (start > 0 && cursor - start < MAX_WORD && isWordChar(t[start - 1])) start--
+        while (start > 0 && cursor - start < EditorTuning.current.wordLength && isWordChar(t[start - 1])) start--
         if (start == cursor || t[start].isDigit()) return -1
         if (start > 0 && isWordChar(t[start - 1])) return -1 // longer than a word can be
         return start
@@ -44,14 +46,14 @@ object WordCompletion {
         cursor: Int,
         prefix: String,
         others: List<CharSequence>,
-        limit: Int = DEFAULT_LIMIT,
+        limit: Int = EditorTuning.current.wordCount,
         stop: () -> Boolean = { false },
     ): List<String> {
         if (prefix.isEmpty() || limit <= 0) return emptyList()
         // Closest distance from the cursor, for the words of the file being edited.
         val near = HashMap<String, Int>()
-        val from = maxOf(0, cursor - AROUND)
-        val to = minOf(current.length, cursor + AROUND)
+        val from = maxOf(0, cursor - EditorTuning.current.wordsAround)
+        val to = minOf(current.length, cursor + EditorTuning.current.wordsAround)
         val skipFrom = cursor - prefix.length
         scan(current, from, to, prefix, stop) { word, start ->
             // The word being typed is not a suggestion of itself.
@@ -61,8 +63,8 @@ object WordCompletion {
             if (old == null || d < old) near[word] = d
         }
         val counts = HashMap<String, Int>()
-        for (other in others.take(MAX_OTHER_FILES)) {
-            scan(other, 0, minOf(other.length, OTHER_CHARS), prefix, stop) { word, _ ->
+        for (other in others.take(EditorTuning.current.otherFiles)) {
+            scan(other, 0, minOf(other.length, EditorTuning.current.otherChars), prefix, stop) { word, _ ->
                 if (word !in near) counts[word] = (counts[word] ?: 0) + 1
             }
         }
@@ -81,6 +83,7 @@ object WordCompletion {
         while (i in 1 until to && isWordChar(t[i - 1]) && isWordChar(t[i])) i++
         var sinceCheck = 0
         val first = prefix[0]
+        val longest = EditorTuning.current.wordLength
         while (i < to) {
             if (++sinceCheck >= 4096) {
                 sinceCheck = 0
@@ -94,7 +97,7 @@ object WordCompletion {
             val start = i
             while (i < to && isWordChar(t[i])) i++
             val len = i - start
-            if (len <= prefix.length || len > MAX_WORD) continue
+            if (len <= prefix.length || len > longest) continue
             if (!t[start].equals(first, ignoreCase = true)) continue
             var ok = true
             for (k in 1 until prefix.length) {

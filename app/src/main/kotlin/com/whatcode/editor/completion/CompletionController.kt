@@ -5,6 +5,7 @@ import android.os.Looper
 import android.text.TextUtils
 import android.widget.Toast
 import com.whatcode.editor.CodeEditText
+import com.whatcode.editor.EditorTuning
 import com.whatcode.editor.TextEdit
 import com.whatcode.lsp.CompletionEdits
 import com.whatcode.lsp.CompletionEntry
@@ -105,7 +106,7 @@ internal class CompletionController(private val editor: CodeEditText) {
         handler.removeCallbacks(look)
         val remote = server()
         val plugged = plugged()
-        val trigger = typed?.takeIf { (remote != null && it in remote.triggers) || (plugged != null && it == '.') }
+        val trigger = typed?.takeIf { (remote != null && it in remote.triggers) || (plugged != null && it in EditorTuning.current.pluginTriggers) }
         if ((!enabled && remote == null && plugged == null) || (!typedLetter && trigger == null)) {
             popup.dismiss()
             return
@@ -216,8 +217,8 @@ internal class CompletionController(private val editor: CodeEditText) {
             present(mine, cursor, begin, length, wasManual, emptyList(), trigger)
             return
         }
-        val a = maxOf(0, cursor - WordCompletion.AROUND)
-        val b = minOf(text.length, cursor + WordCompletion.AROUND)
+        val a = maxOf(0, cursor - EditorTuning.current.wordsAround)
+        val b = minOf(text.length, cursor + EditorTuning.current.wordsAround)
         val window = TextUtils.substring(text, a, b)
         val prefix = window.substring(from - a, cursor - a)
         val rest = if (otherFiles) others() else emptyList()
@@ -237,7 +238,7 @@ internal class CompletionController(private val editor: CodeEditText) {
         val remote = server()
         val plugged = plugged()
         if (remote == null && plugged == null) {
-            show(words.map { Suggestion(it, it) }, cursor, begin, length, wasManual, Look(details = false, kinds = false))
+            show(words.map { Suggestion(it, it) }, cursor, begin, length, wasManual, Look(details = false, kinds = false, rows = EditorTuning.current.popupRows))
             return
         }
         var entries: List<CompletionEntry> = emptyList()
@@ -251,7 +252,7 @@ internal class CompletionController(private val editor: CodeEditText) {
             val list = ArrayList<Suggestion>()
             val seen = HashSet<String>()
             // Some lines are kept for the plugins, so that a long list of the server's does not leave them none.
-            val room = o.max - minOf(added.size, o.max / 4)
+            val room = o.max - minOf(added.size, o.max * EditorTuning.current.pluginShare / 100)
             for (e in CompletionRank.order(entries, prefix, o.fuzzy)) {
                 if (list.size >= room) break
                 // The same name from two places (two packages) is two lines, told apart by their notes.
@@ -260,7 +261,7 @@ internal class CompletionController(private val editor: CodeEditText) {
             }
             list.addAll(added.take(o.max - list.size))
             val labels = list.map { it.label }.toHashSet()
-            var more = WordCompletion.DEFAULT_LIMIT
+            var more = EditorTuning.current.wordCount
             for (w in words) {
                 if (list.size >= o.max || more <= 0) break
                 if (w !in labels) {

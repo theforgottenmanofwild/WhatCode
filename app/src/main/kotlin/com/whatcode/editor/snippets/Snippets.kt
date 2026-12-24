@@ -1,5 +1,6 @@
 package com.whatcode.editor.snippets
 
+import com.whatcode.editor.EditorTuning
 import com.whatcode.editor.TextEdit
 
 /**
@@ -16,9 +17,6 @@ object Snippets {
 
     /** The characters of a prefix. */
     fun isWordChar(c: Char): Boolean = c == '_' || c.isLetterOrDigit()
-
-    /** A word right after one of these is a member, a property, a class or a variable, never a snippet to expand. */
-    private const val NOT_AFTER = ".-\$@#\\"
 
     /**
      * The snippets for the language called [langName]: the person's own first, then those of plugins, then the built-in
@@ -50,7 +48,7 @@ object Snippets {
         var start = cursor
         while (start > 0 && isWordChar(t[start - 1])) start--
         if (start == cursor) return null
-        if (start > 0 && t[start - 1] in NOT_AFTER) return null
+        if (start > 0 && t[start - 1] in EditorTuning.current.notAfter) return null
         val snippet = find(langName, t.subSequence(start, cursor).toString(), source) ?: return null
         return Trigger(start, snippet)
     }

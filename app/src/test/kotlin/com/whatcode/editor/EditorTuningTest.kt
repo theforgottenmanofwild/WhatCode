@@ -1,5 +1,6 @@
 package com.whatcode.editor
 
+import com.whatcode.editor.completion.WordCompletion
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
@@ -28,5 +29,11 @@ class EditorTuningTest {
         assertEquals(10, history.undoCount)
         history.limitEdits(5)
         assertEquals(5, history.undoCount)
+    }
+
+    @Test
+    fun `the chosen number of word suggestions is given`() {
+        EditorTuning.current = EditorTuning(wordCount = 2)
+        assertEquals(2, WordCompletion.suggest("wa wb wc w", 10, "w", emptyList()).size)
     }
 }

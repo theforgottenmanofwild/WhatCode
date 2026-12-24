@@ -24,6 +24,7 @@ import android.widget.PopupMenu
 import android.widget.TextView
 import android.widget.Toast
 import com.whatcode.search.FindLogic
+import com.whatcode.settings.TuningSettings
 import com.whatcode.ui.AppTheme
 import com.whatcode.ui.Icon
 import com.whatcode.ui.Icons
@@ -56,7 +57,7 @@ class FindBar(
     private class FindSpan(color: Int) : BackgroundColorSpan(color)
 
     private val palette by lazy { AppTheme.palette(activity) }
-    private val maxHighlights = 3000
+    private val tuningSettings by lazy { TuningSettings(activity) }
 
     private val handler = Handler(Looper.getMainLooper())
 
@@ -269,6 +270,10 @@ class FindBar(
                 2 -> wholeWord = !wholeWord
                 else -> useRegex = !useRegex
             }
+            tuningSettings.setFlag(TuningSettings.FIND_CASE, caseSensitive)
+            tuningSettings.setFlag(TuningSettings.FIND_WORD, wholeWord)
+            tuningSettings.setFlag(TuningSettings.FIND_REGEX, useRegex)
+            EditorTuning.current = tuningSettings.read()
             paintToggles()
             refresh(true)
             true
@@ -282,11 +287,16 @@ class FindBar(
         if (!isShown) slideIn()
         isShown = true
         if (replace) setReplaceOpen(true)
+        val tuning = EditorTuning.current
+        caseSensitive = tuning.findCase
+        wholeWord = tuning.findWord
+        useRegex = tuning.findRegex
+        paintToggles()
         val s = minOf(editor.selectionStart, editor.selectionEnd)
         val e = maxOf(editor.selectionStart, editor.selectionEnd)
-        if (e > s && e - s <= 100) {
+        if (e > s && e - s <= tuning.findFill) {
             val sel = editor.text.subSequence(s, e).toString()
-            if (!sel.contains('\n')) findInput.setText(sel)
+            if (tuning.findFillLines || !sel.contains('\n')) findInput.setText(sel)
         }
         findInput.requestFocus()
         findInput.selectAll()
@@ -346,7 +356,7 @@ class FindBar(
         current = -1
         clearSpans()
         showNote(findInput.text.toString(), "…")
-        handler.postDelayed(refreshTask, 300)
+        handler.postDelayed(refreshTask, EditorTuning.current.findDelayMs.toLong())
     }
 
     private fun clearSpans() {
@@ -359,7 +369,7 @@ class FindBar(
         clearSpans()
         val t = editor.text
         for ((n, h) in hits.withIndex()) {
-            if (n >= maxHighlights) break
+            if (n >= EditorTuning.current.findHighlights) break
             t.setSpan(FindSpan(palette.findMatch), h.start, h.end, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
         }
         markCurrent()

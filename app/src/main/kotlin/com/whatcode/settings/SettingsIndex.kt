@@ -53,7 +53,7 @@ object SettingsIndex {
         Entry(MultiCursorActivity::class.java, SettingsGlyph.MULTI_CURSOR, "Multiple cursors", "Type in several places at once", EDITOR, "paste selection"),
         Entry(AutosaveActivity::class.java, SettingsGlyph.AUTOSAVE, "Autosave", "Choose when changes are saved", EDITOR, "delay leaving"),
         Entry(LargeFileActivity::class.java, SettingsGlyph.LARGE_FILES, "Large files", "What a big file turns off, very long lines and colors", EDITOR, "viewer performance"),
-        Entry(AdvancedEditorActivity::class.java, SettingsGlyph.ADVANCED, "Editor advanced", "Undo, pairs, search limits and drawing", EDITOR, "power user tweaks"),
+        Entry(AdvancedEditorActivity::class.java, SettingsGlyph.ADVANCED, "Editor advanced", "Undo, pairs, find, suggestions and drawing", EDITOR, "power user tweaks find replace completion snippets"),
         Entry(ExplorerSettingsActivity::class.java, SettingsGlyph.EXPLORER, EXPLORER, "View, sorting, start folder and what taps do", TOOLS),
         Entry(ExplorerViewActivity::class.java, SettingsGlyph.VIEW, "View", "Layout, row height, tile size, sizes, dates and icons", EXPLORER, "grid compact"),
         Entry(ExplorerSortActivity::class.java, SettingsGlyph.SORT, "Sorting", "Order, folders first, numbers, capitals and hidden files", EXPLORER),

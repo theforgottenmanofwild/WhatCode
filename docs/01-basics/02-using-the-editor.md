@@ -96,6 +96,9 @@ Tap **⋮** at the top right to open the menu: **New**, **Open**, **Recent files
 | Pairs closed as you type | A switch for each of `( )`, `[ ]`, `{ }`, double quotes, single quotes and backticks (all on), and **Open a bracket pair before** (`)]}>,;:`). The pair switches apply while **Close brackets and quotes** is on. |
 | Indentation | **Languages that indent after a colon** (Python, YAML), **Languages indented with tabs** (Go, Go module, Makefile), **Quote search length** (5,000 characters), **Indentation search length** (200,000 characters). |
 | Bracket matching | **Bracket search distance** (10,000 characters), **Match angle brackets** (on; covers tags too), **Languages with generics**. |
+| Find and replace | **Find: case sensitive**, **Find: whole word** and **Find: regular expression** (off), **Longest selection Find starts with** (100 characters), **Start Find with several lines** (off), **Matches highlighted** (3,000), **Search again in a long file after** (300 ms). |
+| Word suggestions | **Words read around the cursor** (100,000 characters), **Read from each other tab** (300,000), **Other tabs read** (10), **Longest word suggested** (64), **Most word suggestions** (8), **Rows without a language server** (6), **Suggestion text size** (15 sp), **Narrowest suggestion row** (150 dp), **List kept for plugins** (25%), **Characters that ask plugins** (`.`). |
+| Snippets | **Abbreviation hint after** (150 ms), **No snippet right after** (`.-$@#\`). |
 | Drawing and zoom | **Whitespace mark strength** (130 of 255), **Whitespace mark size** (100%), **Indent guide search** (200 rows), **Pinch zoom step** (0.25 sp). |
 
 ## Text tools

@@ -28,6 +28,25 @@ class TuningSettings(context: Context) {
             markPercent = whole(MARK_PERCENT, d.markPercent),
             guideRows = whole(GUIDE_ROWS, d.guideRows),
             zoomStep = whole(ZOOM_STEP, d.zoomStep),
+            findCase = prefs.getBoolean(FIND_CASE, d.findCase),
+            findWord = prefs.getBoolean(FIND_WORD, d.findWord),
+            findRegex = prefs.getBoolean(FIND_REGEX, d.findRegex),
+            findFill = whole(FIND_FILL, d.findFill),
+            findFillLines = prefs.getBoolean(FIND_FILL_LINES, d.findFillLines),
+            findHighlights = whole(FIND_HIGHLIGHTS, d.findHighlights),
+            findDelayMs = whole(FIND_DELAY, d.findDelayMs),
+            wordsAround = whole(WORDS_AROUND, d.wordsAround),
+            otherChars = whole(OTHER_CHARS, d.otherChars),
+            otherFiles = whole(OTHER_FILES, d.otherFiles),
+            wordLength = whole(WORD_LENGTH, d.wordLength),
+            wordCount = whole(WORD_COUNT, d.wordCount),
+            popupRows = whole(POPUP_ROWS, d.popupRows),
+            popupText = whole(POPUP_TEXT, d.popupText),
+            popupWidth = whole(POPUP_WIDTH, d.popupWidth),
+            pluginShare = whole(PLUGIN_SHARE, d.pluginShare),
+            pluginTriggers = prefs.getString(PLUGIN_TRIGGERS, d.pluginTriggers)?.take(MAX_TEXT) ?: d.pluginTriggers,
+            hintDelayMs = whole(HINT_DELAY, d.hintDelayMs),
+            notAfter = prefs.getString(NOT_AFTER, d.notAfter)?.take(MAX_TEXT) ?: d.notAfter,
         )
     }
 
@@ -59,6 +78,25 @@ class TuningSettings(context: Context) {
         const val MARK_PERCENT = "tune_mark_percent"
         const val GUIDE_ROWS = "tune_guide_rows"
         const val ZOOM_STEP = "tune_zoom_step"
+        const val FIND_CASE = "tune_find_case"
+        const val FIND_WORD = "tune_find_word"
+        const val FIND_REGEX = "tune_find_regex"
+        const val FIND_FILL = "tune_find_fill"
+        const val FIND_FILL_LINES = "tune_find_fill_lines"
+        const val FIND_HIGHLIGHTS = "tune_find_highlights"
+        const val FIND_DELAY = "tune_find_delay"
+        const val WORDS_AROUND = "tune_words_around"
+        const val OTHER_CHARS = "tune_other_chars"
+        const val OTHER_FILES = "tune_other_files"
+        const val WORD_LENGTH = "tune_word_length"
+        const val WORD_COUNT = "tune_word_count"
+        const val POPUP_ROWS = "tune_popup_rows"
+        const val POPUP_TEXT = "tune_popup_text"
+        const val POPUP_WIDTH = "tune_popup_width"
+        const val PLUGIN_SHARE = "tune_plugin_share"
+        const val PLUGIN_TRIGGERS = "tune_plugin_triggers"
+        const val HINT_DELAY = "tune_hint_delay"
+        const val NOT_AFTER = "tune_not_after"
         const val MAX_TEXT = 300
 
         /** The saved switch of each pair, by its opening character. */
@@ -78,10 +116,23 @@ class TuningSettings(context: Context) {
             MARK_PERCENT to 50..300,
             GUIDE_ROWS to 10..5_000,
             ZOOM_STEP to 5..200,
+            FIND_FILL to 0..1_000,
+            FIND_HIGHLIGHTS to 100..20_000,
+            FIND_DELAY to 0..3_000,
+            WORDS_AROUND to 1_000..1_000_000,
+            OTHER_CHARS to 0..2_000_000,
+            OTHER_FILES to 0..50,
+            WORD_LENGTH to 8..256,
+            WORD_COUNT to 1..50,
+            POPUP_ROWS to 2..12,
+            POPUP_TEXT to 10..24,
+            POPUP_WIDTH to 100..300,
+            PLUGIN_SHARE to 0..100,
+            HINT_DELAY to 0..2_000,
         )
 
-        val TEXT_KEYS = listOf(BEFORE_PAIR, COLON_LANGUAGES, TAB_LANGUAGES, GENERIC_LANGUAGES)
-        val FLAG_KEYS = PAIRS.values + MATCH_ANGLES
+        val TEXT_KEYS = listOf(BEFORE_PAIR, COLON_LANGUAGES, TAB_LANGUAGES, GENERIC_LANGUAGES, PLUGIN_TRIGGERS, NOT_AFTER)
+        val FLAG_KEYS = PAIRS.values + listOf(MATCH_ANGLES, FIND_CASE, FIND_WORD, FIND_REGEX, FIND_FILL_LINES)
         val KEYS = BOUNDS.keys + TEXT_KEYS + FLAG_KEYS
 
         /** The names in a list separated by commas. */

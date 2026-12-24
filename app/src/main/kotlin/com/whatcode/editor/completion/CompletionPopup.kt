@@ -18,6 +18,7 @@ import android.widget.TextView
 import com.whatcode.R
 import com.whatcode.accessibility.AccessibilityText
 import com.whatcode.editor.CodeEditText
+import com.whatcode.editor.EditorTuning
 import com.whatcode.lsp.CompletionEntry
 import com.whatcode.ui.AppTheme
 
@@ -121,7 +122,7 @@ internal class CompletionPopup(private val editor: CodeEditText, private val onP
                 orientation = LinearLayout.HORIZONTAL
                 gravity = Gravity.CENTER_VERTICAL
                 setPadding(dp(10), 0, dp(14), 0)
-                minimumWidth = dp(150)
+                minimumWidth = dp(EditorTuning.current.popupWidth)
                 if (i == selected) setBackgroundColor(p.accentSoft)
                 setOnClickListener { onPick(i) }
             }
@@ -142,7 +143,7 @@ internal class CompletionPopup(private val editor: CodeEditText, private val onP
             row.addView(TextView(context).apply {
                 text = label
                 typeface = editor.typeface
-                textSize = 15f
+                textSize = EditorTuning.current.popupText.toFloat()
                 setTextColor(p.text)
                 setSingleLine()
             })

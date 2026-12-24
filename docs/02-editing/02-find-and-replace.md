@@ -24,11 +24,13 @@ The replace buttons are drawn as a dashed selection box with an arrow to one box
 - Type in **Search**: every match is highlighted in the text, the current one in orange, and the counter shows which one you are on, such as **3 of 12**. The counter reads **0 of 0** when nothing matches.
 - The first match at or after the cursor is selected for you. The list is kept up to date while you edit the text with the bar open.
 - The left and right arrows (or the keyboard's search key) step to the previous and next match, wrapping around at the ends.
-- If there are more than 3,000 matches, only the first 3,000 are highlighted in the text, but every match still counts and can be stepped to, up to 100,000. Beyond that, the rest are not counted, and the counter ends with a plus, such as **3 of 100000+**.
+- If there are more than 3,000 matches, only the first 3,000 are highlighted in the text, but every match still counts and can be stepped to, up to 100,000. The 3,000 can be changed on [Editor advanced](../01-basics/02-using-the-editor.md#editor-advanced). Beyond that, the rest are not counted, and the counter ends with a plus, such as **3 of 100000+**.
 
 ## The options
 
-Tap the cog, in the replace row, to open a menu with three checkboxes. Each option that is on shows as a chip in the search field (**Aa**, **\\b**, **.\***), and tapping the chips opens the same menu.
+Tap the cog, in the replace row, to open a menu with three checkboxes. Each option that is on shows as a chip in the search field (**Aa**, **\\b**, **.\***), and tapping the chips opens the same menu. The options are remembered the next time.
+
+Opening Find with up to 100 characters of one line selected puts them in **Search**. [Editor advanced](../01-basics/02-using-the-editor.md#editor-advanced) changes the length and can allow several lines.
 
 | Option | Effect |
 | --- | --- |

@@ -11,6 +11,7 @@ import android.widget.PopupWindow
 import android.widget.TextView
 import com.whatcode.R
 import com.whatcode.editor.CodeEditText
+import com.whatcode.editor.EditorTuning
 import com.whatcode.ui.AppTheme
 
 /**
@@ -42,7 +43,7 @@ internal class AbbreviationHint(private val editor: CodeEditText) {
     /** The cursor or the text changed: the hint is looked for again in a moment. */
     fun changed() {
         handler.removeCallbacks(look)
-        handler.postDelayed(look, DELAY_MS)
+        handler.postDelayed(look, EditorTuning.current.hintDelayMs.toLong())
     }
 
     /** The text scrolled, so the hint would be in the wrong place: it goes, and comes back in a moment. */
@@ -103,9 +104,5 @@ internal class AbbreviationHint(private val editor: CodeEditText) {
             window.height = h
             window.showAtLocation(editor, Gravity.NO_GRAVITY, left, top)
         }
-    }
-
-    private companion object {
-        const val DELAY_MS = 150L
     }
 }
