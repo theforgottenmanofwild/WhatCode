@@ -40,6 +40,9 @@
 - Find options that are on show as chips ([`34f484b`](https://github.com/theforgottenmanofwild/WhatCode/commit/34f484b3110d8432cc70c11813c4327002922e89))
 - Status bar is one line you can swipe ([`ccaae78`](https://github.com/theforgottenmanofwild/WhatCode/commit/ccaae785ca59210cda29a622d0d080915ac10cc2))
 - **Tab** and bookmark keys show icons ([`ccaae78`](https://github.com/theforgottenmanofwild/WhatCode/commit/ccaae785ca59210cda29a622d0d080915ac10cc2))
+- Split and sidebar options moved to **Layout and sidebar** ([`1a2e76f`](https://github.com/theforgottenmanofwild/WhatCode/commit/1a2e76f96789a4c815bdde1d26dd63fe1767877e))
+- Recovery options moved to **Files and recovery** ([`1a2e76f`](https://github.com/theforgottenmanofwild/WhatCode/commit/1a2e76f96789a4c815bdde1d26dd63fe1767877e))
+- Preview and console options moved to **Preview and web view** ([`1a2e76f`](https://github.com/theforgottenmanofwild/WhatCode/commit/1a2e76f96789a4c815bdde1d26dd63fe1767877e))
 
 ## 🧩 Bug fixes
 
