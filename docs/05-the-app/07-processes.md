@@ -4,7 +4,7 @@ The **Processes** page lists everything WhatCode has started on your phone and l
 
 ## Opening the page
 
-Open **Settings** and tap **Processes** under **Tools**. The list is read again every two seconds while the page is open.
+Open **Settings** and tap **Processes** under **Runtime and tools**. The list is read again every two seconds while the page is open.
 
 ## What is listed
 

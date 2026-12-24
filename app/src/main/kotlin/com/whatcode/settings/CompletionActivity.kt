@@ -1,5 +1,8 @@
 package com.whatcode.settings
 
+import android.content.Intent
+import android.view.ViewGroup
+import android.widget.LinearLayout
 import com.whatcode.ui.SettingsPage
 
 /**
@@ -50,6 +53,15 @@ class CompletionActivity : SettingsPage("Completion") {
             "Enter takes the suggestion", settings.completionEnter, enabled = on,
             note = "With this off, Enter always starts a new line and closes the list.",
         ) { settings.completionEnter = it }
+
+        content.addView(sectionTitle("LANGUAGE SERVERS"))
+        content.addView(muted("Suggestions and signature help from a language server are set up separately."))
+        content.addView(
+            wide("Language server suggestions  \u203a") {
+                startActivity(Intent(this, LspActivity::class.java).putExtra(LspActivity.EXTRA_PART, LspActivity.Part.SUGGEST.name))
+            },
+            LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(48)).apply { setMargins(0, dp(4), 0, dp(4)) },
+        )
 
         defaultsSection("Put the Completion choices back to their defaults?", "Completion returned to default") { settings.resetCompletion() }
     }

@@ -89,7 +89,7 @@ internal class EditorStatus(
     /** True while the text is big enough for large file mode to have turned something off (see Settings > Tools > Code editor > Large files). */
     var largeMode = false
 
-    /** True when Settings > Tools > Code editor > Navigation asks for the current scope in the bar. */
+    /** True when Settings > Tools > Code editor > Bars and chrome asks for the current scope in the bar. */
     var showScope = true
         set(v) {
             if (field == v) return

@@ -116,8 +116,8 @@ class SettingsActivity : SettingsHubPage("Settings") {
             settingRow(SettingsGlyph.LSP, "Language servers", "Errors, suggestions, hover, go to definition, format and rename from a server") {
                 startActivity(Intent(this, LspActivity::class.java))
             },
-            settingRow(SettingsGlyph.PROCESSES, "Debuggers", "Install or remove the Python and Node.js debuggers") {
-                startActivity(Intent(this, DebuggersActivity::class.java))
+            settingRow(SettingsGlyph.GIT, "Git", "Pull, diffs and change bars") {
+                startActivity(Intent(this, GitSettingsActivity::class.java))
             },
             settingRow(SettingsGlyph.REMOTE, "GitHub and GitLab", "Pull requests, merge requests and CI, with your token") {
                 startActivity(Intent(this, GitHostingActivity::class.java))
@@ -133,6 +133,16 @@ class SettingsActivity : SettingsHubPage("Settings") {
             },
             settingRow(SettingsGlyph.PLUGINS, "Plugins", "JavaScript plugins, and what each one may do") {
                 startActivity(Intent(this, PluginsActivity::class.java))
+            },
+        ))
+
+        list.addView(groupTitle("RUNTIME AND TOOLS"))
+        list.addView(group(
+            settingRow(SettingsGlyph.PROCESSES, "Debuggers", "Install or remove the Python and Node.js debuggers") {
+                startActivity(Intent(this, DebuggersActivity::class.java))
+            },
+            settingRow(SettingsGlyph.TERMINAL, "Environment check", "Check what the terminal can use") {
+                startActivity(Intent(this, EnvCheckActivity::class.java))
             },
             settingRow(SettingsGlyph.PROCESSES, "Processes", "See and stop everything the app is running") {
                 startActivity(Intent(this, ProcessesActivity::class.java))

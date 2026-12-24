@@ -92,7 +92,7 @@ With **CTRL** lit, type a letter on the keyboard to run a shortcut (all of them 
 
 On the on-screen **CTRL**, a letter that is not in the list shows a message saying it is not a shortcut. **ALT** has no letter shortcuts; it is used with the arrow keys.
 
-With only **SHFT** lit, the next letter is typed as a capital. The same Ctrl shortcuts work on a hardware keyboard. If you use a physical keyboard and want to hide the key rows while it is connected, turn on **Hide the extra keys** under **Settings > Tools > Code editor > Typing**.
+With only **SHFT** lit, the next letter is typed as a capital. The same Ctrl shortcuts work on a hardware keyboard. If you use a physical keyboard and want to hide the key rows while it is connected, turn on **Hide the extra keys with a hardware keyboard** under **Settings > Tools > Code editor > Bars and chrome**.
 
 ## Changing the keys
 

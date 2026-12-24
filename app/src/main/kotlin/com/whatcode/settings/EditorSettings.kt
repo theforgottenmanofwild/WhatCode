@@ -276,7 +276,7 @@ class EditorSettings(context: Context) {
         set(v) = prefs.edit().putInt("zoom_min_sp", v.coerceIn(MIN_ZOOM_BOUND, MAX_ZOOM_MIN_BOUND)).apply()
 
     var zoomMaxSp: Int
-        get() = prefs.getInt("zoom_max_sp", DEFAULT_ZOOM_MAX_SP).coerceIn(MIN_ZOOM_MAX_BOUND, MAX_ZOOM_BOUND)
+        get() = orderedZoomMax(zoomMinSp, prefs.getInt("zoom_max_sp", DEFAULT_ZOOM_MAX_SP))
         set(v) = prefs.edit().putInt("zoom_max_sp", v.coerceIn(MIN_ZOOM_MAX_BOUND, MAX_ZOOM_BOUND)).apply()
 
     /** Shows inline color swatches under hex color codes like #4EA1FF. */
@@ -335,17 +335,26 @@ class EditorSettings(context: Context) {
 
     /** Puts the choices of the Typing page back to their defaults. */
     fun resetTyping() {
-        prefs.edit().remove("auto_close").remove("smart_indent").remove("hide_keys").remove("word_wrap").remove("indent_default")
+        prefs.edit().remove("auto_close").remove("smart_indent").remove("word_wrap").remove("indent_default")
             .remove("close_tags").remove("split_tags").remove("rename_tags").remove("match_highlight")
             .remove("whole_line_clipboard").remove("plain_paste").remove("hardware_shortcuts")
-            .remove("show_keys").remove("show_status_bar").remove("quote_attributes").remove("trim_on_save")
-            .remove("pinch_zoom").remove("zoom_min_sp").remove("zoom_max_sp").apply()
+            .remove("quote_attributes").remove("trim_on_save").apply()
+    }
+
+    /** Puts pinch to zoom and its limits, on the Appearance page, back to their defaults. */
+    fun resetZoom() {
+        prefs.edit().remove("pinch_zoom").remove("zoom_min_sp").remove("zoom_max_sp").apply()
+    }
+
+    /** Puts the choices of the Bars and chrome page back to their defaults. */
+    fun resetBars() {
+        prefs.edit().remove("show_keys").remove("hide_keys").remove("show_status_bar").remove("show_scope").apply()
     }
 
     /** Puts the choices of the Navigation page back to their defaults. */
     fun resetNavigation() {
         prefs.edit()
-            .remove("show_scope").remove("bookmarks").remove("jump_history")
+            .remove("bookmarks").remove("jump_history")
             .remove("code_folding").remove("fold_by").remove("fold_min_lines").remove("fold_markers")
             .remove("color_swatches").remove("clickable_links")
             .apply()
@@ -437,6 +446,9 @@ class EditorSettings(context: Context) {
         const val MAX_ZOOM_MIN_BOUND = 20
         const val MIN_ZOOM_MAX_BOUND = 18
         const val MAX_ZOOM_BOUND = 48
+        /** The largest zoom size to use: the saved one kept in bounds, and never under the smallest ([min]). */
+        fun orderedZoomMax(min: Int, max: Int): Int = max.coerceIn(MIN_ZOOM_MAX_BOUND, MAX_ZOOM_BOUND).coerceAtLeast(min)
+
         const val DEFAULT_COLOR_SWATCHES = true
         const val DEFAULT_CLICKABLE_LINKS = true
         const val DEFAULT_PREVIEW_JS = false

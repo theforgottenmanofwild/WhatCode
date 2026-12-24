@@ -9,8 +9,8 @@ import com.whatcode.ui.SettingsPage
  * The "Typing" page, opened from Settings > Tools > Code editor. It has the switches for closing brackets and quotes as
  * you type and for smart indentation, the choice of indentation for files that show no pattern of their own, the
  * switches for tags in HTML, XML and SVG (closing, splitting on Enter, renaming a pair, quoting attribute values), for highlighting matching
- * brackets and tags, and for the clipboard, the switch for wrapping long lines, the switch for trimming whitespace on save, the switches for the hardware
- * keyboard (hiding the rows of extra keys, and its shortcuts), and it lists the keyboard shortcuts. Each choice is
+ * brackets and tags, and for the clipboard, the switch for wrapping long lines, the switch for trimming whitespace on save, the switch for the shortcuts of a hardware
+ * keyboard, and it lists the keyboard shortcuts. Each choice is
  * saved at once; the editor screen reads them when it is shown again.
  */
 class TypingActivity : SettingsPage("Typing") {
@@ -129,37 +129,7 @@ class TypingActivity : SettingsPage("Typing") {
             )
         )
 
-        content.addView(sectionTitle("EDITOR SCREEN"))
-        content.addView(toggle("Show the extra keys", settings.showKeyRows) { settings.showKeyRows = it })
-        content.addView(muted("The two rows of keys above the keyboard. Off, they are hidden whatever keyboard is used; choose which keys they hold in Settings > Tools > Code editor > Key Editor."))
-        content.addView(toggle("Show the status bar", settings.showStatusBar) { settings.showStatusBar = it })
-        content.addView(muted("The bar at the bottom with the line and column, the number of characters, the language and the line ending."))
-
-        content.addView(sectionTitle("PINCH TO ZOOM"))
-        switchRow(
-            "Pinch to zoom font size", settings.pinchZoom,
-            note = "Two-finger pinch scales the editor font size directly on screen.",
-        ) { settings.pinchZoom = it }
-        numberRow(
-            "Minimum zoom size", settings.zoomMinSp, listOf(8, 10, 12, 14),
-            EditorSettings.MIN_ZOOM_BOUND, EditorSettings.MAX_ZOOM_MIN_BOUND,
-            show = { "$it sp" },
-            enabled = settings.pinchZoom,
-        ) { settings.zoomMinSp = it }
-        numberRow(
-            "Maximum zoom size", settings.zoomMaxSp, listOf(24, 28, 32, 40, 48),
-            EditorSettings.MIN_ZOOM_MAX_BOUND, EditorSettings.MAX_ZOOM_BOUND,
-            show = { "$it sp" },
-            enabled = settings.pinchZoom,
-        ) { settings.zoomMaxSp = it }
-
         content.addView(sectionTitle("HARDWARE KEYBOARD"))
-        content.addView(
-            toggle("Hide the extra keys", settings.hideKeysWithKeyboard) {
-                settings.hideKeysWithKeyboard = it
-            }
-        )
-        content.addView(muted("Hides the two rows of keys above the keyboard while a physical keyboard is connected, and shows them again when it is removed."))
         content.addView(toggle("Keyboard shortcuts", settings.hardwareShortcuts) { settings.hardwareShortcuts = it })
         content.addView(
             muted(
@@ -194,7 +164,7 @@ class TypingActivity : SettingsPage("Typing") {
 
         defaultsSection(
             "Turn on closing brackets and tags, smart indentation, tag renaming, attribute quotes, matching, the clipboard options, word wrap, " +
-                "the extra keys, the status bar and keyboard shortcuts, indent with Automatic, hide the extra keys with a keyboard, and stop trimming whitespace on save?",
+                "and keyboard shortcuts, indent with Automatic, and stop trimming whitespace on save?",
             "Typing returned to default"
         ) { settings.resetTyping() }
     }

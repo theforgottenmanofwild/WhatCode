@@ -37,6 +37,7 @@ import com.whatcode.ui.ThemeMode
 class AppearanceActivity : SettingsPage("Appearance") {
 
     private val settings by lazy { AppearanceSettings(this) }
+    private val editor by lazy { EditorSettings(this) }
 
     /** The saved choices that the page on screen was drawn from, to notice a change made on the page above it. */
     private var shown = ""
@@ -108,6 +109,7 @@ class AppearanceActivity : SettingsPage("Appearance") {
             settings.fontSize > AppearanceSettings.MIN_FONT_SIZE, settings.fontSize < AppearanceSettings.MAX_FONT_SIZE,
             { settings.fontSize -= 1; render() }, { settings.fontSize += 1; render() }
         ))
+        pinchZoomRows()
         content.addView(spacer(8))
         content.addView(stepper(
             "Line height", "${settings.lineSpacing}%",
@@ -180,12 +182,39 @@ class AppearanceActivity : SettingsPage("Appearance") {
         )
 
         defaultsSection(
-            "Return the mode to System, the accent to Blue, the font, size and spacing to their defaults, turn line numbers, whitespace marks, indent guides and the ruler off, and every syntax color to its default?",
+            "Return the mode to System, the accent to Blue, the font, size and spacing to their defaults, turn line numbers, whitespace marks, indent guides and the ruler off, turn pinch to zoom on with its usual limits, and put every syntax color back to its default?",
             "Appearance returned to default"
         ) {
             settings.resetAll()
+            editor.resetZoom()
             rebuild()
         }
+    }
+
+    /** Pinch to zoom and its two limits, which cannot cross: each row stops at the other one's value. */
+    private fun pinchZoomRows() {
+        content.addView(spacer(8))
+        switchRow(
+            "Pinch to zoom font size", editor.pinchZoom,
+            note = "A two-finger pinch on the editor scales its font size.",
+        ) {
+            editor.pinchZoom = it
+            render()
+        }
+        val lowest = editor.zoomMinSp
+        val highest = editor.zoomMaxSp
+        val minLimit = minOf(EditorSettings.MAX_ZOOM_MIN_BOUND, highest)
+        val maxLimit = maxOf(EditorSettings.MIN_ZOOM_MAX_BOUND, lowest)
+        numberRow(
+            "Minimum zoom size", lowest, listOf(8, 10, 12, 14).filter { it <= minLimit },
+            EditorSettings.MIN_ZOOM_BOUND, minLimit,
+            show = { "$it sp" }, enabled = editor.pinchZoom,
+        ) { editor.zoomMinSp = it }
+        numberRow(
+            "Maximum zoom size", highest, listOf(24, 28, 32, 40, 48).filter { it >= maxLimit },
+            maxLimit, EditorSettings.MAX_ZOOM_BOUND,
+            show = { "$it sp" }, enabled = editor.pinchZoom,
+        ) { editor.zoomMaxSp = it }
     }
 
     // ------------------------------------------------------------------ building blocks

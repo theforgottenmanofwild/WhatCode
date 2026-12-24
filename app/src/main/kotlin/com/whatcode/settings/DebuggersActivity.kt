@@ -10,7 +10,7 @@ import com.whatcode.debug.DebugHost
 import com.whatcode.terminal.TerminalHub
 import com.whatcode.ui.SettingsPage
 
-/** Settings > Tools > Debuggers: what each debugger downloads, whether it is installed, and install and uninstall. */
+/** Settings > Runtime and tools > Debuggers: what each debugger downloads, whether it is installed, and install and uninstall. */
 class DebuggersActivity : SettingsPage("Debuggers") {
 
     private val host by lazy { DebugHost(this) }

@@ -8,7 +8,7 @@ import android.graphics.Typeface
 import android.view.View
 
 /** The small pictures shown at the start of each row on the Settings screen. */
-enum class SettingsGlyph { APPEARANCE, KEYS, TYPING, TABS, AUTOSAVE, BACKUP, UPDATE, ABOUT, EXPLORER, VIEW, SORT, START, TAPS, SAFETY, ROW_MENU, APK, LARGE_FILES, NAVIGATION, TEXT_TOOLS, SNIPPETS, COMPLETION, MULTI_CURSOR, TERMINAL, CODE_EDITOR, LSP, REMOTE, PROCESSES, PLUGINS, LAYOUT, RECOVERY, PREVIEW }
+enum class SettingsGlyph { APPEARANCE, KEYS, TYPING, TABS, AUTOSAVE, BACKUP, UPDATE, ABOUT, EXPLORER, VIEW, SORT, START, TAPS, SAFETY, ROW_MENU, APK, LARGE_FILES, NAVIGATION, TEXT_TOOLS, SNIPPETS, COMPLETION, MULTI_CURSOR, TERMINAL, CODE_EDITOR, LSP, REMOTE, PROCESSES, PLUGINS, LAYOUT, RECOVERY, PREVIEW, BARS, GIT }
 
 /** A rounded tile with one [SettingsGlyph] drawn in [tint] on top of it. */
 class SettingsGlyphView(
@@ -51,6 +51,22 @@ class SettingsGlyphView(
                     canvas.drawCircle(cx - 8f * d, y, 2f * d, paint)
                     canvas.drawRoundRect(RectF(cx - 3.5f * d, y - 1.5f * d, cx - 3.5f * d + length * d, y + 1.5f * d), 1.5f * d, 1.5f * d, paint)
                 }
+            }
+            // A screen with a bar across the top and one across the bottom.
+            SettingsGlyph.BARS -> {
+                paint.style = Paint.Style.STROKE
+                canvas.drawRoundRect(RectF(cx - 8f * d, cy - 10f * d, cx + 8f * d, cy + 10f * d), 2f * d, 2f * d, paint)
+                canvas.drawLine(cx - 8f * d, cy - 5f * d, cx + 8f * d, cy - 5f * d, paint)
+                canvas.drawLine(cx - 8f * d, cy + 5f * d, cx + 8f * d, cy + 5f * d, paint)
+            }
+            // A branch: a line with two commits, and a third one joining from the side.
+            SettingsGlyph.GIT -> {
+                paint.style = Paint.Style.STROKE
+                canvas.drawLine(cx - 4f * d, cy - 5f * d, cx - 4f * d, cy + 5f * d, paint)
+                canvas.drawLine(cx + 5f * d, cy - 2f * d, cx - 4f * d, cy + 4f * d, paint)
+                canvas.drawCircle(cx - 4f * d, cy - 7.5f * d, 2.5f * d, paint)
+                canvas.drawCircle(cx - 4f * d, cy + 7.5f * d, 2.5f * d, paint)
+                canvas.drawCircle(cx + 5f * d, cy - 4.5f * d, 2.5f * d, paint)
             }
             SettingsGlyph.APPEARANCE -> {
                 val r = 8f * d

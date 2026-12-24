@@ -35,7 +35,7 @@ import com.whatcode.ui.ThemedPopup
  */
 class LspActivity : SettingsPage("Language servers") {
 
-    private enum class Part(val title: String) {
+    enum class Part(val title: String) {
         SERVERS("Servers on this phone"),
         PROBLEMS("Errors and warnings"),
         POPUP("Tap popup"),
@@ -50,6 +50,13 @@ class LspActivity : SettingsPage("Language servers") {
     private val ui = Handler(Looper.getMainLooper())
     private val manager by lazy { LspManager({ settings }, { ui.post(it) }) }
     private val opened = HashSet<Part>().apply { add(Part.SERVERS) }
+
+    /** Another page can ask for one part to be the open one. A restored page keeps what was open. */
+    override fun onPrepare() {
+        val asked = Part.entries.firstOrNull { it.name == intent.getStringExtra(EXTRA_PART) } ?: return
+        opened.clear()
+        opened.add(asked)
+    }
 
     override fun onSaveInstanceState(outState: Bundle) {
         super.onSaveInstanceState(outState)
@@ -187,7 +194,11 @@ class LspActivity : SettingsPage("Language servers") {
     }
 
     private fun suggestionChoices() {
-        content.addView(muted("Word suggestions themselves are in Settings > Tools > Code editor."))
+        content.addView(muted("These are the suggestions of a language server. The words of the open files are set up on their own page."))
+        content.addView(
+            wide("Word suggestions  \u203a") { startActivity(Intent(this, CompletionActivity::class.java)) },
+            LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(48)).apply { setMargins(0, dp(4), 0, dp(4)) },
+        )
         flagRow("Types and notes beside suggestions", look.completionDetails) { look.completionDetails = it }
         flagRow("Kind marks", look.completionKinds, "Whether it is a function, a class, a variable and so on.") { look.completionKinds = it }
         flagRow("Add imports", look.completionImports) { look.completionImports = it }
@@ -349,6 +360,10 @@ class LspActivity : SettingsPage("Language servers") {
 
     private fun remoteServers() {
         content.addView(
+            wide("Language servers over SSH  \u203a") { startActivity(Intent(this, RemoteServersActivity::class.java)) },
+            LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(48)).apply { setMargins(0, dp(4), 0, dp(8)) },
+        )
+        content.addView(
             muted(
                 "Connect the editor to language servers that run on another computer. Switch a language on, then type " +
                     "the address of its server as host:port, for example 192.168.1.20:2087. A language switched on here " +
@@ -439,8 +454,10 @@ class LspActivity : SettingsPage("Language servers") {
         }
     }
 
-    private companion object {
-        const val OPENED = "opened"
+    companion object {
+        /** The name of the [Part] to open. */
+        const val EXTRA_PART = "part"
+        private const val OPENED = "opened"
     }
 
     private fun test(language: String, status: TextView) {

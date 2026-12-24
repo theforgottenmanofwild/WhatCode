@@ -4,12 +4,12 @@ Debug Python and Node.js files directly in the editor using line-number breakpoi
 
 ## Supported debuggers and installing
 
-WhatCode supports two debuggers in **Settings > Tools > Debuggers**:
+WhatCode supports two debuggers in **Settings > Runtime and tools > Debuggers**:
 
 - **Python debugger** (`debugpy`, MIT licence, 5.4 MB) for `.py` and `.pyw` files.
 - **Node.js debugger** (`js-debug`, MIT licence, 1.3 MB) for `.js`, `.mjs` and `.cjs` files.
 
-Debuggers run inside your active [terminal](../01-basics/05-terminal.md) environment (Built-in Alpine Linux or Termux), so the terminal must be turned on. Nothing is downloaded until you tap **Install** in **Settings > Tools > Debuggers** or confirm the install prompt when starting a debug session. You can remove an installed debugger from the same settings page with **Uninstall**.
+Debuggers run inside your active [terminal](../01-basics/05-terminal.md) environment (Built-in Alpine Linux or Termux), so the terminal must be turned on. Nothing is downloaded until you tap **Install** in **Settings > Runtime and tools > Debuggers** or confirm the install prompt when starting a debug session. You can remove an installed debugger from the same settings page with **Uninstall**.
 
 ## Breakpoints
 

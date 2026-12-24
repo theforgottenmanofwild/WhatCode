@@ -17,6 +17,15 @@ class SettingsIndexTest {
     }
 
     @Test
+    fun `settings gathered from several pages are found on their new pages`() {
+        assertTrue("Appearance" in titles("pinch zoom"))
+        assertTrue("Typing" !in titles("pinch"))
+        assertTrue("Bars and chrome" in titles("status bar"))
+        assertTrue("Git" in titles("rebase"))
+        assertTrue("Archives and APKs" in titles("extract folder"))
+    }
+
+    @Test
     fun blankQueryFindsNothing() {
         assertTrue(SettingsIndex.search("   ").isEmpty())
     }
@@ -35,7 +44,7 @@ class SettingsIndexTest {
 
     @Test
     fun findsPagesByWhatIsOnThem() {
-        assertTrue("Typing" in titles("pinch"))
+        assertTrue("Typing" in titles("quotes"))
         assertTrue("Appearance" in titles("dark"))
     }
 

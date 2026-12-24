@@ -5,7 +5,7 @@ import com.whatcode.ui.SettingsPage
 
 /**
  * The "Navigation" page, opened from Settings > Tools > Code editor. It holds the choices for finding your way in a file:
- * the switch that shows the current scope in the status bar, the switches for bookmarks and Back and Forward, and the
+ * the switches for bookmarks and Back and Forward, and the
  * code folding switches and options. Each choice is saved at once; the editor screen reads it when it is shown again.
  */
 class NavigationActivity : SettingsPage("Navigation") {
@@ -14,13 +14,6 @@ class NavigationActivity : SettingsPage("Navigation") {
 
     override fun render() {
         content.removeAllViews()
-
-        content.addView(sectionTitle("STATUS BAR"))
-        switchRow(
-            "Show the current scope", settings.showScope,
-            note = "The status bar names the class and function that contain the cursor, such as Foo › run, or the " +
-                "Markdown heading above it. It is found from the indentation of the lines, and it is not shown in a text of over 200,000 characters or in large file mode.",
-        ) { settings.showScope = it }
 
         content.addView(sectionTitle("MOVING ABOUT"))
         switchRow(

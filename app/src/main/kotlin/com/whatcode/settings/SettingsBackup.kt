@@ -300,7 +300,7 @@ object SettingsBackup {
                 else -> null
             }
         },
-        Section(ApkSettings.FILE, "APK files") { key ->
+        Section(ApkSettings.FILE, "Archives and APKs") { key ->
             when (key) {
                 ApkSettings.KEY_CACHE_MB -> APK_CACHE_MB
                 ApkSettings.KEY_BOMB_MB -> APK_BOMB_MB
@@ -377,8 +377,8 @@ object SettingsBackup {
         Section(GitPrefs.FILE, "Git") { key ->
             when (key) {
                 GitPrefs.PULL_MODE -> Kind.Choice(GitPrefs.PULL_MODES)
-                GitPrefs.CONTEXT -> Kind.Whole(0, 100)
-                GitPrefs.LAYOUT -> Kind.Whole(0, 2)
+                GitPrefs.CONTEXT -> Kind.Whole(GitPrefs.MIN_CONTEXT, GitPrefs.MAX_CONTEXT)
+                GitPrefs.LAYOUT -> Kind.Whole(0, GitPrefs.LAYOUT_LABELS.lastIndex)
                 GitPrefs.IGNORE_SPACE, GitPrefs.CHANGE_BARS -> Kind.Flag
                 else -> null
             }

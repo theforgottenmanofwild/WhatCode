@@ -210,7 +210,7 @@ class GitEditorMarks(private val activity: Activity, private val host: Host) {
 
         private fun prefs(context: Context) = context.getSharedPreferences(GitPrefs.FILE, Context.MODE_PRIVATE)
 
-        fun enabled(context: Context): Boolean = prefs(context).getBoolean(GitPrefs.CHANGE_BARS, true)
+        fun enabled(context: Context): Boolean = prefs(context).getBoolean(GitPrefs.CHANGE_BARS, GitPrefs.DEFAULT_CHANGE_BARS)
 
         fun setEnabled(context: Context, on: Boolean) {
             prefs(context).edit().putBoolean(GitPrefs.CHANGE_BARS, on).apply()

@@ -1,5 +1,6 @@
 package com.whatcode.settings
 
+import android.content.Intent
 import android.view.ViewGroup
 import android.widget.LinearLayout
 import com.whatcode.git.GitUi
@@ -24,6 +25,12 @@ class RemoteServersActivity : SettingsPage("Language servers on a server") {
                     "over SSH when you open one of its files, in the project folder, and only for a server you switch on here. " +
                     "The program has to be installed on the server and be on its login path; nothing is installed for you.",
             ),
+        )
+        content.addView(
+            wide("Servers at an address (TCP)  \u203a") {
+                startActivity(Intent(this, LspActivity::class.java).putExtra(LspActivity.EXTRA_PART, LspActivity.Part.REMOTE.name))
+            },
+            LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(48)).apply { setMargins(0, dp(8), 0, 0) },
         )
         val ssh = store.connections().filter { it.protocol.usesSsh }
         if (ssh.isEmpty()) {

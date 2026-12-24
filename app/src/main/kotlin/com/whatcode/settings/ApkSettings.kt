@@ -5,7 +5,7 @@ import com.whatcode.explorer.ExplorerSettings
 
 /**
  * How the explorer handles `.apk` files and archives, saved on the device. Changed on Settings > Tools > File explorer >
- * APK files and included in [SettingsBackup].
+ * Archives and APKs and included in [SettingsBackup].
  */
 class ApkSettings(context: Context) {
 

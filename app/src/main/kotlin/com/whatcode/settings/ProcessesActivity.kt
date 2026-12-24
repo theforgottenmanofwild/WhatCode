@@ -23,7 +23,7 @@ import com.whatcode.ui.ThemedPopup
 import java.util.concurrent.Executors
 
 /**
- * Settings > Tools > Processes: everything the app runs, grouped by kind, read again every two seconds while the page
+ * Settings > Runtime and tools > Processes: everything the app runs, grouped by kind, read again every two seconds while the page
  * is open, with stop, force stop, restart and the log of each, and Stop all.
  */
 class ProcessesActivity : SettingsPage("Processes") {

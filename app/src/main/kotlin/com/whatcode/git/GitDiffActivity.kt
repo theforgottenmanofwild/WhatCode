@@ -105,7 +105,7 @@ class GitDiffActivity : Activity() {
         onlyPath = intent.getStringExtra(EXTRA_PATH)
         refA = intent.getStringExtra(EXTRA_A).orEmpty()
         refB = intent.getStringExtra(EXTRA_B).orEmpty()
-        context = prefs.getInt(GitPrefs.CONTEXT, 3)
+        context = prefs.getInt(GitPrefs.CONTEXT, GitPrefs.DEFAULT_CONTEXT)
         ignoreSpace = prefs.getBoolean(GitPrefs.IGNORE_SPACE, false)
         layoutMode = prefs.getInt(GitPrefs.LAYOUT, 0)
         val appearance = AppearanceSettings(this)
@@ -281,7 +281,7 @@ class GitDiffActivity : Activity() {
         }
         labels.add("Lines of context: $context")
         acts.add {
-            val sizes = listOf(0, 3, 10, 25, 100)
+            val sizes = GitPrefs.CONTEXT_PRESETS
             GitUi.choose(this, "Lines of context", sizes.map { if (it == 100) "100 (whole file, mostly)" else "$it" }) { i ->
                 context = sizes[i]
                 prefs.edit().putInt(GitPrefs.CONTEXT, context).apply()

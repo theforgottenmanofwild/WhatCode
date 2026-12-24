@@ -53,6 +53,8 @@ While the terminal is on and connected and the open file belongs to a Git reposi
 
 ## Settings and backup
 
+**Settings > Tools > Git** sets how **Pull** works (**Merge**, **Rebase** or **Fast-forward only**), the lines of context, **Ignore whitespace**, the diff layout and **Change bars**. **Return to default** puts them back.
+
 The choices that belong to WhatCode, which are how pull works, the lines of context, ignoring whitespace, the diff layout and the change bars, are part of [Import and export](../05-the-app/04-import-and-export.md) and [Settings sync](../05-the-app/08-settings-sync.md). Global `.gitconfig` identity values and saved hosting tokens stay on the phone.
 
 ## What it does not do

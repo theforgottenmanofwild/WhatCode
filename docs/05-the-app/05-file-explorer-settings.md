@@ -63,7 +63,7 @@ Each action of the menu of a row has a switch and two arrows: **Rename**, **Copy
 
 The same order is used for the **Actions** of a selection, which only has the actions that work on many things.
 
-## APK files
+## Archives and APKs
 
 - **Tapping an APK**: **Ask what to do (show options)** (default, shows **Info**, **Install**, **Browse contents**, **Extract** and **Share**), **Show APK info**, **Start installing** or **Browse archive contents**.
 - **Ask before installing**: shows package details and any comparison warnings before starting Android's installer.

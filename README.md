@@ -176,17 +176,18 @@ app/src/main/kotlin/com/whatcode/
     SettingsActivity.kt  the settings hub (every settings screen is built on ui/SettingsPage.kt)
     SettingsHubPage.kt   a settings page that lists other pages (the hub, File explorer, Code editor)
     CodeEditorSettingsActivity.kt   Settings > Tools > Code editor: links to the editor's settings pages
-    explorer/            Settings > Tools > File explorer and its pages (View, Sorting, Start and navigation, Taps, Safety, Row menu, APK)
+    explorer/            Settings > Tools > File explorer and its pages (View, Sorting, Start and navigation, Taps, Safety, Row menu, Archives and APKs)
     sync/                Settings sync engine and SAF folder/file targets (SafTarget, SettingsSync, SyncEngine, SyncPlan, SyncSettings)
-    AppearanceActivity.kt, SyntaxColorsActivity.kt, TypingActivity.kt, NavigationActivity.kt, TabsActivity.kt, LayoutActivity.kt, FilesRecoveryActivity.kt, WebViewSettingsActivity.kt, TextToolsActivity.kt, CompletionActivity.kt, MultiCursorActivity.kt, SnippetsActivity.kt (and SnippetEditDialog.kt), AutosaveActivity.kt, LargeFileActivity.kt
+    AppearanceActivity.kt, SyntaxColorsActivity.kt, TypingActivity.kt, NavigationActivity.kt, BarsActivity.kt, TabsActivity.kt, LayoutActivity.kt, FilesRecoveryActivity.kt, WebViewSettingsActivity.kt, TextToolsActivity.kt, CompletionActivity.kt, MultiCursorActivity.kt, SnippetsActivity.kt (and SnippetEditDialog.kt), AutosaveActivity.kt, LargeFileActivity.kt
     RemoteActivity.kt    Settings > Tools > Remote connections: add, edit, test and delete connections, and the SSH keys
     RemoteServersActivity.kt   Settings > Tools > Remote connections > Language servers on a server: enable remote LSPs per SSH connection
     LspActivity.kt       Settings > Tools > Language servers: the servers on this phone, the limits, custom servers, and a switch and an address for each remote language
     LspServerActivity.kt one server's page: install, update and remove with a progress bar, startup timeout, initialization options and feature switches
-    DebuggersActivity.kt Settings > Tools > Debuggers: install, check and remove Python and Node.js debug adapters
+    DebuggersActivity.kt Settings > Runtime and tools > Debuggers: install, check and remove Python and Node.js debug adapters
+    GitSettingsActivity.kt   Settings > Tools > Git: pull, diff and change bar choices
     GitHostingActivity.kt   Settings > Tools > GitHub and GitLab: switch, GitLab host and Keystore-locked tokens
     AssistantActivity.kt Settings > Tools > Assistant: switch, service address, model, context limit and API key
-    ProcessesActivity.kt Settings > Tools > Processes: everything the app runs, with stop, restart and logs
+    ProcessesActivity.kt Settings > Runtime and tools > Processes: everything the app runs, with stop, restart and logs
     EnvCheckActivity.kt  Settings > Tools > Terminal > Environment check: whether the built-in Linux can run its programs
     TerminalActivity.kt  Settings > Tools > Terminal, with TerminalSettings.kt (the saved choices, plain logic, unit tested)
     BackupActivity.kt    the Import and export page

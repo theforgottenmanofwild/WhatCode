@@ -48,7 +48,7 @@ Press **Tab** right after the abbreviation, with nothing selected and no letter 
 
 ### The extra keys are gone
 
-With a hardware keyboard connected, the two key rows are hidden because the keyboard has those keys. They come back when it is removed. To keep them showing, turn off **Settings > Tools > Code editor > Typing > Hide the extra keys**. See [Using the editor](../01-basics/02-using-the-editor.md).
+With a hardware keyboard connected, the two key rows are hidden because the keyboard has those keys. They come back when it is removed. To keep them showing, turn off **Settings > Tools > Code editor > Bars and chrome > Hide the extra keys with a hardware keyboard**. See [Using the editor](../01-basics/02-using-the-editor.md).
 
 ### The symbol keys changed
 

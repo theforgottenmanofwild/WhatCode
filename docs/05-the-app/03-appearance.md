@@ -24,6 +24,7 @@ A [plugin](../06-plugins/01-using-plugins.md) that holds the `ui.theme` permissi
 
 - **Editor font** is **Monospace**, **Serif monospace** or **Sans-serif**. They all come with Android. Sans-serif is easier on the eye, but the columns of a file do not line up in it.
 - **Font size** goes from 10 to 28 sp. The default is 15.
+- **Pinch to zoom font size** (on by default) lets a two-finger pinch on the editor change the font size, between **Minimum zoom size** and **Maximum zoom size**. The minimum can never be set above the maximum.
 - **Line height** goes from 100% to 200% in steps of 10. The default is 100%.
 - **Margins** are **Compact**, **Normal** or **Comfortable**, and set how much room there is round the text.
 - **Highlight the current line** gives the line with the cursor a soft background. It is off by default.
@@ -43,6 +44,6 @@ A color that would be hard to read on the editor background is shown in the near
 
 ## Return to default
 
-**Return to default** at the bottom of the page puts everything back: System mode, Blue, normal dark grey (**True black** off), the default font, size and spacing, line numbers, whitespace marks, indent guides and the ruler off, syntax highlighting on and every syntax color. It asks you to confirm first. The same button on the **Syntax colors** page only resets the colors. Your files and your other settings are not touched.
+**Return to default** at the bottom of the page puts everything back: System mode, Blue, normal dark grey (**True black** off), the default font, size and spacing, pinch to zoom on with its usual limits, line numbers, whitespace marks, indent guides and the ruler off, syntax highlighting on and every syntax color. It asks you to confirm first. The same button on the **Syntax colors** page only resets the colors. Your files and your other settings are not touched.
 
 Your Appearance choices and syntax colors are included in [Import and export](./04-import-and-export.md) and [Settings sync](./08-settings-sync.md).

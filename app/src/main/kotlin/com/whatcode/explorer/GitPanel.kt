@@ -531,12 +531,12 @@ internal class GitPanel(
         content.addView(bar)
     }
 
-    private fun pullMode(): String = prefs.getString(GitPrefs.PULL_MODE, "merge") ?: "merge"
+    private fun pullMode(): String = prefs.getString(GitPrefs.PULL_MODE, GitPrefs.DEFAULT_PULL_MODE) ?: GitPrefs.DEFAULT_PULL_MODE
 
     private fun pull(actions: GitActions, mode: String) = actions.network("Pulling", GitCommands.pull(mode))
 
     private fun pickPullMode(actions: GitActions) {
-        val modes = listOf("merge" to "Merge (default)", "rebase" to "Rebase", "ff-only" to "Fast-forward only")
+        val modes = GitPrefs.PULL_CHOICES
         GitUi.choose(activity, "Pull with", modes.map { it.second }) { i ->
             prefs.edit().putString(GitPrefs.PULL_MODE, modes[i].first).apply()
             pull(actions, modes[i].first)
