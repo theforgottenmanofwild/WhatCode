@@ -5,7 +5,7 @@ enum class ThemeColor(val key: String, val label: String) {
     BACKGROUND("background", "Background"),
     SURFACE("surface", "Panels and cards"),
     RAISED("raised", "Raised surface"),
-    RAIL("rail", "Tab bar and side rail"),
+    RAIL("rail", "Side rail"),
     EDITOR("editor", "Editor background"),
     CODE("code", "Code blocks"),
     KEY("key", "Keys and buttons"),

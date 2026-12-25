@@ -57,6 +57,66 @@ A single theme or a list without `"themes"` is read too. Colors are written `#RR
 - `colors` is always split into `light` and `dark`. The names are `background`, `surface`, `raised`, `rail`, `editor`, `code`, `key`, `keyPressed`, `outline`, `text`, `muted` and `status`.
 - `syntax` is one set for both, or `light` and `dark`. The names are `keyword`, `control`, `type`, `function`, `constant`, `property`, `string`, `number`, `comment`, `regex` and `selector`.
 
+### What to edit to change what
+
+Find the thing you want to change, and edit the name beside it. Anything you leave out keeps the app's own color, so an exported file lists only the colors that were set. To add another, write its name in the right place.
+
+To change the dark theme, edit the value under `dark`; for the light theme, the one under `light`.
+
+#### Screens (`colors`)
+
+| What you see | Name to edit |
+| --- | --- |
+| The area where you type code | `editor` |
+| Top bar, tab bar, key rows bar, find bar, panels and cards | `surface` |
+| Background behind pages and settings, and the open tab | `background` |
+| Buttons and keys | `key` |
+| The highlighted row in the command palette | `keyPressed` |
+| The icon strip of the sidebar, and parts of the Git diff | `rail` |
+| Completion list and other pop-ups over the code | `raised` |
+| Blocks of code in pop-ups, diffs and notes | `code` |
+| Borders, dividers and indent guides | `outline` |
+| Normal text | `text` |
+| Hints, descriptions and line numbers | `muted` |
+| The status bar at the bottom | `status` (its text is always white) |
+
+#### Accent (`accent`)
+
+`accent` is the highlight color: main buttons, switches, links, the mark on the open tab, bookmarks, and the tints of the selection and the current line.
+
+#### Code (`syntax`)
+
+| What you see | Name to edit | Example |
+| --- | --- | --- |
+| Keywords | `keyword` | `fun`, `class` |
+| Words that steer the flow | `control` | `if`, `return`, `for` |
+| Type names | `type` | `String` |
+| Function names | `function` | `println` |
+| Constants | `constant` | `MAX_SIZE` |
+| Properties and keys | `property` | `name` |
+| Text in quotes | `string` | `"Hello"` |
+| Numbers | `number` | `42` |
+| Comments | `comment` | `// a note` |
+| Regular expressions | `regex` | `/ab+c/g` |
+| CSS selectors | `selector` | `.button` |
+
+Which words count as which depends on the language of the file.
+
+#### An example
+
+To give only the dark theme a navy editor with yellow strings, add this theme and leave everything else out:
+
+```json
+{
+  "id": "navy",
+  "name": "Navy",
+  "colors": { "dark": { "editor": "#0B1630" } },
+  "syntax": { "dark": { "string": "#FFD866" } }
+}
+```
+
+To try it, open **Your themes > Add from JSON**, paste it, then tap the theme and choose **Use this theme**. You see it while the app is in dark mode. To change it later, tap the theme, choose **Edit**, then **Edit as JSON**. Changes made there are kept only after **Save theme**.
+
 Themes stay readable: backgrounds of the light theme are kept light and those of the dark theme dark, and text, the accent, the status bar and code colors are moved to the nearest readable shade. A dark background that a theme sets takes the place of **True black** for that surface.
 
 ## Editor text

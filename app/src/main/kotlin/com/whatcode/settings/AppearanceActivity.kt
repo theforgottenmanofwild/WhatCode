@@ -640,9 +640,9 @@ internal class EditorPreviewView(
         canvas.drawRect(r, paint)
 
         // tab bar
-        paint.color = pal.rail
+        paint.color = pal.surface
         canvas.drawRect(r.left, r.top, r.right, r.top + tabH, paint)
-        paint.color = pal.editor
+        paint.color = pal.background
         canvas.drawRect(r.left + 10f * d, r.top + 6f * d, r.left + 96f * d, r.top + tabH, paint)
         paint.color = pal.accent
         canvas.drawRect(r.left + 10f * d, r.top + 6f * d, r.left + 96f * d, r.top + 8f * d, paint)
