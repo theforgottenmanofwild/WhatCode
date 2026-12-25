@@ -52,7 +52,7 @@ class SyntaxScheme private constructor(private val colors: Map<SyntaxRole, Int>)
             SyntaxScheme(
                 SyntaxRole.values().associateWith { role ->
                     val chosen = overrides[role]
-                    if (chosen == null) role.defaultColor(light) else Contrast.ensure(chosen, editorBackground, Contrast.MINIMUM)
+                    Contrast.ensure(chosen ?: role.defaultColor(light), editorBackground, Contrast.MINIMUM)
                 }
             )
     }

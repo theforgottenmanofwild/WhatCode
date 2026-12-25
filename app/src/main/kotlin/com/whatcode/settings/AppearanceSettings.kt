@@ -47,6 +47,7 @@ class AppearanceSettings(context: Context) {
     init {
         // A saved plugin theme is only known once the plugins are read; the first screen built must already have them.
         PluginContributions.ensureLoaded(context)
+        UserThemes.load(context)
     }
 
     /** The colour that buttons, links, switches and the status bar use. */
@@ -209,12 +210,13 @@ class AppearanceSettings(context: Context) {
          */
         fun signature(context: Context): String {
             PluginContributions.ensureLoaded(context)
+            UserThemes.load(context)
             val all = context.getSharedPreferences(FILE, Context.MODE_PRIVATE).all.toSortedMap()
             // A plugin theme can change or go without any setting changing, so what the accent stands for counts too.
             val saved = all["accent"] as? String
             val accent = AccentRegistry.from(saved)
             val code = AccentRegistry.syntaxOf(saved)
-            return "$all|${accent.light}|${accent.dark}|${code?.light}|${code?.dark}"
+            return "$all|${accent.light}|${accent.dark}|${code?.light}|${code?.dark}|${accent.colors(true)}|${accent.colors(false)}"
         }
     }
 }

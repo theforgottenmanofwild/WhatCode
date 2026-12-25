@@ -20,7 +20,9 @@ import android.widget.TextView
 import com.whatcode.editor.SyntaxRole
 import com.whatcode.editor.SyntaxScheme
 import com.whatcode.plugins.PluginContributions
-import com.whatcode.plugins.ThemeEntry
+import com.whatcode.plugins.toAccent
+import com.whatcode.ui.ThemeFile
+import com.whatcode.ui.ThemeSyntax
 import com.whatcode.ui.CappedScrollView
 import com.whatcode.ui.AccentColor
 import com.whatcode.ui.AccentRegistry
@@ -96,6 +98,11 @@ class AppearanceActivity : SettingsPage("Appearance") {
         content.addView(muted("Used for buttons, switches, links, the cursor and the status bar.").apply {
             setPadding(dp(4), dp(10), dp(4), 0)
         })
+
+        content.addView(
+            wide("Your themes") { startActivity(Intent(this, ThemesActivity::class.java)) },
+            LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(48)).apply { setMargins(0, dp(8), 0, 0) }
+        )
 
         // ---- editor text
         content.addView(sectionTitle("EDITOR FONT"))
@@ -329,7 +336,8 @@ class AppearanceActivity : SettingsPage("Appearance") {
     /** One round button per accent colour of the app, then the themes of plugins as a list by name. */
     private fun accentRow(): View {
         val own = accentLine(AccentColor.values().toList())
-        val themes = PluginContributions.current.themes
+        val themes = UserThemes.load(this).map { it.toAccent(ThemeFile.keyOf(it.id)) to "Added by you" } +
+            PluginContributions.current.themes.map { it.accent to it.pluginName }
         if (themes.isEmpty()) return own
         return LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
@@ -341,11 +349,10 @@ class AppearanceActivity : SettingsPage("Appearance") {
     /** How far the list of themes is scrolled, so that choosing one does not jump back to the top. */
     private var themeScroll = 0
 
-    private fun themeList(themes: List<ThemeEntry>): View {
+    private fun themeList(themes: List<Pair<AccentChoice, String>>): View {
         val p = palette
         val list = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
-        for (entry in themes) {
-            val accent = entry.accent
+        for ((accent, from) in themes) {
             val color = if (p.isLight) accent.light else accent.dark
             val chosen = settings.accent.key == accent.key
             val row = LinearLayout(this).apply {
@@ -355,7 +362,7 @@ class AppearanceActivity : SettingsPage("Appearance") {
                 minimumHeight = dp(56)
                 isClickable = true
                 isFocusable = true
-                contentDescription = "${accent.label}, ${entry.pluginName}${if (chosen) ", selected" else ""}"
+                contentDescription = "${accent.label}, $from${if (chosen) ", selected" else ""}"
                 setOnClickListener {
                     if (settings.accent.key != accent.key) {
                         settings.accent = accent
@@ -385,7 +392,7 @@ class AppearanceActivity : SettingsPage("Appearance") {
                 setTextColor(p.text)
             })
             words.addView(TextView(this).apply {
-                text = entry.pluginName
+                text = from
                 textSize = 12f
                 setTextColor(p.muted)
             })
@@ -555,14 +562,29 @@ class AppearanceActivity : SettingsPage("Appearance") {
  * Light or Dark for one theme, or System for both, split corner to corner. Shared by the Appearance and Syntax
  * colors pages.
  */
-internal class EditorPreviewView(context: Context, private val mode: ThemeMode, private val settings: AppearanceSettings) : View(context) {
+internal class EditorPreviewView(
+    context: Context,
+    private val mode: ThemeMode,
+    private val settings: AppearanceSettings,
+    /** A theme that is being edited, shown in place of the chosen one. */
+    private val theme: AccentChoice? = null,
+    private val themeSyntax: ThemeSyntax? = null,
+) : View(context) {
     private val paint = Paint(Paint.ANTI_ALIAS_FLAG)
     private val d = resources.displayMetrics.density
 
-    private val lightPalette = AppTheme.palette(context, true)
-    private val darkPalette = AppTheme.palette(context, false)
-    private val lightScheme = SyntaxScheme.of(true, lightPalette.editor, settings.syntaxOverrides(true))
-    private val darkScheme = SyntaxScheme.of(false, darkPalette.editor, settings.syntaxOverrides(false))
+    private val lightPalette = paletteOf(true)
+    private val darkPalette = paletteOf(false)
+    private val lightScheme = schemeOf(true, lightPalette.editor)
+    private val darkScheme = schemeOf(false, darkPalette.editor)
+
+    private fun paletteOf(light: Boolean): AppTheme.Palette =
+        if (theme == null) AppTheme.palette(context, light) else AppTheme.buildPalette(light, theme, settings.pureBlack)
+
+    private fun schemeOf(light: Boolean, editor: Int): SyntaxScheme = SyntaxScheme.of(
+        light, editor,
+        if (theme == null) settings.syntaxOverrides(light) else themeSyntax?.forTheme(light).orEmpty() + settings.ownSyntaxOverrides(light),
+    )
 
     private val codeFont = settings.font.typeface()
 

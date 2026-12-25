@@ -43,7 +43,7 @@ class ContributionSet(
 
     /** A text that differs whenever anything in the set differs, so that a screen is only told about a real change. */
     fun fingerprint(): String = buildString {
-        themes.forEach { append("T|${it.accent.key}|${it.accent.light}|${it.accent.dark}|${it.syntax.light}|${it.syntax.dark}\n") }
+        themes.forEach { append("T|${it.accent.key}|${it.accent.light}|${it.accent.dark}|${it.syntax.light}|${it.syntax.dark}|${it.theme.colorsLight}|${it.theme.colorsDark}\n") }
         snippets.forEach { append("S|${it.prefix}|${it.name}|${it.lang}|${it.body}\n") }
         tasks.forEach { append("K|${it.plugin}|${it.task}|${it.approved}\n") }
         servers.forEach { append("L|${it.key}|${it.server.command}|${it.server.languages.sorted()}|${it.approved}\n") }
@@ -57,6 +57,12 @@ class ContributionSet(
         val EMPTY = ContributionSet()
     }
 }
+
+/** The theme as the app uses it, saved under [key]; a theme with no accent of its own has the blue one. */
+fun PluginTheme.toAccent(key: String): PluginAccent = PluginAccent.of(
+    key, name, accentLight ?: accentDark ?: AccentColor.BLUE.light, accentDark ?: accentLight ?: AccentColor.BLUE.dark,
+    colorsLight, colorsDark,
+)
 
 /** Works out the [ContributionSet] of the installed plugins. No Android here (unit tested). */
 object ContributionSets {
@@ -94,8 +100,7 @@ object ContributionSets {
 
             if (inForce(ContributesFile.THEMES, "Themes", c.themes.isNotEmpty(), listed = false) == true) {
                 for (t in c.themes) {
-                    val blue = AccentColor.BLUE
-                    val accent = PluginAccent.of(PluginAccent.keyOf(id, t.id), t.name, t.accentLight ?: t.accentDark ?: blue.light, t.accentDark ?: t.accentLight ?: blue.dark)
+                    val accent = t.toAccent(PluginAccent.keyOf(id, t.id))
                     themes.add(ThemeEntry(id, name, t, accent, ThemeSyntax(t.syntaxLight, t.syntaxDark)))
                 }
             }

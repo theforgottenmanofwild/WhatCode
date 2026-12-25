@@ -12,21 +12,29 @@ class PluginAccent private constructor(
     override val dark: Int,
     override val statusLight: Int,
     override val statusDark: Int,
+    private val lightColors: Map<ThemeColor, Int>,
+    private val darkColors: Map<ThemeColor, Int>,
 ) : AccentChoice {
 
-    override fun equals(other: Any?): Boolean =
-        other is PluginAccent && key == other.key && light == other.light && dark == other.dark && label == other.label
+    override fun colors(isLight: Boolean): Map<ThemeColor, Int> = if (isLight) lightColors else darkColors
 
-    override fun hashCode(): Int = ((key.hashCode() * 31 + light) * 31 + dark) * 31 + label.hashCode()
+    override fun equals(other: Any?): Boolean =
+        other is PluginAccent && key == other.key && light == other.light && dark == other.dark && label == other.label &&
+            lightColors == other.lightColors && darkColors == other.darkColors
+
+    override fun hashCode(): Int = ((key.hashCode() * 31 + light) * 31 + dark) * 31 + label.hashCode() + lightColors.hashCode() * 7 + darkColors.hashCode()
 
     companion object {
         /** The key of the accent of theme [theme] of plugin [plugin]; no built-in accent has a colon in its key. */
         fun keyOf(plugin: String, theme: String) = "plugin:$plugin:$theme"
 
-        fun of(key: String, label: String, wantedLight: Int, wantedDark: Int): PluginAccent {
+        fun of(
+            key: String, label: String, wantedLight: Int, wantedDark: Int,
+            lightColors: Map<ThemeColor, Int> = emptyMap(), darkColors: Map<ThemeColor, Int> = emptyMap(),
+        ): PluginAccent {
             val light = AccentFit.fit(wantedLight, true)
             val dark = AccentFit.fit(wantedDark, false)
-            return PluginAccent(key, label, light, dark, AccentFit.statusFill(light), AccentFit.statusFill(dark))
+            return PluginAccent(key, label, light, dark, AccentFit.statusFill(light), AccentFit.statusFill(dark), lightColors, darkColors)
         }
     }
 }

@@ -9,8 +9,9 @@ import com.whatcode.lsp.ServerSpec
 import com.whatcode.settings.TerminalSettings
 import com.whatcode.tasks.ProjectTask
 import com.whatcode.tasks.TasksFile
+import com.whatcode.ui.ThemeColor
 
-/** A theme a plugin brings: an accent for each of the light and dark themes, and colours for kinds of code. */
+/** A theme a plugin brings: an accent for each of the light and dark themes, colours for kinds of code and colours of the screens. */
 class PluginTheme(
     val id: String,
     val name: String,
@@ -18,6 +19,8 @@ class PluginTheme(
     val accentDark: Int?,
     val syntaxLight: Map<SyntaxRole, Int>,
     val syntaxDark: Map<SyntaxRole, Int>,
+    val colorsLight: Map<ThemeColor, Int> = emptyMap(),
+    val colorsDark: Map<ThemeColor, Int> = emptyMap(),
 )
 
 /** A language server a plugin names. [command] starts it speaking LSP over stdin and stdout; the first word is the program. */
@@ -144,10 +147,10 @@ object ContributesFile {
 
     // ------------------------------------------------------------------ themes
 
-    private fun themes(list: List<*>): List<PluginTheme> {
-        if (list.size > MAX_THEMES) throw ContributesError("\"contributes.themes\" has more than $MAX_THEMES entries.")
+    internal fun themes(list: List<*>, path: String = "contributes.themes"): List<PluginTheme> {
+        if (list.size > MAX_THEMES) throw ContributesError("\"$path\" has more than $MAX_THEMES entries.")
         val out = list.mapIndexed { i, item ->
-            val where = "contributes.themes[$i]"
+            val where = "$path[$i]"
             val t = item as? Map<*, *> ?: throw ContributesError("$where: it must be an object.")
             val id = text(t, "id", where, 40)
             if (!ID.matches(id)) throw ContributesError("$where: \"id\" must be a short name of letters, digits and . _ -")
@@ -183,12 +186,38 @@ object ContributesFile {
                 }
                 else -> throw ContributesError("$where.syntax: it is an object of colours by kind of code.")
             }
-            if (light == null && dark == null && syntaxLight.isEmpty() && syntaxDark.isEmpty()) {
-                throw ContributesError("$where: it has no accent and no syntax colours.")
+            var colorsLight = emptyMap<ThemeColor, Int>()
+            var colorsDark = emptyMap<ThemeColor, Int>()
+            when (val c = t["colors"]) {
+                null -> Unit
+                is Map<*, *> -> {
+                    if (c.isNotEmpty() && c.keys.all { it == "light" || it == "dark" }) {
+                        colorsLight = screenColors(c["light"], "$where.colors.light")
+                        colorsDark = screenColors(c["dark"], "$where.colors.dark")
+                    } else {
+                        // One set cannot fit both: a background of the light theme is no background of the dark one.
+                        throw ContributesError("$where.colors: give them under \"light\" and \"dark\".")
+                    }
+                }
+                else -> throw ContributesError("$where.colors: it is an object with \"light\" and \"dark\".")
             }
-            PluginTheme(id, name, light, dark, syntaxLight, syntaxDark)
+            if (light == null && dark == null && syntaxLight.isEmpty() && syntaxDark.isEmpty() && colorsLight.isEmpty() && colorsDark.isEmpty()) {
+                throw ContributesError("$where: it has no accent and no syntax colours, and no screen colours.")
+            }
+            PluginTheme(id, name, light, dark, syntaxLight, syntaxDark, colorsLight, colorsDark)
         }
         out.groupBy { it.id }.entries.firstOrNull { it.value.size > 1 }?.let { throw ContributesError("Two themes are called \"${it.key}\".") }
+        return out
+    }
+
+    private fun screenColors(v: Any?, where: String): Map<ThemeColor, Int> {
+        if (v == null) return emptyMap()
+        val m = v as? Map<*, *> ?: throw ContributesError("$where: it is an object of colours by name.")
+        val out = LinkedHashMap<ThemeColor, Int>()
+        for ((k, c) in m) {
+            val role = ThemeColor.from(k as? String ?: "") ?: throw ContributesError("$where: there is no colour called \"${(k as? String)?.take(30)}\". They are ${ThemeColor.values().joinToString(", ") { it.key }}.")
+            out[role] = color(c, "$where.${role.key}")
+        }
         return out
     }
 

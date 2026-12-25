@@ -196,7 +196,7 @@ app/src/main/kotlin/com/whatcode/
     CodeEditorSettingsActivity.kt   Settings > Tools > Code editor: links to the editor's settings pages
     explorer/            Settings > Tools > File explorer and its pages (View, Sorting, Start and navigation, Taps, Safety, Row menu, Archives and APKs)
     sync/                Settings sync engine and SAF folder/file targets (SafTarget, SettingsSync, SyncEngine, SyncPlan, SyncSettings)
-    AppearanceActivity.kt, SyntaxColorsActivity.kt, TypingActivity.kt, NavigationActivity.kt, BarsActivity.kt, TabsActivity.kt, LayoutActivity.kt, FilesRecoveryActivity.kt, WebViewSettingsActivity.kt, TextToolsActivity.kt, CompletionActivity.kt, MultiCursorActivity.kt, SnippetsActivity.kt (and SnippetEditDialog.kt), AutosaveActivity.kt, LargeFileActivity.kt
+    AppearanceActivity.kt, ThemesActivity.kt, ThemeEditActivity.kt, UserThemes.kt, SyntaxColorsActivity.kt, TypingActivity.kt, NavigationActivity.kt, BarsActivity.kt, TabsActivity.kt, LayoutActivity.kt, FilesRecoveryActivity.kt, WebViewSettingsActivity.kt, TextToolsActivity.kt, CompletionActivity.kt, MultiCursorActivity.kt, SnippetsActivity.kt (and SnippetEditDialog.kt), AutosaveActivity.kt, LargeFileActivity.kt
     RemoteActivity.kt    Settings > Tools > Remote connections: add, edit, test and delete connections, and the SSH keys
     RemoteServersActivity.kt   Settings > Tools > Remote connections > Language servers on a server: enable remote LSPs per SSH connection
     LspActivity.kt       Settings > Tools > Language servers: the servers on this phone, the limits, custom servers, and a switch and an address for each remote language
@@ -229,6 +229,8 @@ app/src/main/kotlin/com/whatcode/
     BusyDialog.kt        the progress box for a job that runs in the background: file name, bar, Cancel and Hide
     ThemedPopup.kt       pop-up menus drawn in the current theme's colors
     Accents.kt, Contrast.kt   accent colors and the readability checks
+    ThemeColors.kt       the screen colors a theme changes, kept readable (plain logic, unit tested)
+    ThemeFile.kt         the JSON of themes a person adds (plain logic, unit tested)
     Badges.kt            small accent marks after a label
     Loading.kt           the small turning circle
     LayoutMotion.kt      animates layout changes such as a pane opening

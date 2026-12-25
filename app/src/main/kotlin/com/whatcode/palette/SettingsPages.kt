@@ -6,11 +6,12 @@ package com.whatcode.palette
  */
 object SettingsPages {
 
-    /** Listed by the ⋮ menu already, or only opened with something to show (one server's page). */
-    val NOT_LISTED = setOf(".settings.SettingsActivity", ".settings.LspServerActivity")
+    /** Listed by the ⋮ menu already, or only opened with something to show (one server's page, one theme's editor). */
+    val NOT_LISTED = setOf(".settings.SettingsActivity", ".settings.LspServerActivity", ".settings.ThemeEditActivity")
 
     val ALL = listOf(
         ".settings.AppearanceActivity" to "Appearance",
+        ".settings.ThemesActivity" to "Your themes",
         ".settings.SyntaxColorsActivity" to "Syntax colors",
         ".settings.CodeEditorSettingsActivity" to "Code editor",
         ".keys.KeyEditorActivity" to "Key Editor",

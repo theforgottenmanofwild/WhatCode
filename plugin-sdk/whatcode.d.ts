@@ -892,7 +892,7 @@ declare namespace WhatCode {
     | "hosting"
     | "assistant"
     | "settings_sync"
-    | "git";
+    | "git" | "themes";
 
   /** The app's settings, by the sections a settings backup has. Only the sections in the permission's scope are reached. */
   interface SettingsApi {
@@ -939,6 +939,37 @@ declare namespace WhatCode {
     readonly config: ConfigApi;
     readonly settings: SettingsApi;
     readonly log: LogApi;
+  }
+
+  // ------------------------------------------------------------------ themes (contributes.themes and theme files)
+
+  /** A color written as #RRGGBB. */
+  type HexColor = string;
+
+  type ThemeColorName =
+    | "background" | "surface" | "raised" | "rail" | "editor" | "code"
+    | "key" | "keyPressed" | "outline" | "text" | "muted" | "status";
+
+  type SyntaxRoleName =
+    | "keyword" | "control" | "type" | "function" | "constant" | "property"
+    | "string" | "number" | "comment" | "regex" | "selector";
+
+  type ThemeColors = Partial<Record<ThemeColorName, HexColor>>;
+  type SyntaxColors = Partial<Record<SyntaxRoleName, HexColor>>;
+
+  /** One theme, as in contributes.themes in plugin.json and in a theme file. It needs at least one color. */
+  interface Theme {
+    id: string;
+    name: string;
+    accent?: HexColor | { light?: HexColor; dark?: HexColor };
+    /** Colors of the screens. Always split, since a light background does not suit the dark theme. */
+    colors?: { light?: ThemeColors; dark?: ThemeColors };
+    syntax?: SyntaxColors | { light?: SyntaxColors; dark?: SyntaxColors };
+  }
+
+  /** A file that the app's Your themes page imports and exports. */
+  interface ThemeFile {
+    themes: Theme[];
   }
 }
 

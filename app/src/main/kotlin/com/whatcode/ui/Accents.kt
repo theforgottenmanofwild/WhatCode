@@ -13,6 +13,9 @@ interface AccentChoice {
     val dark: Int
     val statusLight: Int
     val statusDark: Int
+
+    /** The screen colours this theme changes, for the light or the dark theme; the accents of the app change none. */
+    fun colors(isLight: Boolean): Map<ThemeColor, Int> = emptyMap()
 }
 
 /**
@@ -58,6 +61,18 @@ object AccentRegistry {
     @Volatile
     private var syntax: Map<String, ThemeSyntax> = emptyMap()
 
+    @Volatile
+    private var own: List<AccentChoice> = emptyList()
+
+    @Volatile
+    private var ownSyntax: Map<String, ThemeSyntax> = emptyMap()
+
+    /** The themes the person added, with their colours of code. */
+    fun setUser(list: List<AccentChoice>, colours: Map<String, ThemeSyntax> = emptyMap()) {
+        own = list
+        ownSyntax = colours
+    }
+
     /** [list] are the accents of plugins; [colours] holds the colours of code that go with an accent, by its key. */
     fun setExtra(list: List<AccentChoice>, colours: Map<String, ThemeSyntax> = emptyMap()) {
         extra = list
@@ -67,13 +82,14 @@ object AccentRegistry {
     /** The colours of code that the accent saved under [key] brings, or null when it brings none (the accents of the app bring none). */
     fun syntaxOf(key: String?): ThemeSyntax? {
         if (key == null || AccentColor.values().any { it.key == key }) return null
+        if (own.any { it.key == key }) return ownSyntax[key]
         return if (extra.any { it.key == key }) syntax[key] else null
     }
 
     /** The accents of plugins, in the order the plugins are listed. */
     fun fromPlugins(): List<AccentChoice> = extra
 
-    /** The accent saved under [key]: a built-in one, else one of a plugin that is in force, else Blue. */
+    /** The accent saved under [key]: a built-in one, else one the person added, else one of a plugin that is in force, else Blue. */
     fun from(key: String?): AccentChoice =
-        AccentColor.values().firstOrNull { it.key == key } ?: extra.firstOrNull { it.key == key } ?: AccentColor.BLUE
+        AccentColor.values().firstOrNull { it.key == key } ?: own.firstOrNull { it.key == key } ?: extra.firstOrNull { it.key == key } ?: AccentColor.BLUE
 }

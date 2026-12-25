@@ -110,7 +110,8 @@ Ask for as little as the plugin needs, and mark a permission `"slack"` whenever 
 
 - `accent` is one color, used in both themes, or an object with `light` and `dark`.
 - `syntax` holds colors by kind of code: `keyword`, `control`, `type`, `function`, `constant`, `property`, `string`, `number`, `comment`, `regex` and `selector`. Give one set for both themes, or `{ "light": {...}, "dark": {...} }`.
-- Colors are written `#RRGGBB`. A theme needs at least an accent or one syntax color.
+- `colors` sets the colors of the screens, always as `{ "light": {...}, "dark": {...} }`. The names and the readability rules are those of [your own themes](../05-the-app/03-appearance.md#theme-json). Versions of the app without screen colors ignore them, and refuse a theme that has nothing else.
+- Colors are written `#RRGGBB`. A theme needs at least one color.
 - A theme is listed under **Settings > Appearance** with the accents. See [Appearance](../05-the-app/03-appearance.md).
 
 ### Snippets

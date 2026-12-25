@@ -1,18 +1,11 @@
 package com.whatcode.settings
 
-import android.content.res.ColorStateList
 import android.graphics.Typeface
 import android.graphics.drawable.GradientDrawable
-import android.text.Editable
-import android.text.InputFilter
-import android.text.InputType
-import android.text.TextWatcher
 import android.view.Gravity
 import android.view.View
 import android.view.ViewGroup
-import android.widget.EditText
 import android.widget.LinearLayout
-import android.widget.SeekBar
 import android.widget.TextView
 import com.whatcode.editor.SyntaxRole
 import com.whatcode.ui.AppTheme
@@ -183,143 +176,30 @@ class SyntaxColorsActivity : SettingsPage("Syntax colors") {
     }
 
     /** The colour editor under an open row. */
-    private fun editor(role: SyntaxRole, light: Boolean, editorBg: Int): View {
-        val p = palette
-        val box = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-            setBackgroundColor(p.accentSoft)
-            setPadding(dp(16), dp(4), dp(16), dp(16))
-        }
-
-        val preview = TextView(this).apply {
-            textSize = 15f
-            typeface = settings.font.typeface()
-            gravity = Gravity.CENTER_VERTICAL
-            maxLines = 1
-            setPadding(dp(14), dp(10), dp(14), dp(10))
-        }
-        val hexField = EditText(this).apply {
-            setText(Hex.format(draft))
-            setTextColor(p.text)
-            setHintTextColor(p.muted)
-            hint = "#RRGGBB"
-            textSize = 16f
-            typeface = Typeface.MONOSPACE
-            inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS or InputType.TYPE_TEXT_FLAG_CAP_CHARACTERS
-            filters = arrayOf(InputFilter.LengthFilter(7))
-            isSingleLine = true
-            setPadding(dp(14), dp(10), dp(14), dp(10))
-            background = AppTheme.rounded(this@SyntaxColorsActivity, p.surface, 12f, p.outline)
-            contentDescription = "Hex color for ${role.label}"
-        }
-        val note = TextView(this).apply {
-            textSize = 13f
-            setTextColor(p.muted)
-            setPadding(0, dp(8), 0, 0)
-        }
-
-        val sliders = ArrayList<SeekBar>()
-        var updating = false
-
-        fun show() {
-            val shown = Contrast.ensure(draft, editorBg, Contrast.MINIMUM)
-            preview.text = "${role.sample}   Aa"
-            preview.setTextColor(shown)
-            preview.background = AppTheme.rounded(this, editorBg, 12f, p.outline)
-            val ratio = Contrast.ratio(draft, editorBg)
-            note.text = if (shown != draft) {
+    private fun editor(role: SyntaxRole, light: Boolean, editorBg: Int): View = colorEditor(
+        role.label, draft, role.sample, settings.font.typeface(), editorBg,
+        judge = { wanted ->
+            val shown = Contrast.ensure(wanted, editorBg, Contrast.MINIMUM)
+            val ratio = Contrast.ratio(wanted, editorBg)
+            shown to if (shown != wanted) {
                 "Hard to read on this editor background (contrast %.1f:1). It will be shown as %s instead.".format(ratio, Hex.format(shown))
             } else {
                 "Contrast on the editor background: %.1f:1. Easy to read.".format(ratio)
             }
-        }
-
-        fun setDraft(color: Int, fromHex: Boolean) {
-            draft = color or 0xFF000000.toInt()
-            updating = true
-            sliders[0].progress = (draft shr 16) and 0xFF
-            sliders[1].progress = (draft shr 8) and 0xFF
-            sliders[2].progress = draft and 0xFF
-            if (!fromHex) hexField.setText(Hex.format(draft))
-            updating = false
-            show()
-        }
-
-        val names = listOf("Red", "Green", "Blue")
-        for (i in 0 until 3) {
-            val bar = SeekBar(this).apply {
-                max = 255
-                progressTintList = ColorStateList.valueOf(p.accent)
-                thumbTintList = ColorStateList.valueOf(p.accent)
-                progressBackgroundTintList = ColorStateList.valueOf(p.outline)
-                contentDescription = "${names[i]} amount for ${role.label}"
-                setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
-                    override fun onProgressChanged(bar: SeekBar, value: Int, fromUser: Boolean) {
-                        if (updating || !fromUser) return
-                        val shift = 16 - 8 * i
-                        setDraft((draft and (0xFF shl shift).inv()) or (value shl shift), false)
-                    }
-                    override fun onStartTrackingTouch(bar: SeekBar) {}
-                    override fun onStopTrackingTouch(bar: SeekBar) {}
-                })
-            }
-            sliders.add(bar)
-        }
-
-        box.addView(preview, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply {
-            setMargins(0, dp(8), 0, dp(8))
-        })
-        for (i in 0 until 3) {
-            val line = LinearLayout(this).apply {
-                orientation = LinearLayout.HORIZONTAL
-                gravity = Gravity.CENTER_VERTICAL
-            }
-            line.addView(TextView(this).apply {
-                text = names[i]
-                textSize = 13f
-                setTextColor(p.muted)
-            }, LinearLayout.LayoutParams(dp(52), ViewGroup.LayoutParams.WRAP_CONTENT))
-            line.addView(sliders[i], LinearLayout.LayoutParams(0, dp(40), 1f))
-            box.addView(line)
-        }
-        box.addView(hexField, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply {
-            setMargins(0, dp(8), 0, 0)
-        })
-        box.addView(note)
-
-        hexField.addTextChangedListener(object : TextWatcher {
-            override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) {}
-            override fun onTextChanged(s: CharSequence?, start: Int, before: Int, count: Int) {}
-            override fun afterTextChanged(s: Editable?) {
-                if (updating) return
-                Hex.parse(s?.toString().orEmpty())?.let { setDraft(it, true) }
-            }
-        })
-
-        val buttons = LinearLayout(this).apply {
-            orientation = LinearLayout.HORIZONTAL
-            setPadding(0, dp(12), 0, 0)
-        }
-        buttons.addView(button("Use this color") {
-            // A hex code that is half typed is not saved; the last good colour is.
-            settings.setSyntaxColor(role, light, draft)
+        },
+        onUse = {
+            settings.setSyntaxColor(role, light, it)
             openRole = null
             render()
-        }.apply {
-            AppTheme.button(this@SyntaxColorsActivity, this, p, primary = true)
-        }, LinearLayout.LayoutParams(0, dp(46), 1.4f).apply { setMargins(0, 0, dp(8), 0) })
-        buttons.addView(button("Default") {
+        },
+        onDefault = {
             settings.setSyntaxColor(role, light, null)
             openRole = null
             render()
-        }, LinearLayout.LayoutParams(0, dp(46), 1f).apply { setMargins(0, 0, dp(8), 0) })
-        buttons.addView(button("Cancel") {
+        },
+        onCancel = {
             openRole = null
             render()
-        }, LinearLayout.LayoutParams(0, dp(46), 1f))
-        box.addView(buttons)
-
-        setDraft(draft, false)
-        return box
-    }
+        },
+    )
 }

@@ -18,6 +18,7 @@ import com.whatcode.lsp.LspSettings
 import com.whatcode.lsp.LspUiSettings
 import com.whatcode.plugins.data.PluginSaved
 import com.whatcode.ui.AccentColor
+import com.whatcode.ui.ThemeFile
 import com.whatcode.ui.ThemeMode
 
 /**
@@ -163,6 +164,13 @@ object SettingsBackup {
         }
     }
 
+    /** The themes a person added, saved and backed up the way [SnippetList] is. */
+    object ThemeList : Kind() {
+        override fun fromFile(v: Any?): Any? = (v as? List<*>)?.let { ThemeFile.encodeSaved(ThemeFile.fromValues(it)) }
+
+        override fun fromPref(v: Any?): Any? = (v as? String)?.let { text -> ThemeFile.decodeSaved(text).map { ThemeFile.toValue(it) } }
+    }
+
     private const val MAX_TEXT_KEY = 32
 
     private val BUILTIN_KEYS: Set<String> by lazy { KeyLayout.BUILTIN.map { it.first }.toSet() }
@@ -182,7 +190,7 @@ object SettingsBackup {
     private val ABBREVIATION_CURSORS = com.whatcode.editor.snippets.AbbreviationCursor.values().map { it.key }.toSet()
 
     /** A built-in accent, or the key of a plugin's theme; one whose plugin is missing shows as Blue. */
-    private val PLUGIN_ACCENT = Regex("plugin:[A-Za-z0-9_.-]{1,100}:[A-Za-z0-9_.-]{1,40}")
+    private val PLUGIN_ACCENT = Regex("(plugin:[A-Za-z0-9_.-]{1,100}|user):[A-Za-z0-9_.-]{1,40}")
     private val ACCENT = Kind.Named(ACCENTS, PLUGIN_ACCENT)
     private val FONT = Kind.Choice(FONTS)
     private val SPACING = Kind.Choice(SPACINGS)
@@ -324,6 +332,7 @@ object SettingsBackup {
                 else -> null
             }
         },
+        Section(ThemeFile.PREFS, "Your themes") { key -> if (key == ThemeFile.KEY_USER) ThemeList else null },
         Section(SnippetFile.PREFS, "Your snippets") { key -> if (key == SnippetFile.KEY_USER) SnippetList else null },
         Section(LspSettings.FILE, "Language servers") { key ->
             when {

@@ -22,6 +22,43 @@ Pick **Blue**, **Teal**, **Green**, **Orange**, **Purple** or **Pink**. The acce
 
 A [plugin](../06-plugins/01-using-plugins.md) that holds the `ui.theme` permission can add themes of its own, up to 50 each. They are listed by name under the built-in accents, with the plugin they come from, in a list that scrolls. Choosing one also applies the syntax colors it brings, under any colors you chose yourself in **Syntax colors**. A plugin's accent is moved to the nearest shade that passes the same readability checks as the built-in ones, so a plugin cannot make text unreadable. Its themes are listed only while the plugin is on.
 
+## Your own themes
+
+Tap **Your themes** under **Accent color** to add themes of your own, up to 50. A theme can set the accent, the colors of the screens and the colors of the code, separately for the light and the dark theme. Everything is optional, but a theme needs at least one color. Your themes are listed with the accents, marked **Added by you**.
+
+- **New theme** opens the visual editor. Give the theme a name, choose **Light** or **Dark**, tap a color to change it and watch the picture at the top. **Default** goes back to the app's color. Nothing is saved until **Save theme**, and leaving with unsaved changes asks first. **Edit as JSON** shows the same theme as text.
+- **Add from JSON** takes text you type or paste, and **Import a file** reads a theme file. A theme with the same `id` as one of yours replaces it, after asking.
+- Tap a theme to **Use this theme**, **Edit**, **Duplicate**, **Export to a file** or **Delete** it. **Export all to a file** writes every theme.
+
+Your themes are included in [Import and export](./04-import-and-export.md) and [Settings sync](./08-settings-sync.md). **Return to default** keeps them.
+
+### Theme JSON
+
+```json
+{
+  "themes": [
+    {
+      "id": "ocean",
+      "name": "Ocean",
+      "accent": { "light": "#176EB5", "dark": "#65B2F7" },
+      "colors": {
+        "light": { "background": "#EEF6FA", "editor": "#F8FCFF" },
+        "dark": { "background": "#0B1722", "editor": "#08121C", "text": "#D6E4F0" }
+      },
+      "syntax": { "keyword": "#569CD6", "string": "#CE9178" }
+    }
+  ]
+}
+```
+
+A single theme or a list without `"themes"` is read too. Colors are written `#RRGGBB`. `id` is up to 40 letters, digits and `. _ -`, and `name` up to 40 characters.
+
+- `accent` is one color, or `light` and `dark`.
+- `colors` is always split into `light` and `dark`. The names are `background`, `surface`, `raised`, `rail`, `editor`, `code`, `key`, `keyPressed`, `outline`, `text`, `muted` and `status`.
+- `syntax` is one set for both, or `light` and `dark`. The names are `keyword`, `control`, `type`, `function`, `constant`, `property`, `string`, `number`, `comment`, `regex` and `selector`.
+
+Themes stay readable: backgrounds of the light theme are kept light and those of the dark theme dark, and text, the accent, the status bar and code colors are moved to the nearest readable shade. A dark background that a theme sets takes the place of **True black** for that surface.
+
 ## Editor text
 
 - **Editor font** is **Monospace**, **Serif monospace** or **Sans-serif**. They all come with Android. Sans-serif is easier on the eye, but the columns of a file do not line up in it.
@@ -46,6 +83,6 @@ A color that would be hard to read on the editor background is shown in the near
 
 ## Return to default
 
-**Return to default** at the bottom of the page puts everything back: System mode, Blue, normal dark grey (**True black** off), the default font, size and spacing, pinch to zoom on with its usual limits, line numbers, whitespace marks, indent guides and the ruler off, syntax highlighting on and every syntax color. It asks you to confirm first. The same button on the **Syntax colors** page only resets the colors. Your files and your other settings are not touched.
+**Return to default** at the bottom of the page puts everything back: System mode, Blue, normal dark grey (**True black** off), the default font, size and spacing, pinch to zoom on with its usual limits, line numbers, whitespace marks, indent guides and the ruler off, syntax highlighting on and every syntax color. It asks you to confirm first. The same button on the **Syntax colors** page only resets the colors. Your themes, your files and your other settings are not touched.
 
 Your Appearance choices and syntax colors are included in [Import and export](./04-import-and-export.md) and [Settings sync](./08-settings-sync.md).

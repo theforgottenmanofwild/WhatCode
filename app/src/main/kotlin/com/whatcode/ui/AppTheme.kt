@@ -77,6 +77,7 @@ object AppTheme {
     private const val DARK_INK = 0xFF17212C.toInt()
 
     private val cache = ConcurrentHashMap<String, Palette>()
+    private val themed = ConcurrentHashMap<Triple<AccentChoice, Boolean, Boolean>, Palette>()
 
     /**
      * The colours of one theme. [pureBlack] only matters for the dark theme: it swaps the dark grey backgrounds for
@@ -84,7 +85,13 @@ object AppTheme {
      */
     fun buildPalette(light: Boolean, accent: AccentChoice, pureBlack: Boolean): Palette {
         // Only the accents of the app are kept: a plugin's can change under the same key, and a check of colours builds many.
-        if (accent !is AccentColor) return if (light) buildLight(accent) else buildDark(accent, pureBlack)
+        if (accent !is AccentColor) {
+            // A theme can change under the same key, so it is looked up by its colours too.
+            if (themed.size > 64) themed.clear()
+            return themed.getOrPut(Triple(accent, light, pureBlack && !light)) {
+                ThemeColors.apply(if (light) buildLight(accent) else buildDark(accent, pureBlack), accent.colors(light))
+            }
+        }
         val key = "$light|${accent.key}|${pureBlack && !light}"
         return cache.getOrPut(key) { if (light) buildLight(accent) else buildDark(accent, pureBlack) }
     }

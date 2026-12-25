@@ -2,6 +2,12 @@
 
 All notable changes to `whatcode-plugin-sdk`, the TypeScript definitions and starter template for [WhatCode](https://github.com/theforgottenmanofwild/WhatCode) plugins. Every release describes API version 1.
 
+## 0.5.0 (2026-12-25)
+
+- **Theme types**: `Theme`, `ThemeFile`, `ThemeColorName` and `SyntaxRoleName`, for `contributes.themes` and theme files
+- **Screen colors**: a theme can set `colors` for the light and the dark theme
+- **Settings sections**: `themes`, the person's own themes, is a `SettingsSection`
+
 ## 0.4.0 (2026-12-25)
 
 - **Settings sections**: `SettingsSection`, the names that `settings.get` and `settings.set` take

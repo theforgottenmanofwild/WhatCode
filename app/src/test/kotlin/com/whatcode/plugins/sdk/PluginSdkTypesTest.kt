@@ -129,6 +129,12 @@ class PluginSdkTypesTest {
     }
 
     @Test
+    fun theColorNamesOfAThemeAreThoseOfTheApp() {
+        assertEquals(com.whatcode.ui.ThemeColor.values().map { it.key }.toSet(), union("ThemeColorName"))
+        assertEquals(com.whatcode.editor.SyntaxRole.values().map { it.key }.toSet(), union("SyntaxRoleName"))
+    }
+
+    @Test
     fun theApiVersionIsTheOneTheAppSpeaks() {
         assertTrue(dts.contains("readonly api: ${PluginManifestFile.API};"))
         assertTrue(prelude.contains("var API_VERSION = ${PluginManifestFile.API};"))
