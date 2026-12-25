@@ -76,6 +76,13 @@ app/src/main/kotlin/com/whatcode/
     Highlighter.kt       syntax highlighting and the language list
     Lang.kt              a language the editor knows
     highlight/           the language list and the scanners that find what to color
+    LineIndex.kt         where every line starts, kept in step with the text (plain logic, unit tested)
+    DirtyRange.kt        the one stretch of text a run of edits changed (plain logic, unit tested)
+    LongLines.kt         finds lines too long to color or wrap (plain logic, unit tested)
+    EditorColouring.kt   colors the text: a short file whole, a longer one only around what shows
+    EditorDecorations.kt finds color codes and web links in the visible text (plain logic, unit tested)
+    PluginMarksLayer.kt  the colors, marks and notes plugins draw on the open file
+    EditorHooks.kt       tells the language server side about taps, scrolling, the cursor and typing
     LineGutter.kt        draws the line numbers
     WhitespacePainter.kt draws the marks for spaces and tabs
     ViewClip.kt          the part of the editor that is on screen
@@ -109,6 +116,9 @@ app/src/main/kotlin/com/whatcode/
     FindBar.kt           find and replace
     BreakpointGutter.kt  breakpoint dots and current-line highlight in the editor gutter
     Folds.kt, FoldRegions.kt   code folding: the blocks that are folded, and where blocks can fold
+    SymbolDialog.kt      Go to symbol: the list of the file's symbols with a filter box
+    BackgroundEdit.kt    changes to a file that is not on screen, recorded so undo takes them back
+    LineDiff.kt          line-by-line comparison of two versions of a file (plain logic, unit tested)
     Outline.kt           the symbols of a file, for Go to symbol and the current scope
     Bookmarks.kt, JumpHistory.kt   bookmarked lines, and Back and forward between places
     PreviewActivity.kt, PreviewLogic.kt   the Markdown, HTML and SVG preview
@@ -138,6 +148,9 @@ app/src/main/kotlin/com/whatcode/
     ExplorerRows.kt      the rows of the explorer's list
     GitPanel.kt          the sidebar's Git panel: connecting, installing git, the changes and committing
     RunPanel.kt          the sidebar's Run, Tasks and Debug panel
+    RegistryPanel.kt     the sidebar's Find plugins panel
+    PluginPanelView.kt   the sidebar's view of a plugin's panel
+    ExplorerEmptyView.kt the words and button shown when there is nothing to list
     ExplorerAddButton.kt the + button
     ExplorerOptionsPanel.kt the View and Sort options
     NameDialog.kt, NewFileDialog.kt, PropertiesDialog.kt   file dialogs
@@ -160,6 +173,7 @@ app/src/main/kotlin/com/whatcode/
     FolderSource.kt      where the open folder is and how it is written down, and the addresses of the files in it (plain logic, unit tested)
     FileOps.kt           new file and folder, rename, delete, copy and move, and the rules for names (plain logic, unit tested)
     JobProgress.kt, JobSpeed.kt   how far a copy, move, delete, Trash, compress or extract has got and its speed (plain logic, unit tested)
+    IoPlan.kt            when opening or saving runs off the main thread, and how its progress is worded (plain logic)
     TextFile.kt, TextEncoding.kt   reads and writes file text without changing any line ending, and encoding conversion (plain logic, unit tested)
     CrashRecovery.kt     unsaved buffer recovery after a crash
     SharedFiles.kt       hands files, read only, to the app picked in Open with or Share
@@ -203,6 +217,7 @@ app/src/main/kotlin/com/whatcode/
     BackupZip.kt         the zip file of a backup: the settings and what each plugin saved
     SettingsBackupStore.kt   reads and writes the saved settings for a backup
     EditorSettings.kt, Autosave.kt, AppearanceSettings.kt, LargeFileSettings.kt, ApkSettings.kt   the saved choices
+    Tweaks.kt, TweakSettings.kt   the advanced numbers, switches and choices, and how they are saved
     SettingsGlyphs.kt    the small pictures on the settings rows
   update/              in-app updates and the About page
     Updater.kt           reads GitHub releases and downloads builds
@@ -214,6 +229,12 @@ app/src/main/kotlin/com/whatcode/
     BusyDialog.kt        the progress box for a job that runs in the background: file name, bar, Cancel and Hide
     ThemedPopup.kt       pop-up menus drawn in the current theme's colors
     Accents.kt, Contrast.kt   accent colors and the readability checks
+    Badges.kt            small accent marks after a label
+    Loading.kt           the small turning circle
+    LayoutMotion.kt      animates layout changes such as a pane opening
+    CappedScrollView.kt  a scrolling box that grows up to a height
+    PluginAccent.kt      a plugin's accent color, adjusted to stay readable (plain logic, unit tested)
+    PluginTile.kt        the lettered tile that stands for a plugin in a list
     Icons.kt             the drawn icons
 app/src/test/            unit tests, in the same folders as the code they test
 terminal-server/       the small Go server that runs in the built-in Linux or in Termux and serves the shells, the file view, git, and the jobs (language servers and installs run without a terminal); `main.go` and `server.go` check each request and hand it to a package in `internal/` (`ws`, `shell`, `fsview`, `gitview`, `jobs`, and `wire` and `wstest` shared by them and their tests) (built by scripts/build-terminal-server.sh into the app's assets)
