@@ -14,7 +14,7 @@
 
 ## ✨ Newly added
 
-- Search box at the top of **Settings** ([`c1f9926`](https://github.com/theforgottenmanofwild/WhatCode/commit/c1f9926c6ab4535644709bc536e9c72ef0c2a960))
+- Search in **Settings** that finds pages and single settings ([`c1f9926`](https://github.com/theforgottenmanofwild/WhatCode/commit/c1f9926c6ab4535644709bc536e9c72ef0c2a960), [`1945817`](https://github.com/theforgottenmanofwild/WhatCode/commit/19458177f63d501d74d4ffb52d068ed96517455f))
 - Plugins can draw trees that open and close ([`3f42959`](https://github.com/theforgottenmanofwild/WhatCode/commit/3f429599b3e16dcb71e7a511f11ac3f15725f6f5))
 - Keyboard shortcuts and dividers in the **⋮** menu ([`1f329d5`](https://github.com/theforgottenmanofwild/WhatCode/commit/1f329d56a429e436b9c54635f3cc90617454a835))
 - Category names on some command palette rows ([`0500df0`](https://github.com/theforgottenmanofwild/WhatCode/commit/0500df019649566ecc054e8758b32e6eb5e23604))
@@ -28,7 +28,6 @@
 
 ## 🚀 Improved
 
-- Settings search also finds single settings ([`1945817`](https://github.com/theforgottenmanofwild/WhatCode/commit/19458177f63d501d74d4ffb52d068ed96517455f))
 - Smoother panels, menus, popups and screen changes ([`03b8365`](https://github.com/theforgottenmanofwild/WhatCode/commit/03b8365c57d4624472bea3ae10f56753571c3ae1), [`2d95610`](https://github.com/theforgottenmanofwild/WhatCode/commit/2d95610b8376cbe6a6d177ec019a1f8b768a6837))
 - Loading spinners, and buttons to fix empty folders ([`c1f9926`](https://github.com/theforgottenmanofwild/WhatCode/commit/c1f9926c6ab4535644709bc536e9c72ef0c2a960))
 - Cleaner plugin pages with cards and badges ([`69c72b0`](https://github.com/theforgottenmanofwild/WhatCode/commit/69c72b0b6d97443436d26a4463ef97c76521ea6f))

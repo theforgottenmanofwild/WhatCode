@@ -142,7 +142,7 @@ While you type, a short list under the cursor offers the words that start with t
 
 The **Cmp** key (or **Ctrl+Space**) asks for suggestions at once, after any number of letters. The key is not in the default rows; add it in the Key Editor. After the word of a snippet, or an HTML or CSS abbreviation, **Tab** still puts the snippet or the tags in; the list goes with it. A number is never completed.
 
-Only 100,000 characters on each side of the cursor are read in the file you are in, and the first 300,000 characters of at most 10 other tabs, so suggestions come as fast in a big file as in a small one. **Settings > Tools > Code editor > Completion** turns it off, sets how many letters it waits for (1 to 8, 3 at first) and how long after the last letter (0 to 1,500 ms, 250 at first), turns the other tabs off, and lets **Enter** take the suggestion (off at first, so Enter always starts a new line). **Return to default** puts these back.
+Only 100,000 characters on each side of the cursor are read in the file you are in, and the first 300,000 characters of at most 10 other tabs, so suggestions come as fast in a big file as in a small one. **Settings > Tools > Code editor > Completion** turns it off, sets how many letters it waits for (1 to 8, 3 at first) and how long after the last letter (0 to 1,500 ms, 250 at first), turns the other tabs off, and lets **Enter** take the suggestion (off at first, so Enter always starts a new line). **Return to default** puts these back. How much is read, how many words are offered and how the list looks are on [Editor advanced](#editor-advanced).
 
 ## Multiple cursors
 
@@ -176,7 +176,7 @@ If you would rather leave Ctrl and a letter to Android, turn off **Settings > To
 
 ## Backing up your settings
 
-**Settings > Import and export** saves your settings as a JSON file and reads them back. See [Import and export](../05-the-app/04-import-and-export.md) and [Settings sync](../05-the-app/08-settings-sync.md).
+**Settings > Import and export** saves your settings as a zip file, or as text on the clipboard, and reads them back. See [Import and export](../05-the-app/04-import-and-export.md) and [Settings sync](../05-the-app/08-settings-sync.md).
 
 ## Appearance
 
