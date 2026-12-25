@@ -90,7 +90,7 @@ Ask for as little as the plugin needs, and mark a permission `"slack"` whenever 
 
 | Key | Needs | What it adds |
 | --- | --- | --- |
-| `themes` | `ui.theme` | Up to 10 themes |
+| `themes` | `ui.theme` | Up to 50 themes |
 | `snippets` | `config.snippets` | Up to 200 snippets |
 | `tasks` | `config.tasks` | Tasks for the Run panel |
 | `servers` | `config.lsp` | Up to 10 language servers |

@@ -242,4 +242,16 @@ class PluginReviewTest {
         assertTrue(page.isStrong(emptyList()))
         assertTrue(page.warningFor(emptyList()).orEmpty().contains("internet"))
     }
+
+    @Test
+    fun aSettingsScopeCoversOnlyItsSections() {
+        for (name in listOf("settings.read", "settings.write")) {
+            val def = PermissionCatalog.find(name)!!
+            org.junit.Assert.assertEquals(listOf("app"), PermissionCatalog.defaultScope(def))
+            org.junit.Assert.assertTrue(PermissionCatalog.covers(def, listOf("app"), "terminal"))
+            org.junit.Assert.assertTrue(PermissionCatalog.covers(def, listOf("appearance"), "appearance"))
+            org.junit.Assert.assertFalse(PermissionCatalog.covers(def, listOf("appearance"), "terminal"))
+            org.junit.Assert.assertFalse(PermissionCatalog.covers(def, listOf("appearance"), "app"))
+        }
+    }
 }

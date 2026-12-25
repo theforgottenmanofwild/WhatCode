@@ -78,7 +78,7 @@ class ContributesError(message: String) : Exception(message)
  */
 object ContributesFile {
 
-    const val MAX_THEMES = 10
+    const val MAX_THEMES = 50
     const val MAX_SNIPPETS = 200
     const val MAX_SERVERS = 10
     private const val MAX_COMMAND_WORDS = 20

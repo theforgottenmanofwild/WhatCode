@@ -1,5 +1,7 @@
 package com.whatcode.plugins
 
+import com.whatcode.settings.SettingsBackup
+
 /** Whether a plugin cannot run without a permission ([STRICT]) or still runs when the person switches it off ([SLACK]). */
 enum class PermissionMode(val key: String) {
     STRICT("strict"),
@@ -20,6 +22,9 @@ enum class ScopeKind {
 
     /** A list of words (hosts, programs); the manifest must give at least one. */
     LIST,
+
+    /** A list of settings sections, or [PermissionCatalog.APP] for all of them, which is also used when the manifest says nothing. */
+    SECTIONS,
 }
 
 /**
@@ -61,6 +66,11 @@ class PermissionDef(
 object PermissionCatalog {
 
     private fun join(scope: List<String>) = scope.joinToString(", ")
+
+    /** The scope word of the settings permissions that stands for every section. */
+    const val APP = "app"
+
+    private fun sectionNames(scope: List<String>) = scope.joinToString(", ") { SettingsBackup.section(it)?.label ?: it }
 
     val ALL: List<PermissionDef> = listOf(
         PermissionDef(
@@ -139,12 +149,14 @@ object PermissionCatalog {
         PermissionDef("ui.keys", "Add key row buttons") { "Add buttons to the row of keys above the keyboard" },
         PermissionDef("ui.status", "Add status items") { "Show items in the status bar" },
         PermissionDef("ui.theme", "Change colors") { "Add themes and syntax colors" },
-        PermissionDef("settings.read", "Read the app's settings", ScopeKind.CHOICE, listOf("app")) { "Read the settings of the app" },
+        PermissionDef("settings.read", "Read the app's settings", ScopeKind.SECTIONS) { s ->
+            if (APP in s) "Read the settings of the app" else "Read these settings: ${sectionNames(s)}"
+        },
         PermissionDef(
-            "settings.write", "Change the app's settings", ScopeKind.CHOICE, listOf("app"),
+            "settings.write", "Change the app's settings", ScopeKind.SECTIONS,
             alwaysStrong = true,
-            warning = "It can change any setting of the app, including ones that start programs on this device or change where your code is sent.",
-        ) { "Change the settings of the app" },
+            warning = "It can change these settings. Some settings start programs on this device or change where your code is sent.",
+        ) { s -> if (APP in s) "Change any setting of the app" else "Change these settings: ${sectionNames(s)}" },
         PermissionDef("config.snippets", "Add snippets") { "Add and change snippets" },
         PermissionDef(
             "config.tasks", "Add project tasks",
@@ -172,6 +184,7 @@ object PermissionCatalog {
         ScopeKind.NONE -> emptyList()
         ScopeKind.CHOICE -> listOf(def.choices.first())
         ScopeKind.LIST -> null
+        ScopeKind.SECTIONS -> listOf(APP)
     }
 
     /**
@@ -181,6 +194,7 @@ object PermissionCatalog {
      */
     fun covers(def: PermissionDef, declared: List<String>, requested: String): Boolean = when (def.kind) {
         ScopeKind.NONE -> true
+        ScopeKind.SECTIONS -> APP in declared || requested in declared
         ScopeKind.CHOICE -> {
             val have = declared.firstOrNull()?.let { def.choices.indexOf(it) } ?: -1
             val want = def.choices.indexOf(requested)

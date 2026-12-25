@@ -757,10 +757,13 @@ class PluginHost(
     private fun settingsCall(call: PluginCall) {
         val permission = AppSettingsCalls.permission(call.method) ?: return
         need(permission, {
+            val declared = plugin.manifest.permission(permission)
             val store = app.appSettings()
             val result = try {
                 if (store == null) ApiResult.Err(ApiError.UNAVAILABLE, "The app's settings cannot be reached.")
-                else AppSettingsCalls.run(call.method, call.args, store)
+                else AppSettingsCalls.run(call.method, call.args, store) { section ->
+                    declared != null && PermissionCatalog.covers(declared.def, declared.scope, section)
+                }
             } catch (e: Exception) {
                 ApiResult.Err(ApiError.INTERNAL, "WhatCode could not do that (${e.javaClass.simpleName}).")
             }

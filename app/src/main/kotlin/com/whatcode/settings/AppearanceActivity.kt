@@ -19,6 +19,9 @@ import android.widget.LinearLayout
 import android.widget.TextView
 import com.whatcode.editor.SyntaxRole
 import com.whatcode.editor.SyntaxScheme
+import com.whatcode.plugins.PluginContributions
+import com.whatcode.plugins.ThemeEntry
+import com.whatcode.ui.CappedScrollView
 import com.whatcode.ui.AccentColor
 import com.whatcode.ui.AccentRegistry
 import com.whatcode.ui.AccentChoice
@@ -323,14 +326,78 @@ class AppearanceActivity : SettingsPage("Appearance") {
         return row
     }
 
-    /** One round button per accent colour; the chosen one has a ring and a tick. */
+    /** One round button per accent colour of the app, then the themes of plugins as a list by name. */
     private fun accentRow(): View {
-        // The app's own colors, then the themes of plugins, six to a line.
-        val lines = AccentColor.values().toList<AccentChoice>().chunked(6) + AccentRegistry.fromPlugins().chunked(6)
-        if (lines.size == 1) return accentLine(lines[0])
+        val own = accentLine(AccentColor.values().toList())
+        val themes = PluginContributions.current.themes
+        if (themes.isEmpty()) return own
         return LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            lines.forEach { addView(accentLine(it)) }
+            addView(own)
+            addView(themeList(themes))
+        }
+    }
+
+    /** How far the list of themes is scrolled, so that choosing one does not jump back to the top. */
+    private var themeScroll = 0
+
+    private fun themeList(themes: List<ThemeEntry>): View {
+        val p = palette
+        val list = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+        for (entry in themes) {
+            val accent = entry.accent
+            val color = if (p.isLight) accent.light else accent.dark
+            val chosen = settings.accent.key == accent.key
+            val row = LinearLayout(this).apply {
+                orientation = LinearLayout.HORIZONTAL
+                gravity = Gravity.CENTER_VERTICAL
+                setPadding(dp(16), dp(6), dp(16), dp(6))
+                minimumHeight = dp(56)
+                isClickable = true
+                isFocusable = true
+                contentDescription = "${accent.label}, ${entry.pluginName}${if (chosen) ", selected" else ""}"
+                setOnClickListener {
+                    if (settings.accent.key != accent.key) {
+                        settings.accent = accent
+                        rebuild()
+                    }
+                }
+            }
+            row.addView(TextView(this).apply {
+                text = if (chosen) "✓" else ""
+                textSize = 16f
+                gravity = Gravity.CENTER
+                typeface = Typeface.DEFAULT_BOLD
+                setTextColor(Contrast.inkOn(color, 0xFF17212C.toInt()))
+                background = GradientDrawable().apply {
+                    shape = GradientDrawable.OVAL
+                    setColor(color)
+                    if (chosen) setStroke(dp(3), p.text)
+                }
+            }, LinearLayout.LayoutParams(dp(36), dp(36)))
+            val words = LinearLayout(this).apply {
+                orientation = LinearLayout.VERTICAL
+                setPadding(dp(14), 0, 0, 0)
+            }
+            words.addView(TextView(this).apply {
+                text = accent.label
+                textSize = 15f
+                setTextColor(p.text)
+            })
+            words.addView(TextView(this).apply {
+                text = entry.pluginName
+                textSize = 12f
+                setTextColor(p.muted)
+            })
+            row.addView(words, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
+            list.addView(row)
+        }
+        return CappedScrollView(this, dp(336)).apply {
+            background = AppTheme.card(this@AppearanceActivity, p, 18f)
+            clipToOutline = true
+            addView(list)
+            setOnScrollChangeListener { _, _, y, _, _ -> themeScroll = y }
+            post { scrollTo(0, themeScroll) }
         }
     }
 

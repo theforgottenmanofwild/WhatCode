@@ -141,7 +141,7 @@ Paths are relative to the open project's folder. Links that lead outside it and 
 
 - **`storage`** keeps any JSON value under a text key (`get`, `set`, `delete`, `keys(prefix)` and `clear`). It needs no permission and has a quota of 256 KB in at most 1,000 keys, each value up to 64 KB; going over gives `quota_exceeded`.
 - **`config`** reads and sets the plugin's own [settings](./05-plugin-manifest.md#settings): `get(key)`, `all()`, `set(key, value)` and `onChange(handler)`, which is called with all the values when the person changes one. It needs no permission.
-- **`settings`** reads and changes the app's own settings, by the sections a [settings backup](../05-the-app/04-import-and-export.md) has: `list()` and `get(section, key)` need `settings.read`, and `set(section, key, value)` needs `settings.write` (a value of `null` puts the setting back to its default). Saved passwords, keys and tokens are not among them.
+- **`settings`** reads and changes the app's own settings, by the sections a [settings backup](../05-the-app/04-import-and-export.md) has: `list()` and `get(section, key)` need `settings.read`, and `set(section, key, value)` needs `settings.write` (a value of `null` puts the setting back to its default). Saved passwords, keys and tokens are not among them. A permission with a [list of sections](02-plugin-permissions.md#settings-sections) reaches only those: `list()` returns nothing else, and `get` or `set` for another section is refused.
 
 ## Example
 

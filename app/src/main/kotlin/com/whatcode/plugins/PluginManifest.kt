@@ -1,5 +1,7 @@
 package com.whatcode.plugins
 
+import com.whatcode.settings.SettingsBackup
+
 import com.whatcode.plugins.api.EditorEvent
 import com.whatcode.lsp.Json
 
@@ -303,6 +305,18 @@ object PluginManifestFile {
                 if (s !in def.choices) throw Bad("The scope of \"${def.name}\" is one of ${def.choices.joinToString(", ")}, not \"${text(s, "scope", 40)}\".")
                 listOf(s)
             }
+        }
+        ScopeKind.SECTIONS -> {
+            val words = when (v) {
+                null -> PermissionCatalog.defaultScope(def)!!
+                is String -> listOf(v)
+                is List<*> -> v.map { it as? String ?: throw Bad("Every scope entry of \"${def.name}\" must be text.") }
+                else -> throw Bad("The scope of \"${def.name}\" is \"app\" or a list of settings sections.")
+            }
+            if (words.isEmpty()) throw Bad("The scope of \"${def.name}\" is empty.")
+            words.firstOrNull { it != PermissionCatalog.APP && SettingsBackup.section(it) == null }
+                ?.let { throw Bad("\"${text(it, "scope", 80)}\" is not a settings section.") }
+            if (PermissionCatalog.APP in words) listOf(PermissionCatalog.APP) else words.distinct()
         }
         ScopeKind.LIST -> {
             val words = when (v) {

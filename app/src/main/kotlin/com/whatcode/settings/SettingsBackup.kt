@@ -94,6 +94,12 @@ object SettingsBackup {
         }
 
         /** One of a fixed list of words. */
+        /** One of [options], or a name that matches [others]. */
+        class Named(private val options: Set<String>, private val others: Regex) : Kind() {
+            override fun fromFile(v: Any?): Any? = (v as? String)?.takeIf { it in options || others.matches(it) }
+            override fun fromPref(v: Any?): Any? = fromFile(v)
+        }
+
         class Choice(private val options: Set<String>) : Kind() {
             override fun fromFile(v: Any?): Any? = (v as? String)?.takeIf { it in options }
             override fun fromPref(v: Any?): Any? = (v as? String)?.takeIf { it in options }
@@ -175,7 +181,9 @@ object SettingsBackup {
     private val FOLD_BYS = com.whatcode.editor.FoldBy.values().map { it.key }.toSet()
     private val ABBREVIATION_CURSORS = com.whatcode.editor.snippets.AbbreviationCursor.values().map { it.key }.toSet()
 
-    private val ACCENT = Kind.Choice(ACCENTS)
+    /** A built-in accent, or the key of a plugin's theme; one whose plugin is missing shows as Blue. */
+    private val PLUGIN_ACCENT = Regex("plugin:[A-Za-z0-9_.-]{1,100}:[A-Za-z0-9_.-]{1,40}")
+    private val ACCENT = Kind.Named(ACCENTS, PLUGIN_ACCENT)
     private val FONT = Kind.Choice(FONTS)
     private val SPACING = Kind.Choice(SPACINGS)
     private val MODE = Kind.Choice(MODES)

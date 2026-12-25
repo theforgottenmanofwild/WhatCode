@@ -23,11 +23,14 @@ object AppSettingsCalls {
         else -> null
     }
 
-    fun run(method: String, args: Any?, store: AppSettingsStore): ApiResult {
-        if (method == "settings.list") return ApiResult.Ok(list(store))
+    fun run(method: String, args: Any?, store: AppSettingsStore, allowed: (String) -> Boolean = { true }): ApiResult {
+        if (method == "settings.list") return ApiResult.Ok(list(store, allowed))
         val map = args as? Map<*, *> ?: emptyMap<Any, Any?>()
         val section = (map["section"] as? String)?.let { SettingsBackup.section(it) }
             ?: return ApiResult.invalid("There is no settings section of that name.")
+        if (!allowed(section.file)) {
+            return ApiResult.denied(permission(method).orEmpty(), "The plugin did not ask for the settings section \"${section.file}\".")
+        }
         val key = map["key"] as? String
         val kind = key?.let { section.kindOf(it) }
         if (key == null || kind == null) return ApiResult.invalid("That section has no setting of that name.")
@@ -41,7 +44,7 @@ object AppSettingsCalls {
     }
 
     /** What is saved, by section and key. A setting that is not listed is at its default. */
-    private fun list(store: AppSettingsStore): Map<String, Map<String, Any>> = SettingsBackup.SECTIONS.associate { section ->
+    private fun list(store: AppSettingsStore, allowed: (String) -> Boolean): Map<String, Map<String, Any>> = SettingsBackup.SECTIONS.filter { allowed(it.file) }.associate { section ->
         val values = LinkedHashMap<String, Any>()
         for ((key, value) in store.read(section.file).entries.sortedBy { it.key }) {
             section.kindOf(key)?.fromPref(value)?.let { values[key] = it }

@@ -70,8 +70,8 @@ Some calls are asked about **every** time, whatever you answered before: running
 | `ui.keys` | none | Add buttons to the row of keys above the keyboard | No |
 | `ui.status` | none | Show items in the status bar | No |
 | `ui.theme` | none | Add themes and syntax colors | No |
-| `settings.read` | `app` | Read the app's settings | No |
-| `settings.write` | `app` | Change any setting of the app | Always |
+| `settings.read` | `app` or a list of sections | Read the app's settings | No |
+| `settings.write` | `app` or a list of sections | Change the app's settings | Always |
 | `config.snippets` | none | Add and change snippets | No |
 | `config.tasks` | none | Add tasks to the Run panel, which run commands in the terminal environment | Always |
 | `config.lsp` | none | Add language servers, which start programs on this device | Always |
@@ -86,6 +86,32 @@ Some calls are asked about **every** time, whatever you answered before: running
 - **`ui.webview`** runs web content. The page can load only its own files and has no network, but a web view cannot be guaranteed to stop every way of reaching the internet.
 - **`settings.write`**, **`config.tasks`** and **`config.lsp`** can lead to programs starting on your phone, or to your code going somewhere else.
 - **`editor.intercept`** and **`app.override`** can stand in front of your own actions.
+
+### Settings sections
+
+`settings.read` and `settings.write` take a list of sections, such as `"scope": ["appearance", "autosave"]`, so that a plugin reaches only those. `"app"`, or no scope, means every section. The review screen names the sections, and an update that asks for more waits for you to accept it.
+
+| Section | What it holds |
+| --- | --- |
+| `appearance` | Appearance |
+| `editor` | Typing, Tabs, Navigation, Text tools, Completion, Multiple cursors and Editor advanced |
+| `tweaks` | Advanced choices |
+| `autosave` | Autosave |
+| `large_files` | Large files |
+| `keys` | Key rows |
+| `explorer_view` | File explorer view and sorting |
+| `explorer` | File explorer |
+| `explorer_apk` | Archives and APKs |
+| `snippets` | Your snippets |
+| `lsp` | Language servers |
+| `remote_dev` | Language servers on a server |
+| `remote` | Remote connections |
+| `terminal` | Terminal |
+| `updates` | Update check |
+| `hosting` | GitHub and GitLab |
+| `assistant` | Assistant |
+| `settings_sync` | Settings sync |
+| `git` | Git |
 
 ## What a plugin never gets
 
