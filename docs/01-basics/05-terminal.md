@@ -50,6 +50,8 @@ If Android stops WhatCode while terminal sessions, preview servers or jobs were 
 - **Input** turns the extra-keys row on or off and chooses its keys, mouse reporting, bracketed paste, haptic feedback and what the terminal bell does (nothing, vibrate or flash).
 - **Quick panel** sets the height it opens with, and whether it opens again where you left it.
 - **Run** says how many projects and files have a remembered run command, and **Forget the remembered commands** clears them, so Run asks again. See [Run](../03-running-code/01-run.md#changing-the-command).
+- **Order of the keys** sets the order of the extra-keys row.
+- **Advanced** sets the terminal font, the cursor blink interval (0 stops it), the length and strength of the visual bell, the offer to open local server addresses and how often it looks, held arrow keys (off), and the size of the extra keys.
 - **Reset terminal settings** puts these choices back after asking. It does not touch Termux or the installed server.
 
 The terminal settings are part of [Import and export](../05-the-app/04-import-and-export.md). For permissions and troubleshooting, see [Permissions and privacy](../07-reference/02-permissions-and-privacy.md) and [Troubleshooting](../07-reference/04-troubleshooting.md).

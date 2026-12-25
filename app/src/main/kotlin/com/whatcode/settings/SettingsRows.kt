@@ -38,6 +38,8 @@ object SettingsRows {
                 Tweaks.Group.TABS -> TabsActivity::class.java
                 Tweaks.Group.EXPLORER -> ExplorerViewActivity::class.java
                 Tweaks.Group.TRASH -> ExplorerSafetyActivity::class.java
+                Tweaks.Group.TERMINAL -> TerminalActivity::class.java
+                Tweaks.Group.VIEWER -> LargeFileActivity::class.java
             }
             add(Row(page, tweak.title, tweak.about))
         }

@@ -96,10 +96,17 @@ class LargeFileActivity : SettingsPage("Large files") {
             ViewerSearch.MIN_CAP, ViewerSearch.MAX_CAP, ::matches,
         ) { settings.viewerSearchCap = it }
 
+        content.addView(sectionTitle("ADVANCED: VIEWER"))
+        content.addView(muted("These apply the next time a file is opened in the viewer. Pinch zoom there keeps to the limits set in Appearance."))
+        tweakRows(Tweaks.Group.VIEWER)
+
         defaultsSection(
             question = "Put every choice on this page back to its default?",
             done = "Large files returned to default",
-        ) { settings.resetToDefault() }
+        ) {
+            settings.resetToDefault()
+            TweakSettings(this).reset(Tweaks.Group.VIEWER)
+        }
     }
 
     /** One switch of the lists of what a big text turns off; on means that it is turned off. */

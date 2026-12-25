@@ -87,7 +87,21 @@ class TerminalSettings(private val store: ValueStore) {
     /** The keys of the extra row, in the order of [ALL_KEYS]. */
     var keys: List<String>
         get() = text("keys")?.split(' ')?.filter { it in ALL_KEYS } ?: DEFAULT_KEYS
-        set(v) = store.put("keys", ALL_KEYS.filter { it in v }.joinToString(" "))
+        set(v) {
+            // The keys that stay keep their place; new ones follow.
+            val now = keys
+            val kept = now.filter { it in v } + ALL_KEYS.filter { it in v && it !in now }
+            store.put("keys", kept.joinToString(" "))
+        }
+
+    /** Puts the keys of the row in the order [typed] names them; false unless it names each of them once. */
+    fun order(typed: String): Boolean {
+        val names = typed.trim().uppercase().split(Regex("\\s+"))
+        val now = keys
+        if (names.size != now.size || names.toSet() != now.map { it.uppercase() }.toSet()) return false
+        store.put("keys", names.map { name -> now.first { it.uppercase() == name } }.joinToString(" "))
+        return true
+    }
 
     var mouse: Boolean
         get() = flag("mouse", true)

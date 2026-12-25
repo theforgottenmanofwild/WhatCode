@@ -1,5 +1,9 @@
 package com.whatcode.terminal
 
+import com.whatcode.settings.EditorFont
+import com.whatcode.settings.AppearanceSettings
+import com.whatcode.settings.Tweaks
+import com.whatcode.settings.TweakSettings
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
@@ -80,6 +84,9 @@ class TerminalView(context: Context) : View(context) {
     private var seenPushed = 0L
 
     private var blinkOn = true
+    private var blinkMs = 530L
+    private var flashMs = 120L
+    private var flashAlpha = 85
     private var flashing = false
 
     // selection, in line numbers that stay the same while lines leave the scrollback
@@ -98,7 +105,7 @@ class TerminalView(context: Context) : View(context) {
         override fun run() {
             blinkOn = !blinkOn
             invalidate()
-            postDelayed(this, 530)
+            postDelayed(this, blinkMs)
         }
     }
 
@@ -127,6 +134,17 @@ class TerminalView(context: Context) : View(context) {
         mouseOn = settings.mouse
         bracketedOn = settings.bracketedPaste
         isHapticFeedbackEnabled = true
+        val tweaks = TweakSettings(context)
+        blinkMs = tweaks[Tweaks.TERM_BLINK].toLong()
+        flashMs = tweaks[Tweaks.TERM_BELL_MS].toLong()
+        flashAlpha = tweaks[Tweaks.TERM_BELL_ALPHA]
+        // A new interval takes over at the next draw.
+        removeCallbacksIfStill(false)
+        text.typeface = when (tweaks[Tweaks.TERM_FONT]) {
+            Tweaks.FONT_MONOSPACE -> Typeface.MONOSPACE
+            Tweaks.FONT_EDITOR -> AppearanceSettings(context).font.typeface()
+            else -> EditorFont.SERIF_MONOSPACE.typeface()
+        }
         setFontSize(settings.fontSize)
         redrawAll = true
         invalidate()
@@ -168,7 +186,7 @@ class TerminalView(context: Context) : View(context) {
         postDelayed({
             flashing = false
             invalidate()
-        }, 120)
+        }, flashMs)
     }
 
     private fun fitSize() {
@@ -261,7 +279,7 @@ class TerminalView(context: Context) : View(context) {
             drawSelection(canvas, em)
             drawCursor(canvas, em)
         }
-        if (flashing) canvas.drawColor((colors.foreground and 0xFFFFFF) or 0x55000000)
+        if (flashing) canvas.drawColor((colors.foreground and 0xFFFFFF) or (flashAlpha shl 24))
     }
 
     private fun background(em: TerminalEmulator) = if (em.reverseVideo) colors.foreground else colors.background
@@ -334,9 +352,10 @@ class TerminalView(context: Context) : View(context) {
 
     private fun drawCursor(canvas: Canvas, em: TerminalEmulator) {
         val blinks = em.cursorBlinks ?: blinkChosen
-        removeCallbacksIfStill(blinks && isFocused)
+        val moving = blinks && isFocused && blinkMs > 0
+        removeCallbacksIfStill(moving)
         if (!em.cursorVisible || scrolled > 0 || session?.state != SessionState.CONNECTED) return
-        if (blinks && isFocused && !blinkOn) return
+        if (moving && !blinkOn) return
         val shape = if (em.cursorStyleCode == 0) CursorShape.valueOf(cursorChoice.name) else em.cursorShape
         val x = em.cursorX.coerceIn(0, em.cols - 1)
         val y = em.cursorY.coerceIn(0, em.rows - 1)
@@ -373,7 +392,7 @@ class TerminalView(context: Context) : View(context) {
         blinking = wanted
         removeCallbacks(blink)
         blinkOn = true
-        if (wanted) postDelayed(blink, 530)
+        if (wanted) postDelayed(blink, blinkMs)
     }
 
     private fun drawSelection(canvas: Canvas, em: TerminalEmulator) {

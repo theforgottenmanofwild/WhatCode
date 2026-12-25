@@ -1,5 +1,7 @@
 package com.whatcode.terminal
 
+import com.whatcode.settings.Tweaks
+import com.whatcode.settings.TweakSettings
 import android.app.Activity
 import android.view.Gravity
 import android.view.View
@@ -64,6 +66,7 @@ class TerminalPane(
     }
     private var servingUrl: String? = null
     private var dismissedUrl: String? = null
+    private val tweaks = TweakSettings(activity)
     private var lastLook = 0L
     private val look = Runnable { lookForAddress() }
     private val empty = TextView(activity).apply {
@@ -181,7 +184,7 @@ class TerminalPane(
         if (session === TerminalHub.current) {
             // Looking at the screen's text once in a while is enough: a server prints its address once.
             val now = android.os.SystemClock.uptimeMillis()
-            if (now - lastLook > 700) {
+            if (now - lastLook > tweaks[Tweaks.TERM_SCAN]) {
                 lastLook = now
                 view.post(look)
             }
@@ -191,7 +194,7 @@ class TerminalPane(
     /** Shows the bar for the address of a program that serves on this phone, when one is on the shown tab's screen. */
     private fun lookForAddress() {
         val current = TerminalHub.current
-        val found = current?.emulator?.screenText()?.let { LocalUrls.find(it) }
+        val found = current?.emulator?.screenText()?.takeIf { tweaks.on(Tweaks.TERM_BANNER) }?.let { LocalUrls.find(it) }
         if (found == null || found == dismissedUrl) {
             servingUrl = found
             serving.visibility = View.GONE

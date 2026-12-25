@@ -74,6 +74,8 @@ Under **Large-file viewer (Tier 3)** in **Settings > Tools > Code editor > Large
 - **Line index checkpoint interval**: lines between byte checkpoints in the index (32 to 4,096 lines; default `256 lines`).
 - **Search match cap**: maximum matches collected by a streaming search (100 to 50,000 matches; default `5,000 matches`).
 
+Under **Advanced: viewer** you can show or hide line numbers and syntax colors in the viewer only, set its line spacing, the most characters drawn per line and copied, and how many lines it keeps in memory. Line numbers, syntax and spacing follow Appearance until you change them. Pinch zoom in the viewer keeps to the zoom limits in Appearance. These apply the next time a file is opened.
+
 ## Saving the settings
 
 Every choice on the page is part of [Import and export](./04-import-and-export.md) and [Settings sync](./08-settings-sync.md).

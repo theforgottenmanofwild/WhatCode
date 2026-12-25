@@ -1,5 +1,9 @@
 package com.whatcode.bigfile
 
+import com.whatcode.settings.EditorSettings
+import com.whatcode.settings.Tweak
+import com.whatcode.settings.Tweaks
+import com.whatcode.settings.TweakSettings
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
@@ -58,6 +62,10 @@ class LargeFileView(context: Context) : View(context) {
     private var index: SparseLineIndex? = null
     private var lang: Lang = com.whatcode.editor.Highlighter.languageFor(null)
     private var longLineLimit = 20_000
+    private var maxDrawn = 24_000
+    private var maxCopy = 1_000_000
+    private var minSp = 8f
+    private var maxSp = 48f
 
     var wrapLines: Boolean = false
         set(v) {
@@ -110,7 +118,7 @@ class LargeFileView(context: Context) : View(context) {
         context,
         object : ScaleGestureDetector.SimpleOnScaleGestureListener() {
             override fun onScale(detector: ScaleGestureDetector): Boolean {
-                val next = (fontSizeSp * detector.scaleFactor).coerceIn(MIN_SP, MAX_SP)
+                val next = (fontSizeSp * detector.scaleFactor).coerceIn(minSp, maxSp)
                 if (next != fontSizeSp) {
                     fontSizeSp = next
                     applyMetrics()
@@ -196,12 +204,24 @@ class LargeFileView(context: Context) : View(context) {
     }
 
     fun applyAppearance(appearance: AppearanceSettings, newPalette: AppTheme.Palette) {
+        val tweaks = TweakSettings(context)
+        val editor = EditorSettings(context)
+        minSp = editor.zoomMinSp.toFloat()
+        maxSp = maxOf(editor.zoomMaxSp.toFloat(), minSp)
+        maxDrawn = tweaks[Tweaks.VIEW_DRAWN]
+        maxCopy = tweaks[Tweaks.VIEW_COPY]
+        lineCache.resize(tweaks[Tweaks.VIEW_LINE_CACHE])
+        wrapLayouts.resize(tweaks[Tweaks.VIEW_WRAP_CACHE])
+        fun shown(tweak: Tweak, fallback: Boolean) = when (tweaks[tweak]) {
+            Tweaks.AS_APPEARANCE -> fallback
+            else -> tweaks[tweak] == Tweaks.SHOWN
+        }
         palette = newPalette
         font = appearance.font.typeface()
-        fontSizeSp = appearance.fontSize.toFloat().coerceIn(MIN_SP, MAX_SP)
-        lineSpacingMult = appearance.lineSpacing / 100f
-        showLineNumbers = appearance.lineNumbers
-        syntaxEnabled = appearance.syntaxHighlighting
+        fontSizeSp = appearance.fontSize.toFloat().coerceIn(minSp, maxSp)
+        lineSpacingMult = (tweaks[Tweaks.VIEW_SPACING].takeIf { it > 0 }?.coerceAtLeast(80) ?: appearance.lineSpacing) / 100f
+        showLineNumbers = shown(Tweaks.VIEW_NUMBERS, appearance.lineNumbers)
+        syntaxEnabled = shown(Tweaks.VIEW_SYNTAX, appearance.syntaxHighlighting)
         val light = newPalette.isLight
         scheme = SyntaxScheme.of(light, palette.editor, appearance.syntaxOverrides(light))
         setBackgroundColor(palette.editor)
@@ -314,7 +334,7 @@ class LargeFileView(context: Context) : View(context) {
             val b = if (l == eLine) eCol.coerceIn(a, t.length) else t.length
             sb.append(t, a, b)
             if (l < eLine) sb.append('\n')
-            if (sb.length > MAX_COPY_CHARS) {
+            if (sb.length > maxCopy) {
                 onMessage?.invoke("Selection is larger than the 1,000,000-character copy limit.")
                 return false
             }
@@ -339,7 +359,7 @@ class LargeFileView(context: Context) : View(context) {
         val pf = file ?: return null
         val idx = index ?: return null
         lineCache.get(line)?.let { return it }
-        val cap = minOf(longLineLimit, MAX_DRAW_CHARS)
+        val cap = minOf(longLineLimit, maxDrawn)
         val slice = idx.readLine(pf, line, cap, expanded = line in expandedLines) ?: return null
         lineCache.put(line, slice)
         return slice
@@ -384,7 +404,7 @@ class LargeFileView(context: Context) : View(context) {
         val serial = ++hlSerial
         hlExecutor.execute {
             val res = ViewerHighlight.tokenizeLines(
-                pf, idx, winFirst, winLast, lang, longLineLimit, minOf(longLineLimit, MAX_DRAW_CHARS),
+                pf, idx, winFirst, winLast, lang, longLineLimit, minOf(longLineLimit, maxDrawn),
             )
             ui.post {
                 if (serial == hlSerial) {
@@ -718,9 +738,5 @@ class LargeFileView(context: Context) : View(context) {
     }
 
     companion object {
-        private const val MIN_SP = 8f
-        private const val MAX_SP = 48f
-        private const val MAX_DRAW_CHARS = 24_000
-        private const val MAX_COPY_CHARS = 1_000_000
     }
 }

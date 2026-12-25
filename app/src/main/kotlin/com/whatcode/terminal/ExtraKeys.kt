@@ -1,8 +1,11 @@
 package com.whatcode.terminal
 
+import com.whatcode.settings.Tweaks
+import com.whatcode.settings.TweakSettings
 import android.content.Context
 import android.view.Gravity
 import android.view.HapticFeedbackConstants
+import android.view.MotionEvent
 import android.view.View
 import android.view.ViewGroup
 import android.widget.HorizontalScrollView
@@ -37,6 +40,8 @@ class ExtraKeys(
 
     fun render(keys: List<String>, hapticOn: Boolean) {
         haptic = hapticOn
+        val tweaks = TweakSettings(context)
+        val repeats = tweaks.on(Tweaks.TERM_REPEAT)
         row.removeAllViews()
         modViews.fill(null)
         for (i in state.indices) if (MOD_NAMES[i] !in keys) state[i] = 0
@@ -44,20 +49,49 @@ class ExtraKeys(
             val key = TextView(context).apply {
                 text = LABELS[id] ?: id
                 contentDescription = id
-                textSize = 13f
+                textSize = tweaks[Tweaks.TERM_KEY_TEXT].toFloat()
                 gravity = Gravity.CENTER
                 setTextColor(palette.text)
-                minWidth = dp(44)
+                minWidth = dp(tweaks[Tweaks.TERM_KEY_WIDTH])
                 setPadding(dp(10), 0, dp(10), 0)
                 background = AppTheme.pressable(context, palette.key, palette.ripple, 8f)
                 isClickable = true
                 setOnClickListener { press(this, id) }
             }
+            if (repeats && id in ARROWS) repeatWhileHeld(key, id)
             val mod = MOD_NAMES.indexOf(id)
             if (mod >= 0) modViews[mod] = key
-            row.addView(key, LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, dp(38)).apply { setMargins(dp(2), 0, dp(2), 0) })
+            row.addView(key, LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, dp(tweaks[Tweaks.TERM_KEY_HEIGHT])).apply { setMargins(dp(2), 0, dp(2), 0) })
         }
         paint()
+    }
+
+    /** Presses [id] again and again while its key is held; a click follows only a short press. */
+    private fun repeatWhileHeld(v: View, id: String) {
+        var repeated = false
+        val again = object : Runnable {
+            override fun run() {
+                repeated = true
+                press(v, id)
+                v.postDelayed(this, 55)
+            }
+        }
+        v.setOnTouchListener { _, event ->
+            when (event.actionMasked) {
+                MotionEvent.ACTION_DOWN -> {
+                    repeated = false
+                    v.postDelayed(again, 380)
+                }
+                MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> v.removeCallbacks(again)
+            }
+            // Eats the lift of a hold that has already acted, so it does not press once more.
+            if (event.actionMasked == MotionEvent.ACTION_UP && repeated) {
+                v.isPressed = false
+                true
+            } else {
+                false
+            }
+        }
     }
 
     private fun press(v: View, id: String) {
@@ -100,6 +134,7 @@ class ExtraKeys(
 
     private companion object {
         val MOD_NAMES = listOf("CTRL", "ALT")
+        val ARROWS = setOf("UP", "DOWN", "LEFT", "RIGHT")
         val LABELS = mapOf("UP" to "↑", "DOWN" to "↓", "LEFT" to "←", "RIGHT" to "→", "PASTE" to "Paste")
         val SPECIAL: Map<String, TermKey> = mapOf(
             "ESC" to TermKey.ESCAPE, "TAB" to TermKey.TAB, "UP" to TermKey.UP, "DOWN" to TermKey.DOWN,

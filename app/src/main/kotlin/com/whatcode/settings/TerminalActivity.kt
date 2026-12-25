@@ -182,6 +182,10 @@ class TerminalActivity : SettingsPage("Terminal") {
         if (!settings.extraKeys && lockedBecause == null) {
             disableRow(content.getChildAt(content.childCount - 1) as Button, "Turn on Extra-keys row first.")
         }
+        add("Order of the keys") { askOrder() }
+        if (!settings.extraKeys && lockedBecause == null) {
+            disableRow(content.getChildAt(content.childCount - 1) as Button, "Turn on Extra-keys row first.")
+        }
         switchRow("Mouse reporting", settings.mouse, note = "Taps and scrolls reach programs that ask for the mouse.") { settings.mouse = it }
         switchRow("Bracketed paste", settings.bracketedPaste, note = "Lets a program tell pasted text from typed text.") {
             settings.bracketedPaste = it
@@ -224,6 +228,9 @@ class TerminalActivity : SettingsPage("Terminal") {
             }
         }
 
+        content.addView(sectionTitle("ADVANCED"))
+        tweakRows(Tweaks.Group.TERMINAL)
+
         lockedBecause = null
         defaultsSection(
             question = "Put the terminal settings back to their defaults? Termux and the installed server stay as they are.",
@@ -231,6 +238,7 @@ class TerminalActivity : SettingsPage("Terminal") {
             label = "Reset terminal settings",
         ) {
             settings.reset()
+            TweakSettings(this).reset(Tweaks.Group.TERMINAL)
             TerminalHub.applyScrollback()
             TerminalHub.applyKeep()
         }
@@ -362,6 +370,22 @@ class TerminalActivity : SettingsPage("Terminal") {
                 render()
             }
         }
+    }
+
+    private fun askOrder() {
+        val input = android.widget.EditText(this).apply { setText(settings.keys.joinToString(" ")) }
+        AppTheme.dialogBuilder(this)
+            .setTitle("Order of the keys")
+            .setMessage("Key names with spaces between, first key first.")
+            .setView(input)
+            .setPositiveButton("Set") { _, _ ->
+                if (!settings.order(input.text.toString())) {
+                    Toast.makeText(this, "Use each key that is in the row, once.", Toast.LENGTH_LONG).show()
+                }
+                render()
+            }
+            .setNegativeButton("Cancel", null)
+            .show().also { AppTheme.styleDialog(it, this) }
     }
 
     private fun askKeys() {

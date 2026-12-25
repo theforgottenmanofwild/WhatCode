@@ -253,7 +253,7 @@ object SettingsBackup {
                 else -> null
             }
         },
-        Section(Tweaks.FILE, "Advanced keys, status bar, tabs and explorer") { key ->
+        Section(Tweaks.FILE, "Advanced choices") { key ->
             Tweaks.byKey(key)?.let { Kind.Whole(it.range.first, it.range.last) }
         },
         Section("autosave", "Autosave") { key ->
