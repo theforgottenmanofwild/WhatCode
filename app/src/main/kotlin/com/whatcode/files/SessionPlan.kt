@@ -37,6 +37,9 @@ object SessionPlan {
         return shown + waiting.filter { it.uri !in seen }
     }
 
+    /** True when every file that failed did so because the app may no longer open it: trying again cannot help. */
+    fun accessLost(errors: List<Throwable>): Boolean = errors.isNotEmpty() && errors.all { it is SecurityException }
+
     /** The words for files that could not be reopened. */
     fun failureWords(failed: List<Pair<String, String>>): String =
         "Couldn't reopen: " + failed.joinToString(", ") { (name, why) -> "$name ($why)" }

@@ -716,6 +716,7 @@ class MainActivity : Activity() {
         val plan = SessionPlan.split(session.entries, session.active)
         val files = ArrayList<SavedFile>()
         val failures = ArrayList<String>()
+        val errors = ArrayList<Throwable>()
         var active = -1
         plan.direct.forEachIndexed { i, entry ->
             var shortName = "a file"
@@ -729,9 +730,12 @@ class MainActivity : Activity() {
                 // One file that can't be read (access lost, too large) must not stop the others.
                 ErrorLog.log(this, "read $shortName", t)
                 failures.add("$shortName (${ErrorLog.describe(t)})")
+                errors.add(t)
             }
         }
         if (files.isEmpty()) {
+            // Files whose access is gone would fail on every start, so they are forgotten.
+            if (plan.later.isEmpty() && SessionPlan.accessLost(errors)) sessionKept = false
             if (failures.isNotEmpty()) toast("Couldn't reopen the last files: ${failures.joinToString(", ")}")
             restoreFolderFiles(plan.later, plan.laterActive)
             return false

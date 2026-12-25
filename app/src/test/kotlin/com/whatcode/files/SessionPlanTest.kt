@@ -1,5 +1,7 @@
 package com.whatcode.files
 
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
 import org.junit.Assert.assertEquals
 import org.junit.Test
 
@@ -47,5 +49,12 @@ class SessionPlanTest {
             "Couldn't reopen: a.txt (no answer), b.txt (not found)",
             SessionPlan.failureWords(listOf("a.txt" to "no answer", "b.txt" to "not found")),
         )
+    }
+
+    @Test
+    fun onlyLostAccessForgetsTheFiles() {
+        assertTrue(SessionPlan.accessLost(listOf(SecurityException())))
+        assertFalse(SessionPlan.accessLost(emptyList()))
+        assertFalse(SessionPlan.accessLost(listOf(SecurityException(), java.io.IOException())))
     }
 }
