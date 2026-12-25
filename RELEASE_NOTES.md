@@ -72,6 +72,7 @@
 - The maximum zoom size can no longer be below the minimum ([`4d5b62b`](https://github.com/theforgottenmanofwild/WhatCode/commit/4d5b62bc0d82b300451725959728fc96e3286daa))
 - Bad extract folders and model names now say why ([`b3e2a75`](https://github.com/theforgottenmanofwild/WhatCode/commit/b3e2a755227e681e4e586d38dc4ca3f48c55635b))
 - Settings that depend on a switch now update right away ([`b8bba55`](https://github.com/theforgottenmanofwild/WhatCode/commit/b8bba55aeb88235b1a66d8dd5490da52ea4a5b44))
+- Files that can no longer be opened are not retried on every start ([`4dc4f66`](https://github.com/theforgottenmanofwild/WhatCode/commit/4dc4f668fbaeb4972bfd9f439c9b4b3e39d45fbd))
 
 ## 🧹 Removed
 
