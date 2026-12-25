@@ -27,6 +27,8 @@
 - Find, suggestion and snippet limits on **Editor advanced** ([`5ad5668`](https://github.com/theforgottenmanofwild/WhatCode/commit/5ad56682ce982fdbeddc608646502822c30ad658))
 - Key, tab, status bar and explorer advanced settings ([`0ae2416`](https://github.com/theforgottenmanofwild/WhatCode/commit/0ae2416d355fcb24391760932d2fc2dc7601a0da))
 - Automatic Trash clean-up by age or size ([`0ae2416`](https://github.com/theforgottenmanofwild/WhatCode/commit/0ae2416d355fcb24391760932d2fc2dc7601a0da))
+- Advanced terminal and large-file viewer settings ([`c77ef60`](https://github.com/theforgottenmanofwild/WhatCode/commit/c77ef608766c4d3d50648ad14b277bf3e1a27376))
+- Set the order of the terminal's extra keys ([`c77ef60`](https://github.com/theforgottenmanofwild/WhatCode/commit/c77ef608766c4d3d50648ad14b277bf3e1a27376))
 
 ## 🚀 Improved
 
