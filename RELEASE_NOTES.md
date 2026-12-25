@@ -25,6 +25,8 @@
 - **Return to default** on six more settings pages ([`b3e2a75`](https://github.com/theforgottenmanofwild/WhatCode/commit/b3e2a755227e681e4e586d38dc4ca3f48c55635b))
 - **Editor advanced** page under **Settings > Tools > Code editor** ([`77042a2`](https://github.com/theforgottenmanofwild/WhatCode/commit/77042a25ee83ec459fb4fb355c324b9534338ad4))
 - Find, suggestion and snippet limits on **Editor advanced** ([`5ad5668`](https://github.com/theforgottenmanofwild/WhatCode/commit/5ad56682ce982fdbeddc608646502822c30ad658))
+- Key, tab, status bar and explorer advanced settings ([`0ae2416`](https://github.com/theforgottenmanofwild/WhatCode/commit/0ae2416d355fcb24391760932d2fc2dc7601a0da))
+- Automatic Trash clean-up by age or size ([`0ae2416`](https://github.com/theforgottenmanofwild/WhatCode/commit/0ae2416d355fcb24391760932d2fc2dc7601a0da))
 
 ## 🚀 Improved
 
