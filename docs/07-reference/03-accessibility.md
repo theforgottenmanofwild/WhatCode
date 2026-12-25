@@ -28,5 +28,5 @@ Screen readers read the visible terminal rows cleanly (skipping trailing blank r
 
 ## Wide screens and hardware keyboards
 
-- **Adaptive layout**: the sidebar docks beside the editor on wide screens (840 dp and wider), side-by-side split view opens on medium and wider screens (600 dp and wider) and settings and release pages keep a readable column width (760 dp and wider).
+- **Adaptive layout**: the sidebar docks beside the editor on wide screens (840 dp and wider by default), side-by-side split view opens on medium and wider screens (600 dp and wider by default) and settings and release pages keep a readable column width (760 dp and wider).
 - **Hardware keyboard navigation**: open the [Command palette](../02-editing/09-command-palette.md) with **Ctrl+Shift+P** to reach editor, sidebar, file, task, remote and settings actions without touching the screen, or use the [Keyboard shortcuts](./01-keyboard-shortcuts.md).
