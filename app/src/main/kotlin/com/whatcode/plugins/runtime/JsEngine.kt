@@ -99,7 +99,7 @@ class NativeJsEngine private constructor(private var handle: Long) : JsEngine {
 
         override fun create(limits: PluginLimits): JsEngine? {
             if (!available) return null
-            val handle = JsNative.create(limits.memoryBytes, PluginLimits.STACK_BYTES)
+            val handle = JsNative.create(limits.memoryBytes, limits.stackBytes)
             return if (handle == 0L) null else NativeJsEngine(handle)
         }
     }

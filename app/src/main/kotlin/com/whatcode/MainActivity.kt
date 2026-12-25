@@ -1,5 +1,8 @@
 package com.whatcode
 
+import com.whatcode.settings.TweakSettings
+import com.whatcode.lsp.LspTuning
+import com.whatcode.adaptive.savedWidths
 import com.whatcode.adaptive.HardwareShortcuts
 import com.whatcode.palette.MenuGroups
 import com.whatcode.run.RunController
@@ -394,6 +397,7 @@ class MainActivity : Activity() {
         AppTheme.applyActivityTheme(this)
         super.onCreate(savedInstanceState)
         themeAtCreate = AppTheme.mode(this)
+        loadTunings()
         systemLightAtCreate = AppTheme.resolvedLight(this, ThemeMode.SYSTEM)
         appearanceAtCreate = AppearanceSettings.signature(this)
         AppTheme.applyWindow(this)
@@ -899,9 +903,17 @@ class MainActivity : Activity() {
         }
     }
 
+    /** Reads the language server waits and the layout widths, which are needed before the screen is put together. */
+    private fun loadTunings() {
+        val saved = TweakSettings(this)
+        LspTuning.current = LspTuning.read(saved)
+        WindowSize.widths = savedWidths(saved)
+    }
+
     /** Hands the typing options, tags, clipboard, shortcuts, word wrap and the key rows their current settings. */
     private fun applySettings() {
         EditorTuning.current = TuningSettings(this).read()
+        loadTunings()
         applyLargeFileSettings()
         editor.autoClose = editorSettings.autoClose
         editor.smartIndent = editorSettings.smartIndent

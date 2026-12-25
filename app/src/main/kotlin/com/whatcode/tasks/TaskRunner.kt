@@ -1,5 +1,7 @@
 package com.whatcode.tasks
 
+import com.whatcode.settings.Tweaks
+import com.whatcode.settings.TweakSettings
 import android.content.Context
 import android.os.Handler
 import android.os.Looper
@@ -25,16 +27,12 @@ object TaskRunner {
     /** The start of a background task's job id, which the list of processes knows it by. */
     const val JOB_PREFIX = "task-"
 
-    private const val MAX_OUTPUT = 100_000
-    private const val POLL_MS = 500L
-    private const val LEASE_SECONDS = 120
-
     /** Printed after a terminal task, so that what is typed later is not read as its output. */
     private const val DONE_MARK = "\u001B]7777;whatcode-task-done\u0007"
     const val AFTER_COMMAND = "printf '\\033]7777;whatcode-task-done\\007'"
 
     /** One background run. Its fields are written by its own thread and read by the screen. */
-    class Run(val key: String, val name: String) {
+    class Run(val key: String, val name: String, private val kept: Int) {
         @Volatile var running = true
         @Volatile var exitCode: Int? = null
         @Volatile var failure: String? = null
@@ -46,7 +44,7 @@ object TaskRunner {
 
         fun append(more: String) = synchronized(text) {
             text.append(more)
-            if (text.length > MAX_OUTPUT) text.delete(0, text.length - MAX_OUTPUT)
+            if (text.length > kept) text.delete(0, text.length - kept)
             Unit
         }
     }
@@ -66,7 +64,7 @@ object TaskRunner {
         val key = key(root, task.name)
         if (runs[key]?.running == true) return
         val app = context.applicationContext
-        val run = Run(key, task.name)
+        val run = Run(key, task.name, TweakSettings(app)[Tweaks.TASK_OUTPUT])
         runs[key] = run
         TaskProblemList.shared.clear(task.name)
         Thread({ follow(app, run, root, task, dir) }, "task").apply { isDaemon = true }.start()
@@ -89,14 +87,14 @@ object TaskRunner {
             val spec = environment.spec(
                 id = JOB_PREFIX + System.currentTimeMillis(), kind = "other", name = task.name, belongsTo = root,
                 command = environment.shell("exec 2>&1\n" + task.command), cwd = dir, binds = listOf(root),
-                leaseSeconds = LEASE_SECONDS,
+                leaseSeconds = TweakSettings(app)[Tweaks.TASK_LEASE],
             )
             if (run.stopAsked) return end(app, run)
             val id = client.run(spec)
             run.serverId = id
             BackgroundKeeper.poke()
             if (run.stopAsked) client.stop(id, false)
-            followJob(client, id, "task", { Thread.sleep(it) }, POLL_MS, { chunk ->
+            followJob(client, id, "task", { Thread.sleep(it) }, TweakSettings(app)[Tweaks.TASK_POLL].toLong(), { chunk ->
                 run.append(chunk)
                 read(lines.feed(chunk.toByteArray(Charsets.UTF_8)))
             }) { code, failure ->

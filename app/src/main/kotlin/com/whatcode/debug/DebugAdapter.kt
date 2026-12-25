@@ -1,5 +1,7 @@
 package com.whatcode.debug
 
+import com.whatcode.settings.Tweaks
+
 /**
  * The debuggers that can be used: what each one debugs, and the shell scripts that check for it, install it and run it
  * in Termux or the built-in Linux. Nothing of them is part of the app: they are downloaded when the person taps
@@ -8,6 +10,13 @@ package com.whatcode.debug
 enum class DebugAdapter(val label: String, val download: String, val extensions: Set<String>) {
     PYTHON("Python debugger", "debugpy (MIT licence, 5.4 MB)", setOf("py", "pyw")),
     NODE("Node.js debugger", "js-debug (MIT licence, 1.3 MB)", setOf("js", "mjs", "cjs"));
+
+    /** What this debugger calls the exceptions to stop on, for a choice of [Tweaks.DEBUG_BREAK]. */
+    fun exceptionFilters(choice: Int): List<String> = when (choice) {
+        Tweaks.BREAK_NONE -> emptyList()
+        Tweaks.BREAK_ALL -> if (this == PYTHON) listOf("raised", "uncaught") else listOf("all", "uncaught")
+        else -> listOf("uncaught")
+    }
 
     /** Ends with code 0 when the debugger can be run. */
     fun checkScript(): String = when (this) {

@@ -56,6 +56,8 @@ A plugin that goes over a limit is stopped. The app keeps running, and the plugi
 | **Memory** | Everything the plugin's own world may hold at once | 32 MB | 4 to 256 MB |
 | **Calls in a second** | How many times it may call the `whatcode` API in a second | 100 | 1 to 2000 |
 
+**Settings > Tools > Plugins** has an **Advanced** part under the installed plugins. There you can raise the highest time, memory and call limits that a plugin's page offers (up to 600000 ms, 1024 MB and 10000 calls), and set the script stack size (512 KB by default, 128 to 1024 KB). A new stack size is used when a plugin next starts.
+
 ### Log and errors
 
 **Log and errors** shows what the plugin wrote with `console.log` and the other log calls, and every error it hit, with the time. **Show** picks one kind of line, **Copy what is shown** copies it, and **Clear** empties it. The log is kept while WhatCode runs.

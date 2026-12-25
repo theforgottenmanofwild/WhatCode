@@ -1,5 +1,7 @@
 package com.whatcode.git
 
+import com.whatcode.settings.TweakSettings
+import com.whatcode.adaptive.savedWidths
 import android.app.Activity
 import android.content.Context
 import android.content.Intent
@@ -94,6 +96,7 @@ class GitDiffActivity : Activity() {
         super.onCreate(savedInstanceState)
         AppTheme.applyWindow(this)
         palette = AppTheme.palette(this)
+        WindowSize.widths = savedWidths(TweakSettings(this))
         val cwd = intent.getStringExtra(EXTRA_CWD)
         if (cwd == null) {
             finish()

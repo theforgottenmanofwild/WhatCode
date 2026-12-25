@@ -71,6 +71,7 @@ class PluginHost(
     private val data: PluginData = PluginData.of(plugin.dir.absoluteFile.parentFile!!.parentFile!!),
     private val net: NetTransport = HttpsNet,
     private val netThreads: Executor = defaultNetThreads,
+    caps: PluginCaps = PluginCaps(),
 ) {
     enum class Status { STARTING, RUNNING, STOPPED }
 
@@ -80,7 +81,7 @@ class PluginHost(
     /** Which putting of the plugin's files in place this host was started from; see [com.whatcode.plugins.PluginState.revision]. */
     val revision: Long = plugin.state.revision
     val choices: LimitChoices = plugin.state.limits
-    private val limits = choices.resolve()
+    private val limits = choices.resolve(caps)
 
     @Volatile
     var status = Status.STARTING

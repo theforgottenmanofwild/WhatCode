@@ -103,7 +103,7 @@ internal class LspEditor(
     private val tickTask = object : Runnable {
         override fun run() {
             managed.tick()
-            handler.postDelayed(this, TICK_MS)
+            handler.postDelayed(this, LspTuning.current.tickMs)
         }
     }
 
@@ -200,10 +200,10 @@ internal class LspEditor(
         managed.applyEdit = ::applyFromServer
         editor.hooks = this
         applySettings()
-        handler.postDelayed(tickTask, TICK_MS)
+        handler.postDelayed(tickTask, LspTuning.current.tickMs)
     }
 
-    private fun usable(): Boolean = editor.text.length <= MAX_CHARS
+    private fun usable(): Boolean = editor.text.length <= LspTuning.current.maxChars
 
     /** Gives the editor the choices that it draws by (the words at the end of lines, the marks at the edge). */
     private fun applySettings() {
@@ -330,7 +330,7 @@ internal class LspEditor(
         docLinks.textChanged()
         pending = true
         handler.removeCallbacks(sendTask)
-        handler.postDelayed(sendTask, SEND_DELAY_MS)
+        handler.postDelayed(sendTask, LspTuning.current.sendMs)
     }
 
     /** The whole text was put in again (a file was opened or read again): the next [refresh] sends it. */
@@ -649,7 +649,7 @@ internal class LspEditor(
     override fun tappedHint(chip: InlayChip) {
         if (current == null || !watching) return
         if (chip.rest.isNotEmpty()) {
-            val shown = chip.rest.take(MAX_LISTED)
+            val shown = chip.rest.take(LspTuning.current.listed)
             val text = editor.text
             choose("Hints on this line", shown.map { InlayHints.chipText(text, it.offset, it.hint) }) { showHint(shown[it]) }
             return
@@ -756,7 +756,7 @@ internal class LspEditor(
     override fun tappedLens(chip: LensChip) {
         if (current == null || !watching) return
         if (chip.rest.isNotEmpty()) {
-            val shown = chip.rest.take(MAX_LISTED)
+            val shown = chip.rest.take(LspTuning.current.listed)
             choose("Code lens on this line", shown.map { CodeLenses.title(it.lens) }) { runLens(shown[it].lens) }
             return
         }
@@ -851,7 +851,7 @@ internal class LspEditor(
             }, firstOnly = true)
         }
         usesTask = task
-        handler.postDelayed(task, USES_DELAY_MS)
+        handler.postDelayed(task, LspTuning.current.usesMs)
     }
 
     override fun typed(typed: Char) {
@@ -890,7 +890,7 @@ internal class LspEditor(
         val start = found.minOf { it.start }
         val end = found.maxOf { it.end }
         val base = problemActions(found)
-        popup.show(offset, start, end, found.take(MAX_CARDS).map { problemCard(it) }, base)
+        popup.show(offset, start, end, found.take(LspTuning.current.cards).map { problemCard(it) }, base)
         val cur = current ?: return
         val caps = stateOf(cur).capabilities
         if (!ui.fixesInPopup || caps?.codeAction != true) return
@@ -971,7 +971,7 @@ internal class LspEditor(
         // After the text was typed in, so that what the server is asked about is what is on the screen.
         val task = Runnable { runSignature(token, trigger, retrigger) }
         signatureTask = task
-        handler.postDelayed(task, SIGNATURE_DELAY_MS)
+        handler.postDelayed(task, LspTuning.current.signatureMs)
     }
 
     private fun runSignature(token: Int, trigger: Char?, retrigger: Boolean) {
@@ -1237,7 +1237,7 @@ internal class LspEditor(
                 symbols == null -> toast(why ?: "The server did not answer")
                 symbols.isEmpty() -> toast("No symbols found")
                 else -> {
-                    val shown = symbols.take(MAX_LISTED)
+                    val shown = symbols.take(LspTuning.current.listed)
                     val labels = shown.map { s ->
                         "  ".repeat(minOf(s.depth, 4)) + s.name + (kindName(s.kind)?.let { "  \u00B7  $it" } ?: "")
                     }
@@ -1323,7 +1323,7 @@ internal class LspEditor(
     }
 
     private fun choosePlace(title: String, places: List<Location>) {
-        val shown = places.take(MAX_LISTED)
+        val shown = places.take(LspTuning.current.listed)
         val here = current?.uri
         val text = editor.text
         val labels = shown.map { p ->
@@ -1394,7 +1394,7 @@ internal class LspEditor(
             toast("No problems")
             return
         }
-        val shown = rows.take(MAX_LISTED)
+        val shown = rows.take(LspTuning.current.listed)
         val files = shown.map { it.uri }.distinct().size
         val labels = shown.map { r ->
             val file = if (files > 1 || r.uri != current?.uri) "${label(r.uri)}  " else ""
@@ -1452,7 +1452,7 @@ internal class LspEditor(
     }
 
     private fun chooseAction(title: String, actions: List<CodeAction>) {
-        val shown = actions.take(MAX_LISTED)
+        val shown = actions.take(LspTuning.current.listed)
         choose(title, shown.map { (if (it.preferred) "\u2605 " else "") + it.title }) { applyAction(shown[it]) }
     }
 
@@ -1595,7 +1595,7 @@ internal class LspEditor(
             }
         }
         giveUp = Runnable { finish() }
-        handler.postDelayed(giveUp, FORMAT_WAIT_MS)
+        handler.postDelayed(giveUp, LspTuning.current.formatMs)
         flush()
         val before = editor.text.toString()
         val (size, spaces) = host.indent()
@@ -1713,16 +1713,8 @@ internal class LspEditor(
         const val OFFER_DELAY_MS = 1_200L
 
         /** A text longer than this is not sent to a server. */
-        const val MAX_CHARS = 3_000_000
-        const val SEND_DELAY_MS = 400L
-        const val SIGNATURE_DELAY_MS = 60L
-        const val USES_DELAY_MS = 350L
 
         /** How long after a card opens a scroll still moves it instead of closing it. */
         const val SETTLE_MS = 1_200L
-        const val FORMAT_WAIT_MS = 4_000L
-        const val TICK_MS = 5_000L
-        const val MAX_LISTED = 300
-        const val MAX_CARDS = 4
     }
 }

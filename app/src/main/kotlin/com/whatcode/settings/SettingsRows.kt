@@ -40,8 +40,14 @@ object SettingsRows {
                 Tweaks.Group.TRASH -> ExplorerSafetyActivity::class.java
                 Tweaks.Group.TERMINAL -> TerminalActivity::class.java
                 Tweaks.Group.VIEWER -> LargeFileActivity::class.java
+                Tweaks.Group.LSP -> LspActivity::class.java
+                Tweaks.Group.TASKS, Tweaks.Group.DEBUG -> DebuggersActivity::class.java
+                Tweaks.Group.LAYOUT -> LayoutActivity::class.java
+                Tweaks.Group.PLUGINS -> PluginsActivity::class.java
+                Tweaks.Group.UPDATES -> UpdateAppActivity::class.java
             }
-            add(Row(page, tweak.title, tweak.about))
+            val part = if (tweak.group == Tweaks.Group.LSP) LspActivity.Part.ADVANCED else null
+            add(Row(page, tweak.title, tweak.about, part))
         }
         on(
             AppearanceActivity::class.java,

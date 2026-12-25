@@ -1,5 +1,7 @@
 package com.whatcode.debug
 
+import com.whatcode.settings.Tweaks
+import com.whatcode.settings.TweakSettings
 import android.app.Activity
 import android.app.AlertDialog
 import android.graphics.Typeface
@@ -26,6 +28,7 @@ internal class DebugDetails(
     private val density = activity.resources.displayMetrics.density
     private fun dp(v: Int) = (v * density).toInt()
 
+    private val saved = TweakSettings(activity)
     private var dialog: AlertDialog? = null
     private var content: LinearLayout? = null
 
@@ -70,7 +73,12 @@ internal class DebugDetails(
             now.scopes { list ->
                 activity.runOnUiThread {
                     for (s in list) {
-                        val open = !s.expensive && s.name.startsWith("Local")
+                        val open = !s.expensive && when (saved[Tweaks.DEBUG_OPEN]) {
+                            Tweaks.OPEN_LOCALS -> s.name.startsWith("Local")
+                            Tweaks.OPEN_FIRST -> s === list.first()
+                            Tweaks.OPEN_CHEAP -> true
+                            else -> false
+                        }
                         variable(scopes, DapVariable(s.name, "", "", s.reference), open)
                     }
                 }
@@ -110,12 +118,13 @@ internal class DebugDetails(
             if (children.childCount > 0) return
             session()?.variables(v.reference) { list ->
                 activity.runOnUiThread {
-                    if (children.childCount == 0) for (c in list.take(SHOWN)) variable(children, c, false)
-                    if (list.size > SHOWN) line(children, "${list.size - SHOWN} more are not shown.", null)
+                    val shown = saved[Tweaks.DEBUG_VARIABLES]
+                    if (children.childCount == 0) for (c in list.take(shown)) variable(children, c, false)
+                    if (list.size > shown) line(children, "${list.size - shown} more are not shown.", null)
                 }
             }
         }
-        val words = if (v.value.isEmpty()) v.name else "${v.name} = ${v.value.take(300)}"
+        val words = if (v.value.isEmpty()) v.name else "${v.name} = ${v.value.take(saved[Tweaks.DEBUG_PREVIEW])}"
         line(parent, (if (v.reference > 0) "\u25B8 " else "   ") + words, if (v.reference > 0) ({ toggle() }) else null)
         parent.addView(children)
         if (openNow && v.reference > 0) toggle()
@@ -165,9 +174,5 @@ internal class DebugDetails(
             setOnClickListener { action() }
         }
         parent.addView(this)
-    }
-
-    private companion object {
-        const val SHOWN = 100
     }
 }

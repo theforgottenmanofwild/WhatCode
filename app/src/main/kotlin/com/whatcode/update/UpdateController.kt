@@ -1,5 +1,7 @@
 package com.whatcode.update
 
+import com.whatcode.settings.Tweaks
+import com.whatcode.settings.TweakSettings
 import android.app.Activity
 import android.app.AlertDialog
 import android.content.Intent
@@ -74,7 +76,7 @@ class UpdateController(private val activity: Activity, private val onChanged: ()
 
     /** Coming back from another app counts as opening it again, unless it was only away for moments. */
     fun autoCheckIfAway() {
-        if (System.currentTimeMillis() - lastAttempt > 10L * 60 * 1000) autoCheck()
+        if (System.currentTimeMillis() - lastAttempt > TweakSettings(activity)[Tweaks.UPDATE_AWAY] * 60_000L) autoCheck()
     }
 
     /**
@@ -93,7 +95,8 @@ class UpdateController(private val activity: Activity, private val onChanged: ()
     fun status(): String {
         val p = updater.pending()
         val a = updater.available()
-        val s = StringBuilder("Installed: ${updater.installedName} (${updater.channel.label} channel)")
+        val s = StringBuilder("Installed: ${updater.installedName} (${updater.installedChannel.label} channel)")
+        if (updater.channel != updater.installedChannel) s.append("\n\nLooking for ${updater.channel.label} builds.")
         if (updater.repo == null) {
             s.append("\n\nUpdates aren't set up in this build.")
             return s.toString()
@@ -165,8 +168,11 @@ class UpdateController(private val activity: Activity, private val onChanged: ()
                         if (manual) {
                             ask(
                                 AppTheme.dialogBuilder(activity)
-                                    .setTitle("You're up to date")
-                                    .setMessage("${updater.installedName} is the newest ${updater.channel.label} build.")
+                                    .setTitle(if (updater.channel == updater.installedChannel) "You're up to date" else "No newer build")
+                                    .setMessage(
+                                        if (updater.channel == updater.installedChannel) "${updater.installedName} is the newest ${updater.channel.label} build."
+                                        else "There is no ${updater.channel.label} build newer than ${updater.installedName}."
+                                    )
                                     .setPositiveButton("OK", null)
                             )
                         }

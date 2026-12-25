@@ -7,7 +7,7 @@ package com.whatcode.plugins.runtime
  *  - [memoryMb]: everything the plugin's own world may hold at once.
  *  - [callsPerSecond]: how many times it may call the `whatcode` API in one second.
  */
-data class PluginLimits(val timeMs: Int, val memoryMb: Int, val callsPerSecond: Int) {
+data class PluginLimits(val timeMs: Int, val memoryMb: Int, val callsPerSecond: Int, val stackBytes: Long = STACK_BYTES) {
 
     val memoryBytes: Long get() = memoryMb * 1024L * 1024L
 
@@ -37,12 +37,21 @@ data class LimitChoices(val timeMs: Int? = null, val memoryMb: Int? = null, val 
     val isDefault: Boolean get() = timeMs == null && memoryMb == null && callsPerSecond == null
 
     /** The limits in force. A saved number outside its range (an edited file) falls back to the default. */
-    fun resolve(): PluginLimits {
+    fun resolve(caps: PluginCaps = PluginCaps()): PluginLimits {
         val d = PluginLimits.DEFAULT
         return PluginLimits(
-            timeMs = timeMs?.takeIf { it in PluginLimits.TIME_RANGE } ?: d.timeMs,
-            memoryMb = memoryMb?.takeIf { it in PluginLimits.MEMORY_RANGE } ?: d.memoryMb,
-            callsPerSecond = callsPerSecond?.takeIf { it in PluginLimits.CALLS_RANGE } ?: d.callsPerSecond,
+            timeMs = timeMs?.takeIf { it in PluginLimits.TIME_RANGE.first..caps.timeMs } ?: d.timeMs,
+            memoryMb = memoryMb?.takeIf { it in PluginLimits.MEMORY_RANGE.first..caps.memoryMb } ?: d.memoryMb,
+            callsPerSecond = callsPerSecond?.takeIf { it in PluginLimits.CALLS_RANGE.first..caps.callsPerSecond } ?: d.callsPerSecond,
+            stackBytes = caps.stackKb * 1024L,
         )
     }
 }
+
+/** The highest limits a plugin's page offers, and the script stack; changed on Settings > Tools > Plugins. */
+data class PluginCaps(
+    val timeMs: Int = PluginLimits.TIME_RANGE.last,
+    val memoryMb: Int = PluginLimits.MEMORY_RANGE.last,
+    val callsPerSecond: Int = PluginLimits.CALLS_RANGE.last,
+    val stackKb: Int = (PluginLimits.STACK_BYTES / 1024).toInt(),
+)

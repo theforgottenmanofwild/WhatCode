@@ -120,6 +120,11 @@ class PluginsActivity : SettingsHubPage("Plugins") {
     }
 
     private fun installed() {
+        installedList()
+        advanced()
+    }
+
+    private fun installedList() {
         val plugins = store.list()
         problem?.let { content.addView(muted(it).apply { setPadding(0, 0, 0, dp(12)); setTextIsSelectable(true) }) }
         if (plugins.isEmpty()) content.addView(empty(), fullWidth(bottom = 8))
@@ -146,6 +151,15 @@ class PluginsActivity : SettingsHubPage("Plugins") {
             }
             content.addView(group(muted("Plugins that step into the same action are asked in this order, so the last has the final word.").apply { setPadding(dp(16), dp(14), dp(16), dp(4)) }, muted(order).apply { setPadding(dp(16), dp(4), dp(16), dp(14)) }))
         }
+    }
+
+    private fun advanced() {
+        content.addView(groupTitle("ADVANCED"))
+        tweakRows(Tweaks.Group.PLUGINS)
+        defaultsSection(
+            "Put the script stack size and the highest limits back to how they were? Installed plugins stay.",
+            "Plugin choices returned to default",
+        ) { TweakSettings(this).reset(Tweaks.Group.PLUGINS) }
     }
 
     /** What is shown before the first plugin is installed: what plugins are, and the way to the list of them. */

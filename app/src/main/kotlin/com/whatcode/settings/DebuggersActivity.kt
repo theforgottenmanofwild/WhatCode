@@ -45,6 +45,7 @@ class DebuggersActivity : SettingsPage("Debuggers") {
         if (!TerminalHub.settings.enabled) {
             content.addView(muted("Debuggers run in the terminal's environment, which is switched off."))
             action("Terminal settings") { startActivity(Intent(this, TerminalActivity::class.java)) }
+            advanced()
             return
         }
         for (adapter in DebugAdapter.values()) {
@@ -67,6 +68,18 @@ class DebuggersActivity : SettingsPage("Debuggers") {
             else action("Install") { change(adapter, "Installing… this can take a few minutes.", null) }
         }
         problem?.let { content.addView(muted(it).apply { setTextIsSelectable(true) }) }
+        advanced()
+    }
+
+    private fun advanced() {
+        content.addView(sectionTitle("ADVANCED DEBUGGING"))
+        tweakRows(Tweaks.Group.DEBUG)
+        content.addView(sectionTitle("ADVANCED TASKS"))
+        tweakRows(Tweaks.Group.TASKS)
+        defaultsSection(
+            "Put the advanced debugging and task choices back to how they were? Installed debuggers stay.",
+            "Debugging and task choices returned to default",
+        ) { TweakSettings(this).reset(Tweaks.Group.DEBUG, Tweaks.Group.TASKS) }
     }
 
     private fun action(label: String, run: () -> Unit) = content.addView(

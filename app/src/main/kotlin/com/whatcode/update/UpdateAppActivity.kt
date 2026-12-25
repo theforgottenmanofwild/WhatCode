@@ -1,5 +1,6 @@
 package com.whatcode.update
 
+import com.whatcode.settings.Tweaks
 import android.view.ViewGroup
 import android.widget.LinearLayout
 import android.widget.TextView
@@ -57,8 +58,12 @@ class UpdateAppActivity : SettingsPage("Update App") {
         )
         content.addView(muted("When this is on, the app looks for a newer build each time it opens and asks before downloading anything."))
 
+        content.addView(sectionTitle("ADVANCED"))
+        tweakRows(Tweaks.Group.UPDATES)
+        content.addView(muted("Android does not install an older build over a newer one, so going from nightly back to stable can need a reinstall."))
+
         defaultsSection(
-            question = "Check for updates when the app opens again? A downloaded update is kept.",
+            question = "Check when the app opens again, follow the installed channel and wait 10 minutes between checks? A downloaded update is kept.",
             done = "Update settings returned to default",
         ) { updates.resetSettings() }
     }

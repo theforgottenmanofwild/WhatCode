@@ -182,7 +182,7 @@ class LspConnection private constructor(
 
     companion object {
         /** Opens a connection to [host]:[port], waiting at most [timeoutMs]. Throws [LspException] with a plain sentence when it fails. */
-        fun open(host: String, port: Int, timeoutMs: Int = 5_000): LspConnection {
+        fun open(host: String, port: Int, timeoutMs: Int = LspTuning.current.connectMs): LspConnection {
             val socket = Socket()
             try {
                 val address = InetSocketAddress(host, port)

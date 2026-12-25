@@ -61,7 +61,7 @@ A custom matcher object has `pattern`, `file`, `line` and optional `column`, `se
 - **Terminal tasks** (`"run": "terminal"`) run in the terminal quick panel under the editor in the Run tab while scanning output for problems. Once the command finishes, the shell stays open so you can carry on.
 - **Background tasks** (`"run": "background"`) run as terminal-server jobs, so they keep running when you switch screens or leave the editor and appear on the [Processes](../05-the-app/07-processes.md) page.
 
-WhatCode keeps the last 100,000 characters of a background task's output. While a background task is running, its row in **Run and terminal** says `running, tap to see`. Tap it (or run **Task output: \<name\>** in the command palette) to open live output, tap **Stop** to end it or tap **Problems** if any were found. After it finishes, **Output of \<name\>** stays in **Run and terminal** so you can check what it printed.
+WhatCode keeps the last 100,000 characters of a background task's output by default. Under **Advanced tasks** on **Settings > Runtime and tools > Debuggers** you can change that, how often the output is read, and how long a task goes on after the app stops reading it (120 seconds). While a background task is running, its row in **Run and terminal** says `running, tap to see`. Tap it (or run **Task output: \<name\>** in the command palette) to open live output, tap **Stop** to end it or tap **Problems** if any were found. After it finishes, **Output of \<name\>** stays in **Run and terminal** so you can check what it printed.
 
 You can also start any task from the command palette with **Run task: \<name\>**.
 

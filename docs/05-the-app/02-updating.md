@@ -4,7 +4,7 @@ WhatCode can find, download and install its own updates. It never downloads anyt
 
 ## How it works
 
-The app knows whether it is a **stable** or a **nightly** build and only looks at that channel (see [Release channels](./01-release-channels.md)).
+The app knows whether it is a **stable** or a **nightly** build and looks at that channel unless you choose another (see [Release channels](./01-release-channels.md)).
 
 - Every time the app opens, it checks GitHub for a newer build. If it finds one, it opens a full-screen **Update available** page showing the new version and its release notes (what was added, improved and fixed; links in the notes can be tapped). Choose **Later** and it shows the page again the next time the app opens. If another dialog is open when the update is found, the page waits and opens once that dialog is closed. If you come back to the app after being away for more than ten minutes, it checks again.
 - Open **Settings** (in the file explorer's menu, or the **⋮** menu at the top right of the editor), then tap **Update App** under **About App**. The page shows the installed version and what was found, and has **Check now** to check whenever you like, and **View update** to reopen the update page. The editor's **⋮** turns blue and the entry reads **Settings ●** (in the explorer's menu too) when an update is found, or one is downloaded and waiting to be installed; **Update App** gets the same dot.
@@ -12,7 +12,9 @@ The app knows whether it is a **stable** or a **nightly** build and only looks a
 - **About**, also under **About App** in Settings, opens the release notes of the version you have installed, with buttons for the project's GitHub page, its releases, the website, the docs and the Discord server. The GitHub and website buttons only appear if their pages can be reached; the Discord button is always there.
 - The release notes of every stable version are also listed on the website's [Changelog](/changelog) page.
 
-**Return to default** at the bottom of **Settings > Update App** switches **Check for updates when the app opens** back on. A downloaded update is kept.
+**Return to default** at the bottom of **Settings > Update App** switches **Check for updates when the app opens** back on and puts the **Advanced** choices back. A downloaded update is kept.
+
+Under **Advanced**, **Release channel** chooses the builds that are offered: the installed one, **Stable** or **Nightly**. **Check again after being away** sets the ten minutes above.
 
 ## Installing an update
 

@@ -1,5 +1,7 @@
 package com.whatcode.debug
 
+import com.whatcode.settings.Tweaks
+import com.whatcode.settings.TweakSettings
 import android.app.Activity
 import android.content.Context
 import android.os.Handler
@@ -171,6 +173,8 @@ class DebugController(
     private fun launch(kind: DebugAdapter, path: String, folder: String) {
         val running = debugHost.start(kind, folder)
         lateinit var made: DapSession
+        val saved = TweakSettings(activity)
+        val outputKept = saved[Tweaks.DEBUG_CONSOLE]
         made = DapSession(running.connect, kind.launch(path, folder), { breakpoints.all().filterKeys { DebugAdapter.forFile(it) == kind } }, object : DapSession.Listener {
             override fun changed() {
                 main.post { if (session === made) refresh() }
@@ -179,11 +183,11 @@ class DebugController(
             override fun output(text: String) {
                 synchronized(printed) {
                     printed.append(text)
-                    if (printed.length > OUTPUT_KEPT) printed.delete(0, printed.length - OUTPUT_KEPT)
+                    if (printed.length > outputKept) printed.delete(0, printed.length - outputKept)
                 }
                 main.post { if (session === made && details.showing && made.status != DapSession.Status.STOPPED) details.render() }
             }
-        })
+        }, kind.exceptionFilters(saved[Tweaks.DEBUG_BREAK]), saved[Tweaks.DEBUG_FRAMES])
         main.post {
             starting = false
             if (activity.isDestroyed) {
@@ -258,6 +262,5 @@ class DebugController(
 
     private companion object {
         const val KEY = "breakpoints"
-        const val OUTPUT_KEPT = 8000
     }
 }

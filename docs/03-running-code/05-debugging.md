@@ -41,10 +41,14 @@ The line where execution is stopped is highlighted in yellow. All stepping and s
 
 Tap **Details** on the step bar (or choose **Debugging details** in **⋮** or the command palette) to open the **Debugging** dialog:
 
-- **Call stack:** Lists up to 50 stack frames with function name, file and line. Tap any frame to jump to it in the editor and inspect its variables.
-- **Variables:** Expands the **Local** scope automatically when stopped. Tap any variable marked with `▸` to expand objects, arrays or other scopes.
+- **Call stack:** Lists up to 50 stack frames (by default) with function name, file and line. Tap any frame to jump to it in the editor and inspect its variables.
+- **Variables:** Expands the **Local** scope automatically when stopped (by default). Tap any variable marked with `▸` to expand objects, arrays or other scopes.
 - **Watch:** Tap **+ Add an expression** to evaluate an expression whenever the program stops. Watch expressions stay saved for the session; long-press one to remove it or tap **Remove all expressions** to clear them all.
-- **Output:** Shows what the program printed (the last 8,000 characters are kept and can be selected and copied).
+- **Output:** Shows what the program printed (by default the last 8,000 characters are kept and can be selected and copied).
+
+## Advanced choices
+
+Under **Advanced debugging** on **Settings > Runtime and tools > Debuggers** you can choose which exceptions stop the program (uncaught ones by default, all of them, or never), the call stack depth, the most variables shown, the length of a value preview, how much output is kept and which variables open by themselves. The choice about exceptions applies when debugging next starts.
 
 ## What it does not do
 

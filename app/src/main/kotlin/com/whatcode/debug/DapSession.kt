@@ -18,6 +18,9 @@ class DapSession(
     private val configuration: Map<String, Any?>,
     private val breakpoints: () -> Map<String, List<Int>>,
     private val listener: Listener,
+    /** The exception filters asked of the debugger; empty to stop on none. */
+    private val exceptionFilters: List<String> = listOf("uncaught"),
+    private val stackDepth: Int = 50,
 ) {
     enum class Status { STARTING, RUNNING, STOPPED, ENDED }
 
@@ -123,7 +126,7 @@ class DapSession(
             target.configured = true
         }
         for ((path, lines) in breakpoints()) send(target, path, lines)
-        target.connection.request("setExceptionBreakpoints", mapOf("filters" to listOf("uncaught")))
+        target.connection.request("setExceptionBreakpoints", mapOf("filters" to exceptionFilters))
         target.connection.request("configurationDone")
         synchronized(lock) { if (status == Status.STARTING) status = Status.RUNNING }
         listener.changed()
@@ -151,7 +154,7 @@ class DapSession(
             id = thread
         }
         listener.changed()
-        target.connection.request("stackTrace", mapOf("threadId" to id, "startFrame" to 0, "levels" to 50)) { reply ->
+        target.connection.request("stackTrace", mapOf("threadId" to id, "startFrame" to 0, "levels" to stackDepth)) { reply ->
             val read = list(reply.body, "stackFrames").map { f ->
                 DapFrame(
                     int(f["id"]), f["name"] as? String ?: "?",

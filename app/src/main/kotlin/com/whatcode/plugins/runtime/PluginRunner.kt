@@ -43,6 +43,8 @@ class PluginRunner(
     private val netThreads: Executor = PluginHost.defaultNetThreads,
     /** What the plugins draw on the open files; the screen's glue reads and listens to it. */
     val decorations: PluginDecorations = PluginDecorations(),
+    /** The highest limits and the stack size, read as each plugin starts. */
+    private val caps: () -> PluginCaps = { PluginCaps() },
 ) {
     private val chain = HookChain(clock, logs, hookDeadlineMs)
     private val providers = ProviderChain(clock, logs, providerDeadlineMs)
@@ -238,6 +240,7 @@ class PluginRunner(
         val id = plugin.manifest.id
         val host = PluginHost(
             plugin, prelude(), factory, app, logs, watchdog,
+            caps = caps(),
             approve = { store.approveFirstUse(id, it) },
             changed = changed,
             graceMs = graceMs,

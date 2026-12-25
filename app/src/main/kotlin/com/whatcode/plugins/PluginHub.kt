@@ -157,6 +157,7 @@ object PluginHub {
             logs = logs,
             clock = clock,
             synced = { PluginContributions.refresh(it) },
+            caps = { savedCaps(c) },
         ).also {
             it.surfaces.sink = PluginScreens
             runner = it

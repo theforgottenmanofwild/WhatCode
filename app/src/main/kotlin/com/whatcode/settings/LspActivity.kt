@@ -42,7 +42,7 @@ class LspActivity : SettingsPage("Language servers") {
         SUGGEST("Suggestions and signatures"),
         EDITING("Editing"),
         RUNNING("Running"),
-        REMOTE("Remote servers"),
+        REMOTE("Remote servers"), ADVANCED("Advanced"),
     }
 
     private val settings by lazy { lspSettings(this) }
@@ -95,12 +95,14 @@ class LspActivity : SettingsPage("Language servers") {
         part(Part.EDITING) { editingChoices() }
         part(Part.RUNNING) { runningChoices() }
         part(Part.REMOTE) { remoteServers() }
+        part(Part.ADVANCED) { tweakRows(Tweaks.Group.LSP) }
         defaultsSection(
-            "Put the choices for errors, popups, suggestions, editing and running back to how they were? " +
+            "Put the choices for errors, popups, suggestions, editing, running and Advanced back to how they were? " +
                 "Installed servers and remote addresses stay.",
             "Language server choices returned to default",
         ) {
             look.reset()
+            TweakSettings(this).reset(Tweaks.Group.LSP)
             val store = lspStore(this)
             for (key in listOf(LspServerSettings.MAX, LspServerSettings.IDLE, LspServerSettings.LAZY, LspServerSettings.LOOSE)) {
                 store.put(key, null)

@@ -167,12 +167,12 @@ class LspScheduler(
         if (inst.generation != gen || !active(inst)) return
         inst.handle = null
         val t = now()
-        inst.crashes.removeAll { t - it > CRASH_WINDOW_MS }
+        inst.crashes.removeAll { t - it > LspTuning.current.crashWindowMs }
         inst.crashes.add(t)
         dirty = true
         when {
             inst.files.isEmpty() -> inst.phase = Phase.STOPPED
-            inst.crashes.size > MAX_RESTARTS -> {
+            inst.crashes.size > LspTuning.current.restarts -> {
                 inst.phase = Phase.FAILED
                 inst.message = (reason ?: "The server stopped.") + " It was started ${inst.crashes.size} times in a row; tap Try again."
             }
@@ -279,10 +279,5 @@ class LspScheduler(
         (fileKeys[uri] ?: emptySet<Key>()).mapNotNull { instances[it] }
             .sortedBy { it.spec.priority }
             .map { Status(it.key, it.spec.name, it.phase, it.message, it.files.size) }
-    }
-
-    private companion object {
-        const val MAX_RESTARTS = 3
-        const val CRASH_WINDOW_MS = 60_000L
     }
 }

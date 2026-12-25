@@ -1,5 +1,7 @@
 package com.whatcode.update
 
+import com.whatcode.settings.Tweaks
+import com.whatcode.settings.TweakSettings
 import android.app.PendingIntent
 import android.content.Context
 import android.content.Intent
@@ -106,7 +108,15 @@ class Updater(context: Context) {
         get() = if (Build.VERSION.SDK_INT >= 28) info.longVersionCode else info.versionCode.toLong()
 
     /** Nightly builds carry "-nightly" in their version name; everything else is stable. */
-    val channel: Channel get() = if (installedName.contains("-nightly")) Channel.NIGHTLY else Channel.STABLE
+    val installedChannel: Channel get() = if (installedName.contains("-nightly")) Channel.NIGHTLY else Channel.STABLE
+
+    /** The channel updates are looked for on: the installed one unless the person chose another. */
+    val channel: Channel
+        get() = when (TweakSettings(context)[Tweaks.UPDATE_CHANNEL]) {
+            Tweaks.CHANNEL_STABLE -> Channel.STABLE
+            Tweaks.CHANNEL_NIGHTLY -> Channel.NIGHTLY
+            else -> installedChannel
+        }
 
     /** "owner/name" of the GitHub repository, injected into the manifest at build time. */
     val repo: String?
@@ -125,7 +135,10 @@ class Updater(context: Context) {
         set(v) = prefs.edit().putBoolean("auto_check", v).apply()
 
     /** Puts the check when the app opens back to on. What was found or downloaded is kept. */
-    fun resetSettings() = prefs.edit().remove("auto_check").apply()
+    fun resetSettings() {
+        prefs.edit().remove("auto_check").apply()
+        TweakSettings(context).reset(Tweaks.Group.UPDATES)
+    }
 
     /** The project on GitHub, or null when this build has no repository set. */
     val repoUrl: String? get() = repo?.let { "https://github.com/$it" }
@@ -241,7 +254,7 @@ class Updater(context: Context) {
     /** The release notes of the installed version, or null if none are published. Blocks; call off the main thread. */
     fun fetchInstalledInfo(): ReleaseInfo? {
         val repo = repo ?: return null
-        val tag = if (channel == Channel.NIGHTLY) "nightly" else "v$installedName"
+        val tag = if (installedChannel == Channel.NIGHTLY) "nightly" else "v$installedName"
         val rel = JSONObject(getText("https://api.github.com/repos/$repo/releases/tags/$tag", api = true) ?: return null)
         return ReleaseInfo(rel.optString("name"), rel.optString("body").trim())
     }

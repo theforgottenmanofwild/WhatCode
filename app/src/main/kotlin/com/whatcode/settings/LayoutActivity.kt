@@ -22,17 +22,21 @@ class LayoutActivity : SettingsPage("Layout and sidebar") {
                 "covering it. The menu button hides and shows it.",
         ) { settings.dockSidebar = it }
 
+        content.addView(sectionTitle("ADVANCED WIDTHS"))
+        tweakRows(Tweaks.Group.LAYOUT)
+
         content.addView(sectionTitle("FILE EXPLORER SIDEBAR"))
         switchRow("Show bookmarks", explorer.showBookmarks) { explorer.showBookmarks = it }
         switchRow("Show recent files", explorer.showRecentFiles) { explorer.showRecentFiles = it }
         switchRow("Show storage volumes (SD card / USB)", explorer.showStorageRoots) { explorer.showStorageRoots = it }
 
         defaultsSection(
-            "Turn split view and the docked sidebar back on, and show bookmarks, recent files and storage volumes?",
+            "Turn split view and the docked sidebar back on, put the advanced widths back, and show bookmarks, recent files and storage volumes?",
             "Layout and sidebar returned to default",
         ) {
             settings.resetLayout()
             explorer.resetSidebar()
+            TweakSettings(this).reset(Tweaks.Group.LAYOUT)
         }
     }
 }

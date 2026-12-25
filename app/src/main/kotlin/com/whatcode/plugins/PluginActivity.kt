@@ -248,7 +248,8 @@ class PluginActivity : SettingsPage("Plugin") {
     private fun limits(plugin: InstalledPlugin) {
         val id = plugin.manifest.id
         val choices = plugin.state.limits
-        val now = choices.resolve()
+        val caps = savedCaps(this)
+        val now = choices.resolve(caps)
         fun save(next: LimitChoices) {
             store.setLimits(id, next)
             // A new limit starts the plugin afresh.
@@ -258,15 +259,15 @@ class PluginActivity : SettingsPage("Plugin") {
         content.addView(muted("A plugin that goes over a limit is stopped, and its log says why."))
         numberRow(
             "Time for one step", now.timeMs, PluginLimits.TIME_PRESETS,
-            PluginLimits.TIME_RANGE.first, PluginLimits.TIME_RANGE.last, { "$it ms" },
+            PluginLimits.TIME_RANGE.first, caps.timeMs, { "$it ms" },
         ) { save(choices.copy(timeMs = it)) }
         numberRow(
             "Memory", now.memoryMb, PluginLimits.MEMORY_PRESETS,
-            PluginLimits.MEMORY_RANGE.first, PluginLimits.MEMORY_RANGE.last, { "$it MB" },
+            PluginLimits.MEMORY_RANGE.first, caps.memoryMb, { "$it MB" },
         ) { save(choices.copy(memoryMb = it)) }
         numberRow(
             "Calls in a second", now.callsPerSecond, PluginLimits.CALLS_PRESETS,
-            PluginLimits.CALLS_RANGE.first, PluginLimits.CALLS_RANGE.last,
+            PluginLimits.CALLS_RANGE.first, caps.callsPerSecond,
         ) { save(choices.copy(callsPerSecond = it)) }
         if (!choices.isDefault) {
             content.addView(

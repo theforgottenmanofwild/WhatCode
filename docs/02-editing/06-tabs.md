@@ -66,9 +66,10 @@ These are also under **Settings > Tools > Code editor**, each on its own page wi
 
 ### Layout and sidebar
 
-- **Split view on wide screens** is on by default. It lets you open a second tab side by side (read-only) on screens 600 dp or wider (via **Split view** / **Close split view** in the **⋮** menu, or **Open in split view** on a tab).
-- **Keep the sidebar open on wide screens** is on by default. On screens 840 dp or wider (such as a tablet, an unfolded foldable or a wide window), the sidebar stays beside the editor instead of covering it; toggle it with the menu button or **Ctrl+Alt+B** (see [Files and folders](./03-files-and-folders.md#the-sidebar)).
+- **Split view on wide screens** is on by default. It lets you open a second tab side by side (read-only) on screens 600 dp or wider, unless you change the width (via **Split view** / **Close split view** in the **⋮** menu, or **Open in split view** on a tab).
+- **Keep the sidebar open on wide screens** is on by default. On screens 840 dp or wider, unless you change the width (such as a tablet, an unfolded foldable or a wide window), the sidebar stays beside the editor instead of covering it; toggle it with the menu button or **Ctrl+Alt+B** (see [Files and folders](./03-files-and-folders.md#the-sidebar)).
 - **Show bookmarks**, **Show recent files** and **Show storage volumes (SD card / USB)** choose what the file explorer's sidebar lists. All three are on by default.
+- Under **Advanced widths** you can set the width that allows split view, the width that docks the sidebar, the docked sidebar's narrowest and widest size, and its share of the window. If the widest is set below the narrowest, the narrowest is used.
 
 ### Preview and web view
 

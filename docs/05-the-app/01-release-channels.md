@@ -27,7 +27,7 @@ Every release, stable or nightly, carries a **universal** APK that installs on a
 
 ## Switching and updating
 
-The in-app updater only looks at the channel your build came from, so a stable app is offered stable releases and a nightly app is offered nightly builds (see [Updating the app](./02-updating.md)). To change channel, install the other APK by hand.
+The in-app updater looks at the channel your build came from, so a stable app is offered stable releases and a nightly app is offered nightly builds (see [Updating the app](./02-updating.md)). To change channel, choose **Release channel** under **Advanced** on **Settings > Update App**, or install the other APK by hand. A nightly app set to **Stable** is only offered a release with a higher version number.
 
 Both channels use the same app ID, so installing one replaces the other. Android only accepts an update with a higher build number, and a nightly build always has a higher number than the stable release before it. That means you can install a nightly over stable at any time, but going from nightly back to stable needs one extra step: uninstall the app, then install the stable APK. Your files are unaffected, because the app never copies them. See [Troubleshooting](../07-reference/04-troubleshooting.md#a-nightly-build-did-not-replace-my-stable-one) if a stable build will not replace a nightly one.
 
