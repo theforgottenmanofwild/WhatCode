@@ -14,24 +14,27 @@
 
 ## ✨ Newly added
 
-
+- Your own themes, under **Settings > Appearance > Your themes** ([`6aa0656`](https://github.com/theforgottenmanofwild/WhatCode/commit/6aa0656fdb6c8ef69bd68dbb96a03c49350d137c))
+- A visual theme editor with a live preview ([`6aa0656`](https://github.com/theforgottenmanofwild/WhatCode/commit/6aa0656fdb6c8ef69bd68dbb96a03c49350d137c))
+- Add, import and export themes as JSON ([`6aa0656`](https://github.com/theforgottenmanofwild/WhatCode/commit/6aa0656fdb6c8ef69bd68dbb96a03c49350d137c))
 
 ## 🚀 Improved
 
-
+- Plugin themes can also set screen colors ([`6aa0656`](https://github.com/theforgottenmanofwild/WhatCode/commit/6aa0656fdb6c8ef69bd68dbb96a03c49350d137c))
+- Your themes are kept in settings export and sync ([`6aa0656`](https://github.com/theforgottenmanofwild/WhatCode/commit/6aa0656fdb6c8ef69bd68dbb96a03c49350d137c))
 
 ## ⚙️ Changed
 
-
+Nothing to show here.
 
 ## 🧩 Bug fixes
 
-
+Nothing to show here.
 
 ## 🧹 Removed
 
-
+Nothing to show here.
 
 ## 🔧 Under the hood
 
-
+- Plugin SDK 0.5.0 adds theme types ([`6aa0656`](https://github.com/theforgottenmanofwild/WhatCode/commit/6aa0656fdb6c8ef69bd68dbb96a03c49350d137c))
