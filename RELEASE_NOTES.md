@@ -29,6 +29,10 @@
 - Automatic Trash clean-up by age or size ([`0ae2416`](https://github.com/theforgottenmanofwild/WhatCode/commit/0ae2416d355fcb24391760932d2fc2dc7601a0da))
 - Advanced terminal and large-file viewer settings ([`c77ef60`](https://github.com/theforgottenmanofwild/WhatCode/commit/c77ef608766c4d3d50648ad14b277bf3e1a27376))
 - Set the order of the terminal's extra keys ([`c77ef60`](https://github.com/theforgottenmanofwild/WhatCode/commit/c77ef608766c4d3d50648ad14b277bf3e1a27376))
+- Advanced language server, task and debugger settings ([`ebc3a55`](https://github.com/theforgottenmanofwild/WhatCode/commit/ebc3a55e8763d6a851ebaada4ed6698eb7cd89fe))
+- Changeable split view and docked sidebar widths ([`ebc3a55`](https://github.com/theforgottenmanofwild/WhatCode/commit/ebc3a55e8763d6a851ebaada4ed6698eb7cd89fe))
+- Higher plugin limits and script stack size settings ([`ebc3a55`](https://github.com/theforgottenmanofwild/WhatCode/commit/ebc3a55e8763d6a851ebaada4ed6698eb7cd89fe))
+- **Release channel** choice on **Update App** ([`ebc3a55`](https://github.com/theforgottenmanofwild/WhatCode/commit/ebc3a55e8763d6a851ebaada4ed6698eb7cd89fe))
 
 ## 🚀 Improved
 
