@@ -34,6 +34,8 @@ With **CTRL** lit on the [key rows](./01-key-rows.md), or on a hardware keyboard
 
 ## Settings
 
+Under **Advanced**, **Always show tab bar** keeps the bar with a single file open, and you can set the widest tab name, the tab text size and the indicator height.
+
 Open **⋮ > Settings** and tap **Code editor** under **Tools**, then **Tabs**. Every choice is saved at once.
 
 - **Open files in tabs** is on by default. Turn it off and opening a file replaces the one in the editor, after asking about unsaved changes, and **New** does the same. Tabs that are already open stay in the bar until you close them.

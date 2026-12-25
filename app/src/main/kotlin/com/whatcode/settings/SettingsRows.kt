@@ -32,6 +32,15 @@ object SettingsRows {
             for ((title, description) in rows) add(Row(LspActivity::class.java, title, description, part))
         }
 
+        for (tweak in Tweaks.all) {
+            val page = when (tweak.group) {
+                Tweaks.Group.KEYS, Tweaks.Group.STATUS -> BarsActivity::class.java
+                Tweaks.Group.TABS -> TabsActivity::class.java
+                Tweaks.Group.EXPLORER -> ExplorerViewActivity::class.java
+                Tweaks.Group.TRASH -> ExplorerSafetyActivity::class.java
+            }
+            add(Row(page, tweak.title, tweak.about))
+        }
         on(
             AppearanceActivity::class.java,
             "Color mode" to "System, light or dark theme",

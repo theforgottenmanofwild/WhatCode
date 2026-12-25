@@ -7,6 +7,8 @@ import com.whatcode.explorer.ExplorerSettings
 import com.whatcode.explorer.TrashRoots
 import com.whatcode.explorer.logic.ExplorerSort
 import com.whatcode.explorer.logic.ExplorerTrash
+import com.whatcode.settings.TweakSettings
+import com.whatcode.settings.Tweaks
 import com.whatcode.ui.AppTheme
 import com.whatcode.ui.SettingsPage
 import java.io.File
@@ -47,13 +49,20 @@ class ExplorerSafetyActivity : SettingsPage("Safety") {
             LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(48)).apply { setMargins(0, dp(4), 0, dp(4)) },
         )
 
+        content.addView(sectionTitle("ADVANCED: AUTOMATIC CLEAN-UP"))
+        content.addView(muted("Items removed by these limits are deleted for good. They are checked when the file explorer starts."))
+        tweakRows(Tweaks.Group.TRASH)
+
         content.addView(sectionTitle("WHEN A NAME IS TAKEN"))
         choices(ExplorerSettings.Clash.values().toList(), settings.clash, { it.label }) { settings.clash = it }
         content.addView(muted("Used when a copy or a move is pasted into a folder that has the same name."))
 
         defaultsSection(
-            question = "Ask before deleting, and ask what to do when a name is taken?",
+            question = "Ask before deleting, ask what to do when a name is taken, and keep everything in Trash?",
             done = "Safety returned to default",
-        ) { settings.resetSafety() }
+        ) {
+            settings.resetSafety()
+            TweakSettings(this).reset(Tweaks.Group.TRASH)
+        }
     }
 }

@@ -19,7 +19,7 @@ class TabsActivity : SettingsPage("Tabs") {
                 "Each file you open gets its own tab above the editor, so you can switch between files without " +
                     "losing your place or your undo history. A dot on a tab means it has unsaved changes. Tap a tab " +
                     "to show it, × to close it, and long-press a tab to close the others or all of them. " +
-                    "The tab bar shows once two files are open."
+                    "The tab bar shows once two files are open, unless Always show tab bar is on."
             )
         )
         content.addView(
@@ -39,6 +39,12 @@ class TabsActivity : SettingsPage("Tabs") {
             )
         )
 
-        defaultsSection("Turn Open files in tabs and Reopen last files back on?", "Tabs returned to default") { settings.resetTabs() }
+        content.addView(sectionTitle("ADVANCED"))
+        tweakRows(Tweaks.Group.TABS)
+
+        defaultsSection("Turn Open files in tabs and Reopen last files back on, and put the advanced tab choices back?", "Tabs returned to default") {
+            settings.resetTabs()
+            TweakSettings(this).reset(Tweaks.Group.TABS)
+        }
     }
 }

@@ -253,6 +253,9 @@ object SettingsBackup {
                 else -> null
             }
         },
+        Section(Tweaks.FILE, "Advanced keys, status bar, tabs and explorer") { key ->
+            Tweaks.byKey(key)?.let { Kind.Whole(it.range.first, it.range.last) }
+        },
         Section("autosave", "Autosave") { key ->
             when (key) {
                 "enabled", "on_leave" -> Kind.Flag

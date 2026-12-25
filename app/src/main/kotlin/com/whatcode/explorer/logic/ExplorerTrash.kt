@@ -96,6 +96,7 @@ object ExplorerTrash {
      * before the move, so a crash in between can't leave something in Trash that is not listed. On the same volume the
      * move is a rename; otherwise it is copied (stopping at once when [cancelled]) and the original deleted.
      */
+    @Synchronized
     fun moveToTrash(
         source: File,
         trashRoot: File,
@@ -135,6 +136,7 @@ object ExplorerTrash {
     }
 
     /** Restores [item] from [trashRoot] back to its original folder (or [overrideDestDir] if given). */
+    @Synchronized
     fun restore(item: TrashItem, trashRoot: File, overrideDestDir: File? = null, clash: FileOps.Clash = FileOps.Clash.KEEP_BOTH): File {
         val stored = File(trashRoot, item.id)
         if (!stored.exists() && !Files.isSymbolicLink(stored.toPath())) {
@@ -182,6 +184,7 @@ object ExplorerTrash {
     }
 
     /** Permanently deletes one [item] from Trash. */
+    @Synchronized
     fun deleteFromTrash(item: TrashItem, trashRoot: File) {
         val stored = File(trashRoot, item.id)
         if (stored.exists() || Files.isSymbolicLink(stored.toPath())) FileOps.delete(stored)
@@ -189,6 +192,7 @@ object ExplorerTrash {
     }
 
     /** Empties all entries in [trashRoot]. Returns count of deleted entries. */
+    @Synchronized
     fun empty(trashRoot: File): Int {
         val current = list(trashRoot)
         for (item in current) {
@@ -202,6 +206,32 @@ object ExplorerTrash {
         }
         File(trashRoot, INDEX_FILE).delete()
         return current.size
+    }
+
+    /**
+     * Deletes for good what has been in [roots] for more than [maxDays] days, then the oldest items until what is left
+     * holds no more than [maxMegabytes]. A limit of 0 is off. Returns how many items were removed.
+     */
+    @Synchronized
+    fun purge(roots: List<File>, maxDays: Int, maxMegabytes: Int, now: Long = System.currentTimeMillis()): Int {
+        if (maxDays <= 0 && maxMegabytes <= 0) return 0
+        var kept = 0L
+        var full = false
+        var removed = 0
+        for (item in listAll(roots)) {
+            val old = maxDays > 0 && now - item.deletedAt > maxDays * 86_400_000L
+            if (!old && maxMegabytes > 0 && kept + item.size > maxMegabytes * 1_048_576L) full = true
+            if (old || full) {
+                try {
+                    deleteFromTrash(item, File(item.root))
+                    removed++
+                } catch (_: Exception) {
+                }
+            } else {
+                kept += item.size
+            }
+        }
+        return removed
     }
 
     fun storedFile(trashRoot: File, item: TrashItem): File = File(trashRoot, item.id)

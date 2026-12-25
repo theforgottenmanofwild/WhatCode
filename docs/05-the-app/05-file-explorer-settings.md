@@ -31,6 +31,8 @@ The **View** and **Sort** choices in [the explorer's menu](../01-basics/03-file-
 - **Show hidden files**: files and folders whose names start with a dot. It is the same switch as **Hidden** in the menu.
 - **Remember sort per folder**: saves separate sort field, direction and hidden-file settings for each folder you open.
 
+**Advanced** on the **View** page sets how far pull to refresh drags, and how many bookmarks (50) and recent files (20) are kept. **Safety** can delete Trash items for good after a number of days, or oldest first past a total size. Both are off (0) until you set them, and are checked when the file explorer starts.
+
 ## Start and navigation
 
 What the explorer's sidebar lists is chosen in **Settings > Tools > Code editor > Layout and sidebar**.

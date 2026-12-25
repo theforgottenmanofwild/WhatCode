@@ -21,6 +21,8 @@ import android.widget.ScrollView
 import android.widget.Switch
 import android.widget.TextView
 import android.widget.Toast
+import com.whatcode.settings.TweakSettings
+import com.whatcode.settings.Tweaks
 import com.whatcode.settings.sync.SettingsSync
 
 /**
@@ -314,6 +316,27 @@ abstract class SettingsPage(private val title: String) : Activity() {
             LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(50)).apply { setMargins(0, dp(4), 0, dp(4)) }
         )
         if (note != null) content.addView(muted(note))
+    }
+
+    /** Adds the advanced choices of [group]; see [Tweaks]. */
+    protected fun tweakRows(group: Tweaks.Group) {
+        val saved = TweakSettings(this)
+        for (tweak in Tweaks.of(group)) {
+            val value = saved[tweak]
+            when {
+                tweak.isSwitch -> switchRow(tweak.title, value != 0, note = tweak.about) {
+                    saved[tweak] = if (it) 1 else 0
+                    render()
+                }
+                tweak.choices.isNotEmpty() -> {
+                    content.addView(muted(tweak.title))
+                    choices(tweak.choices.indices.toList(), value, { tweak.choices[it] }) { saved[tweak] = it }
+                }
+                else -> numberRow(tweak.title, value, tweak.presets, tweak.range.first, tweak.range.last, tweak::show, note = tweak.about) {
+                    saved[tweak] = it
+                }
+            }
+        }
     }
 
     /** Asks for a whole number from [min] to [max] in a dialog; a number outside that is explained and the dialog stays. */

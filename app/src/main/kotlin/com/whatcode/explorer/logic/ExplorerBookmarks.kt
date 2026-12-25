@@ -13,6 +13,10 @@ object ExplorerBookmarks {
     const val MAX_BOOKMARKS = 50
     const val MAX_RECENT = 20
 
+    /** The limits in use; the explorer's settings put the chosen ones here. */
+    @Volatile var maxBookmarks = MAX_BOOKMARKS
+    @Volatile var maxRecent = MAX_RECENT
+
     fun parseBookmarks(raw: String?): List<Bookmark> {
         if (raw.isNullOrBlank()) return emptyList()
         val out = ArrayList<Bookmark>()
@@ -24,14 +28,14 @@ object ExplorerBookmarks {
             val label = if (tab < 0) "" else unescape(line.substring(tab + 1))
             if (path.isNotEmpty() && seen.add(path)) {
                 out.add(Bookmark(path, label.ifEmpty { ExplorerPaths.name(path) }))
-                if (out.size >= MAX_BOOKMARKS) break
+                if (out.size >= maxBookmarks) break
             }
         }
         return out
     }
 
     fun writeBookmarks(items: List<Bookmark>): String =
-        items.take(MAX_BOOKMARKS).joinToString("\n") { "${escape(it.path)}\t${escape(it.label)}" }
+        items.take(maxBookmarks).joinToString("\n") { "${escape(it.path)}\t${escape(it.label)}" }
 
     fun toggleBookmark(items: List<Bookmark>, path: String, label: String = ExplorerPaths.name(path)): Pair<List<Bookmark>, Boolean> {
         val norm = ExplorerPaths.normalize(path)
@@ -40,7 +44,7 @@ object ExplorerBookmarks {
             items.filterIndexed { i, _ -> i != idx } to false
         } else {
             val added = listOf(Bookmark(norm, label.ifEmpty { ExplorerPaths.name(norm) })) + items
-            added.take(MAX_BOOKMARKS) to true
+            added.take(maxBookmarks) to true
         }
     }
 
@@ -56,19 +60,19 @@ object ExplorerBookmarks {
             val ts = parts[2].toLongOrNull() ?: 0L
             if (path.isNotEmpty() && seen.add(path)) {
                 out.add(RecentFile(path, name.ifEmpty { ExplorerPaths.name(path) }, ts))
-                if (out.size >= MAX_RECENT) break
+                if (out.size >= maxRecent) break
             }
         }
         return out
     }
 
     fun writeRecent(items: List<RecentFile>): String =
-        items.take(MAX_RECENT).joinToString("\n") { "${escape(it.path)}\t${escape(it.name)}\t${it.openedAt}" }
+        items.take(maxRecent).joinToString("\n") { "${escape(it.path)}\t${escape(it.name)}\t${it.openedAt}" }
 
     fun recordRecent(items: List<RecentFile>, path: String, name: String, timestamp: Long = System.currentTimeMillis()): List<RecentFile> {
         val norm = ExplorerPaths.normalize(path)
         val filtered = items.filter { it.path != norm }
-        return (listOf(RecentFile(norm, name.ifEmpty { ExplorerPaths.name(norm) }, timestamp)) + filtered).take(MAX_RECENT)
+        return (listOf(RecentFile(norm, name.ifEmpty { ExplorerPaths.name(norm) }, timestamp)) + filtered).take(maxRecent)
     }
 
     fun removeRecent(items: List<RecentFile>, path: String): List<RecentFile> {

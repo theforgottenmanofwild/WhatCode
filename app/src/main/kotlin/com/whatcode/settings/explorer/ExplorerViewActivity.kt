@@ -3,6 +3,8 @@ package com.whatcode.settings.explorer
 import com.whatcode.explorer.ExplorerOptions
 import com.whatcode.explorer.logic.ExplorerFormat
 import com.whatcode.explorer.logic.ExplorerSort
+import com.whatcode.settings.TweakSettings
+import com.whatcode.settings.Tweaks
 import com.whatcode.ui.SettingsPage
 
 /** Settings > Tools > File explorer > View: the layout of the list and what each row shows. */
@@ -53,10 +55,17 @@ class ExplorerViewActivity : SettingsPage("View") {
         }
         content.addView(muted("Phone settings count in 1000s, many file managers in 1024s."))
 
+        content.addView(sectionTitle("ADVANCED: LISTS AND PULL TO REFRESH"))
+        content.addView(muted("With a smaller limit, the oldest bookmarks and recent files past it are dropped at the next change."))
+        tweakRows(Tweaks.Group.EXPLORER)
+
         defaultsSection(
-            question = "Put the layout, row height, tile size and what the rows show back to their defaults?",
+            question = "Put the layout, row height, tile size what the rows show and the advanced choices back to their defaults?",
             done = "View returned to default",
-        ) { options.resetView() }
+        ) {
+            options.resetView()
+            TweakSettings(this).reset(Tweaks.Group.EXPLORER)
+        }
     }
 
     private fun modeLabel(mode: ExplorerSort.Mode): String = when (mode) {

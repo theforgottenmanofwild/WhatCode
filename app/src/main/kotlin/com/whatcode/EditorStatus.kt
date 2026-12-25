@@ -18,6 +18,8 @@ import com.whatcode.editor.Outline
 import com.whatcode.plugins.ui.PluginStatusItem
 import com.whatcode.plugins.ui.StatusLine
 import com.whatcode.plugins.ui.Surface
+import com.whatcode.settings.TweakSettings
+import com.whatcode.settings.Tweaks
 import com.whatcode.ui.AppTheme
 
 /**
@@ -51,6 +53,8 @@ internal class EditorStatus(
         setBackgroundColor(palette.status)
         addView(label)
     }
+
+    private val tweaks = TweakSettings(context)
 
     /** Remembers where the line count reached, so the status bar does not count a big file from its start each time. */
     private val lineCounter = LineCounter()
@@ -104,7 +108,7 @@ internal class EditorStatus(
     private var scopePending = false
     private val scopeTask = Runnable { readSymbols() }
 
-    private fun scopeWanted() = showScope && !largeMode && lang().family != Family.PLAIN && editor().text.length <= SCOPE_MAX_CHARS
+    private fun scopeWanted() = showScope && !largeMode && lang().family != Family.PLAIN && editor().text.length <= tweaks[Tweaks.SCOPE_MAX]
 
     /** Reads the outline again after [delay] ms, so typing does not read it at every key. */
     private fun scheduleScope(delay: Long) {
@@ -206,25 +210,33 @@ internal class EditorStatus(
         val text = editor().text
         val pos = editor().selectionStart.coerceIn(0, text.length)
         val at = lineCounter.locate(text, pos)
-        val ending = lineEnding?.let { "  \u00B7  ${it.label}" } ?: ""
-        val enc = "  \u00B7  $encodingLabel"
-        val ro = if (readOnly) "  \u00B7  Read-only" else ""
-        val long = if (!longLines) "" else if (lang().family == Family.PLAIN) "  \u00B7  Long lines: not wrapped" else "  \u00B7  Long lines: not coloured or wrapped"
-        val big = if (largeMode) "  \u00B7  ${LargeFileText.STATUS}" else ""
-        val scope = scopeText(text, pos)
-        val first = if (server.isEmpty()) "" else "$server  \u00B7  "
-        serverSpot = if (server.isEmpty()) IntRange.EMPTY else 0..(server.length + 1)
-        val position = "Ln ${at.line}, Col ${at.column}"
-        // Starts just before the text, for a finger, but not inside the server's words.
-        positionSpot = maxOf(0, first.length - 1)..(first.length + position.length)
-        val head = "$first$position  \u00B7  ${text.length} chars  \u00B7  ${lang().name}"
-        endingSpot = if (ending.isEmpty()) IntRange.EMPTY else (head.length + 2)..(head.length + ending.length + 1)
-        val encStart = head.length + ending.length
-        encodingSpot = (encStart + 2)..(encStart + enc.length + 1)
-        // A little room on both sides, as for the line ending, for a finger.
-        val scopeStart = head.length + ending.length + enc.length + ro.length
-        scopeSpot = if (scopeFromServer && scope.isNotEmpty()) (scopeStart + 1)..(scopeStart + scope.length + 1) else IntRange.EMPTY
-        val laid = StatusLine.lay("$head$ending$enc$ro$scope$long$big", pluginItems)
+        val ro = if (readOnly) "Read-only" else ""
+        val long = if (!longLines) "" else if (lang().family == Family.PLAIN) "Long lines: not wrapped" else "Long lines: not coloured or wrapped"
+        val big = if (largeMode) LargeFileText.STATUS else ""
+        val scope = scopeText(text, pos).removePrefix(SEPARATOR)
+
+        // The parts that are switched on, with where each one that can be tapped ends up.
+        val line = StringBuilder()
+        fun add(part: String): IntRange {
+            if (part.isEmpty()) return IntRange.EMPTY
+            if (line.isNotEmpty()) line.append(SEPARATOR)
+            val from = line.length
+            line.append(part)
+            // A little room on both sides, for a finger.
+            return maxOf(0, from - 1)..line.length
+        }
+        serverSpot = add(server)
+        positionSpot = add(if (tweaks.on(Tweaks.STATUS_POSITION)) "Ln ${at.line}, Col ${at.column}" else "")
+        add(if (tweaks.on(Tweaks.STATUS_COUNT)) "${text.length} chars" else "")
+        add(if (tweaks.on(Tweaks.STATUS_LANGUAGE)) lang().name else "")
+        endingSpot = add(if (tweaks.on(Tweaks.STATUS_ENDING)) lineEnding?.label.orEmpty() else "")
+        encodingSpot = add(if (tweaks.on(Tweaks.STATUS_ENCODING)) encodingLabel else "")
+        add(ro)
+        val scopeAt = add(scope)
+        scopeSpot = if (scopeFromServer) scopeAt else IntRange.EMPTY
+        add(long)
+        add(big)
+        val laid = StatusLine.lay(line.toString(), pluginItems)
         pluginSpots = laid.spots
         label.text = laid.text
     }
@@ -299,18 +311,14 @@ internal class EditorStatus(
         if (loading) {
             updateLineEnding(fresh = true)
         } else if (lineBreakEdited) {
-            handler.postDelayed(lineEndingTask, 150)
+            handler.postDelayed(lineEndingTask, tweaks[Tweaks.ENDING_DELAY].toLong())
         }
         lineBreakEdited = false
-        if (scopeWanted()) scheduleScope(if (loading) 0 else SCOPE_DELAY_MS) else symbols = null
+        if (scopeWanted()) scheduleScope(if (loading) 0L else tweaks[Tweaks.SCOPE_DELAY].toLong()) else symbols = null
         refresh()
     }
 
     private companion object {
-        /** A text with more characters than this shows no scope: reading its outline after each edit would cost too much. */
-        const val SCOPE_MAX_CHARS = 200_000
-
-        /** The wait after the last edit before the outline is read again. */
-        const val SCOPE_DELAY_MS = 250L
+        const val SEPARATOR = "  \u00B7  "
     }
 }

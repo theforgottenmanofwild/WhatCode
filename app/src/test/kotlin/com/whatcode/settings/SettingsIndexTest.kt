@@ -83,7 +83,7 @@ class SettingsIndexTest {
     /** A title must be on its page, so that a renamed or moved setting is noticed. */
     @Test
     fun everyListedSettingIsWrittenOnItsPage() {
-        val fromEnum = Saving.entries.map { it.label }.toSet()
+        val fromEnum = Saving.entries.map { it.label }.toSet() + Tweaks.all.map { it.title }
         val missing = SettingsRows.all.filter { row ->
             row.title !in fromEnum &&
                 !Regex("\"" + Regex.escape(row.title) + "[\"\\s:]", RegexOption.IGNORE_CASE).containsMatchIn(source(row.page))

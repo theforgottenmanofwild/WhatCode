@@ -33,6 +33,8 @@ import com.whatcode.palette.Command
 import com.whatcode.plugins.ui.PluginKey
 import com.whatcode.plugins.ui.Surface
 import com.whatcode.settings.EditorSettings
+import com.whatcode.settings.TweakSettings
+import com.whatcode.settings.Tweaks
 import com.whatcode.terminal.terminalSettings
 import com.whatcode.ui.AppTheme
 import com.whatcode.ui.Icon
@@ -111,6 +113,13 @@ class KeyBar(
     private val settings = EditorSettings(activity)
     private val terminal = terminalSettings(activity)
 
+    private val tweaks = TweakSettings(activity)
+
+    /** The advanced choices the rows were last built with. */
+    private var builtWith = look()
+
+    private fun look(): List<Int> = Tweaks.of(Tweaks.Group.KEYS).map { tweaks[it] }
+
     /** The language of the open file; with "keys by language" on, it decides which rows are shown. */
     private var language: Lang? = null
 
@@ -171,7 +180,8 @@ class KeyBar(
     /** Re-reads the saved layout, e.g. after it was changed from Settings, and redraws the rows if they changed. */
     fun reload() {
         val fresh = KeyLayout.rowsFor(prefs, language, settings.keysByLanguage)
-        if (fresh[0] == rows[0] && fresh[1] == rows[1]) return
+        if (fresh[0] == rows[0] && fresh[1] == rows[1] && look() == builtWith) return
+        if (look() != builtWith) mods.fill(0)
         rows[0].clear()
         rows[0].addAll(fresh[0])
         rows[1].clear()
@@ -187,6 +197,11 @@ class KeyBar(
     }
 
     private fun rebuild() {
+        builtWith = look()
+        for (i in 0 until view.childCount) {
+            val row = view.getChildAt(i)
+            row.layoutParams = row.layoutParams.also { it.height = dp(tweaks[Tweaks.KEY_HEIGHT]) }
+        }
         for (l in modViews) l.clear()
         undoKeys.clear()
         redoKeys.clear()
@@ -194,10 +209,10 @@ class KeyBar(
             rowLayouts[i].removeAllViews()
             for (id in rows[i]) {
                 val k = makeKey(id) ?: continue
-                rowLayouts[i].addView(k, LinearLayout.LayoutParams(dp(50), ViewGroup.LayoutParams.MATCH_PARENT))
+                rowLayouts[i].addView(k, LinearLayout.LayoutParams(dp(tweaks[Tweaks.KEY_WIDTH]), ViewGroup.LayoutParams.MATCH_PARENT))
             }
         }
-        for (s in pluginKeys) rowLayouts[1].addView(pluginKey(s), LinearLayout.LayoutParams(dp(50), ViewGroup.LayoutParams.MATCH_PARENT))
+        for (s in pluginKeys) rowLayouts[1].addView(pluginKey(s), LinearLayout.LayoutParams(dp(tweaks[Tweaks.KEY_WIDTH]), ViewGroup.LayoutParams.MATCH_PARENT))
         paintMods()
         refreshStates()
     }
@@ -205,6 +220,8 @@ class KeyBar(
     // ------------------------------------------------------------------ building keys
 
     private fun dp(v: Int): Int = (v * activity.resources.displayMetrics.density).toInt()
+
+    private fun corner(): Float = tweaks[Tweaks.KEY_CORNER].toFloat()
 
     private fun toast(msg: String) = Toast.makeText(activity, msg, Toast.LENGTH_SHORT).show()
 
@@ -333,9 +350,9 @@ class KeyBar(
         val v = KeyView(activity)
         v.text = label
         v.gravity = Gravity.CENTER
-        v.textSize = 15f
+        v.textSize = tweaks[Tweaks.KEY_TEXT].toFloat()
         v.setTextColor(colorText)
-        v.background = AppTheme.pressable(activity, rest(), palette.ripple, 8f, palette.outline)
+        v.background = AppTheme.pressable(activity, rest(), palette.ripple, corner(), palette.outline)
         v.contentDescription = description
         var fired = false
         v.setOnClickListener {
@@ -365,14 +382,14 @@ class KeyBar(
                 if (!fired) tapHaptic(v)
                 fired = true
                 action()
-                ui.postDelayed(this, 55)
+                ui.postDelayed(this, tweaks[Tweaks.REPEAT_EVERY].toLong())
             }
         }
         v.setOnTouchListener { _, ev ->
             when (ev.actionMasked) {
                 MotionEvent.ACTION_DOWN -> {
                     fired = false
-                    ui.postDelayed(repeater, 380)
+                    ui.postDelayed(repeater, tweaks[Tweaks.REPEAT_DELAY].toLong())
                 }
                 MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
                     ui.removeCallbacks(repeater)
@@ -386,7 +403,11 @@ class KeyBar(
     }
 
     private fun tapHaptic(v: View) {
-        if (terminal.haptic) v.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP)
+        val on = when (tweaks[Tweaks.KEY_HAPTIC]) {
+            Tweaks.HAPTIC_AS_TERMINAL -> terminal.haptic
+            else -> tweaks[Tweaks.KEY_HAPTIC] == Tweaks.HAPTIC_ON
+        }
+        if (on) v.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP)
     }
 
     /** A key shown as a drawn icon (see Icons.kt) rather than as text. */
@@ -395,11 +416,37 @@ class KeyBar(
 
     private fun modKey(i: Int, name: String): TextView {
         val v = key(name, name, releases = false, rest = { modBackground(i) }) {
-            mods[i] = (mods[i] + 1) % 3
+            mods[i] = when (tweaks[Tweaks.MODIFIERS]) {
+                Tweaks.MODIFIERS_TWO -> if (mods[i] == 0) 1 else 0
+                // Holding is handled by the touch; a click without one (a screen reader) locks and unlocks.
+                Tweaks.MODIFIERS_HOLD -> if (mods[i] == 0) 2 else 0
+                else -> (mods[i] + 1) % 3
+            }
             paintMods()
         }
+        if (tweaks[Tweaks.MODIFIERS] == Tweaks.MODIFIERS_HOLD) holdModifier(v, i)
         modViews[i].add(v)
         return v
+    }
+
+    /** The modifier is on for as long as the finger is on its key. */
+    private fun holdModifier(v: View, i: Int) {
+        v.setOnTouchListener { _, event ->
+            when (event.actionMasked) {
+                MotionEvent.ACTION_DOWN -> {
+                    // Keeps the row from scrolling the hold away.
+                    v.parent.requestDisallowInterceptTouchEvent(true)
+                    tapHaptic(v)
+                    mods[i] = 2
+                    paintMods()
+                }
+                MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
+                    mods[i] = 0
+                    paintMods()
+                }
+            }
+            true
+        }
     }
 
     private fun modBackground(i: Int): Int = when (mods[i]) {
@@ -418,7 +465,7 @@ class KeyBar(
                     1 -> ", on for the next key"
                     else -> ", locked"
                 }
-                v.background = AppTheme.pressable(activity, modBackground(i), palette.ripple, 8f, palette.outline)
+                v.background = AppTheme.pressable(activity, modBackground(i), palette.ripple, corner(), palette.outline)
                 v.setTextColor(
                     when (mods[i]) {
                         0 -> colorText

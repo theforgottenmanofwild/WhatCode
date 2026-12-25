@@ -10,6 +10,8 @@ import android.widget.HorizontalScrollView
 import android.widget.LinearLayout
 import android.widget.TextView
 import com.whatcode.accessibility.AccessibilityText
+import com.whatcode.settings.TweakSettings
+import com.whatcode.settings.Tweaks
 import com.whatcode.ui.AppTheme
 import com.whatcode.ui.Icon
 import com.whatcode.ui.Icons
@@ -47,6 +49,8 @@ internal class TabStrip(
         addView(row)
     }
 
+    private val tweaks = TweakSettings(context)
+
     private fun dp(v: Int): Int = (v * context.resources.displayMetrics.density).toInt()
 
     /** The views of one tab. They are kept and filled again, so a press or a scroll survives an edit. */
@@ -59,7 +63,8 @@ internal class TabStrip(
 
     /** Draws the bar for [labels], with the tab at [active] highlighted. */
     fun render(labels: List<Label>, active: Int) {
-        if (labels.isEmpty() || (labels.size < 2 && !always)) {
+        val showOne = always || tweaks.on(Tweaks.TAB_ALWAYS)
+        if (labels.isEmpty() || (labels.size < 2 && !showOne)) {
             view.visibility = View.GONE
             scrolledTo = null
             return
@@ -86,10 +91,8 @@ internal class TabStrip(
             gravity = Gravity.CENTER_VERTICAL
         }
         val name = TextView(context).apply {
-            textSize = 13f
             typeface = Typeface.MONOSPACE
             maxLines = 1
-            maxWidth = dp(170)
             ellipsize = TextUtils.TruncateAt.MIDDLE
             gravity = Gravity.CENTER_VERTICAL
             setPadding(dp(12), 0, dp(4), 0)
@@ -110,6 +113,12 @@ internal class TabStrip(
     }
 
     private fun fill(cell: Cell, label: Label, index: Int, count: Int, isActive: Boolean) {
+        cell.name.textSize = tweaks[Tweaks.TAB_TEXT].toFloat()
+        cell.name.maxWidth = dp(tweaks[Tweaks.TAB_WIDTH])
+        val mark = dp(tweaks[Tweaks.TAB_MARK])
+        if (cell.mark.layoutParams.height != mark) {
+            cell.mark.layoutParams = cell.mark.layoutParams.also { it.height = mark }
+        }
         cell.box.setBackgroundColor(if (isActive) colorBg else colorBar)
         cell.mark.setBackgroundColor(if (isActive) colorAccent else colorBar)
         val text = (if (label.modified) "\u25CF " else "") + label.name

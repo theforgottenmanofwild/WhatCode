@@ -1,6 +1,8 @@
 package com.whatcode.explorer
 
 import android.content.Context
+import com.whatcode.settings.TweakSettings
+import com.whatcode.settings.Tweaks
 import com.whatcode.explorer.logic.ExplorerBookmarks
 import com.whatcode.explorer.logic.RowMenu
 import com.whatcode.files.FileOps
@@ -11,6 +13,7 @@ import com.whatcode.files.FileOps
  * How the list looks and its order are in [ExplorerOptions].
  */
 class ExplorerSettings(context: Context) {
+    private val tweaks = TweakSettings(context)
 
     private val prefs = context.getSharedPreferences(FILE, Context.MODE_PRIVATE)
 
@@ -99,12 +102,18 @@ class ExplorerSettings(context: Context) {
         get() = prefs.getBoolean(KEY_SHOW_ROOTS, true)
         set(v) = prefs.edit().putBoolean(KEY_SHOW_ROOTS, v).apply()
 
+    /** Puts the chosen limits where the list rules read them. */
+    private fun limited() {
+        ExplorerBookmarks.maxBookmarks = tweaks[Tweaks.MAX_BOOKMARKS]
+        ExplorerBookmarks.maxRecent = tweaks[Tweaks.MAX_RECENT]
+    }
+
     var bookmarks: List<ExplorerBookmarks.Bookmark>
-        get() = ExplorerBookmarks.parseBookmarks(prefs.getString(KEY_BOOKMARKS, null))
+        get() = limited().let { ExplorerBookmarks.parseBookmarks(prefs.getString(KEY_BOOKMARKS, null)) }
         set(v) = prefs.edit().putString(KEY_BOOKMARKS, ExplorerBookmarks.writeBookmarks(v)).apply()
 
     var recentFiles: List<ExplorerBookmarks.RecentFile>
-        get() = ExplorerBookmarks.parseRecent(prefs.getString(KEY_RECENT, null))
+        get() = limited().let { ExplorerBookmarks.parseRecent(prefs.getString(KEY_RECENT, null)) }
         set(v) = prefs.edit().putString(KEY_RECENT, ExplorerBookmarks.writeRecent(v)).apply()
 
     /** Puts the Start and navigation page's choices back to their defaults. */

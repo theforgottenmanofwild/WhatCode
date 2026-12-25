@@ -4,6 +4,8 @@ import android.app.Activity
 import android.view.HapticFeedbackConstants
 import android.view.MotionEvent
 import android.widget.AbsListView
+import com.whatcode.settings.TweakSettings
+import com.whatcode.settings.Tweaks
 
 /**
  * Pull to refresh for the explorer's list, without taking any touch away from it: it only watches. A drag down that
@@ -15,8 +17,9 @@ internal class PullToRefresh(activity: Activity, private val onState: (State) ->
     enum class State { IDLE, PULLING, READY, REFRESHING }
 
     private val density = activity.resources.displayMetrics.density
-    private val start = 12 * density
-    private val far = 80 * density
+    private val tweaks = TweakSettings(activity)
+    private var start = 0f
+    private var far = 0f
 
     private var downY = -1f
     private var state = State.IDLE
@@ -30,7 +33,11 @@ internal class PullToRefresh(activity: Activity, private val onState: (State) ->
     fun onTouch(list: AbsListView, event: MotionEvent) {
         if (state == State.REFRESHING) return
         when (event.actionMasked) {
-            MotionEvent.ACTION_DOWN -> downY = if (list.canScrollVertically(-1)) -1f else event.y
+            MotionEvent.ACTION_DOWN -> {
+                start = tweaks[Tweaks.PULL_START] * density
+                far = tweaks[Tweaks.PULL_FAR] * density
+                downY = if (list.canScrollVertically(-1)) -1f else event.y
+            }
             MotionEvent.ACTION_MOVE -> {
                 if (downY < 0) return
                 if (list.canScrollVertically(-1)) {

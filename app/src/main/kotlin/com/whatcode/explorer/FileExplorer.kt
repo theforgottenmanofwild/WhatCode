@@ -36,7 +36,10 @@ import com.whatcode.apk.BinaryXml
 import com.whatcode.apk.HexViewerActivity
 import com.whatcode.bigfile.LargeFileViewerActivity
 import com.whatcode.explorer.logic.ExplorerAccess
+import com.whatcode.ErrorLog
 import com.whatcode.explorer.logic.ExplorerBookmarks
+import com.whatcode.settings.TweakSettings
+import com.whatcode.settings.Tweaks
 import com.whatcode.explorer.logic.ExplorerEmpty
 import com.whatcode.explorer.logic.ExplorerPaths
 import com.whatcode.explorer.logic.ExplorerSort
@@ -1476,6 +1479,22 @@ class FileExplorer(
     private fun needsAccessHere(): Boolean =
         ExplorerPaths.isInside(path, sharedRoot) && appFolders.none { ExplorerPaths.isInside(path, it) }
 
+    /** Applies the Trash limits of the explorer's Safety page, away from the screen's thread. */
+    private fun purgeTrash() {
+        val tweaks = TweakSettings(activity)
+        val days = tweaks[Tweaks.TRASH_DAYS]
+        val megabytes = tweaks[Tweaks.TRASH_MB]
+        if (days == 0 && megabytes == 0) return
+        val roots = TrashRoots.all(activity)
+        Thread {
+            try {
+                ExplorerTrash.purge(roots, days, megabytes)
+            } catch (e: Exception) {
+                ErrorLog.log(activity, "Trash clean-up", e)
+            }
+        }.start()
+    }
+
     /** Call when the screen comes back: picks up a grant made in the settings, and reads the folder again. */
     fun onResume() {
         val target = waiting
@@ -1496,6 +1515,7 @@ class FileExplorer(
     }
 
     init {
+        purgeTrash()
         build()
         options.applyFolderSort(path)
         options.onChange = {

@@ -45,9 +45,17 @@ class BarsActivity : SettingsPage("Bars and chrome") {
             enabled = settings.showStatusBar, why = "Turn on Show the status bar first.",
         ) { settings.showScope = it }
 
+        content.addView(sectionTitle("ADVANCED: EXTRA KEYS"))
+        tweakRows(Tweaks.Group.KEYS)
+        content.addView(sectionTitle("ADVANCED: STATUS BAR"))
+        tweakRows(Tweaks.Group.STATUS)
+
         defaultsSection(
-            "Show the extra keys, the status bar and the current scope, and hide the keys with a hardware keyboard?",
+            "Show the extra keys, the status bar and the current scope, hide the keys with a hardware keyboard, and put every advanced choice back?",
             "Bars and chrome returned to default",
-        ) { settings.resetBars() }
+        ) {
+            settings.resetBars()
+            TweakSettings(this).reset(Tweaks.Group.KEYS, Tweaks.Group.STATUS)
+        }
     }
 }

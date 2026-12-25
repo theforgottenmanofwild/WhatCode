@@ -96,6 +96,8 @@ With only **SHFT** lit, the next letter is typed as a capital. The same Ctrl sho
 
 ## Changing the keys
 
+**Settings > Tools > Code editor > Bars and chrome** has advanced choices for the rows: how long a key is held before it repeats and how fast, key width, height, text size and corner radius, vibration on a tap, and whether **SHFT**, **CTRL** and **ALT** lock, last for one key or work only while held.
+
 Open **⋮ > Settings** and tap **Code editor** under **Tools**, then **Key Editor**. The page lists the keys of both rows in order.
 
 - **↑** and **↓** move a key one place. Long-press either to send the key to the start or the end of the row.
