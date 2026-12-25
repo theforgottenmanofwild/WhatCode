@@ -85,3 +85,4 @@ Nothing to show here.
 
 - Plugin SDK 0.3.0 with tree and new icon types ([`cae745d`](https://github.com/theforgottenmanofwild/WhatCode/commit/cae745d0d70faa96bd895c92168fa21d5c3dc218))
 - Registry sample test updated for the full permission list ([`7610de8`](https://github.com/theforgottenmanofwild/WhatCode/commit/7610de8eb6ed5a3d7a77609fd1118c13e2d1200b), [`da14233`](https://github.com/theforgottenmanofwild/WhatCode/commit/da14233a1f0036f12e0a2cc464022b5cc4e700f7))
+- Plugin SDK 0.4.0 with the settings section names ([`e9ec63d`](https://github.com/theforgottenmanofwild/WhatCode/commit/e9ec63dcfc5f95d05924f5d091ee8cef17d64d8c))
