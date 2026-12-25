@@ -2,6 +2,14 @@
 
 All notable changes to `whatcode-plugin-sdk`, the TypeScript definitions and starter template for [WhatCode](https://github.com/theforgottenmanofwild/WhatCode) plugins. Every release describes API version 1.
 
+## 0.4.0 (2026-12-25)
+
+- **Settings sections**: `SettingsSection`, the names that `settings.get` and `settings.set` take
+- **Narrower settings permissions**: the scope of `settings.read` and `settings.write` in `plugin.json` can be a list of those sections. `"app"` still means all of them
+- **Themes**: a plugin can bring up to 50, instead of 10
+
+Older versions of the app refuse a plugin with a list of sections or more than 10 themes.
+
 ## 0.3.0 (2026-12-23)
 
 - **Trees**: `UiTree` and `UiTreeNode`, a list whose entries open and close, up to 8 levels deep

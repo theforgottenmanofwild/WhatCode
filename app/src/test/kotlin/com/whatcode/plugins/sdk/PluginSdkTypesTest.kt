@@ -202,4 +202,9 @@ class PluginSdkTypesTest {
         assertTrue(dts.contains("PluginSdkTypesTest"))
         assertTrue(dts.contains("declare namespace WhatCode {"))
     }
+
+    @Test
+    fun theSettingsSectionsAreTheOnesOfABackup() {
+        assertEquals(com.whatcode.settings.SettingsBackup.SECTIONS.map { it.file }.toSet(), union("SettingsSection"))
+    }
 }

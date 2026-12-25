@@ -872,13 +872,35 @@ declare namespace WhatCode {
     onChange(handler: ((values: ConfigValues) => void | Promise<void>) | null): void;
   }
 
-  /** The app's settings, by the sections a settings backup has. */
+  /** The sections of the app's settings. A settings permission can list the ones it needs as its scope, instead of "app". */
+  type SettingsSection =
+    | "appearance"
+    | "editor"
+    | "tweaks"
+    | "autosave"
+    | "large_files"
+    | "keys"
+    | "explorer_view"
+    | "explorer"
+    | "explorer_apk"
+    | "snippets"
+    | "lsp"
+    | "remote_dev"
+    | "remote"
+    | "terminal"
+    | "updates"
+    | "hosting"
+    | "assistant"
+    | "settings_sync"
+    | "git";
+
+  /** The app's settings, by the sections a settings backup has. Only the sections in the permission's scope are reached. */
   interface SettingsApi {
     /** What was changed, by section and key. Anything that is not there is at its default. Needs "settings.read". */
     list(): Promise<Result<{ [section: string]: ConfigValues }>>;
-    get(section: string, key: string): Promise<Result<ConfigValue | null>>;
+    get(section: SettingsSection | (string & {}), key: string): Promise<Result<ConfigValue | null>>;
     /** A value of null puts the setting back to its default. Needs "settings.write". */
-    set(section: string, key: string, value: ConfigValue | null): Promise<Result<null>>;
+    set(section: SettingsSection | (string & {}), key: string, value: ConfigValue | null): Promise<Result<null>>;
   }
 
   interface LogApi {
