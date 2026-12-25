@@ -36,6 +36,9 @@
 
 ## 🚀 Improved
 
+- Plugins can ask for just the settings sections they need ([`ad0cce2`](https://github.com/theforgottenmanofwild/WhatCode/commit/ad0cce25c7d805d3b44296c71ab61fd0e6ca67a5))
+- A plugin can bring up to 50 themes, listed by name in **Settings > Appearance** ([`ad0cce2`](https://github.com/theforgottenmanofwild/WhatCode/commit/ad0cce25c7d805d3b44296c71ab61fd0e6ca67a5))
+- A chosen plugin theme is kept in settings export and sync ([`ad0cce2`](https://github.com/theforgottenmanofwild/WhatCode/commit/ad0cce25c7d805d3b44296c71ab61fd0e6ca67a5))
 - Smoother panels, menus, popups and screen changes ([`03b8365`](https://github.com/theforgottenmanofwild/WhatCode/commit/03b8365c57d4624472bea3ae10f56753571c3ae1), [`2d95610`](https://github.com/theforgottenmanofwild/WhatCode/commit/2d95610b8376cbe6a6d177ec019a1f8b768a6837))
 - Loading spinners, and buttons to fix empty folders ([`c1f9926`](https://github.com/theforgottenmanofwild/WhatCode/commit/c1f9926c6ab4535644709bc536e9c72ef0c2a960))
 - Cleaner plugin pages with cards and badges ([`69c72b0`](https://github.com/theforgottenmanofwild/WhatCode/commit/69c72b0b6d97443436d26a4463ef97c76521ea6f))
