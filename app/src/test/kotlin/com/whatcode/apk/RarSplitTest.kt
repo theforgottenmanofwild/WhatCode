@@ -60,7 +60,24 @@ class RarSplitTest {
         }
     }
 
-    /** No split archive with a password is at hand, so the one file of a real locked RAR 5 is cut in two here. */
+    /** A real RAR 4 set in two parts with a password (made with RAR 6), holding one stored text file. */
+    @Test
+    fun aLockedRar4SetJoinsAndDecrypts() {
+        val files = parts("locked4", 2)
+        val out = tmp.newFile()
+        assertTrue(RarUnlock.unlock(files, "junrar", out).decrypted)
+        assertFalse(RarUnlock.isPart(out))
+        // The file is stored, so its text is there in the clear in the joined copy.
+        assertTrue(String(out.readBytes(), Charsets.ISO_8859_1).contains("split and locked. ".repeat(60)))
+    }
+
+    @Test
+    fun aLockedRar4SetWithoutItsPasswordIsJoinedAsItIs() {
+        val out = tmp.newFile()
+        assertFalse(RarUnlock.unlock(parts("locked4", 2), "", out).decrypted)
+    }
+
+    /** No RAR 5 split set with a password is at hand, so the one file of a real locked RAR 5 is cut in two here. */
     @Test
     fun aLockedFileCutInTwoPartsOpens() {
         val whole = tmp.newFile("whole.rar").apply { writeBytes(resource("rar5-password-junrar.rar")) }
