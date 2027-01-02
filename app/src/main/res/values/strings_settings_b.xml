@@ -652,6 +652,4 @@
     <string name="set_b_ex_view_style_tree">Tree</string>
     <string name="set_b_ex_view_style_classic">Classic</string>
     <string name="set_b_ex_view_style_note">Tree opens folders in place with the arrow and shows folder item counts. Classic is the older list.</string>
-    <string name="exp_tree_expand">Open %1$s here</string>
-    <string name="exp_tree_collapse">Close %1$s</string>
 </resources>

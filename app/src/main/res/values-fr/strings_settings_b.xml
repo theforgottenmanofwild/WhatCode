@@ -652,6 +652,4 @@
     <string name="set_b_ex_view_style_tree">Arborescence</string>
     <string name="set_b_ex_view_style_classic">Classique</string>
     <string name="set_b_ex_view_style_note">L’arborescence ouvre les dossiers sur place avec la flèche et affiche leur nombre d’éléments. Classique est l’ancienne liste.</string>
-    <string name="exp_tree_expand">Ouvrir %1$s ici</string>
-    <string name="exp_tree_collapse">Fermer %1$s</string>
 </resources>

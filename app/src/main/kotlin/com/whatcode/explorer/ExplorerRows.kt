@@ -240,12 +240,15 @@ internal class ExplorerRows(
         holder.name.text = name
         var detail = if (entry != null && !compact) detail(entry, look) else ""
         var side = if (entry != null && !compact) side(entry, look) else ""
+        // Each part is translated by itself: the translations would not be found in a joined line.
+        detail = holder.detail.context.ui(detail)
+        side = holder.side.context.ui(side)
         if (look.tree) {
             detail = listOf(side, detail).filter { it.isNotEmpty() }.joinToString(" - ")
             side = ""
         }
-        holder.detail.text = holder.detail.context.ui(detail)
-        holder.side.text = holder.side.context.ui(side)
+        holder.detail.text = detail
+        holder.side.text = side
         (holder.detail.parent as View).visibility = if (detail.isEmpty() && side.isEmpty()) View.GONE else View.VISIBLE
         val menu = entry != null && look.menuButton
         holder.menu.visibility = if (menu) View.VISIBLE else View.GONE

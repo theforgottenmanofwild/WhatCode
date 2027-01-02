@@ -437,4 +437,6 @@
     <string name="exp_not_source_folder">Not a Termux or server folder</string>
     <string name="exp_connection_deleted">The connection was deleted</string>
     <string name="exp_file_not_written">The file was not written</string>
+    <string name="exp_tree_expand">Open %1$s here</string>
+    <string name="exp_tree_collapse">Close %1$s</string>
 </resources>
