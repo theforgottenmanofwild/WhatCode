@@ -85,8 +85,12 @@ class RarSplitTest {
         RarUnlock.unlock(listOf(whole), "junrar", expected)
         val joined = tmp.newFile()
         assertTrue(RarUnlock.unlock(cutInTwo(whole.readBytes()), "junrar", joined).decrypted)
-        assertTrue(expected.readBytes().contentEquals(joined.readBytes()))
+        // The main blocks differ, as the cut parts are given a plainer one. All that follows must match.
+        assertTrue(afterMain(expected.readBytes()).contentEquals(afterMain(joined.readBytes())))
     }
+
+    /** Skips the signature and the main block: its checksum, a one-byte size and that many bytes. */
+    private fun afterMain(archive: ByteArray) = archive.copyOfRange(13 + archive[12], archive.size)
 
     private fun cutInTwo(archive: ByteArray): List<File> {
         var at = 8

@@ -471,8 +471,9 @@ internal object RarUnlock {
                 val cipher = cipher(k.key, k.iv)
                 val first = cipher.update(ByteArray(16).also { input.readFully(it) })
                 val size = num(first, 5, 2).toInt()
-                if (size < 7) throw PasswordException(true)
                 val total = (size + 15) / 16 * 16
+                // A wrong password makes the size nonsense, often one that runs past the end.
+                if (size < 7 || total - 16 > input.length() - input.filePointer) throw PasswordException(true)
                 val plain = if (total > 16) first + cipher.update(ByteArray(total - 16).also { input.readFully(it) }) else first
                 plain.copyOf(size)
             } else {
