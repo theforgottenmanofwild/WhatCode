@@ -5,7 +5,6 @@ import java.io.File
 import java.io.IOException
 import java.io.OutputStream
 import java.io.RandomAccessFile
-import java.security.MessageDigest
 import java.util.zip.CRC32
 import javax.crypto.Cipher
 import javax.crypto.Mac
@@ -308,19 +307,20 @@ internal object RarUnlock {
 
     // ---------- RAR 3 and 4 ----------
 
-    private class Key4(val key: ByteArray, val iv: ByteArray)
+    class Key4(val key: ByteArray, val iv: ByteArray)
 
-    /** RAR's own key stretching. Passwords over 28 characters are stretched differently by RAR and do not open. */
-    private fun keys4(password: String, salt: ByteArray): Key4 {
+    /** RAR's own key stretching of the password and [salt]. */
+    fun keys4(password: String, salt: ByteArray): Key4 {
+        // Hashing a long one writes over it (see Rar3Sha1), and every round goes on from what the last one left.
         val seed = password.toByteArray(Charsets.UTF_16LE) + salt
-        val sha = MessageDigest.getInstance("SHA-1")
+        val sha = Rar3Sha1()
         val iv = ByteArray(16)
         val counter = ByteArray(3)
         for (i in 0 until 0x40000) {
-            sha.update(seed)
+            sha.update(seed, overwrite = true)
             for (b in 0..2) counter[b] = (i shr (b * 8)).toByte()
             sha.update(counter)
-            if (i % 0x4000 == 0) iv[i / 0x4000] = (sha.clone() as MessageDigest).digest()[19]
+            if (i % 0x4000 == 0) iv[i / 0x4000] = sha.digest()[19]
         }
         val digest = sha.digest()
         return Key4(ByteArray(16) { digest[it / 4 * 4 + 3 - it % 4] }, iv)

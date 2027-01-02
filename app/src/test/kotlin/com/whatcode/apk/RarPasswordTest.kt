@@ -44,6 +44,21 @@ class RarPasswordTest {
         }
     }
 
+    /** The expected values were made with UnRAR's own hashing code (sha1.cpp) and the salt 01..08. */
+    @Test
+    fun rar4KeysMatchUnRarForShortAndLongPasswords() {
+        val salt = ByteArray(8) { (it + 1).toByte() }
+        fun hex(b: ByteArray) = b.joinToString("") { "%02x".format(it) }
+        for ((password, key, iv) in listOf(
+            Triple("junrar", "10f4c94a0ddb868717ccfe30aaff7337", "70e0ba04d88faadad90f5a38c53984a4"),
+            Triple("a long password of more than 28 characters", "bebfb48f39dfc096cbc7ed48057a73c7", "df4d2bdf5b046de59218f25de3afb601"),
+        )) {
+            val made = RarUnlock.keys4(password, salt)
+            assertEquals(password, key, hex(made.key))
+            assertEquals(password, iv, hex(made.iv))
+        }
+    }
+
     /** Needs the RAR reader built for this computer (the Tests workflow sets RAR_PATH). */
     @Test
     fun theReaderListsAndReadsLockedArchives() {
