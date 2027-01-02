@@ -55,6 +55,25 @@ class ArchiveSplitTest {
     }
 
     @Test
+    fun thePiecesJoinBackBesideTheOriginal() {
+        val file = zip()
+        val whole = file.readBytes()
+        val pieces = ArchiveWriter.splitArchive(file, 2000L, deleteOriginal = false)
+        val made = ArchiveWriter.joinPieces(pieces.first(), deletePieces = true)!!
+        assertEquals("Books (2).zip", made.name)
+        assertArrayEquals(whole, made.readBytes())
+        assertTrue(pieces.none { it.exists() })
+    }
+
+    @Test
+    fun aGapIsNotJoined() {
+        val pieces = ArchiveWriter.splitArchive(zip(), 2000L, deleteOriginal = true)
+        pieces[1].delete()
+        assertThrows(IOException::class.java) { ArchiveWriter.joinPieces(pieces.first(), deletePieces = true) }
+        assertTrue(pieces.first().exists())
+    }
+
+    @Test
     fun nothingIsWrittenOver() {
         val file = zip()
         val other = File(file.parentFile, "Books.zip.002").apply { writeText("keep") }

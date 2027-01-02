@@ -253,6 +253,90 @@ object ArchiveDialogs {
         }.start()
     }
 
+    // ------------------------------------------------------------------ Join pieces
+
+    /** Asks whether to delete the pieces afterwards, then joins them, starting from [first] (the `.001`). */
+    fun join(activity: Activity, first: File, onPiecesDeleted: (List<File>) -> Unit, onDone: () -> Unit) {
+        val palette = AppTheme.palette(activity)
+        val delete = CheckBox(activity).apply {
+            text = activity.getString(R.string.apk_arch_join_delete)
+            setTextColor(palette.text)
+            buttonTintList = android.content.res.ColorStateList.valueOf(palette.accent)
+            textSize = 15f
+        }
+        val root = LinearLayout(activity).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(activity, 20), dp(activity, 8), dp(activity, 20), dp(activity, 4))
+            addView(
+                TextView(activity).apply {
+                    text = first.name.dropLast(4)
+                    textSize = 14f
+                    setTextColor(palette.text)
+                    setPadding(0, 0, 0, dp(activity, 10))
+                },
+            )
+            addView(delete)
+        }
+        val dialog = AppTheme.dialogBuilder(activity)
+            .setTitle(activity.getString(R.string.apk_arch_join_title))
+            .setView(root)
+            .setPositiveButton(activity.getString(R.string.apk_ok), null)
+            .setNegativeButton(activity.getString(R.string.common_cancel), null)
+            .create()
+        dialog.show()
+        AppTheme.styleDialog(dialog, activity)
+        dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener {
+            dialog.dismiss()
+            runJoin(activity, first, delete.isChecked, onPiecesDeleted, onDone)
+        }
+    }
+
+    private fun runJoin(
+        activity: Activity,
+        first: File,
+        deletePieces: Boolean,
+        onPiecesDeleted: (List<File>) -> Unit,
+        onDone: () -> Unit,
+    ) {
+        val stop = AtomicBoolean(false)
+        val progress = JobProgress()
+        val title = activity.getString(R.string.apk_arch_joining, first.name.dropLast(4))
+        val release = com.whatcode.processes.AppProcesses.task(title, first.parent.orEmpty()) { stop.set(true) }
+        val busy = BusyDialog(activity, ui, title) { stop.set(true) }.withHide()
+        busy.watch(progress)
+        busy.start()
+        Thread {
+            var made: File? = null
+            var error: String? = null
+            var pieces: List<File> = emptyList()
+            try {
+                progress.current = first.name
+                pieces = ArchiveReaders.volumes(first, ArchiveType(ArchiveKind.SINGLE, volume = true))
+                progress.setTotal(pieces.sumOf { it.length() })
+                made = ArchiveWriter.joinPieces(first, deletePieces, { stop.get() }, progress)
+            } catch (e: Exception) {
+                error = e.message ?: activity.getString(R.string.apk_arch_join_failed)
+            } finally {
+                release()
+            }
+            ui.post {
+                busy.end()
+                if (!alive(activity)) return@post
+                val done = made
+                when {
+                    error != null -> toast(activity, error!!)
+                    done == null -> toast(activity, activity.getString(R.string.apk_arch_join_cancelled))
+                    else -> {
+                        toast(activity, activity.getString(R.string.apk_arch_join_done, done.name))
+                        val gone = pieces.filter { !it.exists() }
+                        if (gone.isNotEmpty()) onPiecesDeleted(gone)
+                    }
+                }
+                onDone()
+            }
+        }.start()
+    }
+
     // ------------------------------------------------------------------ Create archive
 
     /**

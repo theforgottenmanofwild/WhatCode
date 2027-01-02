@@ -472,6 +472,64 @@ object ArchiveWriter {
         return splitFile(File(folder, name), pieceBytes, cancelled, deleteOriginal, progress)
     }
 
+    /**
+     * Puts `name.001`, `name.002`... back into one file beside them, starting from [first]. A name that is taken gets a
+     * number. The pieces are deleted only with [deletePieces], once the whole file is there. Null when it was stopped.
+     */
+    fun joinPieces(
+        first: File,
+        deletePieces: Boolean,
+        cancelled: () -> Boolean = { false },
+        progress: JobProgress? = null,
+    ): File? {
+        val folder = first.absoluteFile.parentFile ?: throw IOException("These pieces cannot be joined here.")
+        if (!first.name.endsWith(".001") || first.name.length == 4) throw IOException("Start from the .001 piece.")
+        val name = first.name.dropLast(4)
+        val pieces = ArrayList<File>()
+        while (pieces.size < MAX_PIECES) {
+            val piece = File(folder, ArchiveNames.piece(name, pieces.size + 1))
+            if (!piece.isFile) break
+            pieces.add(piece)
+        }
+        val gap = folder.list().orEmpty().any {
+            it.length == name.length + 4 && it.startsWith("$name.") && (it.takeLast(3).toIntOrNull() ?: 0) > pieces.size
+        }
+        if (pieces.isEmpty() || gap) throw IOException("A piece of this file is missing.")
+        val length = pieces.sumOf { it.length() }
+        if (folder.usableSpace in 1 until length) throw IOException("There is not enough free space to join these pieces.")
+
+        val dot = name.lastIndexOf('.')
+        var target = File(folder, name)
+        var n = 2
+        while (target.exists()) {
+            target = File(folder, if (dot > 0) "${name.substring(0, dot)} ($n)${name.substring(dot)}" else "$name ($n)")
+            n++
+        }
+        val scratch = File.createTempFile("join", ".part", folder)
+        try {
+            FileOutputStream(scratch).use { out ->
+                val buf = ByteArray(BUFFER)
+                for (piece in pieces) {
+                    FileInputStream(piece).use { input ->
+                        while (true) {
+                            if (cancelled()) return null
+                            val read = input.read(buf)
+                            if (read < 0) break
+                            out.write(buf, 0, read)
+                            progress?.add(read.toLong())
+                        }
+                    }
+                }
+            }
+            if (cancelled()) return null
+            if (!scratch.renameTo(target)) throw IOException("The joined file could not be saved.")
+            if (deletePieces) pieces.forEach { it.delete() }
+            return target
+        } finally {
+            scratch.delete()
+        }
+    }
+
     /** Cuts [file] into `file.001`, `file.002`... of [volumeBytes] each, then deletes [file] if asked. No piece is left if it stops. */
     private fun splitFile(
         file: File,

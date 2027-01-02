@@ -82,9 +82,9 @@ class RowMenuTest {
         assertTrue(Action.PROPERTIES in folder)
         // "Open in code editor" is for folders only.
         assertTrue(Action.OPEN_IN_EDITOR in folder)
-        assertEquals(Action.values().filter { !it.apkOnly && !it.archiveOnly && it.forFiles }, RowMenu.actionsFor(RowMenu.DEFAULT, 1, 0))
-        assertEquals(Action.values().filter { !it.apkOnly && it.forFiles }, RowMenu.actionsFor(RowMenu.DEFAULT, 1, 0, isApk = false, isArchive = true))
-        assertEquals(Action.values().filter { it.forFiles }, RowMenu.actionsFor(RowMenu.DEFAULT, 1, 0, isApk = true))
+        assertEquals(Action.values().filter { !it.apkOnly && !it.archiveOnly && !it.pieceOnly && it.forFiles }, RowMenu.actionsFor(RowMenu.DEFAULT, 1, 0))
+        assertEquals(Action.values().filter { !it.apkOnly && !it.pieceOnly && it.forFiles }, RowMenu.actionsFor(RowMenu.DEFAULT, 1, 0, isApk = false, isArchive = true))
+        assertEquals(Action.values().filter { !it.pieceOnly && it.forFiles }, RowMenu.actionsFor(RowMenu.DEFAULT, 1, 0, isApk = true))
     }
 
     @Test

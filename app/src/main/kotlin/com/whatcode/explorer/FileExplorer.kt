@@ -1112,7 +1112,8 @@ class FileExplorer(
         }
         val isApk = !entry.isDir && ApkNames.isApkFile(entry.name)
         val isArchive = !entry.isDir && ArchiveBrowser.isArchive(entry.name)
-        val actions = RowMenu.actionsFor(settings.rowMenu, 1, if (entry.isDir) 1 else 0, isApk, isArchive).filter(::offered)
+        val isPiece = !entry.isDir && entry.name.endsWith(".001")
+        val actions = RowMenu.actionsFor(settings.rowMenu, 1, if (entry.isDir) 1 else 0, isApk, isArchive, isPiece).filter(::offered)
         if (actions.isEmpty()) {
             toast(activity.getString(R.string.exp_row_menu_empty))
             return
@@ -1148,6 +1149,7 @@ class FileExplorer(
             RowMenu.Action.BROWSE_CONTENTS -> one?.let { browseArchive(File(it.path)) }
             RowMenu.Action.EXTRACT -> one?.let { extractArchive(File(it.path)) }
             RowMenu.Action.SPLIT -> one?.let { splitArchive(File(it.path)) }
+            RowMenu.Action.JOIN -> one?.let { joinPieces(File(it.path)) }
         }
     }
 
@@ -1237,6 +1239,25 @@ class FileExplorer(
                 settings.recentFiles = ExplorerBookmarks.removeRecent(settings.recentFiles, gone.path)
                 clip = clip?.let { held ->
                     val left = held.files.filter { f -> f.path != gone.path }
+                    if (left.isEmpty()) null else Clip(left, held.move)
+                }
+            },
+            onDone = { if (alive()) load() },
+        )
+    }
+
+    /** Puts the pieces that start at [first] back into one file. */
+    private fun joinPieces(first: File) {
+        ArchiveDialogs.join(
+            activity = activity,
+            first = first,
+            onPiecesDeleted = { gone ->
+                gone.forEach {
+                    host.pathDeleted(it.path)
+                    settings.recentFiles = ExplorerBookmarks.removeRecent(settings.recentFiles, it.path)
+                }
+                clip = clip?.let { held ->
+                    val left = held.files.filter { f -> gone.none { it.path == f.path } }
                     if (left.isEmpty()) null else Clip(left, held.move)
                 }
             },

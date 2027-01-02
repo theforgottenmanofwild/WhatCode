@@ -676,4 +676,11 @@
     <string name="apk_arch_split_cancelled">Découpage annulé</string>
     <string name="apk_arch_split_done">Volumes créés : %1$d</string>
     <string name="apk_arch_preparing_copy">Préparation de %1$s…</string>
+    <string name="al_join_pieces">Réunir les volumes</string>
+    <string name="apk_arch_join_title">Réunir les volumes</string>
+    <string name="apk_arch_join_delete">Supprimer les volumes après la réunion</string>
+    <string name="apk_arch_joining">Réunion de %1$s…</string>
+    <string name="apk_arch_join_failed">Échec de la réunion.</string>
+    <string name="apk_arch_join_cancelled">Réunion annulée</string>
+    <string name="apk_arch_join_done">%1$s créé</string>
 </resources>

@@ -96,7 +96,7 @@ internal fun iconFor(action: RowMenu.Action): Icon = when (action) {
     RowMenu.Action.SHARE -> Icon.SHARE
     RowMenu.Action.PROPERTIES, RowMenu.Action.APK_INFO -> Icon.INFO
     RowMenu.Action.COMPRESS_ZIP, RowMenu.Action.COMPRESS_7Z, RowMenu.Action.COMPRESS,
-    RowMenu.Action.EXTRACT, RowMenu.Action.APK_INSTALL, RowMenu.Action.SPLIT -> Icon.COMPRESS
+    RowMenu.Action.EXTRACT, RowMenu.Action.APK_INSTALL, RowMenu.Action.SPLIT, RowMenu.Action.JOIN -> Icon.COMPRESS
     RowMenu.Action.BOOKMARK -> Icon.BOOKMARK
     RowMenu.Action.OPEN_IN_EDITOR -> Icon.CODE
     RowMenu.Action.PLUGIN_DEV -> Icon.PLUGINS

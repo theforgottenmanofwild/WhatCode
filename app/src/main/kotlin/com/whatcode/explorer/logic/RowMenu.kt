@@ -15,6 +15,7 @@ object RowMenu {
         val forFiles: Boolean = true,
         val apkOnly: Boolean = false,
         val archiveOnly: Boolean = false,
+        val pieceOnly: Boolean = false,
     ) {
         RENAME("rename", "Rename"),
         COPY("copy", "Copy"),
@@ -38,6 +39,7 @@ object RowMenu {
         BROWSE_CONTENTS("browse", "Browse contents", forFolders = false, archiveOnly = true),
         EXTRACT("extract", "Extract", forFolders = false, archiveOnly = true),
         SPLIT("split", "Split\u2026", forFolders = false, archiveOnly = true),
+        JOIN("join", "Join pieces", forFolders = false, pieceOnly = true),
         ;
 
         /** True when the action can be done on a selection of more than one thing. */
@@ -100,11 +102,12 @@ object RowMenu {
         folders: Int,
         isApk: Boolean = false,
         isArchive: Boolean = isApk,
+        isPiece: Boolean = false,
     ): List<Action> =
         items.filter { it.shown }.map { it.action }.filter {
             when {
                 count <= 0 -> false
-                count == 1 -> if (folders == 1) it.forFolders else it.forFiles && (!it.apkOnly || isApk) && (!it.archiveOnly || isArchive)
+                count == 1 -> if (folders == 1) it.forFolders else it.forFiles && (!it.apkOnly || isApk) && (!it.archiveOnly || isArchive) && (!it.pieceOnly || isPiece)
                 else -> it.forMany && (it != Action.SHARE || folders == 0)
             }
         }

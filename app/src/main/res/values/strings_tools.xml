@@ -676,4 +676,11 @@
     <string name="apk_arch_split_cancelled">Splitting cancelled</string>
     <string name="apk_arch_split_done">Pieces made: %1$d</string>
     <string name="apk_arch_preparing_copy">Preparing %1$s…</string>
+    <string name="al_join_pieces">Join pieces</string>
+    <string name="apk_arch_join_title">Join pieces</string>
+    <string name="apk_arch_join_delete">Delete the pieces after joining</string>
+    <string name="apk_arch_joining">Joining %1$s…</string>
+    <string name="apk_arch_join_failed">Joining failed.</string>
+    <string name="apk_arch_join_cancelled">Joining cancelled</string>
+    <string name="apk_arch_join_done">Made %1$s</string>
 </resources>

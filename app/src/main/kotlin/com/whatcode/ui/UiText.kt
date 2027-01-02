@@ -1615,6 +1615,7 @@ object UiText {
         put("APK info", R.string.al_apk_info)
         put("Browse contents", R.string.al_browse_contents)
         put("Split\u2026", R.string.al_split_archive)
+        put("Join pieces", R.string.al_join_pieces)
         put("Type a name", R.string.al_type_a_name)
         put("Couldn't reopen: ", R.string.al_couldn_t_reopen)
         put("No file", R.string.al_no_file)

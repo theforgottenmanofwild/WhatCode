@@ -17,6 +17,7 @@
 - Password-protected RAR archives (RAR 4 and 5) can be browsed and extracted.
 - RAR archives split into several parts can be browsed and extracted.
 - Archives you already have can be split into pieces, and split sizes can be typed by hand.
+- `.001`, `.002`… pieces can be joined back into one file.
 - Opening split and locked archives shows progress with Cancel, checks the free space first, and is done only once while you browse.
 - The plugin list shows star ratings, votes and reviews from the WhatCode Discord, and browsing it starts with the top plugins.
 - The website's Plugins page shows the top plugins first, with their ratings, votes and reviews.
