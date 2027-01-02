@@ -665,6 +665,5 @@
     <string name="ui_use_color">Use this color</string>
     <string name="ui_default">Default</string>
     <string name="apk_rar_experimental">RAR support is experimental. Check the extracted files.</string>
-    <string name="apk_rar_locked">Password-protected RAR archives aren\'t supported yet.</string>
     <string name="apk_arch_rar_create_note">RAR support is experimental: .rar files can be opened and extracted, not created.</string>
 </resources>

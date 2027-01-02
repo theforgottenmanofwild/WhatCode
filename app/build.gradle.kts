@@ -128,6 +128,11 @@ dependencies {
     testImplementation("junit:junit:4.13.2")
 }
 
+// The RAR tests read through the native reader when one built for this computer is named.
+tasks.withType<Test>().configureEach {
+    System.getenv("RAR_PATH")?.let { systemProperty("rar.path", it) }
+}
+
 // The terminal server, the script engine, the RAR reader and proot are built from source; only what is missing is built.
 val buildNative = tasks.register<Exec>("buildNative") {
     workingDir = rootProject.projectDir

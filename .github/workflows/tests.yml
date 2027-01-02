@@ -26,6 +26,12 @@ jobs:
           distribution: temurin
           java-version: '17'
       - uses: gradle/actions/setup-gradle@v5
+      - name: Build the RAR reader for the tests
+        run: |
+          gcc -shared -fPIC -O2 -std=gnu11 -D_GNU_SOURCE -DHAVE_CONFIG_H -Irar/config -Ithird_party/libarchive \
+            -I"$JAVA_HOME/include" -I"$JAVA_HOME/include/linux" rar/jni/rar.c third_party/libarchive/*.c \
+            -o "$RUNNER_TEMP/libwcrar.so"
+          echo "RAR_PATH=$RUNNER_TEMP/libwcrar.so" >> "$GITHUB_ENV"
       - name: Run the tests
         run: |
           chmod +x gradlew

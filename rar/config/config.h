@@ -1,6 +1,6 @@
 /*
  * What libarchive's configure step would write, by hand, for its RAR readers only, on Android and Linux.
- * No zlib, iconv or crypto: the RAR readers need none of them, and password-protected archives are refused.
+ * No zlib, iconv or crypto: the RAR readers need none of them, and the app unlocks password-protected archives itself (RarUnlock.kt).
  */
 #ifndef WHATCODE_LIBARCHIVE_CONFIG_H
 #define WHATCODE_LIBARCHIVE_CONFIG_H

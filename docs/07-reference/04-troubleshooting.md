@@ -28,7 +28,7 @@ Extracting checks the free space first, and stops an archive that unpacks to far
 
 ### An archive asks for a password, or won't open
 
-A locked zip or 7z asks for its password when you browse, open an entry or extract; **Wrong password** means the last one did not fit, so type it again. WhatCode keeps the password only in memory, for the archives you used last, and asks again after the app is closed. RAR support is experimental: password-protected RAR archives aren't supported yet, neither are RAR archives split into parts, and `.rar` files can't be created. See [Browsing and extracting archives](../01-basics/04-apk-files.md#browsing-and-extracting-archives).
+A locked zip, 7z or RAR asks for its password when you browse, open an entry or extract; **Wrong password** means the last one did not fit, so type it again. WhatCode keeps the password only in memory, for the archives you used last, and asks again after the app is closed. RAR support is experimental: RAR archives split into parts aren't supported, a RAR 4 password longer than 28 characters doesn't open, and `.rar` files can't be created. See [Browsing and extracting archives](../01-basics/04-apk-files.md#browsing-and-extracting-archives).
 
 ## Problems with editing
 

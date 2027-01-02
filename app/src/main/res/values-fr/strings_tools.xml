@@ -665,6 +665,5 @@
     <string name="ui_use_color">Utiliser cette couleur</string>
     <string name="ui_default">Par défaut</string>
     <string name="apk_rar_experimental">La prise en charge de RAR est expérimentale. Vérifiez les fichiers extraits.</string>
-    <string name="apk_rar_locked">Les archives RAR protégées par mot de passe ne sont pas encore prises en charge.</string>
     <string name="apk_arch_rar_create_note">La prise en charge de RAR est expérimentale : les fichiers .rar peuvent être ouverts et extraits, mais pas créés.</string>
 </resources>

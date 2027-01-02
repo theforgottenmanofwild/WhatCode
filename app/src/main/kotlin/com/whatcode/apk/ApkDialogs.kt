@@ -231,8 +231,6 @@ object ApkDialogs {
                                     ArchiveDialogs.askPasswordBlocking(activity, archive.name, wrong, stop)?.also { ArchivePasswords.remember(archive, it) }
                                 },
                             )
-                        } catch (e: RarLockedException) {
-                            error = activity.getString(R.string.apk_rar_locked)
                         } catch (e: PasswordException) {
                             error = activity.getString(R.string.apk_extract_stopped, e.message.orEmpty())
                         } catch (e: SecurityException) {
