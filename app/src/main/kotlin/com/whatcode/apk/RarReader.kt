@@ -108,7 +108,7 @@ internal class RarReader(private val file: File, private val password: String = 
             val n = try {
                 `in`.read(b, off, len)
             } catch (e: IOException) {
-                throw PasswordException(true)
+                throw PasswordException(true).apply { initCause(e) }
             }
             if (n > 0) crc.update(b, off, n)
             if (n < 0 && check != null && !check.matches(crc.value)) throw IOException("The file is damaged: its checksum does not match.")

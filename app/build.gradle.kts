@@ -131,6 +131,8 @@ dependencies {
 // The RAR tests read through the native reader when one built for this computer is named.
 tasks.withType<Test>().configureEach {
     System.getenv("RAR_PATH")?.let { systemProperty("rar.path", it) }
+    // A failure in CI is printed with its message and causes, not only where it was thrown.
+    testLogging { exceptionFormat = org.gradle.api.tasks.testing.logging.TestExceptionFormat.FULL }
 }
 
 // The terminal server, the script engine, the RAR reader and proot are built from source; only what is missing is built.

@@ -64,23 +64,27 @@ class RarPasswordTest {
     fun theReaderListsAndReadsLockedArchives() {
         assumeTrue(System.getProperty("rar.path") != null)
         for (name in all) {
-            ArchiveReaders.open(sample(name), "junrar").use { reader ->
-                var read = 0
-                reader.visit(null) { item, open ->
-                    if (!item.isDir) {
-                        assertEquals(name, item.size, open().readBytes().size.toLong())
-                        read++
+            try {
+                ArchiveReaders.open(sample(name), "junrar").use { reader ->
+                    var read = 0
+                    reader.visit(null) { item, open ->
+                        if (!item.isDir) {
+                            assertEquals(name, item.size, open().readBytes().size.toLong())
+                            read++
+                        }
+                        true
                     }
-                    true
+                    assertTrue(name, read > 0)
                 }
-                assertTrue(name, read > 0)
-            }
-            val error = assertThrows(name, PasswordException::class.java) {
-                ArchiveReaders.open(sample(name)).use { r -> r.visit(null) { _, open -> open().readBytes(); true } }
-            }
-            assertFalse(error.wrong)
-            assertThrows(name, PasswordException::class.java) {
-                ArchiveReaders.open(sample(name), "nope").use { r -> r.visit(null) { _, open -> open().readBytes(); true } }
+                val error = assertThrows(name, PasswordException::class.java) {
+                    ArchiveReaders.open(sample(name)).use { r -> r.visit(null) { _, open -> open().readBytes(); true } }
+                }
+                assertFalse(error.wrong)
+                assertThrows(name, PasswordException::class.java) {
+                    ArchiveReaders.open(sample(name), "nope").use { r -> r.visit(null) { _, open -> open().readBytes(); true } }
+                }
+            } catch (e: Throwable) {
+                throw AssertionError("$name: $e", e)
             }
         }
     }
