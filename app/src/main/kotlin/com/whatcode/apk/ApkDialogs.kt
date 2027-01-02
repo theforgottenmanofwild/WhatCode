@@ -218,7 +218,7 @@ object ApkDialogs {
                         var error: String? = null
                         var bomb = false
                         try {
-                            summary = ArchiveBrowser.extract(
+                            summary = JoinCache.watch(progress, { stop.get() }) { ArchiveBrowser.extract(
                                 archiveFile = archive,
                                 destDir = destDir,
                                 onlySubPath = onlySubPath,
@@ -230,7 +230,9 @@ object ApkDialogs {
                                 onPassword = { wrong ->
                                     ArchiveDialogs.askPasswordBlocking(activity, archive.name, wrong, stop)?.also { ArchivePasswords.remember(archive, it) }
                                 },
-                            )
+                            ) }
+                        } catch (_: JoinCancelledException) {
+                            summary = ArchiveBrowser.ExtractSummary(0, 0, 0, cancelled = true)
                         } catch (e: PasswordException) {
                             error = activity.getString(R.string.apk_extract_stopped, e.message.orEmpty())
                         } catch (e: SecurityException) {

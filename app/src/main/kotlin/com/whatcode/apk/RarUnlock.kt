@@ -596,11 +596,13 @@ internal object RarUnlock {
                 input.readFully(buffer, 0, n)
                 cipher.update(buffer, 0, n)?.let { out.write(it) }
                 left -= n
+                JoinCache.tick(0)
             }
         }
     }
 
-    private fun copy(input: RandomAccessFile, out: OutputStream, size: Long) {
+    /** [counted] is false for scratch data, whose bytes were counted when they were read from the part. */
+    private fun copy(input: RandomAccessFile, out: OutputStream, size: Long, counted: Boolean = true) {
         val buffer = ByteArray(64 * 1024)
         var left = size
         while (left > 0) {
@@ -608,10 +610,11 @@ internal object RarUnlock {
             input.readFully(buffer, 0, n)
             out.write(buffer, 0, n)
             left -= n
+            JoinCache.tick(if (counted) n.toLong() else 0L)
         }
     }
 
-    private fun append(file: File, out: OutputStream, size: Long) = RandomAccessFile(file, "r").use { copy(it, out, size) }
+    private fun append(file: File, out: OutputStream, size: Long) = RandomAccessFile(file, "r").use { copy(it, out, size, counted = false) }
 
     private fun crc32(vararg parts: ByteArray): Long = CRC32().apply { parts.forEach { update(it) } }.value
 

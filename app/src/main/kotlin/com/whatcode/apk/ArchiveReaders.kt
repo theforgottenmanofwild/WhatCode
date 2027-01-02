@@ -28,7 +28,6 @@ import java.io.FilterInputStream
 import java.io.IOException
 import java.io.InputStream
 import java.io.SequenceInputStream
-import java.nio.file.Files
 import java.util.Collections
 import java.util.zip.ZipEntry
 import java.util.zip.ZipFile
@@ -68,15 +67,25 @@ abstract class ArchiveReader : Closeable {
     abstract fun visit(wanted: Set<Int>?, onItem: (ArchiveItem, () -> InputStream) -> Boolean)
 }
 
-/** Reads a split archive from a temporary copy with its [pieces] put back together, deleted on close. */
-private class JoinedReader(pieces: List<File>, name: String, password: String?) : ArchiveReader() {
-    private val folder = Files.createTempDirectory("joined").toFile()
+/** Reads a split archive from a temporary copy with its [pieces] put back together (see [JoinCache]). */
+private class JoinedReader(source: File, pieces: List<File>, name: String, password: String?) : ArchiveReader() {
+    private val copy = JoinCache.acquire(source, pieces, "", name, 1) { made ->
+        made.file.outputStream().use { out ->
+            ArchiveReaders.joined(pieces).use { input ->
+                val buf = ByteArray(128 * 1024)
+                while (true) {
+                    val n = input.read(buf)
+                    if (n < 0) break
+                    out.write(buf, 0, n)
+                    JoinCache.tick(n.toLong())
+                }
+            }
+        }
+    }
     private val inner: ArchiveReader = try {
-        val whole = File(folder, name)
-        whole.outputStream().use { out -> ArchiveReaders.joined(pieces).use { it.copyTo(out, 128 * 1024) } }
-        ArchiveReaders.open(whole, password)
+        ArchiveReaders.open(copy.file, password)
     } catch (e: Throwable) {
-        folder.deleteRecursively()
+        JoinCache.release(copy)
         throw e
     }
 
@@ -88,7 +97,7 @@ private class JoinedReader(pieces: List<File>, name: String, password: String?) 
         try {
             inner.close()
         } finally {
-            folder.deleteRecursively()
+            JoinCache.release(copy)
         }
     }
 }
@@ -104,7 +113,7 @@ object ArchiveReaders {
         val pw = password.orEmpty()
         // Pieces of a zip, RAR or single file are joined first: their readers need one file.
         if (type.volume && (type.kind == ArchiveKind.ZIP || type.kind == ArchiveKind.RAR || type.kind == ArchiveKind.SINGLE)) {
-            return JoinedReader(volumes(file, type), file.name.dropLast(4), password)
+            return JoinedReader(file, volumes(file, type), file.name.dropLast(4), password)
         }
         return when (type.kind) {
             ArchiveKind.ZIP -> if (pw.isNotEmpty() || isSplitZip(file)) Zip4jReader(file, pw) else openZip(file)
@@ -128,6 +137,14 @@ object ArchiveReaders {
     private fun isSplitZip(file: File): Boolean {
         val stem = file.name.substring(0, file.name.length - ".zip".length).takeIf { file.name.endsWith(".zip", ignoreCase = true) } ?: return false
         return File(file.parentFile, "$stem.z01").exists()
+    }
+
+    /** True when reading [file] may first need a temporary copy of it (see [JoinCache]). */
+    fun needsCopy(file: File, password: String?): Boolean {
+        val type = ArchiveNames.detect(file.name) ?: return false
+        if (type.volume) return type.kind == ArchiveKind.ZIP || type.kind == ArchiveKind.RAR || type.kind == ArchiveKind.SINGLE
+        if (type.kind != ArchiveKind.RAR) return false
+        return !password.isNullOrEmpty() || runCatching { RarUnlock.volumes(file).size > 1 || RarUnlock.isPart(file) }.getOrDefault(false)
     }
 
     /** The pieces of a split archive from the first up, or just [file] when it is not one. */

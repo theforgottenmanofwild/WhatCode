@@ -22,7 +22,7 @@ internal object RarNative {
 /** RAR 4 and 5 through libarchive: read from the start. A locked or split archive is read from one unlocked, joined copy ([RarUnlock]). Experimental. */
 internal class RarReader(private val file: File, private val password: String = "") : ArchiveReader() {
     private var cached: List<ArchiveItem>? = null
-    private var copy: File? = null
+    private var copy: JoinCache.Copy? = null
     private var decrypted = false
     private val parts = RarUnlock.volumes(file)
     private var checks: Map<String, RarUnlock.Check> = emptyMap()
@@ -33,7 +33,7 @@ internal class RarReader(private val file: File, private val password: String = 
         var handle = 0L
         if (password.isEmpty() && RarUnlock.namesLocked(parts[0])) throw PasswordException(false)
         try {
-            handle = RarNative.open((copy ?: parts[0]).absolutePath.toByteArray())
+            handle = RarNative.open((copy?.file ?: parts[0]).absolutePath.toByteArray())
             var index = 0
             while (true) {
                 val name = RarNative.next(handle, info) ?: break
@@ -65,16 +65,13 @@ internal class RarReader(private val file: File, private val password: String = 
 
     private fun unlock() {
         if (copy != null) return
-        val out = File.createTempFile("rar-open", ".rar").apply { deleteOnExit() }
-        try {
-            val result = RarUnlock.unlock(parts, password, out)
-            checks = result.checks
-            decrypted = result.decrypted
-        } catch (e: Throwable) {
-            out.delete()
-            throw e
-        }
-        copy = out
+        // Decrypting needs the copy and up to two scratch files at once; only joining needs one.
+        val space = if (password.isNotEmpty()) 3 else 2
+        val made = JoinCache.acquire(file, parts, password, "open.rar", space) { it.info = RarUnlock.unlock(parts, password, it.file) }
+        val result = made.info as RarUnlock.Result
+        checks = result.checks
+        decrypted = result.decrypted
+        copy = made
     }
 
     override fun visit(wanted: Set<Int>?, onItem: (ArchiveItem, () -> InputStream) -> Boolean) {
@@ -94,7 +91,7 @@ internal class RarReader(private val file: File, private val password: String = 
     }
 
     override fun close() {
-        copy?.delete()
+        copy?.let { JoinCache.release(it) }
         copy = null
     }
 

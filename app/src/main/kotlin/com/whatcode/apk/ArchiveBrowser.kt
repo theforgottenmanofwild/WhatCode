@@ -274,7 +274,7 @@ object ArchiveBrowser {
                         "has ${ExplorerSort.sizeLabel(free, decimal = false)}",
                 )
             }
-            progress?.setTotal(declaredSum)
+            progress?.begin(JobProgress.Unit.BYTES, declaredSum)
 
             val checkedDirs = HashSet<String>()
             // Folders this run made itself: nothing can be in them yet, so a file going in needs no look at the disk.

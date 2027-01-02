@@ -46,6 +46,9 @@ import com.whatcode.apk.ApkNames
 import com.whatcode.apk.ArchiveBrowser
 import com.whatcode.apk.ArchiveDialogs
 import com.whatcode.apk.ArchiveFormat
+import com.whatcode.apk.ArchiveReaders
+import com.whatcode.apk.JoinCache
+import com.whatcode.apk.JoinCancelledException
 import com.whatcode.apk.ArchivePasswords
 import com.whatcode.apk.PasswordException
 import com.whatcode.apk.BinaryXml
@@ -679,15 +682,29 @@ class FileExplorer(
         )
     }
 
+    /** A progress box with Cancel for reading an archive that has to be joined first; null for any other. */
+    private fun joinBox(archive: File, password: String?, progress: JobProgress, stop: AtomicBoolean): BusyDialog? {
+        if (!ArchiveReaders.needsCopy(archive, password)) return null
+        val box = BusyDialog(activity, ui, activity.getString(R.string.apk_arch_preparing_copy, archive.name)) { stop.set(true) }
+        box.watch(progress)
+        box.start()
+        return box
+    }
+
     private fun openArchiveEntry(archive: File, entry: ExplorerSort.Entry) {
         val mine = token
+        val progress = JobProgress()
+        val stop = AtomicBoolean(false)
+        val box = joinBox(archive, ArchivePasswords.get(archive), progress, stop)
         Thread {
             var decodedText: String? = null
             var tooBigOrError: String? = null
             var locked: PasswordException? = null
             val password = ArchivePasswords.get(archive)
             try {
-                val bytes = ArchiveBrowser.readEntryBytes(archive, entry.path, password = password)
+                val bytes = JoinCache.watch(progress, { stop.get() }) {
+                    ArchiveBrowser.readEntryBytes(archive, entry.path, password = password)
+                }
                 if (entry.name.lowercase(Locale.ROOT).endsWith(".xml") && BinaryXml.isBinaryXml(bytes)) {
                     val arsc = try {
                         val arscBytes = ArchiveBrowser.readEntryBytes(archive, "resources.arsc", 16L * 1024L * 1024L, password)
@@ -701,13 +718,16 @@ class FileExplorer(
                 }
             } catch (e: PasswordException) {
                 locked = e
+            } catch (_: JoinCancelledException) {
+                // Nothing to say: the person pressed Cancel.
             } catch (e: SecurityException) {
                 tooBigOrError = e.message
             } catch (e: Exception) {
                 tooBigOrError = e.message ?: activity.getString(R.string.exp_read_entry_failed)
             }
             ui.post {
-                if (mine != token || !alive()) return@post
+                box?.end()
+                if (stop.get() || mine != token || !alive()) return@post
                 val need = locked
                 when {
                     need != null -> ArchiveDialogs.askPassword(activity, archive.name, need.wrong) { typed ->
@@ -730,16 +750,21 @@ class FileExplorer(
 
     private fun load() {
         val mine = ++token
+        // Keeps the joined copy of the archive being browsed, and lets go of any other.
+        JoinCache.browse(archiveFile)
         renderCrumbs()
         showNote()
         val arch = archiveFile
         add.view.visibility = if (arch == null) View.VISIBLE else View.GONE
         if (arch != null) {
             val sub = archivePath
+            val progress = JobProgress()
+            val stop = AtomicBoolean(false)
+            val box = joinBox(arch, ArchivePasswords.get(arch), progress, stop)
             Thread {
                 var locked: PasswordException? = null
                 val entries = try {
-                    ArchiveBrowser.listFolder(arch, sub, ArchivePasswords.get(arch))
+                    JoinCache.watch(progress, { stop.get() }) { ArchiveBrowser.listFolder(arch, sub, ArchivePasswords.get(arch)) }
                 } catch (e: PasswordException) {
                     locked = e
                     null
@@ -747,8 +772,13 @@ class FileExplorer(
                     null
                 }
                 ui.post {
+                    box?.end()
                     if (mine != token || !alive()) return@post
                     pull.done()
+                    if (stop.get()) {
+                        exitArchive()
+                        return@post
+                    }
                     val need = locked
                     if (need != null) {
                         // The names themselves are locked: ask, then read again; Cancel goes back to the folder.

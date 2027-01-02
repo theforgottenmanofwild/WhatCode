@@ -675,4 +675,5 @@
     <string name="apk_arch_split_failed">Échec du découpage.</string>
     <string name="apk_arch_split_cancelled">Découpage annulé</string>
     <string name="apk_arch_split_done">Volumes créés : %1$d</string>
+    <string name="apk_arch_preparing_copy">Préparation de %1$s…</string>
 </resources>
