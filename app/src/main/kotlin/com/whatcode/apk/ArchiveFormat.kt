@@ -57,6 +57,9 @@ enum class ArchiveVolume(val label: String, val bytes: Long) {
     CD_700("700 MB (CD)", 700L * 1024 * 1024),
     GB_1("1 GB", 1024L * 1024 * 1024),
     FAT32("4 GB (FAT32)", 4L * 1024 * 1024 * 1024 - 1),
+
+    /** A size typed by hand; see [ArchiveOptions.customBytes]. */
+    CUSTOM("Custom\u2026", 0L),
 }
 
 /** Everything the Create archive dialog decides. */
@@ -69,7 +72,12 @@ data class ArchiveOptions(
     val deleteSources: Boolean = false,
     /** One archive for each thing picked, instead of one archive holding all of them. */
     val separate: Boolean = false,
+    /** The size of each piece when [volume] is [ArchiveVolume.CUSTOM]. */
+    val customBytes: Long = 0L,
 ) {
+    /** The size of each piece, or 0 for one file. */
+    val pieceBytes: Long get() = if (volume == ArchiveVolume.CUSTOM) customBytes else volume.bytes
+
     /** True when the archive is written with a password: only zip and 7z have one, and only when one is typed. */
     val encrypts: Boolean get() = format.canEncrypt && password.isNotEmpty()
 }
@@ -134,8 +142,6 @@ object ArchiveNames {
                 }
             }
         }
-        // A numbered piece only counts for the formats this app writes in pieces itself. A zip keeps its own `.z01` pieces.
-        if (volume && type.kind != ArchiveKind.SEVEN_Z && type.kind != ArchiveKind.TAR) return null
         return ArchiveType(type.kind, type.packing, volume)
     }
 

@@ -21,9 +21,15 @@ import java.util.Locale
  */
 object ArchiveBrowser {
 
-    /** The bytes the archive takes: all the parts of a split RAR, which is read as one. */
-    private fun sizeOnDisk(archive: File): Long =
-        if (ArchiveNames.detect(archive.name)?.kind == ArchiveKind.RAR) RarUnlock.volumes(archive).sumOf { it.length() } else archive.length()
+    /** The bytes the archive takes: all the pieces or parts of a split one, which is read as one. */
+    private fun sizeOnDisk(archive: File): Long {
+        val type = ArchiveNames.detect(archive.name)
+        return when {
+            type?.volume == true -> ArchiveReaders.volumes(archive, type).sumOf { it.length() }
+            type?.kind == ArchiveKind.RAR -> RarUnlock.volumes(archive).sumOf { it.length() }
+            else -> archive.length()
+        }
+    }
 
     /**
      * What makes an archive too dangerous to open. A real zip bomb squeezes a huge amount into a tiny file, so the

@@ -666,4 +666,13 @@
     <string name="ui_default">Par défaut</string>
     <string name="apk_rar_experimental">La prise en charge de RAR est expérimentale. Vérifiez les fichiers extraits.</string>
     <string name="apk_arch_rar_create_note">La prise en charge de RAR est expérimentale : les fichiers .rar peuvent être ouverts et extraits, mais pas créés.</string>
+    <string name="al_split_archive">Découper…</string>
+    <string name="apk_arch_split_title">Découper l’archive</string>
+    <string name="apk_arch_custom_mb">Taille de chaque volume (Mo)</string>
+    <string name="apk_arch_custom_mb_error">Saisissez un nombre entier de Mo, à partir de 1</string>
+    <string name="apk_arch_split_delete">Supprimer l’original après le découpage</string>
+    <string name="apk_arch_splitting">Découpage de %1$s…</string>
+    <string name="apk_arch_split_failed">Échec du découpage.</string>
+    <string name="apk_arch_split_cancelled">Découpage annulé</string>
+    <string name="apk_arch_split_done">Volumes créés : %1$d</string>
 </resources>

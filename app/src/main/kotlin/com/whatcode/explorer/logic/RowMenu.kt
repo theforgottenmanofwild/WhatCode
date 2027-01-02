@@ -37,6 +37,7 @@ object RowMenu {
         APK_INSTALL("apk_install", "Install", forFolders = false, apkOnly = true),
         BROWSE_CONTENTS("browse", "Browse contents", forFolders = false, archiveOnly = true),
         EXTRACT("extract", "Extract", forFolders = false, archiveOnly = true),
+        SPLIT("split", "Split\u2026", forFolders = false, archiveOnly = true),
         ;
 
         /** True when the action can be done on a selection of more than one thing. */

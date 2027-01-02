@@ -59,7 +59,8 @@ On Android 11 and newer, Android hides most other installed packages unless gran
 - **Archive format**: **7z**, **zip**, **tar**, **tar.bz2**, **tar.gz**, **tar.xz**, **tar.lz4** or **tar.zstd** (saved as `.tar.zst`).
 - **Compression level**: **No compression**, **Fastest**, **Fast**, **Normal**, **Maximum** or **Ultra**. A plain **tar** is not squeezed, so it has no level. **Ultra** on 7z and tar.xz uses the strongest setting the phone has memory for, which can be a step lower than a computer's.
 - **Encryption** (zip only): **Data (ZipCrypto)**, **Data (AES-128)** or **Data (AES-256)**, used when a **Password** is typed. A 7z with a password is always AES-256, and the tar formats have no password. AES-192 is not offered, because the zip library cannot write it.
-- **Split into volumes**: **No**, **10 MB**, **100 MB**, **650 MB (CD)**, **700 MB (CD)**, **1 GB** or **4 GB (FAT32)**. A zip is split into `.z01`, `.z02`… ending with the `.zip`; the other formats into `.001`, `.002`….
+- **Split into volumes**: **No**, **10 MB**, **100 MB**, **650 MB (CD)**, **700 MB (CD)**, **1 GB**, **4 GB (FAT32)** or **Custom…** (a size in MB). A zip is split into `.z01`, `.z02`… ending with the `.zip`; the other formats into `.001`, `.002`….
+- **Split…** in the menu of an archive that already exists cuts it into `.001`, `.002`… pieces of the size you pick, with a box for deleting the original afterwards (off unless you tick it). Open or extract it from the `.001` piece; a split zip, RAR or single file is first joined into a temporary copy, which needs as much free space as the archive.
 - **Delete source files after compression** removes what you packed, permanently and not to **Trash**, and only once every archive is whole.
 - **Create separate archive** (when you picked more than one thing) makes one archive for each, named after it, instead of one holding all of them.
 

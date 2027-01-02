@@ -84,7 +84,7 @@ object ArchiveWriter {
         val buf = ByteArray(BUFFER)
         var completed = false
         val outReal = dest.canonicalFile
-        val zipPieces = options.format == ArchiveFormat.ZIP && options.volume.bytes > 0
+        val zipPieces = options.format == ArchiveFormat.ZIP && options.pieceBytes > 0
         val pieceStem = dest.name.removeSuffix(".zip").removeSuffix(".ZIP")
         val keepLinks = arrayOf(LinkOption.NOFOLLOW_LINKS)
         val followLinks = emptyArray<LinkOption>()
@@ -160,8 +160,8 @@ object ArchiveWriter {
             s.close()
             sink = null
             completed = !cancelled()
-            if (completed && options.volume.bytes > 0 && options.format != ArchiveFormat.ZIP) {
-                splitFile(dest, options.volume.bytes, cancelled)
+            if (completed && options.pieceBytes > 0 && options.format != ArchiveFormat.ZIP) {
+                splitFile(dest, options.pieceBytes, cancelled)
                 completed = !cancelled()
             }
         } finally {
@@ -188,7 +188,7 @@ object ArchiveWriter {
         progress: JobProgress? = null,
     ): Summary {
         val startedAt = System.nanoTime()
-        val split = options.volume.bytes > 0
+        val split = options.pieceBytes > 0
         fun unique(wanted: String) = ArchiveNames.unique(wanted, options.format, split) { File(folder, it).exists() }
         val jobs: List<Pair<String, List<File>>> =
             if (options.separate && sources.size > 1) {
@@ -251,8 +251,8 @@ object ArchiveWriter {
         private var aborted = false
 
         init {
-            val raw: OutputStream = if (options.volume.bytes > 0) {
-                SplitOutputStream(dest, options.volume.bytes)
+            val raw: OutputStream = if (options.pieceBytes > 0) {
+                SplitOutputStream(dest, options.pieceBytes)
             } else {
                 BufferedOutputStream(FileOutputStream(dest), 256 * 1024)
             }
@@ -441,10 +441,51 @@ object ArchiveWriter {
 
     private val PIECE_Z = Regex("""\.z\d{2,}""", RegexOption.IGNORE_CASE)
 
-    /** Cuts [file] into `file.001`, `file.002`... of [volumeBytes] each and deletes [file]. Nothing is left if it stops. */
-    private fun splitFile(file: File, volumeBytes: Long, cancelled: () -> Boolean) {
+    /** The most pieces the three-digit ending can number. */
+    private const val MAX_PIECES = 999
+
+    /**
+     * Cuts the archive [file] that is already there into `file.001`, `file.002`... of [pieceBytes] each, and deletes it
+     * afterwards only with [deleteOriginal]. Never writes over a file. Returns the pieces, or nothing when it was stopped.
+     */
+    fun splitArchive(
+        file: File,
+        pieceBytes: Long,
+        deleteOriginal: Boolean,
+        cancelled: () -> Boolean = { false },
+        progress: JobProgress? = null,
+    ): List<File> {
+        val folder = file.absoluteFile.parentFile ?: throw IOException("This archive cannot be split here.")
+        val name = file.name
+        val type = ArchiveNames.detect(name)
+        val zipPieces = name.endsWith(".zip", ignoreCase = true) && File(folder, name.dropLast(4) + ".z01").exists()
+        val rarParts = type?.kind == ArchiveKind.RAR && (RarUnlock.volumes(file).size > 1 || RarUnlock.isPart(file))
+        if (type?.volume == true || zipPieces || rarParts) throw IOException("This archive is already split.")
+        val length = file.length()
+        if (pieceBytes <= 0 || length <= pieceBytes) throw IOException("This archive already fits in one piece of that size.")
+        val count = (length - 1) / pieceBytes + 1
+        if (count > MAX_PIECES) throw IOException("That would make more than 999 pieces. Choose a bigger size.")
+        if ((1..count.toInt()).any { File(folder, ArchiveNames.piece(name, it)).exists() }) {
+            throw IOException("Pieces with this name are already there.")
+        }
+        if (folder.usableSpace in 1 until length) throw IOException("There is not enough free space to split this archive.")
+        return splitFile(File(folder, name), pieceBytes, cancelled, deleteOriginal, progress)
+    }
+
+    /** Cuts [file] into `file.001`, `file.002`... of [volumeBytes] each, then deletes [file] if asked. No piece is left if it stops. */
+    private fun splitFile(
+        file: File,
+        volumeBytes: Long,
+        cancelled: () -> Boolean,
+        deleteOriginal: Boolean = true,
+        progress: JobProgress? = null,
+    ): List<File> {
+        if (file.length() > 0 && (file.length() - 1) / volumeBytes + 1 > MAX_PIECES) {
+            throw IOException("That would make more than 999 pieces. Choose a bigger size.")
+        }
         val parts = ArrayList<File>()
         var whole = false
+        var done = false
         try {
             FileInputStream(file).use { input ->
                 val buf = ByteArray(BUFFER)
@@ -459,6 +500,7 @@ object ArchiveWriter {
                             if (n < 0) break
                             out.write(buf, 0, n)
                             written += n
+                            progress?.add(n.toLong())
                         }
                     }
                     if (written == 0L) {
@@ -474,9 +516,15 @@ object ArchiveWriter {
                     number++
                 }
             }
-            if (whole && !cancelled()) file.delete()
+            if (whole && !cancelled()) {
+                // Set first: a Cancel from here on must not remove the pieces once the original may be gone.
+                done = true
+                if (deleteOriginal) file.delete()
+                return parts
+            }
+            return emptyList()
         } finally {
-            if (!whole || cancelled()) parts.forEach { it.delete() }
+            if (!done) parts.forEach { it.delete() }
         }
     }
 
@@ -485,7 +533,7 @@ object ArchiveWriter {
         val folder = dest.parentFile ?: return listOf(dest)
         val all = folder.listFiles() ?: return listOf(dest)
         return when {
-            options.volume.bytes <= 0 -> listOf(dest)
+            options.pieceBytes <= 0 -> listOf(dest)
             options.format == ArchiveFormat.ZIP -> {
                 val stem = dest.name.removeSuffix(".zip").removeSuffix(".ZIP")
                 (all.filter { it.name.startsWith(stem) && PIECE_Z.matches(it.name.removePrefix(stem)) }.sortedBy { it.name } + dest).distinct()
@@ -499,7 +547,7 @@ object ArchiveWriter {
         val folder = dest.parentFile
         dest.delete()
         // Pieces are only looked for when the archive was to be split, so a file that merely has a similar name is safe.
-        if (folder == null || options.volume.bytes <= 0) return
+        if (folder == null || options.pieceBytes <= 0) return
         val all = folder.listFiles() ?: return
         for (f in all) {
             val name = f.name

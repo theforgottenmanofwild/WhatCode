@@ -666,4 +666,13 @@
     <string name="ui_default">Default</string>
     <string name="apk_rar_experimental">RAR support is experimental. Check the extracted files.</string>
     <string name="apk_arch_rar_create_note">RAR support is experimental: .rar files can be opened and extracted, not created.</string>
+    <string name="al_split_archive">Split…</string>
+    <string name="apk_arch_split_title">Split archive</string>
+    <string name="apk_arch_custom_mb">Size of each piece (MB)</string>
+    <string name="apk_arch_custom_mb_error">Type a whole number of MB, from 1</string>
+    <string name="apk_arch_split_delete">Delete the original after splitting</string>
+    <string name="apk_arch_splitting">Splitting %1$s…</string>
+    <string name="apk_arch_split_failed">Splitting failed.</string>
+    <string name="apk_arch_split_cancelled">Splitting cancelled</string>
+    <string name="apk_arch_split_done">Pieces made: %1$d</string>
 </resources>

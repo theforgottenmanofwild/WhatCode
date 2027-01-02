@@ -1117,6 +1117,7 @@ class FileExplorer(
             RowMenu.Action.APK_INSTALL -> one?.let { ApkDialogs.startInstall(activity, File(it.path), apkSettings, palette, font, { f -> share(listOf(f)) }, { refresh() }) }
             RowMenu.Action.BROWSE_CONTENTS -> one?.let { browseArchive(File(it.path)) }
             RowMenu.Action.EXTRACT -> one?.let { extractArchive(File(it.path)) }
+            RowMenu.Action.SPLIT -> one?.let { splitArchive(File(it.path)) }
         }
     }
 
@@ -1194,6 +1195,24 @@ class FileExplorer(
 
     /** Asks where to extract [file], for an archive picked outside the explorer. */
     fun extractFromSidebar(file: File) = extractArchive(file)
+
+    /** Asks how big the pieces of [file] should be, then cuts it up. */
+    private fun splitArchive(file: File) {
+        ArchiveDialogs.split(
+            activity = activity,
+            file = file,
+            font = font,
+            onSourceDeleted = { gone ->
+                host.pathDeleted(gone.path)
+                settings.recentFiles = ExplorerBookmarks.removeRecent(settings.recentFiles, gone.path)
+                clip = clip?.let { held ->
+                    val left = held.files.filter { f -> f.path != gone.path }
+                    if (left.isEmpty()) null else Clip(left, held.move)
+                }
+            },
+            onDone = { if (alive()) load() },
+        )
+    }
 
     /** Opens the Create archive box for [files]; [preset] is the format to start with, or null for the one used last. */
     private fun compressFiles(files: List<File>, preset: ArchiveFormat?) {

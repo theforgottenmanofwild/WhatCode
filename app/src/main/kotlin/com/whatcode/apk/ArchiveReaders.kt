@@ -28,6 +28,7 @@ import java.io.FilterInputStream
 import java.io.IOException
 import java.io.InputStream
 import java.io.SequenceInputStream
+import java.nio.file.Files
 import java.util.Collections
 import java.util.zip.ZipEntry
 import java.util.zip.ZipFile
@@ -67,6 +68,31 @@ abstract class ArchiveReader : Closeable {
     abstract fun visit(wanted: Set<Int>?, onItem: (ArchiveItem, () -> InputStream) -> Boolean)
 }
 
+/** Reads a split archive from a temporary copy with its [pieces] put back together, deleted on close. */
+private class JoinedReader(pieces: List<File>, name: String, password: String?) : ArchiveReader() {
+    private val folder = Files.createTempDirectory("joined").toFile()
+    private val inner: ArchiveReader = try {
+        val whole = File(folder, name)
+        whole.outputStream().use { out -> ArchiveReaders.joined(pieces).use { it.copyTo(out, 128 * 1024) } }
+        ArchiveReaders.open(whole, password)
+    } catch (e: Throwable) {
+        folder.deleteRecursively()
+        throw e
+    }
+
+    override fun list(): List<ArchiveItem> = inner.list()
+
+    override fun visit(wanted: Set<Int>?, onItem: (ArchiveItem, () -> InputStream) -> Boolean) = inner.visit(wanted, onItem)
+
+    override fun close() {
+        try {
+            inner.close()
+        } finally {
+            folder.deleteRecursively()
+        }
+    }
+}
+
 /** Opens the reader that fits an archive's name. */
 object ArchiveReaders {
 
@@ -76,6 +102,10 @@ object ArchiveReaders {
     fun open(file: File, password: String? = null): ArchiveReader {
         val type = ArchiveNames.detect(file.name) ?: throw IOException("${file.name} is not an archive this app can read.")
         val pw = password.orEmpty()
+        // Pieces of a zip, RAR or single file are joined first: their readers need one file.
+        if (type.volume && (type.kind == ArchiveKind.ZIP || type.kind == ArchiveKind.RAR || type.kind == ArchiveKind.SINGLE)) {
+            return JoinedReader(volumes(file, type), file.name.dropLast(4), password)
+        }
         return when (type.kind) {
             ArchiveKind.ZIP -> if (pw.isNotEmpty() || isSplitZip(file)) Zip4jReader(file, pw) else openZip(file)
             ArchiveKind.SEVEN_Z -> SevenZReader(volumes(file, type), pw)

@@ -68,8 +68,9 @@ class ArchiveFormatTest {
         val tar = ArchiveNames.detect("Books.tar.gz.002")!!
         assertEquals(ArchiveKind.TAR, tar.kind)
         assertTrue(tar.volume)
-        assertNull(ArchiveNames.detect("Books.zip.001"))
-        assertNull(ArchiveNames.detect("Books.rar.001"))
+        assertTrue(ArchiveNames.detect("Books.zip.001")!!.volume)
+        assertTrue(ArchiveNames.detect("Books.rar.001")!!.volume)
+        assertNull(ArchiveNames.detect("Books.001"))
         assertFalse(ArchiveNames.detect("Books.7z")!!.volume)
     }
 

@@ -120,6 +120,139 @@ object ArchiveDialogs {
         }
     }
 
+    /** The preset list of piece sizes, with a box for megabytes under it for "Custom\u2026". */
+    private class PieceSize(
+        private val activity: Activity,
+        palette: AppTheme.Palette,
+        choices: List<ArchiveVolume>,
+        initial: ArchiveVolume,
+        initialMb: String,
+    ) {
+        private val input = EditText(activity).apply {
+            setText(initialMb)
+            hint = activity.getString(R.string.apk_arch_custom_mb)
+            setSingleLine()
+            inputType = InputType.TYPE_CLASS_NUMBER
+            visibility = if (initial == ArchiveVolume.CUSTOM) View.VISIBLE else View.GONE
+        }
+        private val list: Dropdown<ArchiveVolume> = Dropdown(activity, palette, choices, { it.label }, initial) { picked ->
+            input.visibility = if (picked == ArchiveVolume.CUSTOM) View.VISIBLE else View.GONE
+        }
+        val view = LinearLayout(activity).apply {
+            orientation = LinearLayout.VERTICAL
+            addView(list.view, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
+            addView(input, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
+        }
+        val volume: ArchiveVolume get() = list.value
+        val typed: String get() = input.text.toString().trim()
+
+        /** The typed size in bytes (0 when a preset is picked), or null, with the box saying why, when it is no good. */
+        fun customBytes(): Long? {
+            if (volume != ArchiveVolume.CUSTOM) return 0L
+            val mb = typed.toLongOrNull()
+            if (mb == null || mb !in 1L..1_000_000L) {
+                input.error = activity.getString(R.string.apk_arch_custom_mb_error)
+                return null
+            }
+            return mb * 1024L * 1024L
+        }
+    }
+
+    // ------------------------------------------------------------------ Split an archive
+
+    /** Asks for the piece size and whether to delete [file] afterwards, then cuts it into `.001`, `.002`... */
+    fun split(activity: Activity, file: File, font: Typeface, onSourceDeleted: (File) -> Unit, onDone: () -> Unit) {
+        val palette = AppTheme.palette(activity)
+        val prefs = activity.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+        val root = LinearLayout(activity).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(activity, 20), dp(activity, 8), dp(activity, 20), dp(activity, 4))
+        }
+        root.addView(
+            TextView(activity).apply {
+                text = file.name
+                typeface = font
+                textSize = 14f
+                setTextColor(palette.text)
+                setPadding(0, 0, 0, dp(activity, 10))
+            },
+        )
+        val saved = enumOr(prefs.getString("split_volume", null), ArchiveVolume.MB_100)
+        val pieces = PieceSize(
+            activity,
+            palette,
+            ArchiveVolume.values().filter { it != ArchiveVolume.NONE },
+            saved,
+            prefs.getString("split_custom_mb", "").orEmpty(),
+        )
+        root.addView(pieces.view)
+        val delete = CheckBox(activity).apply {
+            text = activity.getString(R.string.apk_arch_split_delete)
+            setTextColor(palette.text)
+            buttonTintList = android.content.res.ColorStateList.valueOf(palette.accent)
+            textSize = 15f
+        }
+        root.addView(delete)
+        val dialog = AppTheme.dialogBuilder(activity)
+            .setTitle(activity.getString(R.string.apk_arch_split_title))
+            .setView(ScrollView(activity).apply { addView(root) })
+            .setPositiveButton(activity.getString(R.string.apk_ok), null)
+            .setNegativeButton(activity.getString(R.string.common_cancel), null)
+            .create()
+        dialog.show()
+        AppTheme.styleDialog(dialog, activity)
+        dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener {
+            val customBytes = pieces.customBytes() ?: return@setOnClickListener
+            val bytes = if (pieces.volume == ArchiveVolume.CUSTOM) customBytes else pieces.volume.bytes
+            prefs.edit().putString("split_volume", pieces.volume.name).putString("split_custom_mb", pieces.typed).apply()
+            dialog.dismiss()
+            runSplit(activity, file, bytes, delete.isChecked, onSourceDeleted, onDone)
+        }
+    }
+
+    private fun runSplit(
+        activity: Activity,
+        file: File,
+        bytes: Long,
+        deleteOriginal: Boolean,
+        onSourceDeleted: (File) -> Unit,
+        onDone: () -> Unit,
+    ) {
+        val stop = AtomicBoolean(false)
+        val progress = JobProgress()
+        val title = activity.getString(R.string.apk_arch_splitting, file.name)
+        val release = com.whatcode.processes.AppProcesses.task(title, file.parent.orEmpty()) { stop.set(true) }
+        val busy = BusyDialog(activity, ui, title) { stop.set(true) }.withHide()
+        busy.watch(progress)
+        busy.start()
+        Thread {
+            var made: List<File> = emptyList()
+            var error: String? = null
+            try {
+                progress.current = file.name
+                progress.setTotal(file.length())
+                made = ArchiveWriter.splitArchive(file, bytes, deleteOriginal, { stop.get() }, progress)
+            } catch (e: Exception) {
+                error = e.message ?: activity.getString(R.string.apk_arch_split_failed)
+            } finally {
+                release()
+            }
+            ui.post {
+                busy.end()
+                if (!alive(activity)) return@post
+                when {
+                    error != null -> toast(activity, error!!)
+                    made.isEmpty() -> toast(activity, activity.getString(R.string.apk_arch_split_cancelled))
+                    else -> {
+                        toast(activity, activity.getString(R.string.apk_arch_split_done, made.size))
+                        if (!file.exists()) onSourceDeleted(file)
+                    }
+                }
+                onDone()
+            }
+        }.start()
+    }
+
     // ------------------------------------------------------------------ Create archive
 
     /**
@@ -207,7 +340,6 @@ object ArchiveDialogs {
         var format = format0
         var level = enumOr(prefs.getString("level", null), ArchiveLevel.NORMAL)
         var encryption = enumOr(prefs.getString("encryption", null), ZipEncryption.AES_256)
-        var volume = enumOr(prefs.getString("volume", null), ArchiveVolume.NONE)
 
         val encryptionBox = LinearLayout(activity).apply { orientation = LinearLayout.VERTICAL }
         val passwordBox = LinearLayout(activity).apply { orientation = LinearLayout.VERTICAL }
@@ -282,9 +414,15 @@ object ArchiveDialogs {
         root.addView(passwordBox, wide(14))
 
         // Pieces.
-        val volumeField = Dropdown(activity, palette, ArchiveVolume.values().toList(), { it.label }, volume) { volume = it }
+        val pieces = PieceSize(
+            activity,
+            palette,
+            ArchiveVolume.values().toList(),
+            enumOr(prefs.getString("volume", null), ArchiveVolume.NONE),
+            prefs.getString("custom_mb", "").orEmpty(),
+        )
         root.addView(caption(activity.getString(R.string.apk_arch_split)), wide(14))
-        root.addView(volumeField.view, wide())
+        root.addView(pieces.view, wide())
 
         // Delete the sources, and one archive for each.
         fun check(box: CheckBox, text: String) = box.apply {
@@ -322,13 +460,15 @@ object ArchiveDialogs {
                 nameInput.error = activity.getString(R.string.apk_arch_rar_create_note)
                 return@setOnClickListener
             }
+            val customBytes = pieces.customBytes() ?: return@setOnClickListener
             val name = ArchiveNames.retarget(typed, format)
             val options = ArchiveOptions(
                 format = format,
                 level = level,
                 encryption = encryption,
                 password = if (format.canEncrypt) passwordInput.text.toString() else "",
-                volume = volume,
+                volume = pieces.volume,
+                customBytes = customBytes,
                 deleteSources = deleteSources.isChecked,
                 separate = separate.isEnabled && separate.isChecked,
             )
@@ -336,7 +476,8 @@ object ArchiveDialogs {
                 .putString("format", format.name)
                 .putString("level", level.name)
                 .putString("encryption", encryption.name)
-                .putString("volume", volume.name)
+                .putString("volume", pieces.volume.name)
+                .putString("custom_mb", pieces.typed)
                 .apply()
             dialog.dismiss()
             run(activity, sources, destination, name, options, onSourceDeleted, onDone)
@@ -419,7 +560,7 @@ object ArchiveDialogs {
                     stop.get() -> toast(activity, activity.getString(R.string.apk_arch_compression_cancelled))
                     done == null || done.archives.isEmpty() -> toast(activity, activity.getString(R.string.apk_arch_nothing_archived))
                     else -> {
-                        val split = if (options.volume.bytes > 0) activity.getString(R.string.apk_arch_split_suffix) else ""
+                        val split = if (options.pieceBytes > 0) activity.getString(R.string.apk_arch_split_suffix) else ""
                         val what = if (done.archives.size == 1) activity.getString(R.string.apk_arch_created_one, done.archives[0].name) else activity.getString(R.string.apk_arch_created_many, done.archives.size)
                         val speed = JobSpeed.suffix(done.files, done.elapsedMs)
                         val gone = if (done.sourcesDeleted) activity.getString(R.string.apk_arch_sources_deleted) else ""
