@@ -4,6 +4,7 @@ import com.whatcode.ui.Icon
 import com.whatcode.explorer.logic.SearchKind
 import com.whatcode.explorer.logic.ExplorerSort
 import com.whatcode.explorer.PlacesPopup
+import com.whatcode.explorer.otherPlaces
 import com.whatcode.explorer.ExplorerTopBar
 import com.whatcode.explorer.ExplorerSheet
 import com.whatcode.explorer.ExplorerRows
@@ -155,13 +156,45 @@ class RemoteFilesActivity : SettingsPage("Remote files") {
         load()
     }
 
+    override fun onCreate(savedInstanceState: android.os.Bundle?) {
+        super.onCreate(savedInstanceState)
+        // Opened for one server, from the list of places on another screen.
+        val wanted = intent.getStringExtra(EXTRA_SERVER) ?: return
+        if (!com.whatcode.tools.Tools.on(Tool.REMOTE)) return
+        store.connections().firstOrNull { it.id == wanted }?.let(::open)
+    }
+
+    /** This server's top folders, then the phone, Termux and the other servers. */
+    private fun placesMenu(c: RemoteConnection, anchor: android.view.View) {
+        val here = listOf(PlacesPopup.Place(c.name, c.startFolder), PlacesPopup.Place("/", "/"))
+        val others = otherPlaces(
+            this,
+            phone = { leaveFor(com.whatcode.MainActivity.PLACE_PHONE, it) },
+            termux = { leaveFor(com.whatcode.MainActivity.PLACE_TERMUX, null) },
+            server = ::open,
+            current = c.id,
+        )
+        PlacesPopup(this, palette).show(anchor, here + others, null, {}) { to -> path = to; load() }
+    }
+
+    /** Back to the main window, on its phone or Termux files. What was copied stays on hold. */
+    private fun leaveFor(place: String, folder: String?) {
+        startActivity(
+            android.content.Intent(this, com.whatcode.MainActivity::class.java)
+                .putExtra(com.whatcode.MainActivity.EXTRA_PLACE, place)
+                .putExtra(com.whatcode.MainActivity.EXTRA_PLACE_FOLDER, folder)
+                .addFlags(android.content.Intent.FLAG_ACTIVITY_CLEAR_TOP or android.content.Intent.FLAG_ACTIVITY_SINGLE_TOP),
+        )
+        finish()
+    }
+
     // ---------------------------------------------------------------- a folder
 
     private fun renderFolder(c: RemoteConnection) {
         val up = RemotePaths.parent(path)
         val top = ExplorerTopBar(
             this, palette,
-            onTitle = { PlacesPopup(this, palette).show(it, listOf(PlacesPopup.Place(c.name, c.startFolder), PlacesPopup.Place("/", "/")), null, {}) { to -> path = to; load() } },
+            onTitle = { placesMenu(c, it) },
             onView = { viewMenu(it) },
             onMore = { folderSheet(c) },
             onSearch = { query, kind -> listRows(c, query, kind) },
@@ -552,8 +585,10 @@ class RemoteFilesActivity : SettingsPage("Remote files") {
         )
     }
 
-    private companion object {
-        const val REQ_UPLOAD = 11
-        const val REQ_DOWNLOAD = 12
+    companion object {
+        /** The id of the server to show at once. */
+        const val EXTRA_SERVER = "remote_server"
+        private const val REQ_UPLOAD = 11
+        private const val REQ_DOWNLOAD = 12
     }
 }

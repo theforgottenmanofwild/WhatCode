@@ -129,6 +129,12 @@ class FileExplorer(
         /** Opens the command palette. */
         fun openCommands()
 
+        /** Shows the Termux files. */
+        fun openTermuxFiles()
+
+        /** Shows the files of the saved server [id]. */
+        fun openServer(id: String)
+
         /** [from] was renamed or moved to [to] (a folder, or a file): open tabs that were in it follow. */
         fun pathMoved(from: String, to: String)
 
@@ -402,6 +408,7 @@ class FileExplorer(
             if (folder.isDirectory) places.add(PlacesPopup.Place(name, folder.path))
         }
         for (b in settings.bookmarks) places.add(PlacesPopup.Place(b.label, b.path))
+        places.addAll(otherPlaces(activity, phone = null, termux = host::openTermuxFiles, server = { host.openServer(it.id) }))
         val typed = if (settings.pathBox) activity.getString(R.string.exp_type_path) else null
         PlacesPopup(activity, palette).show(anchor, places, typed, ::editPath) { openPathFromSidebar(it) }
     }

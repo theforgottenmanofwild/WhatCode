@@ -3,6 +3,7 @@ package com.whatcode.termuxfiles
 import com.whatcode.explorer.logic.SearchKind
 import com.whatcode.explorer.iconFor
 import com.whatcode.explorer.PlacesPopup
+import com.whatcode.explorer.otherPlaces
 import com.whatcode.explorer.ExplorerTopBar
 import com.whatcode.explorer.ExplorerSheet
 import com.whatcode.explorer.ExplorerRows
@@ -96,6 +97,12 @@ internal class TermuxFilesScreen(
 
         /** Runs what is left of the Termux setup and starts the server, then calls [then]. */
         fun reconnectServer(then: () -> Unit)
+
+        /** Shows the folder [path] of the phone's storage in the explorer. */
+        fun openPhoneFolder(path: String)
+
+        /** Shows the files of the saved server [id]. */
+        fun openServer(id: String)
 
         /** Replaces the server in Termux with the one this app ships (after asking, as it ends open terminal sessions). */
         fun updateServer(then: () -> Unit)
@@ -309,14 +316,15 @@ internal class TermuxFilesScreen(
 
     /** Home, programs, temporary files, the root and the pinned folders, from a tap on the title. */
     internal fun placesMenu(anchor: View) {
-        val i = info ?: return
-        val places = listOf(
+        val i = info
+        val places = if (i == null) emptyList() else listOf(
             activity.getString(R.string.termux_place_home) to i.home,
             activity.getString(R.string.termux_place_programs) to i.prefix,
             activity.getString(R.string.termux_place_temp) to i.tmp,
             activity.getString(R.string.termux_place_root) to "/",
         ).filter { it.second.isNotEmpty() } + pins.map { TermuxDocument.nameOf(it) to it }
-        PlacesPopup(activity, palette).show(anchor, places.map { PlacesPopup.Place(it.first, it.second) }, null, {}) { open(it) }
+        val others = otherPlaces(activity, phone = host::openPhoneFolder, termux = null, server = { host.openServer(it.id) })
+        PlacesPopup(activity, palette).show(anchor, places.map { PlacesPopup.Place(it.first, it.second) } + others, null, {}) { open(it) }
     }
 
     /** Lists the folder's entries that fit the search; the folders below are not searched. */

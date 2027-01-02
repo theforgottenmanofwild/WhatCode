@@ -18,7 +18,8 @@ import com.whatcode.ui.AppTheme
 /** The list that drops from the folder's name: each place with its path, and a storage with the space used on it. */
 internal class PlacesPopup(private val activity: Activity, private val palette: AppTheme.Palette) {
 
-    class Place(val label: String, val path: String, val storage: Boolean = false)
+    /** [go] is what a tap does for a place on another screen; without it the folder [path] is opened here. */
+    class Place(val label: String, val path: String, val storage: Boolean = false, val go: (() -> Unit)? = null)
 
     private fun dp(v: Int): Int = (v * activity.resources.displayMetrics.density).toInt()
 
@@ -57,7 +58,7 @@ internal class PlacesPopup(private val activity: Activity, private val palette: 
             list.addView(this)
         }
         for (place in places) {
-            val row = line { open(place.path) }
+            val row = line { place.go?.invoke() ?: open(place.path) }
             row.addView(
                 ImageView(activity).apply { setImageDrawable(FolderIcon(place.path.substringAfterLast('/'), dp(32), palette)) },
                 LinearLayout.LayoutParams(dp(32), dp(32)).apply { marginEnd = dp(12) },

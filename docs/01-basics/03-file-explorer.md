@@ -74,7 +74,7 @@ When what you paste has the same name as something in the folder, the explorer a
 
 ## Between the phone, Termux and servers
 
-**Copy** and **Move** work across the explorer, [Termux files](./06-termux-files.md) and [Remote files](./08-remote-files.md): choose one on a file or folder, open the folder it should go to on any of these screens, and tap **Paste here**. A move deletes the original only after all of it has arrived. Links to folders and special files (pipes, devices, sockets, broken links) are not copied, and a move that leaves one out keeps the original. Files going between Termux and a server, or within one server, pass through the phone, so the phone needs free space for the largest one.
+**Copy** and **Move** work across the explorer, [Termux files](./06-termux-files.md) and [Remote files](./08-remote-files.md): choose one on a file or folder, open the folder it should go to on any of these screens, and tap **Paste here**. A move deletes the original only after all of it has arrived. Links to folders and special files (pipes, devices, sockets, broken links) are not copied, and a move that leaves one out keeps the original. Tap the folder's name at the top of any of these screens to jump to phone storage, Termux or a saved server. Files going between Termux and a server, or within one server, pass through the phone, so the phone needs free space for the largest one.
 
 ### Selecting several
 

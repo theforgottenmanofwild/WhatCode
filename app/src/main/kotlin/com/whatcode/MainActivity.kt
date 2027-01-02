@@ -192,6 +192,10 @@ class MainActivity : Activity(), AssistantApp {
 
     companion object {
         private const val EXTRA_ASSISTANT = "open_assistant"
+        const val EXTRA_PLACE = "place"
+        const val EXTRA_PLACE_FOLDER = "place_folder"
+        const val PLACE_PHONE = "phone"
+        const val PLACE_TERMUX = "termux"
 
         /** Brings WhatCode to the front on the Assistant section. */
         fun assistantIntent(context: Context): Intent = Intent(context, MainActivity::class.java)
@@ -1483,6 +1487,11 @@ class MainActivity : Activity(), AssistantApp {
             openGitPath(it, intent.getIntExtra(Tools.EXTRA_LINE, 0))
             return
         }
+        // A place picked under a folder's name on a server's screen.
+        when (intent.getStringExtra(EXTRA_PLACE)) {
+            PLACE_PHONE -> intent.getStringExtra(EXTRA_PLACE_FOLDER)?.let(::openPhoneFolder)
+            PLACE_TERMUX -> Tools.ask(this, Tool.TERMUX) { openTermuxFilesScreen() }
+        }
         intent.getStringExtra(Tools.EXTRA_SCREEN)?.let { key -> Tool.values().firstOrNull { it.key == key }?.let(::showScreen) }
         if (intent.getBooleanExtra(EXTRA_ASSISTANT, false) && ::assistantSection.isInitialized) openAssistantSection()
     }
@@ -1934,6 +1943,12 @@ class MainActivity : Activity(), AssistantApp {
 
         override fun openCommands() = commandPalette.open()
 
+        override fun openTermuxFiles() {
+            Tools.ask(this@MainActivity, Tool.TERMUX) { openTermuxFilesScreen() }
+        }
+
+        override fun openServer(id: String) = openServerFiles(id)
+
         override fun pathMoved(from: String, to: String) = followPath(from, to)
 
         override fun pathDeleted(path: String) = forgetPath(path)
@@ -2069,6 +2084,15 @@ class MainActivity : Activity(), AssistantApp {
             listOf(start, Tool.EXPLORER, Tool.EDITOR)
                 .firstOrNull { (it == Tool.EXPLORER || it == Tool.EDITOR) && Tools.on(it) } ?: start,
         )
+    }
+
+    private fun openPhoneFolder(path: String) {
+        showExplorerScreen()
+        explorer.openPathFromSidebar(path)
+    }
+
+    private fun openServerFiles(id: String) {
+        startActivity(Intent(this, RemoteFilesActivity::class.java).putExtra(RemoteFilesActivity.EXTRA_SERVER, id))
     }
 
     private fun showExplorerScreen() {
@@ -2307,6 +2331,10 @@ class MainActivity : Activity(), AssistantApp {
         }
 
         override fun reconnectServer(then: () -> Unit) = terminalSetup.run(then)
+
+        override fun openPhoneFolder(path: String) = this@MainActivity.openPhoneFolder(path)
+
+        override fun openServer(id: String) = openServerFiles(id)
 
         override fun updateServer(then: () -> Unit) {
             TerminalHub.ensureServer(restart = true) { failed ->
