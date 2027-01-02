@@ -16,7 +16,7 @@
 
 - Tap the folder name in the explorer, Termux files or Remote files to jump between phone storage, Termux and your servers, and paste there.
 - The file explorer has a new tree style: folders open in place under an arrow. The older look is in Settings > Tools > File explorer > View > List style > Classic.
-- Password-protected RAR archives (RAR 4 and 5) can be browsed and extracted.
+- Password-protected RAR archives (RAR 4 and 5) can be browsed and extracted. A few RAR 4 files, such as some very small compressed ones, cannot be unpacked yet.
 - RAR archives split into several parts can be browsed and extracted.
 - Archives you already have can be split into pieces, and split sizes can be typed by hand.
 - `.001`, `.002`… pieces can be joined back into one file.

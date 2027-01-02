@@ -2,7 +2,7 @@
 
 The file explorer is the first screen of the app: a list of the folders and files on your phone, where you pick the file to open in the editor.
 
-Each row shows the size (or a folder’s item count) on the left and the date on the right. Tap a row’s icon to select it, and the icons of others to add them.
+Each row shows the date and the size (or a folder’s item count) under the name, and the arrow beside a folder opens it in place. Tap a row’s icon to select it, and the icons of others to add them.
 
 ## Starting the app
 
@@ -14,12 +14,12 @@ Back returns to the screen you came from, and leaves the app from the start scre
 
 ## The list
 
-The top bar shows the folder you are in, with the folder above it underneath. The arrow goes up one folder; at the top of a storage it is the three-bar button that opens [the menu](#the-menu). Tap the folder’s name for the storages, **Download**, **Music**, **Documents**, your bookmarks and **Type a path…**. On the right are search, **View and sort**, and **⋮** with **Multi-select**, **Create**, **Find with filters**, **Command palette**, **Settings**, **About** and **Exit**. Search turns the folder’s name into a field and lists what matches below it, however deep; the chips under it keep only folders, APKs, archives, audio, documents, images or videos.
+The top bar shows the folder you are in, with the folder above it underneath. The arrow goes up one folder; at the top of a storage it is the three-bar button that opens [the menu](#the-menu). Tap the folder’s name for the storages, **Download**, **Music**, **Documents**, your bookmarks, **Termux**, your saved servers and **Type a path…**. On the right are search, **View and sort**, and **⋮** with **Multi-select**, **Create**, **Find with filters**, **Command palette**, **Settings**, **About** and **Exit**. Search turns the folder’s name into a field and lists what matches below it, however deep; the chips under it keep only folders, APKs, archives, audio, documents, images or videos.
 
 Pull the top of the list down and let go to read the folder again.
 
 - Folders come first, then files, each in alphabetical order unless you pick another order in [the menu](#the-menu). Capital letters do not count, and numbers are read as numbers, so `file2` comes before `file10`. All three can be changed in [the explorer's settings](../05-the-app/05-file-explorer-settings.md#sorting).
-- Under each file name are its size and the date and time it was last changed. What the rows show can be changed in [the explorer's settings](../05-the-app/05-file-explorer-settings.md#view).
+- The list is a tree at first: tap the arrow beside a folder to show what is in it, and again to close it. Under each name are the date and time it was last changed and its size or item count. **List style > Classic** in the settings brings back the older rows. What the rows show can be changed in [the explorer's settings](../05-the-app/05-file-explorer-settings.md#view).
 - Tap a folder to go into it, or **..** at the top of the list to go up one level.
 - Tap a file to open it in the editor, in a new tab. A file that is already open is shown instead of being opened twice. Tapping an `.apk` file offers **APK info**, **Install**, **Browse contents**, **Extract** and **Share** (see [APK files](./04-apk-files.md)), and tapping a supported archive (such as `.zip`, `.jar`, `.aar`, `.7z`, `.tar`, `.tar.gz`, `.gz`, `.bz2`, `.xz`, `.zst`, `.lz4`, `.cpio`, `.ar` or `.arj`) offers **Browse contents**, **Extract**, **Hex viewer**, **Open with** and **Share**. Any other file that is not text, such as an image, is not opened in the editor: a message says so, and the file is left as it is. Both can be changed in [the explorer's settings](../05-the-app/05-file-explorer-settings.md#taps): a text file can ask whether to open it in the editor or with another app, and a file that isn't text can open with another app.
 
@@ -29,7 +29,7 @@ The names use the font from **Settings > Appearance**, and the colors are those 
 
 At the top of a storage, tap the three-bar button at the top left to open the menu. The strip of icons on its left edge has these options: **File explorer**, **Code editor**, **Terminal** (when enabled; see [Terminal](./05-terminal.md)) and **Plugins** (see [Plugins](../06-plugins/01-using-plugins.md)), **API** (the [API tester](../04-online-tools/03-api-tester.md)) and **SQL** (the [schema editor](../04-online-tools/04-schema-editor.md)); see [Going to the editor and back](#going-to-the-editor-and-back). Next to it are the explorer's options:
 
-- **View** sets how the list looks: **Detailed** (the name with its size and date), **Compact** (the name alone, in thinner rows) or **Grid** (tiles). **Hidden** shows or hides the files and folders whose names start with a dot; it is on until you turn it off.
+- **View** sets how the list looks: **Detailed** (the name with its date and size), **Compact** (the name alone, in thinner rows) or **Grid** (tiles). **Hidden** shows or hides the files and folders whose names start with a dot; it is on until you turn it off.
 - **Sort** sets the order: **Name**, **Size**, **Date** or **Type** (the ending of the name, such as `.kt`). **Desc** turns the order round, so Z comes first, and the newest and biggest do. Folders stay before files. The choices are kept for the next time you open the app, and are the same as on the explorer's settings pages.
 - **Open** shows Android's file picker and opens the file you pick in the editor.
 - **Open folder** asks Android for a folder, as in the editor (see [Files and folders](../02-editing/03-files-and-folders.md#working-with-a-folder)). If the folder is on the phone's own storage, the explorer goes to it as well. A box then asks **Open the code editor?** Tap **Open code editor** to go to the editor now, or **Not now** to stay in the explorer; the folder stays open in the editor's sidebar either way.

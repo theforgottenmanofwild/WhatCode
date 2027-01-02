@@ -104,6 +104,9 @@ app/src/main/kotlin/com/whatcode/
     SearchPanel.kt       the sidebar's search and replace panel
     SearchResultRow.kt   a file or match row in the sidebar's search results
     ExplorerRows.kt      the rows of the explorer's list
+    TreeRow.kt           the tree style's row divider and open/close arrow
+    PlacesPopup.kt       the list that drops from a folder's name
+    OtherPlaces.kt       the phone, Termux and server entries of that list, for moving between the file screens
     GitPanel.kt          the sidebar's Git panel: connecting, installing git, the changes and committing
     NewProject.kt        asking for a name, then making and opening a new project
     ProjectsActivity.kt  lists all projects in WhatCodeProjects with Open, Export ZIP, Share, Rename, Copy path and Delete
@@ -123,6 +126,7 @@ app/src/main/kotlin/com/whatcode/
     logic/               the explorer's rules, all plain logic and unit tested
       ExplorerPaths.kt     path rules: the path bar, going up, where a renamed path goes
       ExplorerSort.kt      the order of the explorer's list and the short size label
+      ExplorerTree.kt      the rows of the tree style: open folders followed by what is in them
       ExplorerFormat.kt    the dates, item counts and names shown in the explorer's rows
       ExplorerAccess.kt    which folders need the access to all files
       ExplorerFind.kt      Find file in the explorer: names below a folder
@@ -151,7 +155,7 @@ app/src/main/kotlin/com/whatcode/
   setup/               first-time setup: its pages and what each tool needs (SetupFlow; plain logic, unit tested) and the screen
   tools/               which tools are on, their order, the start screen and the side bar's buttons (ToolList) and the screens Back returns to (ScreenHistory), both plain logic, unit tested, what a change stops or restarts (Tools), each tool's name, icon and screen (ToolInfo) and the side bar of tools with screens of their own (ToolFrame)
   termuxfiles/         the Termux files screen (its file actions in TermuxFileActions) and the rules behind it (paths, what a file's bytes are, the row menu, changing things, the Trash; plain logic, unit tested)
-  apk/                 APK metadata/signature inspector, archive readers and writer (zip, 7z, tar and more; RAR is read only, and unlocked by RarUnlock when it has a password), the Create archive and password boxes, binary XML decoder, build output locator, hex viewer
+  apk/                 APK metadata/signature inspector, archive readers and writer (zip, 7z, tar and more; RAR is read only, and unlocked by RarUnlock when it has a password, with the unlocked copy kept by JoinCache), the Create archive and password boxes, binary XML decoder, build output locator, hex viewer
   bigfile/             streaming large-file viewer, sparse line index, search, piece-table overlay editing, atomic save
   settings/            the Settings screens and the saved choices
     SettingsActivity.kt  the settings hub (every settings screen is built on ui/SettingsPage.kt)

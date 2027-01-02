@@ -2,7 +2,7 @@
 
 Remote files is a screen for the files on your servers: browse a folder, open a file in the editor and save it back, and make, rename, delete, upload and download things, over FTP, FTP with TLS (FTPS) or SFTP. For a server that speaks SSH it can also open a shell in the terminal screen.
 
-The list looks like the [file explorer’s](./03-file-explorer.md): the folder’s name at the top (tap it for places), search with kind chips, view and sort, and **⋮**; press and hold a row for its menu. Search here looks only in the folder showing.
+The list looks like the [file explorer’s](./03-file-explorer.md): the folder’s name at the top (tap it for places, including phone storage, Termux and your other servers), search with kind chips, view and sort, and **⋮**; press and hold a row for its menu. Search here looks only in the folder showing.
 
 Pull down on the list to read the folder again.
 
