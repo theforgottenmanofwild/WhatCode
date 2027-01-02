@@ -849,4 +849,6 @@
     <string name="al_termux_from_folder">from %1$s</string>
     <string name="al_termux_delete_n_trash">Delete the %1$s items in the Trash for good?</string>
     <string name="al_termux_put_n_items_back">Put %1$s items back</string>
+    <string name="al_hours_ago">%1$s h ago</string>
+    <string name="al_yesterday_at">Yesterday, %1$s</string>
 </resources>

@@ -2175,6 +2175,8 @@ object UiText {
         put("All %1\$s symbols\u2026", R.string.al_all_symbols_u2026)
         put("%1\$s min ago", R.string.al_min_ago)
         put("%1\$s days ago", R.string.al_days_ago)
+        put("%1\$s h ago", R.string.al_hours_ago)
+        put("Yesterday, %1\$s", R.string.al_yesterday_at)
         put("Couldn't restore %1\$s", R.string.al_couldn_t_restore)
         put("Couldn't create %1\$s", R.string.al_couldn_t_create)
         put("Couldn't create %1\$s: %2\$s", R.string.al_couldn_t_create_2)

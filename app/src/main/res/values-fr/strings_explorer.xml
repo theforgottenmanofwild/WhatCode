@@ -439,4 +439,8 @@
     <string name="exp_file_not_written">Le fichier n’a pas été écrit</string>
     <string name="exp_tree_expand">Ouvrir %1$s ici</string>
     <string name="exp_tree_collapse">Fermer %1$s</string>
+    <plurals name="exp_row_item_count">
+        <item quantity="one">%d élément</item>
+        <item quantity="other">%d éléments</item>
+    </plurals>
 </resources>

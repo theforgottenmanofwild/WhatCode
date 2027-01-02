@@ -849,4 +849,6 @@
     <string name="al_termux_from_folder">depuis %1$s</string>
     <string name="al_termux_delete_n_trash">Supprimer définitivement les %1$s éléments de la corbeille ?</string>
     <string name="al_termux_put_n_items_back">Restaurer %1$s éléments</string>
+    <string name="al_hours_ago">il y a %1$s h</string>
+    <string name="al_yesterday_at">Hier, %1$s</string>
 </resources>

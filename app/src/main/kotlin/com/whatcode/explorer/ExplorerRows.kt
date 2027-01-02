@@ -120,7 +120,8 @@ internal class ExplorerRows(
             null
         }
         val size = when {
-            entry.isDir -> ExplorerFormat.count(entry.count)
+            entry.isDir && entry.count >= 0 -> activity.resources.getQuantityString(R.plurals.exp_row_item_count, entry.count, entry.count)
+            entry.isDir -> ""
             look.showSize -> ExplorerSort.sizeLabel(entry.size, look.decimalSizes)
             else -> ""
         }
