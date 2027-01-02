@@ -683,4 +683,5 @@
     <string name="apk_arch_join_failed">Joining failed.</string>
     <string name="apk_arch_join_cancelled">Joining cancelled</string>
     <string name="apk_arch_join_done">Made %1$s</string>
+    <string name="apk_arch_rar_wrong_password">Wrong password, or a file in %1$s can\'t be read.</string>
 </resources>

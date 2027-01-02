@@ -683,4 +683,5 @@
     <string name="apk_arch_join_failed">Échec de la réunion.</string>
     <string name="apk_arch_join_cancelled">Réunion annulée</string>
     <string name="apk_arch_join_done">%1$s créé</string>
+    <string name="apk_arch_rar_wrong_password">Mot de passe incorrect, ou un fichier de %1$s est illisible.</string>
 </resources>

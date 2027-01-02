@@ -712,7 +712,9 @@ object ArchiveDialogs {
         }
         box.addView(
             TextView(activity).apply {
-                text = if (wrong) activity.getString(R.string.apk_arch_wrong_password, name) else activity.getString(R.string.apk_arch_locked_msg, name)
+                // A RAR cannot always tell a wrong password from a file the reader cannot unpack, so it says both.
+                val failed = if (name.endsWith(".rar", ignoreCase = true)) R.string.apk_arch_rar_wrong_password else R.string.apk_arch_wrong_password
+                text = activity.getString(if (wrong) failed else R.string.apk_arch_locked_msg, name)
                 textSize = 14f
                 setTextColor(if (wrong) palette.accent else palette.text)
                 setPadding(0, 0, 0, dp(activity, 8))
