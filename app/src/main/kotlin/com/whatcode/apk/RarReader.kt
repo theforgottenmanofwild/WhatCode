@@ -19,19 +19,21 @@ internal object RarNative {
     external fun close(handle: Long)
 }
 
-/** RAR 4 and 5 through libarchive: read from the start, one file (not split into volumes). A locked archive is read from an unlocked copy ([RarUnlock]). Experimental. */
+/** RAR 4 and 5 through libarchive: read from the start. A locked or split archive is read from one unlocked, joined copy ([RarUnlock]). Experimental. */
 internal class RarReader(private val file: File, private val password: String = "") : ArchiveReader() {
     private var cached: List<ArchiveItem>? = null
     private var copy: File? = null
+    private var decrypted = false
+    private val parts = RarUnlock.volumes(file)
     private var checks: Map<String, RarUnlock.Check> = emptyMap()
 
     /** Calls [onItem] for each file and folder, in order, until it returns false. Links and the like are left out. */
     private fun walk(onItem: (ArchiveItem, Long) -> Boolean) {
         val info = LongArray(3)
         var handle = 0L
-        if (password.isEmpty() && RarUnlock.namesLocked(file)) throw PasswordException(false)
+        if (password.isEmpty() && RarUnlock.namesLocked(parts[0])) throw PasswordException(false)
         try {
-            handle = RarNative.open((copy ?: file).absolutePath.toByteArray())
+            handle = RarNative.open((copy ?: parts[0]).absolutePath.toByteArray())
             var index = 0
             while (true) {
                 val name = RarNative.next(handle, info) ?: break
@@ -54,7 +56,7 @@ internal class RarReader(private val file: File, private val password: String = 
 
     override fun list(): List<ArchiveItem> {
         cached?.let { return it }
-        if (password.isNotEmpty() && RarUnlock.namesLocked(file)) unlock()
+        if (parts.size > 1 || RarUnlock.isPart(parts[0]) || (password.isNotEmpty() && RarUnlock.namesLocked(parts[0]))) unlock()
         val out = ArrayList<ArchiveItem>()
         walk { item, _ -> out.add(item) }
         cached = out
@@ -65,7 +67,9 @@ internal class RarReader(private val file: File, private val password: String = 
         if (copy != null) return
         val out = File.createTempFile("rar-open", ".rar").apply { deleteOnExit() }
         try {
-            checks = RarUnlock.unlock(file, password, out)
+            val result = RarUnlock.unlock(parts, password, out)
+            checks = result.checks
+            decrypted = result.decrypted
         } catch (e: Throwable) {
             out.delete()
             throw e
@@ -80,12 +84,11 @@ internal class RarReader(private val file: File, private val password: String = 
         // Said before anything is written, so a locked archive is never half extracted.
         if (locked && password.isEmpty()) throw PasswordException(false)
         if (locked) unlock()
-        val secret = copy != null
         walk { item, handle ->
             if (wanted != null && item.index !in wanted) return@walk true
             onItem(item) {
                 val stream = EntryStream(handle)
-                if (secret) Checked(stream, checks[item.name]) else stream
+                if (decrypted) Checked(stream, checks[item.name]) else stream
             }
         }
     }

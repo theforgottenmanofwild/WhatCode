@@ -29,7 +29,7 @@ class RarPasswordTest {
     fun everySampleUnlocksWithItsPassword() {
         for (name in all) {
             val out = tmp.newFile()
-            RarUnlock.unlock(sample(name), "junrar", out)
+            RarUnlock.unlock(listOf(sample(name)), "junrar", out)
             assertTrue(name, out.length() > 20)
             assertFalse(name, RarUnlock.namesLocked(out))
         }
@@ -39,7 +39,7 @@ class RarPasswordTest {
     fun aWrongPasswordIsRefused() {
         // RAR 5 and locked names say so at once; a RAR 4 file with readable names only when it is read.
         for (name in listOf("rar5-encrypted-junrar", "rar5-password-junrar", "rar4-encrypted-junrar")) {
-            val error = assertThrows(name, PasswordException::class.java) { RarUnlock.unlock(sample(name), "nope", tmp.newFile()) }
+            val error = assertThrows(name, PasswordException::class.java) { RarUnlock.unlock(listOf(sample(name)), "nope", tmp.newFile()) }
             assertTrue(error.wrong)
         }
     }

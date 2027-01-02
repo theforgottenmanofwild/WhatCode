@@ -15,6 +15,7 @@
 ## ✨ Newly added
 
 - Password-protected RAR archives (RAR 4 and 5) can be browsed and extracted.
+- RAR archives split into several parts can be browsed and extracted.
 - The plugin list shows star ratings, votes and reviews from the WhatCode Discord, and browsing it starts with the top plugins.
 - The website's Plugins page shows the top plugins first, with their ratings, votes and reviews.
 

@@ -2,6 +2,7 @@ package com.whatcode.apk
 
 import java.io.ByteArrayOutputStream
 import java.io.File
+import java.io.FileOutputStream
 import java.io.IOException
 import java.io.OutputStream
 import java.io.RandomAccessFile
@@ -14,7 +15,8 @@ import javax.crypto.spec.SecretKeySpec
 /**
  * libarchive reads RAR but cannot decrypt it, so a locked archive is first written out again without its encryption
  * (still compressed) and libarchive reads that copy. Handles RAR 5 (AES-256) and RAR 3/4 (AES-128), with locked
- * contents or locked names. Split archives are not handled.
+ * contents or locked names. The parts of a split archive
+ * are joined into one on the way, encrypted or not.
  */
 internal object RarUnlock {
 
@@ -51,30 +53,112 @@ internal object RarUnlock {
         }
     }
 
+    private val PART = Regex(""".*\.part(\d+)\.rar""", RegexOption.IGNORE_CASE)
+
+    /** The parts of the split archive [file] belongs to, from the first up to the first gap, or just [file]. */
+    fun volumes(file: File): List<File> {
+        val name = file.name
+        val part = PART.matchEntire(name)?.groups?.get(1)
+        val found = ArrayList<File>()
+        if (part != null) {
+            val width = part.value.length
+            var n = 1
+            while (true) {
+                val next = File(file.parentFile, name.substring(0, part.range.first) + n.toString().padStart(width, '0') + name.substring(part.range.last + 1))
+                if (!next.isFile) break
+                found.add(next)
+                n++
+            }
+        } else if (name.endsWith(".rar", ignoreCase = true)) {
+            // The older names: x.rar, x.r00 to x.r99, then x.s00 and on.
+            val stem = name.dropLast(3)
+            val upper = name.endsWith("RAR")
+            var n = 0
+            while (true) {
+                val letter = (if (upper) 'R' else 'r') + n / 100
+                val next = File(file.parentFile, stem + letter + (n % 100).toString().padStart(2, '0'))
+                if (!next.isFile) break
+                if (found.isEmpty()) found.add(file)
+                found.add(next)
+                n++
+            }
+        }
+        return found.ifEmpty { listOf(file) }
+    }
+
+    /** True when [file] says it is one part of a split archive. */
+    fun isPart(file: File): Boolean = RandomAccessFile(file, "r").use { f ->
+        val start = ByteArray(8)
+        if (f.length() < 20) return@use false
+        f.readFully(start)
+        if (start.contentEquals(RAR5)) {
+            val c = Cursor(plain5(f))
+            if (c.vint() != 1L) return@use false
+            val flags = c.vint()
+            if (flags and 1L != 0L) c.vint()
+            c.vint() and 1L != 0L
+        } else if (start.copyOf(7).contentEquals(RAR4)) {
+            f.seek(7)
+            val head = ByteArray(7).also { f.readFully(it) }
+            head[2].toInt() == 0x73 && num(head, 3, 2) and 0x01L != 0L
+        } else {
+            false
+        }
+    }
+
+    /** [checks] as for [Check]; [decrypted] is true when something was encrypted and no longer is. */
+    class Result(val checks: Map<String, Check>, val decrypted: Boolean)
+
+    /** What is carried from one block, and one part, to the next. */
+    private class State(val password: String, val out: OutputStream, val joined: File, val plain: File) {
+        val checks = HashMap<String, Check>()
+        var decrypted = false
+
+        /** A file whose data goes on in the next part: its header as the first part has it. */
+        var first: ByteArray? = null
+
+        /** The archive says another part follows. */
+        var more = false
+    }
+
     /**
-     * Writes [source] to [target] without encryption. Returns the checks for the RAR 5 files whose checksums only
-     * make sense with the password, by name. Throws [PasswordException] for a password that does not fit.
+     * Writes the parts of an archive to [target] as one archive without encryption. With an empty [password] the parts
+     * are only joined, and encrypted files stay so. Throws [PasswordException] for a password that does not fit.
      */
-    fun unlock(source: File, password: String, target: File): Map<String, Check> {
-        val scratch = File.createTempFile("rar-part", null)
+    fun unlock(parts: List<File>, password: String, target: File): Result {
+        val joined = File.createTempFile("rar-joined", null)
+        val plain = File.createTempFile("rar-plain", null)
         try {
-            RandomAccessFile(source, "r").use { input ->
-                target.outputStream().buffered().use { out ->
-                    val start = ByteArray(8)
-                    input.readFully(start)
-                    return when {
-                        start.contentEquals(RAR5) -> rar5(input, password, out, scratch)
-                        start.copyOf(7).contentEquals(RAR4) -> {
-                            input.seek(7)
-                            rar4(input, password, out, scratch)
-                            emptyMap()
+            target.outputStream().buffered().use { out ->
+                val state = State(password, out, joined, plain)
+                var newer = false
+                parts.forEachIndexed { index, part ->
+                    RandomAccessFile(part, "r").use { input ->
+                        val start = ByteArray(8)
+                        input.readFully(start)
+                        when {
+                            start.contentEquals(RAR5) -> {
+                                newer = true
+                                if (index == 0) out.write(RAR5)
+                                rar5(input, state, index == 0)
+                            }
+                            start.copyOf(7).contentEquals(RAR4) -> {
+                                input.seek(7)
+                                if (index == 0) out.write(RAR4)
+                                rar4(input, state, index == 0)
+                            }
+                            else -> throw IOException("This RAR archive cannot be read.")
                         }
-                        else -> throw IOException("This RAR archive cannot be unlocked.")
                     }
                 }
+                if (state.more || state.first != null) throw IOException("A part of this split RAR archive is missing.")
+                // The end block, once for all the parts.
+                if (newer) block5(out, vint(5) + vint(0) + vint(0)) else block4(out, byteArrayOf(0, 0, 0x7B, 0, 0x40, 7, 0))
+                return Result(state.checks, state.decrypted)
             }
         } finally {
-            scratch.delete()
+            joined.delete()
+            plain.delete()
         }
     }
 
@@ -151,11 +235,10 @@ internal object RarUnlock {
         return Keys(values[0], values[1])
     }
 
-    private fun rar5(input: RandomAccessFile, password: String, out: OutputStream, scratch: File): Map<String, Check> {
-        out.write(RAR5)
-        val checks = HashMap<String, Check>()
+    private fun rar5(input: RandomAccessFile, state: State, firstPart: Boolean) {
         val cache = HashMap<String, Keys>()
         var headerKey: ByteArray? = null
+        state.more = false
         while (input.filePointer < input.length()) {
             val header = headerKey?.let { locked5(input, it) } ?: plain5(input)
             val c = Cursor(header)
@@ -164,92 +247,142 @@ internal object RarUnlock {
             val extraSize = if (flags and 1L != 0L) c.vint() else 0L
             val dataSize = if (flags and 2L != 0L) c.vint() else 0L
             if (dataSize < 0 || dataSize > input.length() - input.filePointer) throw IOException("Damaged RAR archive.")
-            if (flags and 0x18L != 0L) throw IOException("RAR archives split into parts aren't supported.")
             when (type) {
+                1L -> {
+                    val archive = c.vint()
+                    // A part's own main block says that it is one; the joined archive is not.
+                    if (firstPart) block5(state.out, if (archive and 1L != 0L) vint(1) + vint(0) + vint(archive and 4L) else header)
+                    input.seek(input.filePointer + dataSize)
+                }
                 4L -> {
+                    if (state.password.isEmpty()) throw PasswordException(false)
                     if (c.vint() != 0L) throw IOException("This RAR encryption is not supported.")
                     val encFlags = c.vint()
                     val log = c.byte()
                     val salt = c.bytes(16)
                     val check = if (encFlags and 1L != 0L) c.bytes(12) else null
-                    headerKey = keys5(password, salt, log, check).key
+                    headerKey = keys5(state.password, salt, log, check).key
+                    state.decrypted = true
+                }
+                2L -> file5(input, header, flags, dataSize, state, cache)
+                5L -> {
+                    state.more = c.vint() and 1L != 0L
+                    return
                 }
                 // Comments, quick-open data and the like are left out: nothing here reads them.
-                3L -> input.seek(input.filePointer + dataSize)
-                2L -> file5(input, c, flags, extraSize, dataSize, password, out, scratch, cache, checks)
-                else -> {
-                    block5(out, header)
-                    copy(input, out, dataSize)
-                }
+                else -> input.seek(input.filePointer + dataSize)
             }
-            if (type == 5L) break
         }
-        return checks
     }
 
-    private fun file5(
-        input: RandomAccessFile, c: Cursor, flags: Long, extraSize: Long, dataSize: Long, password: String,
-        out: OutputStream, scratch: File, cache: HashMap<String, Keys>, checks: HashMap<String, Check>,
-    ) {
-        var fileFlags = c.vint()
-        val size = c.vint()
-        val attributes = c.vint()
-        val mtime = if (fileFlags and 2L != 0L) c.bytes(4) else ByteArray(0)
-        var crc = if (fileFlags and 4L != 0L) c.bytes(4) else ByteArray(0)
-        val method = c.vint()
-        val os = c.vint()
-        val name = c.bytes(c.vint())
-        val extraStart = c.b.size - extraSize.toInt()
-        if (extraSize < 0 || extraStart < c.at) throw IOException("Damaged RAR header.")
+    /** One file header of a RAR 5 archive, taken apart. */
+    private class File5(header: ByteArray) {
+        val flags: Long
+        val fileFlags: Long
+        val size: Long
+        val attributes: Long
+        val mtime: ByteArray
+        val crc: ByteArray
+        val method: Long
+        val os: Long
+        val name: ByteArray
         val records = ArrayList<Pair<Long, ByteArray>>()
-        c.at = extraStart
-        while (c.left > 0) {
-            val record = Cursor(c.bytes(c.vint()))
-            val kind = record.vint()
-            records.add(kind to record.bytes(record.left.toLong()))
+
+        init {
+            val c = Cursor(header)
+            c.vint()
+            flags = c.vint()
+            val extraSize = if (flags and 1L != 0L) c.vint() else 0L
+            if (flags and 2L != 0L) c.vint()
+            fileFlags = c.vint()
+            size = c.vint()
+            attributes = c.vint()
+            mtime = if (fileFlags and 2L != 0L) c.bytes(4) else ByteArray(0)
+            crc = if (fileFlags and 4L != 0L) c.bytes(4) else ByteArray(0)
+            method = c.vint()
+            os = c.vint()
+            name = c.bytes(c.vint())
+            val extraStart = header.size - extraSize.toInt()
+            if (extraSize < 0 || extraStart < c.at) throw IOException("Damaged RAR header.")
+            c.at = extraStart
+            while (c.left > 0) {
+                val record = Cursor(c.bytes(c.vint()))
+                val kind = record.vint()
+                records.add(kind to record.bytes(record.left.toLong()))
+            }
         }
-        val lock = records.firstOrNull { it.first == 1L }?.second
-        if (lock == null) {
-            block5(out, c.b)
-            copy(input, out, dataSize)
+
+        val lock get() = records.firstOrNull { it.first == 1L }?.second
+    }
+
+    private fun file5(input: RandomAccessFile, header: ByteArray, flags: Long, dataSize: Long, state: State, cache: HashMap<String, Keys>) {
+        val before = flags and 0x08L != 0L
+        val after = flags and 0x10L != 0L
+        if (before != (state.first != null)) throw IOException("A part of this split RAR archive is missing.")
+        val first = File5(state.first ?: header)
+        val open = first.lock != null && state.password.isNotEmpty()
+        if (!before && !after && !open) {
+            block5(state.out, header)
+            copy(input, state.out, dataSize)
             return
         }
-        val e = Cursor(lock)
-        if (e.vint() != 0L) throw IOException("This RAR encryption is not supported.")
-        val encFlags = e.vint()
-        val log = e.byte()
-        val salt = e.bytes(16)
-        val iv = e.bytes(16)
-        val check = if (encFlags and 1L != 0L) e.bytes(12) else null
-        val keys = cache.getOrPut("$log:${salt.joinToString()}:${check?.joinToString()}") { keys5(password, salt, log, check) }
-        val mixed = encFlags and 2L != 0L
-        if (mixed && crc.size == 4) {
-            checks[String(name, Charsets.UTF_8)] = Check(num(crc, 0, 4), keys.hashKey)
-            crc = ByteArray(0)
-            fileFlags = fileFlags and 4L.inv()
+        if (!before) state.joined.writeBytes(ByteArray(0))
+        FileOutputStream(state.joined, true).use { copy(input, it, dataSize) }
+        if (after) {
+            if (!before) state.first = header
+            return
         }
-        decrypt(input, dataSize, cipher(keys.key, iv), scratch)
-        val stored = (method shr 7) and 7L == 0L
-        val length = if (stored) minOf(size, scratch.length()) else packedEnd(scratch)
+        state.first = null
+        // The last part has the checksum of the whole file; the first one has what unlocks it.
+        val last = File5(header)
+        var fileFlags = last.fileFlags
+        var crc = last.crc
+        var data = state.joined
+        var length = data.length()
+        var mixed = false
+        if (open) {
+            val e = Cursor(first.lock!!)
+            if (e.vint() != 0L) throw IOException("This RAR encryption is not supported.")
+            val encFlags = e.vint()
+            val log = e.byte()
+            val salt = e.bytes(16)
+            val iv = e.bytes(16)
+            val check = if (encFlags and 1L != 0L) e.bytes(12) else null
+            val keys = cache.getOrPut("$log:${salt.joinToString()}:${check?.joinToString()}") { keys5(state.password, salt, log, check) }
+            mixed = encFlags and 2L != 0L
+            if (mixed && crc.size == 4) {
+                state.checks[String(last.name, Charsets.UTF_8)] = Check(num(crc, 0, 4), keys.hashKey)
+                crc = ByteArray(0)
+                fileFlags = fileFlags and 4L.inv()
+            }
+            RandomAccessFile(state.joined, "r").use { decrypt(it, it.length(), cipher(keys.key, iv), state.plain) }
+            data = state.plain
+            val stored = (last.method shr 7) and 7L == 0L
+            length = if (stored) minOf(last.size, data.length()) else packedEnd(data)
+            state.decrypted = true
+        }
 
         val fields = ByteArrayOutputStream()
-        for (part in listOf(vint(fileFlags), vint(size), vint(attributes), mtime, crc, vint(method), vint(os), vint(name.size.toLong()), name)) {
+        for (part in listOf(vint(fileFlags), vint(last.size), vint(last.attributes), last.mtime, crc, vint(last.method), vint(last.os), vint(last.name.size.toLong()), last.name)) {
             fields.write(part)
         }
+        // A file that stays encrypted keeps what says how, from the first part.
+        val kept = if (!open && first.lock != null) last.records.filter { it.first != 1L } + (1L to first.lock!!) else last.records
         val extra = ByteArrayOutputStream()
-        for ((kind, data) in records) {
-            // The encryption record goes; so does a file hash that is mixed with the password.
-            if (kind == 1L || (kind == 2L && mixed)) continue
-            val body = vint(kind) + data
+        for ((kind, record) in kept) {
+            // The encryption record goes with the encryption; so does a file hash that is mixed with the password.
+            if (open && (kind == 1L || (kind == 2L && mixed))) continue
+            val body = vint(kind) + record
             extra.write(vint(body.size.toLong()))
             extra.write(body)
         }
-        val newFlags = (flags or 2L).let { if (extra.size() > 0) it or 1L else it and 1L.inv() }
-        var header = vint(2) + vint(newFlags)
-        if (extra.size() > 0) header += vint(extra.size().toLong())
-        header += vint(length)
-        block5(out, header + fields.toByteArray() + extra.toByteArray())
-        append(scratch, out, length)
+        // Not "goes on from" or "goes on in" any more.
+        val newFlags = ((flags and 0x18L.inv()) or 2L).let { if (extra.size() > 0) it or 1L else it and 1L.inv() }
+        var made = vint(2) + vint(newFlags)
+        if (extra.size() > 0) made += vint(extra.size().toLong())
+        made += vint(length)
+        block5(state.out, made + fields.toByteArray() + extra.toByteArray())
+        append(data, state.out, length)
     }
 
     /** Where the compressed data of a RAR 5 file really ends: what follows is the padding of the cipher. */
@@ -326,11 +459,11 @@ internal object RarUnlock {
         return Key4(ByteArray(16) { digest[it / 4 * 4 + 3 - it % 4] }, iv)
     }
 
-    private fun rar4(input: RandomAccessFile, password: String, out: OutputStream, scratch: File) {
-        out.write(RAR4)
+    private fun rar4(input: RandomAccessFile, state: State, firstPart: Boolean) {
         val cache = HashMap<String, Key4>()
-        fun keys(salt: ByteArray) = cache.getOrPut(salt.joinToString()) { keys4(password, salt) }
+        fun keys(salt: ByteArray) = cache.getOrPut(salt.joinToString()) { keys4(state.password, salt) }
         var namesLocked = false
+        state.more = false
         while (input.length() - input.filePointer >= 7) {
             val header = if (namesLocked) {
                 val salt = ByteArray(8).also { input.readFully(it) }
@@ -360,24 +493,23 @@ internal object RarUnlock {
             } else {
                 0L
             }
-            val large = (type == 0x74 || type == 0x7A) && flags and 0x100 != 0
-            if (large) data = data or (num(header, 32, 4) shl 32)
+            if ((type == 0x74 || type == 0x7A) && flags and 0x100 != 0) data = data or (num(header, 32, 4) shl 32)
             if (data < 0 || data > input.length() - input.filePointer) throw IOException("Damaged RAR archive.")
-            when {
-                type == 0x73 -> {
+            when (type) {
+                0x73 -> {
                     namesLocked = flags and 0x80 != 0
-                    header[3] = (header[3].toInt() and 0x7F).toByte()
-                    block4(out, header)
+                    if (namesLocked) {
+                        if (state.password.isEmpty()) throw PasswordException(false)
+                        state.decrypted = true
+                    }
+                    // Without "locked names", "part of a split archive" and "its first part".
+                    put(header, 3, (flags and 0x181.inv()).toLong(), 2)
+                    if (firstPart) block4(state.out, header)
                 }
-                type == 0x74 && flags and 0x03 != 0 -> throw IOException("RAR archives split into parts aren't supported.")
-                type == 0x74 && flags and 0x04 != 0 -> file4(input, header, flags, data, large, ::keys, out, scratch)
-                type == 0x74 -> {
-                    block4(out, header)
-                    copy(input, out, data)
-                }
-                // The end block, and everything after it.
-                type == 0x7B -> {
-                    block4(out, header)
+                0x74 -> file4(input, header, flags, data, state, ::keys)
+                // The end block of a part; it says whether another follows.
+                0x7B -> {
+                    state.more = flags and 0x01 != 0
                     return
                 }
                 else -> input.seek(input.filePointer + data)
@@ -385,28 +517,58 @@ internal object RarUnlock {
         }
     }
 
-    private fun file4(
-        input: RandomAccessFile, header: ByteArray, flags: Int, data: Long, large: Boolean,
-        keys: (ByteArray) -> Key4, out: OutputStream, scratch: File,
-    ) {
-        if (flags and 0x400 == 0) throw IOException("This RAR encryption is too old to unlock.")
-        val nameAt = if (large) 40 else 32
-        if (header.size < nameAt) throw IOException("Damaged RAR header.")
-        val saltAt = nameAt + num(header, 26, 2).toInt()
-        if (saltAt + 8 > header.size) throw IOException("Damaged RAR header.")
-        val k = keys(header.copyOfRange(saltAt, saltAt + 8))
-        decrypt(input, data, cipher(k.key, k.iv), scratch)
-        var size = num(header, 11, 4)
-        if (large) size = size or (num(header, 36, 4) shl 32)
-        val stored = header[25].toInt() == 0x30
-        val length = if (stored) minOf(size, scratch.length()) else scratch.length()
-        val plain = header.copyOfRange(0, saltAt) + header.copyOfRange(saltAt + 8, header.size)
-        put(plain, 3, (flags and 0x404.inv()).toLong(), 2)
+    private fun file4(input: RandomAccessFile, header: ByteArray, flags: Int, data: Long, state: State, keys: (ByteArray) -> Key4) {
+        val before = flags and 0x01 != 0
+        val after = flags and 0x02 != 0
+        if (before != (state.first != null)) throw IOException("A part of this split RAR archive is missing.")
+        val open = flags and 0x04 != 0 && state.password.isNotEmpty()
+        if (!before && !after && !open) {
+            block4(state.out, header)
+            copy(input, state.out, data)
+            return
+        }
+        if (!before) state.joined.writeBytes(ByteArray(0))
+        FileOutputStream(state.joined, true).use { copy(input, it, data) }
+        if (after) {
+            if (!before) state.first = header
+            return
+        }
+        val first = state.first ?: header
+        state.first = null
+        var source = state.joined
+        var length = source.length()
+        var plain = header.copyOf()
+        var clear = 0x03
+        val large = flags and 0x100 != 0
+        if (open) {
+            if (flags and 0x400 == 0) throw IOException("This RAR encryption is too old to unlock.")
+            fun saltAt(h: ByteArray): Int {
+                val nameAt = if (num(h, 3, 2) and 0x100L != 0L) 40 else 32
+                if (h.size < nameAt) throw IOException("Damaged RAR header.")
+                val at = nameAt + num(h, 26, 2).toInt()
+                if (at + 8 > h.size) throw IOException("Damaged RAR header.")
+                return at
+            }
+            val from = saltAt(first)
+            val k = keys(first.copyOfRange(from, from + 8))
+            RandomAccessFile(source, "r").use { decrypt(it, it.length(), cipher(k.key, k.iv), state.plain) }
+            source = state.plain
+            var size = num(header, 11, 4)
+            if (large) size = size or (num(header, 36, 4) shl 32)
+            val stored = header[25].toInt() == 0x30
+            length = if (stored) minOf(size, source.length()) else source.length()
+            val at = saltAt(header)
+            plain = header.copyOfRange(0, at) + header.copyOfRange(at + 8, header.size)
+            clear = 0x407
+            state.decrypted = true
+        }
+        if (!large && length > 0xFFFFFFFFL) throw IOException("This split RAR archive cannot be joined.")
+        put(plain, 3, (flags and clear.inv()).toLong(), 2)
         put(plain, 5, plain.size.toLong(), 2)
         put(plain, 7, length and 0xFFFFFFFFL, 4)
         if (large) put(plain, 32, length ushr 32, 4)
-        block4(out, plain)
-        append(scratch, out, length)
+        block4(state.out, plain)
+        append(source, state.out, length)
     }
 
     private fun block4(out: OutputStream, header: ByteArray) {

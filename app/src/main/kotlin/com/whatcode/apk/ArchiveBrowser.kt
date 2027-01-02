@@ -21,6 +21,10 @@ import java.util.Locale
  */
 object ArchiveBrowser {
 
+    /** The bytes the archive takes: all the parts of a split RAR, which is read as one. */
+    private fun sizeOnDisk(archive: File): Long =
+        if (ArchiveNames.detect(archive.name)?.kind == ArchiveKind.RAR) RarUnlock.volumes(archive).sumOf { it.length() } else archive.length()
+
     /**
      * What makes an archive too dangerous to open. A real zip bomb squeezes a huge amount into a tiny file, so the
      * main test is the ratio: once an archive (or one file in it) comes to more than [ratioFloorBytes], it must not
@@ -253,7 +257,7 @@ object ArchiveBrowser {
                 }
                 selected[entry.index] = relPath
             }
-            val packed = archiveFile.length()
+            val packed = sizeOnDisk(archiveFile)
             if (declaredSum > limits.ratioFloorBytes && packed > 0 && declaredSum / packed > limits.maxRatio) {
                 throw BombException("Archive unpacks to ${declaredSum / packed} times its size (possible zip bomb)")
             }
@@ -284,7 +288,7 @@ object ArchiveBrowser {
             }
 
             val buf = ByteArray(128 * 1024)
-            val archiveBytes = archiveFile.length()
+            val archiveBytes = sizeOnDisk(archiveFile)
             reader.visit(selected.keys) { entry, open ->
                 if (cancelled()) {
                     stopped = true
