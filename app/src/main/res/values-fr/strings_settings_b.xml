@@ -648,4 +648,10 @@
     <string name="set_b_hub_agent_title">Agent (Bêta)</string>
     <string name="set_b_hub_agent_desc">L\'agent de code, les suggestions et les messages de commit, avec leur propre service et clé</string>
     <string name="set_b_term_restart_to_update">Redémarrez pour mettre à jour : le serveur %1$s est en cours, l’application contient la version %2$s. Le redémarrage ferme les sessions ouvertes.</string>
+    <string name="set_b_ex_view_section_style">STYLE DE LISTE</string>
+    <string name="set_b_ex_view_style_tree">Arborescence</string>
+    <string name="set_b_ex_view_style_classic">Classique</string>
+    <string name="set_b_ex_view_style_note">L’arborescence ouvre les dossiers sur place avec la flèche et affiche leur nombre d’éléments. Classique est l’ancienne liste.</string>
+    <string name="exp_tree_expand">Ouvrir %1$s ici</string>
+    <string name="exp_tree_collapse">Fermer %1$s</string>
 </resources>

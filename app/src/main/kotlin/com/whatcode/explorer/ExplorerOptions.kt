@@ -18,6 +18,9 @@ class ExplorerOptions(context: Context) {
     /** How tall the rows of the Detailed and Compact layouts are. */
     enum class Density(val label: String) { ROOMY("Roomy"), NORMAL("Normal"), DENSE("Dense") }
 
+    /** Tree: folders open in place under a chevron. Classic: ZArchiver's plain rows. */
+    enum class RowStyle { TREE, CLASSIC }
+
     /** How big the tiles of the Grid layout are. */
     enum class TileSize(val label: String, val dp: Int) { SMALL("Small", 76), MEDIUM("Medium", 92), LARGE("Large", 120) }
 
@@ -36,6 +39,9 @@ class ExplorerOptions(context: Context) {
     var density: Density
         get() = read(KEY_DENSITY, Density.values(), Density.NORMAL)
         set(v) = put(KEY_DENSITY, v.name)
+    var rowStyle: RowStyle
+        get() = read(KEY_ROW_STYLE, RowStyle.values(), RowStyle.TREE)
+        set(v) = put(KEY_ROW_STYLE, v.name)
     var tileSize: TileSize
         get() = read(KEY_TILE, TileSize.values(), TileSize.MEDIUM)
         set(v) = put(KEY_TILE, v.name)
@@ -166,6 +172,7 @@ class ExplorerOptions(context: Context) {
         const val KEY_HIDDEN = "show_hidden"
         const val KEY_DENSITY = "density"
         const val KEY_TILE = "tile_size"
+        const val KEY_ROW_STYLE = "row_style"
         const val KEY_SIZE = "show_size"
         const val KEY_DATE = "show_date"
         const val KEY_DATE_STYLE = "date_style"
@@ -182,7 +189,7 @@ class ExplorerOptions(context: Context) {
 
         val VIEW_KEYS = listOf(
             KEY_MODE, KEY_DENSITY, KEY_TILE, KEY_SIZE, KEY_DATE, KEY_DATE_STYLE, KEY_CLOCK, KEY_DECIMAL, KEY_EXTENSIONS,
-            KEY_COUNTS, KEY_ICONS,
+            KEY_COUNTS, KEY_ICONS, KEY_ROW_STYLE,
         )
         val SORT_KEYS = listOf(KEY_SORT, KEY_DESC, KEY_HIDDEN, KEY_FOLDERS_FIRST, KEY_NATURAL, KEY_IGNORE_CASE, KEY_PER_FOLDER_SORT)
 
@@ -197,6 +204,7 @@ class ExplorerOptions(context: Context) {
             KEY_MODE to ExplorerSort.Mode.values().map { it.name }.toSet(),
             KEY_SORT to ExplorerSort.Key.values().map { it.name }.toSet(),
             KEY_DENSITY to Density.values().map { it.name }.toSet(),
+            KEY_ROW_STYLE to RowStyle.values().map { it.name }.toSet(),
             KEY_TILE to TileSize.values().map { it.name }.toSet(),
             KEY_DATE_STYLE to ExplorerFormat.DateStyle.values().map { it.name }.toSet(),
             KEY_CLOCK to Clock.values().map { it.name }.toSet(),

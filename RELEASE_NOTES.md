@@ -14,6 +14,7 @@
 
 ## ✨ Newly added
 
+- The file explorer has a new tree style: folders open in place under an arrow. The older look is in Settings > Tools > File explorer > View > List style > Classic.
 - Password-protected RAR archives (RAR 4 and 5) can be browsed and extracted.
 - RAR archives split into several parts can be browsed and extracted.
 - Archives you already have can be split into pieces, and split sizes can be typed by hand.

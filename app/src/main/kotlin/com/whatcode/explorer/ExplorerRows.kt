@@ -52,6 +52,11 @@ internal class ExplorerRows(
         val apkCacheMb: Int = 4,
         val inArchive: Boolean = false,
         val onApkMetaLoaded: (() -> Unit)? = null,
+        /** The tree style: rounded folders, one line of facts under the name, and dividers. */
+        val tree: Boolean = false,
+        /** Folders can be opened in place; [expanded] are the ones that are. */
+        val expandable: Boolean = false,
+        val expanded: Set<String> = emptySet(),
     )
 
     private val ui = Handler(Looper.getMainLooper())
@@ -90,7 +95,7 @@ internal class ExplorerRows(
         clearColorFilter()
         val apkIcon = entry?.let { apkMeta(it, look)?.icon }
         when {
-            entry == null || entry.isDir -> setImageDrawable(FolderIcon(entry?.name, size, palette))
+            entry == null || entry.isDir -> setImageDrawable(FolderIcon(entry?.name, size, palette, look.tree))
             apkIcon != null -> setImageBitmap(apkIcon)
             look.fileIcons -> setImageDrawable(FileIcons.drawable(entry.name, size, palette.muted))
             else -> {
@@ -133,7 +138,7 @@ internal class ExplorerRows(
     }
 
     /** The parts of a row, kept the same way as those of a tile. */
-    private class RowHolder(val icon: ImageView, val name: TextView, val detail: TextView, val side: TextView, val menu: TextView) {
+    private class RowHolder(val chevron: ImageView, val icon: ImageView, val name: TextView, val detail: TextView, val side: TextView, val menu: TextView) {
         var iconSize = 0
         var menuHeight = 0
         var backdrop: Int? = null
@@ -189,6 +194,8 @@ internal class ExplorerRows(
         reuse: View?,
         onIcon: (ExplorerSort.Entry) -> Unit,
         onMenu: (ExplorerSort.Entry, View) -> Unit,
+        depth: Int = 0,
+        onExpand: ((ExplorerSort.Entry) -> Unit)? = null,
     ): View {
         val line = reuse?.takeIf { it.tag is RowHolder } ?: newRow()
         val holder = line.tag as RowHolder
@@ -198,6 +205,22 @@ internal class ExplorerRows(
             holder.backdrop = backdrop
             line.background = AppTheme.pressable(activity, backdrop, palette.ripple, 0f)
         }
+        val folder = entry?.takeIf { it.isDir && look.expandable && onExpand != null }
+        holder.chevron.visibility = when {
+            !look.expandable -> View.GONE
+            folder == null -> View.INVISIBLE
+            else -> View.VISIBLE
+        }
+        if (folder != null) {
+            val open = folder.path in look.expanded
+            holder.chevron.setImageDrawable(ChevronDrawable(open, palette.accent, palette.outline, dp(30)))
+            holder.chevron.contentDescription = activity.getString(if (open) R.string.exp_tree_collapse else R.string.exp_tree_expand, folder.name)
+            holder.chevron.setOnClickListener { onExpand?.invoke(folder) }
+        } else {
+            holder.chevron.setOnClickListener(null)
+            holder.chevron.isClickable = false
+        }
+        (line as TreeRow).dividerFrom = if (look.tree) holder.name.parent as View else null
         val iconPad = dp(4)
         val iconSize = dp(if (compact) 32 else 52)
         if (holder.iconSize != iconSize) {
@@ -215,8 +238,12 @@ internal class ExplorerRows(
         }
         val name = label(entry, look)
         holder.name.text = name
-        val detail = if (entry != null && !compact) detail(entry, look) else ""
-        val side = if (entry != null && !compact) side(entry, look) else ""
+        var detail = if (entry != null && !compact) detail(entry, look) else ""
+        var side = if (entry != null && !compact) side(entry, look) else ""
+        if (look.tree) {
+            detail = listOf(side, detail).filter { it.isNotEmpty() }.joinToString(" - ")
+            side = ""
+        }
         holder.detail.text = holder.detail.context.ui(detail)
         holder.side.text = holder.side.context.ui(side)
         (holder.detail.parent as View).visibility = if (detail.isEmpty() && side.isEmpty()) View.GONE else View.VISIBLE
@@ -233,7 +260,7 @@ internal class ExplorerRows(
             }
         }
         // The way up keeps the narrow end padding, a file without a menu button does not need it.
-        line.setPadding(dp(14), 0, dp(if (entry != null && !look.menuButton) 14 else 6), 0)
+        line.setPadding(dp(if (look.expandable) 8 else 14) + dp(24) * depth.coerceAtMost(6), 0, dp(if (entry != null && !look.menuButton) 14 else 6), 0)
         val extra = when (look.density) {
             ExplorerOptions.Density.ROOMY -> 10
             ExplorerOptions.Density.NORMAL -> 0
@@ -244,10 +271,11 @@ internal class ExplorerRows(
     }
 
     private fun newRow(): View {
-        val line = LinearLayout(activity).apply {
+        val line = TreeRow(activity, palette.outline).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
         }
+        val chevron = ImageView(activity).apply { scaleType = ImageView.ScaleType.CENTER }
         val icon = ImageView(activity)
         val name = TextView(activity).apply {
             typeface = font
@@ -280,10 +308,11 @@ internal class ExplorerRows(
         val column = LinearLayout(activity).apply { orientation = LinearLayout.VERTICAL }
         column.addView(name)
         column.addView(under)
+        line.addView(chevron, LinearLayout.LayoutParams(dp(36), dp(40)))
         line.addView(icon)
         line.addView(column, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
         line.addView(menu)
-        line.tag = RowHolder(icon, name, detail, side, menu)
+        line.tag = RowHolder(chevron, icon, name, detail, side, menu)
         return line
     }
 }

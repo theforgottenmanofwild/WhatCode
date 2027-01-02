@@ -11,6 +11,7 @@ The **View** and **Sort** choices in [the explorer's menu](../01-basics/03-file-
 ## View
 
 - **Layout**: **Detailed** (the name with a line under it), **Compact** (the name alone, in thinner rows) or **Grid** (tiles).
+- **List style**: **Tree** (as at first) has an arrow on each folder that opens it in place, rounded folders, the date and size or item count under each name, and lines between rows. It always counts what folders hold. **Classic** is the older list. Archives, search results and the Grid layout do not open folders in place, and the Termux and server screens keep the classic rows.
 - **Row height**: **Roomy**, **Normal** or **Dense**, for the Detailed and Compact layouts.
 - **Tile size**: **Small**, **Medium** or **Large**, for the Grid layout. Bigger tiles mean fewer in a row.
 - **Show the size** and **Show the date** choose what is in the line under a file's name in the Detailed layout.

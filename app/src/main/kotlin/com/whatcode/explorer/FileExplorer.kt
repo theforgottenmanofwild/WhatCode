@@ -64,6 +64,7 @@ import com.whatcode.settings.Tweaks
 import com.whatcode.explorer.logic.ExplorerEmpty
 import com.whatcode.explorer.logic.ExplorerPaths
 import com.whatcode.explorer.logic.ExplorerSort
+import com.whatcode.explorer.logic.ExplorerTree
 import com.whatcode.explorer.logic.ExplorerTrash
 import com.whatcode.explorer.logic.FileTemplates
 import com.whatcode.explorer.logic.RowMenu
@@ -156,7 +157,7 @@ class FileExplorer(
 
 
     /** One row of the list: a file or folder, or the way up. */
-    private class Item(val entry: ExplorerSort.Entry? = null, val up: String? = null)
+    private class Item(val entry: ExplorerSort.Entry? = null, val up: String? = null, val depth: Int = 0)
 
     /** The explorer's screen. It fills the space it is given and is hidden while the editor shows. */
     val view = FrameLayout(activity)
@@ -227,6 +228,10 @@ class FileExplorer(
     private var ready = false
     private var items: List<Item> = emptyList()
     private var token = 0
+
+    /** The folders opened in place in the tree style, and what each was last read to hold. */
+    private val expanded = HashSet<String>()
+    private val children = HashMap<String, List<ExplorerSort.Entry>>()
 
     /** What is picked in the selection, by path, in the order it was picked. Empty when nothing is selected. */
     private val selected = LinkedHashMap<String, ExplorerSort.Entry>()
@@ -349,7 +354,7 @@ class FileExplorer(
         override fun getView(position: Int, convertView: View?, parent: ViewGroup?): View =
             items[position].let { item ->
                 if (found == null && options.mode == ExplorerSort.Mode.GRID) rows.tile(item.entry, look, convertView)
-                else rows.row(item.entry, look, convertView, ::toggle) { entry, anchor -> rowMenu(entry, anchor) }
+                else rows.row(item.entry, look, convertView, ::toggle, { entry, anchor -> rowMenu(entry, anchor) }, item.depth, ::expand)
             }
     }
 
@@ -794,23 +799,60 @@ class FileExplorer(
             return
         }
         val dir = File(path)
+        val counts = options.folderCounts || options.rowStyle == ExplorerOptions.RowStyle.TREE
+        val open = expanded.filter { ExplorerPaths.isInside(it, path) }
         Thread {
-            val kids = try {
-                dir.listFiles()
-            } catch (_: SecurityException) {
-                null
-            }
-            val counts = options.folderCounts
-            val entries = kids?.map {
-                val dir = it.isDirectory
-                // A folder's items are counted only when asked for, and not through a link to a folder elsewhere.
-                val count = if (counts && dir && mine == token) (it.list()?.size ?: -1) else -1
-                ExplorerSort.Entry(it.name, it.path, dir, if (it.isFile) it.length() else 0L, it.lastModified(), count)
-            }
+            val entries = read(dir, counts)
+            val inside = open.associateWith { read(File(it), counts) }
             ui.post {
                 if (mine != token || !alive()) return@post
                 pull.done()
+                for ((folder, held) in inside) {
+                    // A folder that is gone is forgotten.
+                    if (held == null) {
+                        expanded.remove(folder)
+                        children.remove(folder)
+                    } else {
+                        children[folder] = held
+                    }
+                }
                 show(entries)
+            }
+        }.start()
+    }
+
+    /** What [dir] holds, or null when it cannot be read. Run off the main thread. */
+    private fun read(dir: File, counts: Boolean): List<ExplorerSort.Entry>? {
+        val kids = try {
+            dir.listFiles()
+        } catch (_: SecurityException) {
+            null
+        }
+        return kids?.map {
+            val folder = it.isDirectory
+            // A folder's items are counted only when asked for.
+            val count = if (counts && folder) (it.list()?.size ?: -1) else -1
+            ExplorerSort.Entry(it.name, it.path, folder, if (it.isFile) it.length() else 0L, it.lastModified(), count)
+        }
+    }
+
+    /** Opens a folder in place, or shuts it, in the tree style. */
+    private fun expand(entry: ExplorerSort.Entry) {
+        if (expanded.remove(entry.path)) {
+            // What goes out of sight is let go of, so that nothing unseen is acted on.
+            selected.keys.removeAll { it != entry.path && ExplorerPaths.isInside(it, entry.path) }
+            render()
+            selectionChanged()
+            return
+        }
+        expanded.add(entry.path)
+        val mine = token
+        Thread {
+            val held = read(File(entry.path), true)
+            ui.post {
+                if (mine != token || !alive() || entry.path !in expanded) return@post
+                if (held == null) expanded.remove(entry.path) else children[entry.path] = held
+                render()
             }
         }.start()
     }
@@ -818,7 +860,12 @@ class FileExplorer(
     private fun show(entries: List<ExplorerSort.Entry>?) {
         loaded = entries
         // What was picked and is no longer there (deleted, moved) is dropped from the selection.
-        if (entries == null) selected.clear() else selected.keys.retainAll(entries.map { it.path }.toSet())
+        if (entries == null) {
+            selected.clear()
+        } else {
+            val there = entries + expanded.flatMap { children[it].orEmpty() }
+            selected.keys.retainAll(there.map { it.path }.toSet())
+        }
         ready = true
         render()
         listView.setSelection(0)
@@ -849,7 +896,14 @@ class FileExplorer(
             ExplorerPaths.parent(path, rootFor(path))?.let { list.add(Item(up = it)) }
         }
         val shown = entries?.let { ExplorerSort.arrange(it, options.sort, options.descending, options.showHidden, options.order) }.orEmpty()
-        shown.forEach { list.add(Item(entry = it)) }
+        if (arch == null && options.rowStyle == ExplorerOptions.RowStyle.TREE && options.mode != ExplorerSort.Mode.GRID) {
+            val arrange = { held: List<ExplorerSort.Entry> ->
+                ExplorerSort.arrange(held, options.sort, options.descending, options.showHidden, options.order)
+            }
+            ExplorerTree.flatten(shown, expanded, children, arrange).forEach { list.add(Item(entry = it.entry, depth = it.depth)) }
+        } else {
+            shown.forEach { list.add(Item(entry = it)) }
+        }
         look = makeLook()
         val grid = options.mode == ExplorerSort.Mode.GRID
         gridView.columnWidth = dp(look.tileDp)
@@ -896,6 +950,9 @@ class FileExplorer(
             apkCacheMb = apkSettings.iconCacheMb,
             inArchive = archiveFile != null,
             onApkMetaLoaded = ::scheduleApkRowRefresh,
+            tree = options.rowStyle == ExplorerOptions.RowStyle.TREE,
+            expandable = options.rowStyle == ExplorerOptions.RowStyle.TREE && archiveFile == null && found == null,
+            expanded = expanded.toSet(),
         )
     }
 
@@ -1081,7 +1138,10 @@ class FileExplorer(
 
     /** The menu of the selection: Select all, then the actions of the row menu that work on many things. */
     private fun selectionMenu() {
-        val chosen = selected.values.toList()
+        // A thing inside a picked folder goes with the folder.
+        val chosen = selected.values.filter { one ->
+            selected.values.none { it.isDir && it.path != one.path && ExplorerPaths.isInside(one.path, it.path) }
+        }
         val items = arrayListOf(ExplorerSheet.Item(Icon.MATCH, activity.getString(R.string.exp_select_all)) { selectAll() })
         RowMenu.actionsFor(settings.rowMenu, chosen.size, chosen.count { it.isDir }).filter(::offered).forEach { action ->
             items.add(ExplorerSheet.Item(iconFor(action), action.label) { act(action, chosen) })

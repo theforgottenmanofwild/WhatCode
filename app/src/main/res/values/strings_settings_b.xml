@@ -648,4 +648,10 @@
     <string name="set_b_hub_agent_title">Agent (Beta)</string>
     <string name="set_b_hub_agent_desc">The coding agent, suggestions and commit messages, with their own service and key</string>
     <string name="set_b_term_restart_to_update">Restart to update: server %1$s is running, the app has %2$s. Restarting ends open sessions.</string>
+    <string name="set_b_ex_view_section_style">LIST STYLE</string>
+    <string name="set_b_ex_view_style_tree">Tree</string>
+    <string name="set_b_ex_view_style_classic">Classic</string>
+    <string name="set_b_ex_view_style_note">Tree opens folders in place with the arrow and shows folder item counts. Classic is the older list.</string>
+    <string name="exp_tree_expand">Open %1$s here</string>
+    <string name="exp_tree_collapse">Close %1$s</string>
 </resources>

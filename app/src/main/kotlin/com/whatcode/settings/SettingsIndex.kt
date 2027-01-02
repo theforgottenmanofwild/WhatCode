@@ -59,7 +59,7 @@ object SettingsIndex {
         Entry(LargeFileActivity::class.java, SettingsGlyph.LARGE_FILES, "Large files", "What a big file turns off, very long lines and colors", EDITOR, "viewer performance"),
         Entry(AdvancedEditorActivity::class.java, SettingsGlyph.ADVANCED, "Editor advanced", "Undo, pairs, find, suggestions and drawing", EDITOR, "power user tweaks find replace completion snippets"),
         Entry(ExplorerSettingsActivity::class.java, SettingsGlyph.EXPLORER, EXPLORER, "View, sorting, start folder and what taps do", TOOLS),
-        Entry(ExplorerViewActivity::class.java, SettingsGlyph.VIEW, "View", "Layout, row height, tile size, sizes, dates and icons", EXPLORER, "grid compact"),
+        Entry(ExplorerViewActivity::class.java, SettingsGlyph.VIEW, "View", "Layout, row height, tile size, sizes, dates and icons", EXPLORER, "grid compact tree classic list style"),
         Entry(ExplorerSortActivity::class.java, SettingsGlyph.SORT, "Sorting", "Order, folders first, numbers, capitals and hidden files", EXPLORER),
         Entry(ExplorerStartActivity::class.java, SettingsGlyph.START, "Start and navigation", "Start folder, typing a path, pull to refresh and Back", EXPLORER),
         Entry(ExplorerTapsActivity::class.java, SettingsGlyph.TAPS, "Taps", "The ⋮ button, pressing and holding, and what tapping a file does", EXPLORER, "long press open with"),

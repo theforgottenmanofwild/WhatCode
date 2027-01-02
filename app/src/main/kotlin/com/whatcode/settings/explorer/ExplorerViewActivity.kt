@@ -20,6 +20,13 @@ class ExplorerViewActivity : SettingsPage("View") {
         choices(ExplorerSort.Mode.values().toList(), options.mode, ::modeLabel) { options.setMode(it) }
         content.addView(muted(getString(R.string.set_b_ex_view_layout_note)))
 
+        content.addView(sectionTitle(getString(R.string.set_b_ex_view_section_style)))
+        choices(
+            ExplorerOptions.RowStyle.values().toList(), options.rowStyle,
+            { getString(if (it == ExplorerOptions.RowStyle.TREE) R.string.set_b_ex_view_style_tree else R.string.set_b_ex_view_style_classic) },
+        ) { options.rowStyle = it }
+        content.addView(muted(getString(R.string.set_b_ex_view_style_note)))
+
         content.addView(sectionTitle(getString(R.string.set_b_ex_view_section_height)))
         choices(ExplorerOptions.Density.values().toList(), options.density, { it.label }) { options.density = it }
         content.addView(muted(getString(R.string.set_b_ex_view_height_note)))

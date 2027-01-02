@@ -16,7 +16,12 @@ import kotlin.math.min
  * ZArchiver's folder in the theme's accent, with a mark for the well-known folders of a phone, or an arrow for the way up.
  * [name] is the folder's name, and null is the way up.
  */
-internal class FolderIcon(private val name: String?, private val sizePx: Int, private val palette: AppTheme.Palette) : Drawable() {
+internal class FolderIcon(
+    private val name: String?,
+    private val sizePx: Int,
+    private val palette: AppTheme.Palette,
+    private val rounded: Boolean = false,
+) : Drawable() {
 
     private val fill = Paint(Paint.ANTI_ALIAS_FLAG)
     private val mark = Paint(Paint.ANTI_ALIAS_FLAG).apply {
@@ -39,6 +44,18 @@ internal class FolderIcon(private val name: String?, private val sizePx: Int, pr
             fill.style = if (replaced.stroke) Paint.Style.STROKE else Paint.Style.FILL
             fill.strokeWidth = 1.7f
             canvas.drawPath(replaced.toPath(), fill)
+            canvas.restore()
+            return
+        }
+        if (rounded) {
+            // The tree style's folder: a tab, a sheet of paper showing, and a softly cornered front.
+            fill.color = darker(palette.accent)
+            canvas.drawRoundRect(1f, 3f, 11f, 10f, 2f, 2f, fill)
+            canvas.drawRoundRect(1f, 5f, 23f, 14f, 2f, 2f, fill)
+            canvas.drawRoundRect(2.5f, 6.5f, 21.5f, 12f, 1f, 1f, mark)
+            fill.color = palette.accent
+            canvas.drawRoundRect(1f, 8f, 23f, 21f, 2f, 2f, fill)
+            if (name == null) arrowUp(canvas) else mark(canvas, name.lowercase())
             canvas.restore()
             return
         }
