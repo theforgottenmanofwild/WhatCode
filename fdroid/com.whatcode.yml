@@ -12,9 +12,9 @@ RepoType: git
 Repo: https://github.com/WhatCode-Foundation/WhatCode.git
 
 Builds:
-  - versionName: 0.0.17
-    versionCode: 1700
-    commit: v0.0.17
+  - versionName: 0.0.18
+    versionCode: 1800
+    commit: v0.0.18
     subdir: app
     sudo:
       - apt-get update
@@ -28,5 +28,5 @@ Builds:
 AutoUpdateMode: Version
 UpdateCheckMode: Tags ^v[0-9.]+$
 UpdateCheckData: VERSION_CODE|(\d+)|VERSION|([\d.]+)
-CurrentVersion: 0.0.17
-CurrentVersionCode: 1700
+CurrentVersion: 0.0.18
+CurrentVersionCode: 1800
